@@ -18,7 +18,7 @@ import { valuesFromBrief } from "./autofill";
 import { DRAFT_KEY, readDraft } from "./draft";
 import { valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
-import { QuickForm } from "./quick-form";
+import { QuickForm, type ExtrasState } from "./quick-form";
 import { useSceneQuotes } from "./scene-quotes";
 import { recallScript, rememberScript, type ScriptStore } from "./script-cache";
 import { StepReview } from "./step-review";
@@ -85,6 +85,13 @@ function refinePrompt(values: GenerateFormValues): string {
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** Whether the words in Extras are still waiting for our AI or already in the script. */
+function extrasState(typed: string, applied: string): ExtrasState {
+  const now = typed.trim();
+  if (now === "") return "empty";
+  return now === applied ? "added" : "waiting";
 }
 
 /** Configure video on one screen, with the final review in a popup. Prefills from the New Video flow, autosaves. */
@@ -354,7 +361,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           </button>
         </div>
       ) : null}
-      <QuickForm values={values} onChange={patch} ideaError={ideaError} />
+      <QuickForm values={values} onChange={patch} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
 
       {refining === "failed" ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">

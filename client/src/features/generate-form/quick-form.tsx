@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Check, Lightbulb, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";
@@ -70,14 +70,19 @@ function IdeaField({ idea, error, onChange }: { idea: string; error: string | nu
  * (audience, country, tone, language, call to action) is filled in by our AI
  * from the idea, and the Extras box is folded in when the person generates.
  */
+/** Whether our AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
+export type ExtrasState = "empty" | "waiting" | "added";
+
 export function QuickForm({
   values,
   onChange,
   ideaError,
+  extras,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
   ideaError: string | null;
+  extras: ExtrasState;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -131,8 +136,20 @@ export function QuickForm({
           rows={2}
           maxLength={1000}
           placeholder="Want something different? For example: aim it at women in Lagos, make it funny, end with a discount code"
+          aria-describedby="extras-state"
           className={areaClass}
         />
+        {extras === "waiting" ? (
+          <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">
+            <Lightbulb className="size-3.5 text-primary" aria-hidden />
+            Our AI adds this to your script when you press Generate video.
+          </p>
+        ) : extras === "added" ? (
+          <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">
+            <Check className="size-3.5 text-success" aria-hidden />
+            Added to your script.
+          </p>
+        ) : null}
       </Section>
     </div>
   );

@@ -76,3 +76,9 @@ test("an idea that is already there shows as one line, and Edit opens it", async
   await page.getByRole("button", { name: "Edit" }).first().click();
   await expect(page.getByPlaceholder(/promo for our new serum/iu)).toHaveValue("A short promo for our new vitamin C serum");
 });
+
+test("typing in Extras says our AI will add it when you generate", async ({ page }) => {
+  await page.goto("/dashboard/videos/new");
+  await page.getByPlaceholder(/want something different/iu).fill("End with the code SAVE20");
+  await expect(page.getByText("Our AI adds this to your script when you press Generate video.")).toBeVisible();
+});
