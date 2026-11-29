@@ -154,7 +154,8 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
       }
       const image = values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {};
       const planned = usableShots(values);
-      const cuts = planned ? { shots: shotBriefs(values, planned) } : {};
+      const briefs = planned ? shotBriefs(values, planned) : null;
+      const cuts = briefs ? { shots: briefs } : {};
       const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...cuts });
       if (!result.ok) return { ok: false, message: result.message };
       return {

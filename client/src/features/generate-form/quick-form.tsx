@@ -53,7 +53,10 @@ function IdeaField({ idea, error, onChange }: { idea: string; error: string | nu
     <textarea
       id="field-idea"
       value={idea}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        setEditing(true);
+        onChange(event.target.value);
+      }}
       rows={2}
       maxLength={1000}
       autoFocus={editing}
@@ -64,14 +67,15 @@ function IdeaField({ idea, error, onChange }: { idea: string; error: string | nu
   );
 }
 
+/** Whether our AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
+export type ExtrasState = "empty" | "waiting" | "added";
+
 /**
  * Configure video on one screen: the idea, three quick picks, who is in it,
  * the script folded away, and one box for anything else. Every other detail
  * (audience, country, tone, language, call to action) is filled in by our AI
  * from the idea, and the Extras box is folded in when the person generates.
  */
-/** Whether our AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
-export type ExtrasState = "empty" | "waiting" | "added";
 
 export function QuickForm({
   values,

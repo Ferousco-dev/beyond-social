@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { shotBriefs, usableShots, type PlannedShot, type ShotPlanSource } from "./shot-plan.ts";
+import { MAX_SHOT_CHARS, shotBriefs, usableShots, type PlannedShot, type ShotPlanSource } from "./shot-plan.ts";
 
 const shots: PlannedShot[] = [
   { seconds: 3, beat: "hook", framing: "close-up", action: "Ada pats dry cheeks in the mirror", says: "Dry skin by noon?" },
@@ -35,11 +35,26 @@ test("editing the scenes, the words or the length falls back to one shot", () =>
 });
 
 test("every cut repeats what stays the same, and the last one says the call to action", () => {
-  const briefs = shotBriefs(form, shots);
+  const briefs = shotBriefs(form, shots)!;
   assert.equal(briefs.length, 3);
   assert.deepEqual(briefs.map((brief) => brief.seconds), [3, 4, 3]);
   for (const brief of briefs) assert.match(brief.prompt, /Same in every shot: Ada, early 30s, white tee, sunny bathroom/u);
   assert.match(briefs[0]!.prompt, /Shot 1 of 3, close-up: Ada pats dry cheeks in the mirror\nSays: Dry skin by noon\?$/u);
   assert.match(briefs[2]!.prompt, /Says: Shop now, link in bio$/u);
   assert.doesNotMatch(briefs[1]!.prompt, /Shop now/u);
+});
+
+test("no cut is ever longer than the model takes: shared details give way first", () => {
+  const wordy = { ...form, continuity: "x".repeat(300), product: "y".repeat(120), environment: "z".repeat(80) };
+  const briefs = shotBriefs(wordy, shots)!;
+  for (const brief of briefs) {
+    assert.ok(brief.prompt.length <= MAX_SHOT_CHARS, `a cut ran ${brief.prompt.length} characters`);
+    assert.match(brief.prompt, /Shot \d of 3/u, "the cut itself is never dropped");
+  }
+  assert.match(briefs[0]!.prompt, /Same in every shot/u, "continuity is the first shared detail kept");
+});
+
+test("a cut whose own words do not fit makes the clip one shot instead of failing", () => {
+  const long = shots.map((shot, i) => (i === 1 ? { ...shot, says: "word ".repeat(120).trim() } : shot));
+  assert.equal(shotBriefs(form, long), null);
 });

@@ -57,26 +57,41 @@ export function usableShots(values: ShotPlanSource): readonly PlannedShot[] | nu
   return shots;
 }
 
+/** The most characters the video model takes for one cut (server/internal/generate MaxShotRunes). */
+export const MAX_SHOT_CHARS = 500;
+
 /**
  * What the video model is told for each cut. Every cut repeats what stays the
  * same (the person, the clothes, the place, the light) so the clip looks like
  * one real shoot, then says what this cut shows and what is said in it. The
  * call to action is spoken in the last cut.
+ *
+ * A cut takes at most MAX_SHOT_CHARS, so the shared details are added in order
+ * of importance while they fit. Null when even a cut and its words alone do
+ * not fit: the clip is then made as one shot, which has more room.
  */
-export function shotBriefs(values: ShotPlanSource, shots: readonly PlannedShot[]): { prompt: string; seconds: number }[] {
+export function shotBriefs(values: ShotPlanSource, shots: readonly PlannedShot[]): { prompt: string; seconds: number }[] | null {
   const shared = [
     values.continuity.trim() !== "" ? `Same in every shot: ${values.continuity.trim()}` : "",
-    values.visualStyle,
-    values.environment.trim() !== "" ? `Setting: ${values.environment.trim()}` : "",
     values.product.trim() !== "" ? `Featuring: ${values.product.trim()}` : "",
+    values.visualStyle.trim(),
+    values.environment.trim() !== "" ? `Setting: ${values.environment.trim()}` : "",
     values.language.trim() !== "" ? `In ${values.language.trim()}` : "",
-  ].filter((part) => part.trim() !== "");
-  return shots.map((shot, i) => {
+  ].filter((part) => part !== "");
+  const briefs: { prompt: string; seconds: number }[] = [];
+  for (const [i, shot] of shots.entries()) {
     const last = i === shots.length - 1;
     const says = [shot.says.trim(), last ? values.cta.trim() : ""].filter(Boolean).join(" ");
-    const prompt = [...shared, `Shot ${i + 1} of ${shots.length}, ${shot.framing}: ${shot.action.trim()}`, says !== "" ? `Says: ${says}` : ""]
-      .filter((part) => part.trim() !== "")
-      .join("\n");
-    return { prompt, seconds: shot.seconds };
-  });
+    const own = [`Shot ${i + 1} of ${shots.length}, ${shot.framing}: ${shot.action.trim()}`, says !== "" ? `Says: ${says}` : ""].filter(Boolean);
+    let length = own.join("\n").length;
+    if (length > MAX_SHOT_CHARS) return null;
+    const kept: string[] = [];
+    for (const part of shared) {
+      if (length + part.length + 1 > MAX_SHOT_CHARS) continue;
+      kept.push(part);
+      length += part.length + 1;
+    }
+    briefs.push({ prompt: [...kept, ...own].join("\n"), seconds: shot.seconds });
+  }
+  return briefs;
 }

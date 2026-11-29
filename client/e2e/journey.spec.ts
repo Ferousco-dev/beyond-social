@@ -82,3 +82,13 @@ test("typing in Extras says our AI will add it when you generate", async ({ page
   await page.getByPlaceholder(/want something different/iu).fill("End with the code SAVE20");
   await expect(page.getByText("Our AI adds this to your script when you press Generate video.")).toBeVisible();
 });
+
+test("after Generate asks for an idea, the box stays open while you type it", async ({ page }) => {
+  await page.goto("/dashboard/videos/new");
+  await page.getByRole("button", { name: "Generate video" }).last().click();
+  await expect(page.getByText("Say what the video is about in a sentence or two.")).toBeVisible();
+  const box = page.getByPlaceholder(/promo for our new serum/iu);
+  await box.pressSequentially("A cake promo");
+  await expect(box).toHaveValue("A cake promo");
+  await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+});
