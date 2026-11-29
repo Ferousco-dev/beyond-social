@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { Pencil } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";
 
@@ -29,6 +30,41 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /**
+ * The idea, shown as one line with Edit once it is there (from New Video, a
+ * draft, or our AI), so it does not take room it does not need. With no idea
+ * yet, or when Generate says one is missing, the full box is open to type in.
+ */
+function IdeaField({ idea, error, onChange }: { idea: string; error: string | null; onChange: (idea: string) => void }): ReactNode {
+  const [editing, setEditing] = useState(false);
+  if (idea.trim() !== "" && !editing && error === null) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-hairline bg-paper py-1.5 pl-3 pr-1.5">
+        <p className="min-w-0 flex-1 truncate text-sm text-ink" title={idea}>
+          {idea}
+        </p>
+        <button type="button" onClick={() => setEditing(true)} className="btn btn-ghost btn-sm shrink-0">
+          <Pencil aria-hidden />
+          Edit
+        </button>
+      </div>
+    );
+  }
+  return (
+    <textarea
+      id="field-idea"
+      value={idea}
+      onChange={(event) => onChange(event.target.value)}
+      rows={2}
+      maxLength={1000}
+      autoFocus={editing}
+      placeholder="A 15-second promo for our new serum, showing a morning skincare routine"
+      aria-invalid={error !== null}
+      className={areaClass}
+    />
+  );
+}
+
+/**
  * Configure video on one screen: the idea, three quick picks, who is in it,
  * the script folded away, and one box for anything else. Every other detail
  * (audience, country, tone, language, call to action) is filled in by our AI
@@ -46,16 +82,7 @@ export function QuickForm({
   return (
     <div className="flex flex-col gap-6">
       <Section title="Your idea">
-        <textarea
-          id="field-idea"
-          value={values.idea}
-          onChange={(event) => onChange({ idea: event.target.value })}
-          rows={2}
-          maxLength={1000}
-          placeholder="A 15-second promo for our new serum, showing a morning skincare routine"
-          aria-invalid={ideaError !== null}
-          className={areaClass}
-        />
+        <IdeaField idea={values.idea} error={ideaError} onChange={(idea) => onChange({ idea })} />
         {ideaError ? (
           <span role="alert" className="text-xs text-destructive">
             {ideaError}

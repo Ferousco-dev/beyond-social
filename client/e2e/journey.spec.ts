@@ -67,3 +67,12 @@ test("a notification setting stays switched after a reload", async ({ page }) =>
   await page.reload();
   await expect(page.getByRole("switch").first()).not.toHaveAttribute("aria-checked", before ?? "");
 });
+
+test("an idea that is already there shows as one line, and Edit opens it", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("bs:generate-draft", JSON.stringify({ idea: "A short promo for our new vitamin C serum" })));
+  await page.goto("/dashboard/videos/new");
+  await expect(page.getByText("A short promo for our new vitamin C serum")).toBeVisible();
+  await expect(page.getByPlaceholder(/promo for our new serum/iu)).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit" }).first().click();
+  await expect(page.getByPlaceholder(/promo for our new serum/iu)).toHaveValue("A short promo for our new vitamin C serum");
+});
