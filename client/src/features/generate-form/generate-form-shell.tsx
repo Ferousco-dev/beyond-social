@@ -220,11 +220,12 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
         return;
       }
       filledFor.current = seconds;
-      rememberScript(scriptStore(), source, seconds, { hook: result.brief.hook, scenes: result.brief.scenes, dialogue: result.brief.dialogue });
+      const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
+      rememberScript(scriptStore(), source, seconds, { hook: result.brief.hook, scenes: result.brief.scenes, dialogue: result.brief.dialogue, shots, continuity: result.brief.continuity });
       setValues((current) =>
         current.seconds !== seconds
           ? current
-          : { ...current, hook: result.brief.hook || current.hook, scenes: result.brief.scenes || current.scenes, dialogue: result.brief.dialogue || current.dialogue, storyboard: null, voiceover: null },
+          : { ...current, hook: result.brief.hook || current.hook, scenes: result.brief.scenes || current.scenes, dialogue: result.brief.dialogue || current.dialogue, shots, continuity: result.brief.continuity || current.continuity, storyboard: null, voiceover: null },
       );
     });
   }
@@ -237,12 +238,12 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     if (next.seconds !== undefined && next.seconds !== values.seconds) {
       if (filledFor.current === null) filledFor.current = values.seconds;
       const source = scriptSource(values);
-      if (filledFor.current === values.seconds) rememberScript(scriptStore(), source, values.seconds, { hook: values.hook, scenes: values.scenes, dialogue: values.dialogue });
+      if (filledFor.current === values.seconds) rememberScript(scriptStore(), source, values.seconds, { hook: values.hook, scenes: values.scenes, dialogue: values.dialogue, shots: values.shots, continuity: values.continuity });
       const written = recallScript(scriptStore(), source, next.seconds);
       if (written) {
         filledFor.current = next.seconds;
         setRefitFor(null);
-        setValues((current) => ({ ...current, ...next, ...written, storyboard: null, voiceover: null }));
+        setValues((current) => ({ ...current, ...next, ...written, shots: written.shots ?? null, continuity: written.continuity ?? current.continuity, storyboard: null, voiceover: null }));
         return;
       }
       setRefitFor(next.seconds);

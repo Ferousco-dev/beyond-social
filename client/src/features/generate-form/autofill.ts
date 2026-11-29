@@ -23,6 +23,8 @@ export function valuesFromBrief(current: GenerateFormValues, brief: Brief): Part
     hook: keep(brief.hook, current.hook),
     scenes: keep(brief.scenes, current.scenes),
     dialogue: keep(brief.dialogue, current.dialogue),
+    shots: brief.shots.length > 1 ? brief.shots : null,
+    continuity: brief.continuity.trim(),
     tone: keep(brief.tone, current.tone),
     cta: keep(brief.cta, current.cta),
     speakerMode: conversation ? "conversation" : "single",

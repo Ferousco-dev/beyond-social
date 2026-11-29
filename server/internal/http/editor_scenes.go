@@ -29,12 +29,25 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		Sound        bool   `json:"sound"`
 		NotifyEmail  bool   `json:"notify_email"`
 		ImageMediaID string `json:"image_media_id"`
+		// Shots, when given, are the planned cuts of the clip, each with its own
+		// description and length; they replace prompt and seconds.
+		Shots []struct {
+			Prompt  string `json:"prompt"`
+			Seconds int    `json:"seconds"`
+		} `json:"shots"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	shots := []generate.Scene{{Prompt: req.Prompt, Seconds: req.Seconds}}
+	if len(req.Shots) > 0 {
+		shots = make([]generate.Scene, len(req.Shots))
+		for i, shot := range req.Shots {
+			shots[i] = generate.Scene{Prompt: shot.Prompt, Seconds: shot.Seconds}
+		}
+	}
 	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, generate.Request{
-		Scenes:       []generate.Scene{{Prompt: req.Prompt, Seconds: req.Seconds}},
+		Scenes:       shots,
 		AspectRatio:  req.AspectRatio,
 		Sound:        req.Sound,
 		NotifyEmail:  req.NotifyEmail,

@@ -5,6 +5,7 @@ import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { fits, speechSeconds, spokenText } from "./pacing";
+import { usableShots } from "./shot-plan";
 import { isTalking, type GenerateFormValues } from "./types";
 
 const inputClass =
@@ -40,6 +41,10 @@ export function ScriptEditor({ values, onChange }: { values: GenerateFormValues;
   const seconds = values.seconds;
   const lines = sceneLines(values.scenes);
   const slice = lines.length > 0 ? seconds / lines.length : seconds;
+  const planned = usableShots(values);
+  const starts = planned?.map((_, index) => planned.slice(0, index).reduce((sum, shot) => sum + shot.seconds, 0)) ?? null;
+  const sceneSpan = (index: number): string =>
+    planned && starts ? span(starts[index] ?? 0, (starts[index] ?? 0) + (planned[index]?.seconds ?? 0)) : span(index * slice, (index + 1) * slice);
   const spoken = spokenText(values);
   const speech = speechSeconds(spoken);
   const tooLong = !isTalking(values) && !fits(spoken, seconds);
@@ -80,7 +85,7 @@ export function ScriptEditor({ values, onChange }: { values: GenerateFormValues;
           <ol className="flex flex-col gap-1.5">
             {lines.map((line, index) => (
               <li key={index} className="flex items-start gap-1.5">
-                <span className="mt-2.5 w-9 shrink-0 text-[10px] tabular-nums text-ink-soft">{span(index * slice, (index + 1) * slice)}</span>
+                <span className="mt-2.5 w-9 shrink-0 text-[10px] tabular-nums text-ink-soft">{sceneSpan(index)}</span>
                 <textarea
                   value={line}
                   aria-label={`Scene ${index + 1}`}

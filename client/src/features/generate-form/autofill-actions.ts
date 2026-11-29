@@ -19,6 +19,12 @@ const briefSchema = z.object({
   hook: z.string(),
   scenes: z.string(),
   dialogue: z.string(),
+  continuity: z.string().default(""),
+  shots: z
+    .array(z.object({ seconds: z.number().int(), beat: z.string(), framing: z.string(), action: z.string(), says: z.string() }))
+    .nullable()
+    .default([])
+    .transform((shots) => shots ?? []),
   tone: z.string(),
   cta: z.string(),
   speaker_mode: z.enum(["single", "conversation"]),

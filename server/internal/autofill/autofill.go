@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Ferousco-dev/beyond-social/server/internal/scenes"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -73,6 +74,11 @@ type Brief struct {
 	VoiceAssetID       string   `json:"voice_asset_id"`
 	ProductAssetID     string   `json:"product_asset_id"`
 	EnvironmentAssetID string   `json:"environment_asset_id"`
+	// Continuity and Shots are the planned cuts of a clip of 15 seconds or
+	// less (package scenes). Empty when the plan did not hold together; the
+	// clip is then made from the brief as one shot, as before.
+	Continuity string        `json:"continuity"`
+	Shots      []scenes.Shot `json:"shots"`
 }
 
 // Library is the part of the asset library autofill reads.
@@ -102,7 +108,16 @@ Fill in every field so they could make the video without changing anything:
 - Pick "purpose", "platform", "seconds", "visual_style", "environment", "content_kind", "tone", "speaker_mode", "audience.gender" and "audience.ages" only from the allowed values.
 - If the person wrote the exact words to be said (a greeting, a line in quotes, a full sentence to speak), use those words word for word as "dialogue". Do not add to them or rewrite them.
 - "seconds": the shortest allowed length that fits. People speak about 2.5 words a second, so 12 words fit 5 seconds, 20 words fit 8, 25 fit 10, 37 fit 15. Pick the smallest allowed length that holds the dialogue and the call to action together, because the call to action is said out loud as well. Only go longer when the idea needs more scenes than that, such as a story, a demo or an explanation, or when they ask for a length.
-- "hook": the first line or moment that stops the scroll. "scenes": what is seen, one short line per scene, each on its own line, about one scene for every 5 seconds. "dialogue": the words spoken, at most 2.5 words for every second of the video.
+- "hook": the first line or moment that stops the scroll. "scenes": what is seen, one short line per shot, each on its own line. "dialogue": the words spoken, at most 2.5 words for every second of the video, without the call to action.
+- "shots": plan a video of 15 seconds or less like a director, cut by cut, in order. For 30 seconds or longer return [] (long videos are planned elsewhere).
+  - Shot 1 is the hook, at most 3 seconds, and must stop the scroll: movement, a face, or a close look at the problem. Never open on a logo, a title card or a slow establishing shot.
+  - Show the product or the result by shot 2.
+  - One subject doing one clear action per shot. "framing" is wide, medium, close-up or detail; change the framing from one cut to the next so it does not feel static.
+  - "beat" says what the shot does: hook, problem, product, proof, offer or cta. The last shot is the cta when there is a call to action.
+  - "says" is only the words spoken during that shot. All the "says" joined in order must equal "dialogue" word for word. Leave the call to action out of "says": it is added to the last shot.
+  - The shots' "seconds" add up to "seconds". About one cut every 3 to 4 seconds: 5 seconds is 1 shot, 8 is 2, 10 is 2 or 3, 15 is 3 or 4.
+  - "scenes" lists the shots' actions, one per line, in the same order.
+- "continuity": one line describing what stays the same in every shot so the video looks like one real shoot: who is on camera (age and look), what they wear, the place and the light. Use what the idea says and keep it plain.
 - "speaker_mode": "conversation" only when two or more people talk to each other, otherwise "single".
 - Assets: you are given the person's saved library, grouped. Pick a face, product or place id only when it clearly fits the idea. Always leave "voice_asset_id" as "": a saved recording says fixed words, and the video must speak the dialogue you write. Use "" when nothing fits. Never make up an id.
 - "language": the language they wrote in, as an English name such as "English" or "French".
@@ -114,6 +129,7 @@ func schema() *genai.Schema {
 	str := func(max int64) *genai.Schema { return &genai.Schema{Type: genai.TypeString, MaxLength: &max} }
 	enum := func(values []string) *genai.Schema { return &genai.Schema{Type: genai.TypeString, Enum: values} }
 	interests := int64(8)
+	maxShots := int64(scenes.MaxShots)
 	return &genai.Schema{
 		Type: genai.TypeObject,
 		Properties: map[string]*genai.Schema{
@@ -146,10 +162,26 @@ func schema() *genai.Schema {
 			"voice_asset_id":       str(40),
 			"product_asset_id":     str(40),
 			"environment_asset_id": str(40),
+			"continuity":           str(300),
+			"shots": {
+				Type:     genai.TypeArray,
+				MaxItems: &maxShots,
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"seconds": {Type: genai.TypeInteger},
+						"beat":    enum(scenes.Beats),
+						"framing": enum(scenes.Framings),
+						"action":  str(240),
+						"says":    str(400),
+					},
+					Required: []string{"seconds", "beat", "framing", "action", "says"},
+				},
+			},
 		},
 		Required: []string{"title", "objective", "purpose", "audience", "product", "language", "platform", "seconds", "visual_style",
 			"environment", "content_kind", "hook", "scenes", "dialogue", "tone", "cta", "speaker_mode",
-			"face_asset_id", "voice_asset_id", "product_asset_id", "environment_asset_id"},
+			"face_asset_id", "voice_asset_id", "product_asset_id", "environment_asset_id", "continuity", "shots"},
 	}
 }
 
@@ -182,7 +214,44 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int) (B
 	if seconds > 0 {
 		b.Seconds = seconds
 	}
-	return b, nil
+	return planShots(b), nil
+}
+
+// maxPlannedSeconds is the longest clip planned as cuts: longer videos are
+// split into parts elsewhere.
+const maxPlannedSeconds = 15
+
+// planShots makes the AI's shot list sound (package scenes) and writes the
+// form's scene lines from it, so what the person reads is what is made. The
+// list is dropped, and the clip made as one shot as before, when it would not
+// say exactly the dialogue the person sees.
+func planShots(b Brief) Brief {
+	plan := scenes.Plan{Continuity: b.Continuity, Shots: b.Shots}
+	b.Shots, b.Continuity = nil, clip(strings.TrimSpace(b.Continuity), 300)
+	if b.Seconds > maxPlannedSeconds || len(plan.Shots) == 0 {
+		return b
+	}
+	plan = scenes.Fit(plan, b.Seconds, strings.TrimSpace(b.CTA) != "")
+	if len(plan.Shots) == 0 || !sameWords(scenes.Spoken(plan), b.Dialogue) {
+		return b
+	}
+	b.Shots = plan.Shots
+	b.Scenes = scenes.Lines(plan)
+	return b
+}
+
+// sameWords compares spoken text ignoring case, spacing and punctuation at word edges.
+func sameWords(a, b string) bool {
+	words := func(s string) []string {
+		var out []string
+		for _, w := range strings.Fields(strings.ToLower(s)) {
+			if w = strings.Trim(w, ".,!?;:\"'"); w != "" {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	return slices.Equal(words(a), words(b))
 }
 
 // libraryFor reads the person's assets; a library that cannot be read only

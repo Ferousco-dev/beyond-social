@@ -1,3 +1,4 @@
+import { type PlannedShot } from "./shot-plan.ts";
 import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
 import type { Storyboard, Voiceover } from "./storyboard.ts";
 import { DEFAULT_VOICE } from "./voices.ts";
@@ -39,6 +40,10 @@ export interface GenerateFormValues {
   hook: string;
   scenes: string;
   dialogue: string;
+  /** The cuts our AI planned for a clip of 15 seconds or less; null when there is no plan. */
+  shots: readonly PlannedShot[] | null;
+  /** What stays the same in every cut: the person, the clothes, the place, the light. */
+  continuity: string;
   tone: string;
   cta: string;
   /** The media the clip starts from: the chosen face, product or environment picture. */
@@ -80,6 +85,8 @@ export const EMPTY_FORM: GenerateFormValues = {
   hook: "",
   scenes: "",
   dialogue: "",
+  shots: null,
+  continuity: "",
   tone: "Natural",
   cta: "",
   firstFrameId: "",

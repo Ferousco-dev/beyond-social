@@ -26,6 +26,8 @@ const brief = {
   voice_asset_id: "",
   product_asset_id: "serum-1",
   environment_asset_id: "",
+  continuity: "",
+  shots: [],
 };
 
 test("a brief fills every step of the form", () => {

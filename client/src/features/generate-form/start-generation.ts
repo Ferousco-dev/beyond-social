@@ -4,6 +4,7 @@ import type { ProjectGeneration } from "@/features/studio/core/types";
 
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
 import { planLongVideo } from "./long-video";
+import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound, isLong, wordCount } from "./pacing";
 import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
 import { voiceoverFit, voiceoverMatches, voiceoverOf, type Voiceover } from "./storyboard";
@@ -152,7 +153,9 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
         };
       }
       const image = values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {};
-      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image });
+      const planned = usableShots(values);
+      const cuts = planned ? { shots: shotBriefs(values, planned) } : {};
+      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...cuts });
       if (!result.ok) return { ok: false, message: result.message };
       return {
         ok: true,

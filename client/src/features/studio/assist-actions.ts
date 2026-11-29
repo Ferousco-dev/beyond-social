@@ -80,6 +80,12 @@ const sceneSchema = z.object({
   sound: z.boolean().default(false),
   notifyEmail: z.boolean().default(false),
   imageMediaId: z.string().uuid().optional(),
+  /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
+  shots: z
+    .array(z.object({ prompt: z.string().trim().min(1).max(500), seconds: z.number().int().min(1).max(12) }))
+    .min(2)
+    .max(6)
+    .optional(),
 });
 
 export type SceneStart = { readonly ok: true; readonly jobId: string } | { readonly ok: false; readonly message: string; readonly code?: string };

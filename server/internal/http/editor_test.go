@@ -247,3 +247,23 @@ func TestProjectLinksFindsOnlyMediaReferences(t *testing.T) {
 		t.Fatalf("a document with no files produced links: %+v", got)
 	}
 }
+
+func TestAPlannedClipIsSentAsItsCuts(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	scenes := &fakeScenes{}
+	h.deps.Scenes = scenes
+	h.rebuild()
+	a := h.token(t, alice)
+	body := `{"aspect_ratio":"9:16","sound":true,"shots":[{"prompt":"Ada pats dry cheeks","seconds":3},{"prompt":"Two drops on her fingertips","seconds":4},{"prompt":"She holds the bottle up","seconds":3}]}`
+	if res := send(h, http.MethodPost, "/api/v1/editor/scenes", a, body); res.Code != http.StatusAccepted {
+		t.Fatalf("status %d %s", res.Code, res.Body)
+	}
+	if len(scenes.last.Scenes) != 3 || scenes.last.Scenes[1].Prompt != "Two drops on her fingertips" || scenes.last.TotalSeconds() != 10 {
+		t.Fatalf("the cuts were not passed on: %+v", scenes.last.Scenes)
+	}
+
+	single := `{"prompt":"A woman smiles at the camera","seconds":5}`
+	if res := send(h, http.MethodPost, "/api/v1/editor/scenes", a, single); res.Code != http.StatusAccepted || len(scenes.last.Scenes) != 1 {
+		t.Fatalf("a single prompt must still work: %d %+v", res.Code, scenes.last.Scenes)
+	}
+}
