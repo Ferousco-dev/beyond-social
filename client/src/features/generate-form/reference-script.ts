@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { readAnalysis, startAnalysis, type AnalysisContent } from "@/features/new-video/actions";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
@@ -26,73 +28,85 @@ export type ReferenceState =
   | { readonly phase: "failed"; readonly message: string };
 
 /**
+ * Reads the waiting request and writes the script from it, reporting through
+ * `setState`. `cancelled` turns true once the form closes or a retry starts a
+ * newer run, and from then on nothing is reported.
+ */
+function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent) => void }): void {
+  let request: ReferenceRequest | null = null;
+  try {
+    const raw = window.sessionStorage.getItem(REFERENCE_KEY);
+    request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
+  } catch {
+    request = null;
+  }
+  if (!request) return;
+  const { url, key, jobId } = request;
+  if (typeof jobId !== "string" && (typeof url !== "string" || typeof key !== "string")) return;
+  setState({ phase: "working", progress: 0 });
+
+  const fail = (message: string): void => {
+    if (!cancelled()) setState({ phase: "failed", message });
+  };
+  const finish = (analysis: AnalysisContent): void => {
+    if (cancelled()) return;
+    try {
+      window.sessionStorage.removeItem(REFERENCE_KEY);
+    } catch {
+      // Nothing to clear.
+    }
+    ready.current(analysis);
+    setState({ phase: "ready" });
+  };
+
+  void (typeof jobId === "string" ? readAnalysis(jobId) : startAnalysis({ url: url ?? "", idempotencyKey: key ?? "" }))
+    .then(async (started) => {
+      if (cancelled()) return;
+      if (started.status !== "ok") return fail(started.status === "unconfigured" ? "Script writing is not available right now." : started.message);
+      if (started.job.analysis) return finish(started.job.analysis);
+      if (started.job.state === "failed") return fail(started.job.error ?? "The video could not be analysed.");
+      const done = await waitForJob({
+        jobId: started.job.id,
+        check: async () => {
+          const result = await readAnalysis(started.job.id);
+          if (result.status === "ok") setState((current) => (current.phase === "working" ? { phase: "working", progress: result.job.progress } : current));
+          return result;
+        },
+        isDone: (result) => result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed",
+        timeoutMs: MAX_WAIT_MS,
+        alive: () => !cancelled(),
+      });
+      if (cancelled()) return;
+      if (done === null) return fail("Writing the script is taking too long. Try again.");
+      if (done.status !== "ok") return fail(done.status === "unconfigured" ? "Script writing is not available right now." : done.message);
+      if (done.job.analysis) return finish(done.job.analysis);
+      fail(done.job.error ?? "The video could not be analysed.");
+    })
+    .catch(() => fail("The script could not be started. Try again."));
+}
+
+/**
  * Writes the script from a reference video while the person fills in the rest of
  * the form, so nobody waits on a loading screen. The request is kept in storage
  * until it finishes, so a reload carries on instead of losing it.
  */
 export function useReferenceScript(onReady: (analysis: AnalysisContent) => void): { state: ReferenceState; retry: () => void; dismiss: () => void } {
   const [state, setState] = useState<ReferenceState>({ phase: "idle" });
-  const [attempt, setAttempt] = useState(0);
   const ready = useRef(onReady);
   ready.current = onReady;
 
-  useEffect(() => {
-    let request: ReferenceRequest | null = null;
-    try {
-      const raw = window.sessionStorage.getItem(REFERENCE_KEY);
-      request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
-    } catch {
-      request = null;
-    }
-    if (!request) return;
-    const { url, key, jobId } = request;
-    if (typeof jobId !== "string" && (typeof url !== "string" || typeof key !== "string")) return;
-    let cancelled = false;
-    setState({ phase: "working", progress: 0 });
-
-    const fail = (message: string): void => {
-      if (!cancelled) setState({ phase: "failed", message });
-    };
-    const finish = (analysis: AnalysisContent): void => {
-      if (cancelled) return;
-      try {
-        window.sessionStorage.removeItem(REFERENCE_KEY);
-      } catch {
-        // Nothing to clear.
-      }
-      ready.current(analysis);
-      setState({ phase: "ready" });
-    };
-
-    void (typeof jobId === "string" ? readAnalysis(jobId) : startAnalysis({ url: url ?? "", idempotencyKey: key ?? "" }))
-      .then(async (started) => {
-        if (cancelled) return;
-        if (started.status !== "ok") return fail(started.status === "unconfigured" ? "Script writing is not available right now." : started.message);
-        if (started.job.analysis) return finish(started.job.analysis);
-        if (started.job.state === "failed") return fail(started.job.error ?? "The video could not be analysed.");
-        const done = await waitForJob({
-          jobId: started.job.id,
-          check: async () => {
-            const result = await readAnalysis(started.job.id);
-            if (result.status === "ok") setState((current) => (current.phase === "working" ? { phase: "working", progress: result.job.progress } : current));
-            return result;
-          },
-          isDone: (result) => result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed",
-          timeoutMs: MAX_WAIT_MS,
-          alive: () => !cancelled,
-        });
-        if (cancelled) return;
-        if (done === null) return fail("Writing the script is taking too long. Try again.");
-        if (done.status !== "ok") return fail(done.status === "unconfigured" ? "Script writing is not available right now." : done.message);
-        if (done.job.analysis) return finish(done.job.analysis);
-        fail(done.job.error ?? "The video could not be analysed.");
-      })
-      .catch(() => fail("The script could not be started. Try again."));
-
+  const runs = useRef(0);
+  const begin = useCallback(() => {
+    runs.current += 1;
+    const run = runs.current;
+    analyse(() => runs.current !== run, setState, ready);
+  }, []);
+  useOnMount(() => {
+    begin();
     return () => {
-      cancelled = true;
+      runs.current += 1;
     };
-  }, [attempt]);
+  });
 
   const retry = useCallback(() => {
     try {
@@ -102,8 +116,8 @@ export function useReferenceScript(onReady: (analysis: AnalysisContent) => void)
     } catch {
       // The same key is tried again.
     }
-    setAttempt((count) => count + 1);
-  }, []);
+    begin();
+  }, [begin]);
 
   const dismiss = useCallback(() => {
     try {

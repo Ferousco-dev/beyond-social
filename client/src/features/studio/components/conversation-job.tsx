@@ -1,11 +1,13 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { createLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { type JobView } from "@/lib/go-api/jobs";
-import { useJobSocket } from "@/lib/go-api/use-job-socket";
+import { useJobSocket } from "@/lib/hooks/use-job-socket";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
+import { usePolling } from "@/lib/hooks/use-timers";
 
 import { adoptVideo, sceneStatus } from "../assist-actions";
 import { type ConversationTurnJob, type ProjectGeneration } from "../core/types.ts";
@@ -29,6 +31,24 @@ function saveTurns(update: (turns: Turns) => Turns, state?: ProjectGeneration["s
 }
 
 /**
+ * Once every turn is copied in, puts them on the timeline in speaking order,
+ * once: the generation stops being "running" in the same step, so a second
+ * call does nothing. Runs when a turn lands, and when the editor opens on a
+ * conversation that finished while it was closed.
+ */
+function placeTurnsWhenAllReady(): void {
+  const generation = useStudio.getState().history.present.generation;
+  const turns = generation?.turns;
+  if (!turns || generation.state !== "running" || turns.length === 0 || turns.some((turn) => turn.mediaId === undefined)) return;
+  let error: string | null = null;
+  turns.forEach((turn, index) => {
+    if (error || !turn.mediaId) return;
+    error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`).error;
+  });
+  saveTurns((current) => current, error ? "failed" : "completed", error ?? "Every turn is on your timeline, in order.");
+}
+
+/**
  * Follows every turn of a conversation while the editor stays usable. Each
  * finished clip is copied in as it lands; once all are in, they are placed on
  * the timeline in speaking order so the conversation plays straight through.
@@ -36,19 +56,7 @@ function saveTurns(update: (turns: Turns) => Turns, state?: ProjectGeneration["s
 export function ConversationJob() {
   const generation = useStudio((state) => state.history.present.generation);
   const turns: Turns = generation?.turns ?? NO_TURNS;
-  const placing = useRef(false);
-  const ready = turns.length > 0 && turns.every((turn) => turn.mediaId !== undefined);
-
-  useEffect(() => {
-    if (!ready || generation?.state !== "running" || placing.current) return;
-    placing.current = true;
-    let error: string | null = null;
-    turns.forEach((turn, index) => {
-      if (error || !turn.mediaId) return;
-      error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`).error;
-    });
-    saveTurns((current) => current, error ? "failed" : "completed", error ?? "Every turn is on your timeline, in order.");
-  }, [ready, generation?.state, turns]);
+  useOnMount(placeTurnsWhenAllReady);
 
   if (!generation || turns.length === 0) return null;
   const done = turns.filter((turn) => turn.mediaId !== undefined).length;
@@ -99,6 +107,7 @@ function TurnStatus({ turn, index, direction }: { turn: ConversationTurnJob; ind
           t.jobId !== turn.jobId ? t : copied.ok ? { ...t, state: "completed", mediaId: copied.mediaId, seconds: status.seconds ?? undefined } : { ...t, state: "failed" },
         ),
       );
+      placeTurnsWhenAllReady();
     }
     adopting.current = false;
   }, [turn.jobId]);
@@ -109,12 +118,7 @@ function TurnStatus({ turn, index, direction }: { turn: ConversationTurnJob; ind
 
   useJobSocket({ jobId: turn.jobId, active, onUpdate, onResync: () => void check(), onConnection: () => undefined });
 
-  useEffect(() => {
-    if (!active) return;
-    void check();
-    const interval = setInterval(() => void check(), 5_000);
-    return () => clearInterval(interval);
-  }, [active, check]);
+  usePolling(() => void check(), active ? 5_000 : null, check);
 
   async function retry(): Promise<void> {
     const result = await createLiveAvatar({

@@ -26,3 +26,19 @@ export function useTimeout(callback: () => void, ms: number | null, key?: unknow
     return () => window.clearTimeout(timer);
   }, [ms, key]);
 }
+
+/**
+ * Calls `task` at once and then every `ms` while `ms` is a number; pass null
+ * to stop. A new `key` starts it over at once (a new job, a changed list).
+ * The task may change on every render without restarting the timer.
+ */
+export function usePolling(task: () => void, ms: number | null, key?: unknown): void {
+  const latest = useRef(task);
+  latest.current = task;
+  useEffect(() => {
+    if (ms === null) return;
+    latest.current();
+    const timer = window.setInterval(() => latest.current(), ms);
+    return () => window.clearInterval(timer);
+  }, [ms, key]);
+}

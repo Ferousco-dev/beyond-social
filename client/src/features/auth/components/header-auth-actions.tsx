@@ -2,7 +2,7 @@
 
 import { type Route } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/client";
@@ -28,6 +28,28 @@ import { cn } from "@/lib/utils";
 
 type AuthState = "unknown" | "signed-in" | "signed-out";
 
+/** Without a backend there is no session to have, so there is nothing to resolve and no placeholder. */
+const FIRST_STATE: AuthState = isSupabaseConfigured ? "unknown" : "signed-out";
+let session: AuthState = FIRST_STATE;
+const readSession = (): AuthState => session;
+
+/** Reads the session from the cookie, then follows it, so signing out in another tab updates the header. */
+function watchSession(onChange: () => void): () => void {
+  if (!isSupabaseConfigured) return () => undefined;
+  const supabase = createClient();
+  let active = true;
+  const settle = (signedIn: boolean): void => {
+    session = signedIn ? "signed-in" : "signed-out";
+    if (active) onChange();
+  };
+  void supabase.auth.getSession().then(({ data }) => settle(data.session !== null));
+  const { data: subscription } = supabase.auth.onAuthStateChange((_event, current) => settle(current !== null));
+  return () => {
+    active = false;
+    subscription.subscription.unsubscribe();
+  };
+}
+
 export function HeaderAuthActions({
   compact = false,
   /** The mobile sheet stacks full-width buttons instead of inline links. */
@@ -39,31 +61,7 @@ export function HeaderAuthActions({
   stacked?: boolean;
   onNavigate?: () => void;
 }) {
-  const [state, setState] = useState<AuthState>(
-    // Without a backend there is no session to have, so there is nothing to
-    // resolve and no reason to show a placeholder.
-    isSupabaseConfigured ? "unknown" : "signed-out",
-  );
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    const supabase = createClient();
-    let active = true;
-
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) setState(data.session ? "signed-in" : "signed-out");
-    });
-
-    // Keeps the header honest if the user signs out in another tab.
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setState(session ? "signed-in" : "signed-out");
-    });
-
-    return () => {
-      active = false;
-      subscription.subscription.unsubscribe();
-    };
-  }, []);
+  const state = useSyncExternalStore(watchSession, readSession, () => FIRST_STATE);
 
   const primary = stacked
     ? "btn btn-primary btn-lg w-full"

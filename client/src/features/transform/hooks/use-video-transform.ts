@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { useInterval } from "@/lib/hooks/use-timers";
 
 import { getVideoJob, startVideoTransform } from "../actions";
 import { isFinished, type JobView } from "../types";
-import { useJobSocket } from "@/lib/go-api/use-job-socket";
+import { useJobSocket } from "@/lib/hooks/use-job-socket";
 
 /** How often to ask over HTTP while the socket is not connected. */
 const POLL_MS = 5_000;
@@ -45,11 +47,7 @@ export function useVideoTransform(videoId: string): VideoTransform {
 
   useJobSocket({ jobId, active, onUpdate: setJob, onResync: () => void refresh(), onConnection: setSocketUp });
 
-  useEffect(() => {
-    if (!active || socketUp) return;
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, socketUp, refresh]);
+  useInterval(() => void refresh(), active && !socketUp ? POLL_MS : null);
 
   const start = useCallback(
     (prompt: string) => {

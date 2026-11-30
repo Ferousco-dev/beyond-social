@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { listLibraryAssets, listLibraryGroups } from "./actions";
 import type { LibraryAsset, LibraryGroup } from "./types";
@@ -14,7 +14,6 @@ type LibraryState =
 // between steps never waits on the library again.
 let pending: Promise<LibraryState> | null = null;
 let version = 0;
-const listeners = new Set<() => void>();
 
 function load(): Promise<LibraryState> {
   pending ??= Promise.all([listLibraryAssets(), listLibraryGroups()])
@@ -35,30 +34,36 @@ export function preloadLibrary(): void {
   void load();
 }
 
+const LOADING: LibraryState = { status: "loading" };
+let snapshot: LibraryState = LOADING;
+const watchers = new Set<() => void>();
+
+/** Reads the library (once, shared) and tells every screen showing it, unless a newer read has started. */
+function refresh(): void {
+  const current = version;
+  void load().then((next) => {
+    if (current !== version) return;
+    snapshot = next;
+    for (const watcher of watchers) watcher();
+  });
+}
+
+function watch(onChange: () => void): () => void {
+  watchers.add(onChange);
+  refresh();
+  return () => {
+    watchers.delete(onChange);
+  };
+}
+
 /** The person's saved assets, read once and shared by every step that needs them. */
 export function useLibrary(): LibraryState {
-  const [state, setState] = useState<LibraryState>({ status: "loading" });
-  useEffect(() => {
-    let active = true;
-    const refresh = (): void => {
-      const current = version;
-      void load().then((next) => {
-        if (active && current === version) setState(next);
-      });
-    };
-    listeners.add(refresh);
-    refresh();
-    return () => {
-      active = false;
-      listeners.delete(refresh);
-    };
-  }, []);
-  return state;
+  return useSyncExternalStore(watch, () => snapshot, () => LOADING);
 }
 
 /** Forgets the shared read after the library changes, so the next step sees it. */
 export function invalidateLibrary(): void {
   version += 1;
   pending = null;
-  for (const listener of listeners) listener();
+  if (watchers.size > 0) refresh();
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { resolveMediaUrls } from "../media-actions";
 import { mediaId } from "../lib/media-ref";
@@ -65,7 +65,7 @@ function videoIds(): Set<string> {
 
 /** Keeps a playable link for every uploaded file the project uses, asking only for the ones that need it. */
 export function useMediaUrls(): void {
-  useEffect(() => {
+  useOnMount(() => {
     let cancelled = false;
 
     /** Keeps each video the project plays on the device, so it plays and seeks locally. */
@@ -108,5 +108,5 @@ export function useMediaUrls(): void {
       clearInterval(timer);
       unsubscribe();
     };
-  }, []);
+  });
 }

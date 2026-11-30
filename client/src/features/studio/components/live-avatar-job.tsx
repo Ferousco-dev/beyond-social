@@ -1,13 +1,14 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { adoptVideo, quoteScene, sceneStatus, startScene } from "../assist-actions";
 import { createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { GenerationProgress } from "./generation-progress";
-import { useJobSocket } from "@/lib/go-api/use-job-socket";
+import { useJobSocket } from "@/lib/hooks/use-job-socket";
+import { usePolling } from "@/lib/hooks/use-timers";
 import { type JobView } from "@/lib/go-api/jobs";
 import { type ProjectGeneration } from "../core/types.ts";
 import { useStudio } from "../store/editor-store";
@@ -121,12 +122,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
 
   useJobSocket({ jobId, active: !finished, onUpdate, onResync: resync, onConnection: () => undefined });
 
-  useEffect(() => {
-    if (finished) return;
-    void finish();
-    const interval = setInterval(() => void finish(), 3_000);
-    return () => clearInterval(interval);
-  }, [finish, finished]);
+  usePolling(() => void finish(), finished ? null : 3_000, finish);
 
   async function prepareRetry(): Promise<void> {
     setRetrying(true);

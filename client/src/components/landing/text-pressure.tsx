@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
  * character on every frame, which would thrash layout at 60fps.
  *
  * The loop only runs while the text is on screen, on fine pointers, and never
- * under `prefers-reduced-motion`.
+ * under `prefers-reduced-motion`. It is wired up when the text's element
+ * arrives and taken down when it goes, through the element's ref.
  */
 
 interface TextPressureProps {
@@ -52,8 +53,8 @@ export function TextPressure({
     });
   }, []);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  const attach = useCallback((container: HTMLSpanElement | null): (() => void) | undefined => {
+    containerRef.current = container;
     if (!container) return;
 
     const fine = window.matchMedia("(pointer: fine)").matches;
@@ -88,7 +89,6 @@ export function TextPressure({
       frame = requestAnimationFrame(tick);
     };
 
-    // Only burn frames while the wordmark is actually on screen.
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries[0]?.isIntersecting ?? false;
@@ -119,7 +119,7 @@ export function TextPressure({
   }, [measure, minWeight, maxWeight]);
 
   return (
-    <span ref={containerRef} aria-hidden className={cn("inline-flex", className)}>
+    <span ref={attach} aria-hidden className={cn("inline-flex", className)}>
       {text.split("").map((char, index) => (
         <span
           // Characters repeat, so the index is the only stable key here.

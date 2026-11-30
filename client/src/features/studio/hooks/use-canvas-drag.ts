@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useAttached } from "@/lib/hooks/use-attached";
 
 import { endOf, locate } from "../core/find.ts";
 import { updateItem } from "../core/ops.ts";
@@ -22,8 +22,7 @@ const centre = (item: Placed): { x: number; y: number } =>
  * does nothing instead of throwing the item across the screen.
  */
 export function useCanvasDrag(canvas: HTMLCanvasElement | null): void {
-  useEffect(() => {
-    if (!canvas) return;
+  useAttached(canvas, (canvas) => {
     const onDown = (event: PointerEvent): void => {
       const { selection, history, currentTime } = useStudio.getState();
       const found = selection ? locate(history.present, selection)?.item : undefined;
@@ -61,5 +60,5 @@ export function useCanvasDrag(canvas: HTMLCanvasElement | null): void {
     };
     canvas.addEventListener("pointerdown", onDown);
     return () => canvas.removeEventListener("pointerdown", onDown);
-  }, [canvas]);
+  });
 }

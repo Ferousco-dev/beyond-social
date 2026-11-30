@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { useWindowEvent } from "@/lib/hooks/use-event";
 
 /**
  * Drops the brand mark along the pointer's path inside its container, each one
@@ -24,18 +26,14 @@ const SPACING = 90;
 const MAX_MARKS = 6;
 const LIFETIME_MS = 1100;
 
+/** Marks only follow a mouse, and never when the person asked for less motion. */
+const trailAllowed = (): boolean => window.matchMedia("(pointer: fine)").matches && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export function LogoCursorTrail({ className }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [marks, setMarks] = useState<TrailMark[]>([]);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const idRef = useRef(0);
-  const enabledRef = useRef(false);
-
-  useEffect(() => {
-    enabledRef.current =
-      window.matchMedia("(pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
 
   /** Retires a mark once its animation has finished. */
   const scheduleRemoval = useCallback((id: number) => {
@@ -47,40 +45,35 @@ export function LogoCursorTrail({ className }: { className?: string }) {
 
   // Listens on the window and bounds-checks, so the overlay can sit above the
   // card content while still ignoring pointer events itself.
-  useEffect(() => {
-    const onMove = (event: MouseEvent): void => {
-      const container = containerRef.current;
-      if (!enabledRef.current || !container) return;
+  useWindowEvent("mousemove", (event) => {
+    const container = containerRef.current;
+    if (!container || !trailAllowed()) return;
 
-      const rect = container.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const inside = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height;
-      if (!inside) {
-        lastRef.current = null;
-        return;
-      }
+    const rect = container.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const inside = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height;
+    if (!inside) {
+      lastRef.current = null;
+      return;
+    }
 
-      const last = lastRef.current;
-      if (!last) {
-        lastRef.current = { x, y };
-        return;
-      }
-
-      const dx = x - last.x;
-      const dy = y - last.y;
-      if (Math.hypot(dx, dy) < SPACING) return;
-
+    const last = lastRef.current;
+    if (!last) {
       lastRef.current = { x, y };
-      const id = idRef.current++;
-      const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-      setMarks((current) => [...current, { id, x, y, angle }].slice(-MAX_MARKS));
-      scheduleRemoval(id);
-    };
+      return;
+    }
 
-    window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
-  }, [scheduleRemoval]);
+    const dx = x - last.x;
+    const dy = y - last.y;
+    if (Math.hypot(dx, dy) < SPACING) return;
+
+    lastRef.current = { x, y };
+    const id = idRef.current++;
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    setMarks((current) => [...current, { id, x, y, angle }].slice(-MAX_MARKS));
+    scheduleRemoval(id);
+  });
 
   return (
     <div ref={containerRef} aria-hidden className={className}>

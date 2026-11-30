@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, Lightbulb, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { ErrorHelp } from "@/components/billing/error-help";
 import { cn } from "@/lib/utils";
@@ -19,16 +19,15 @@ const SUGGESTIONS = [
   "Speed up the clip to 1.5x",
 ];
 
+/** Brings the end of the chat into view. The end marker is keyed by the message count, so it runs when a message arrives. */
+const scrollIntoView = (node: HTMLLIElement | null): void => node?.scrollIntoView({ block: "end" });
+
 export function AiPanel() {
   const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, clear } = useAssistant();
   const [draft, setDraft] = useState("");
-  const end = useRef<HTMLLIElement>(null);
   // An AI change can be undone only while it is still the latest edit.
   const present = useStudio(selectProject);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [messages, busy]);
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -83,7 +82,7 @@ export function AiPanel() {
               </li>
             ))}
             {busy ? <li className="text-sm text-ink-soft">Working…</li> : null}
-            <li ref={end} aria-hidden />
+            <li key={`end-${messages.length}-${busy}`} ref={scrollIntoView} aria-hidden />
           </ul>
         )}
       </div>

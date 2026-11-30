@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef } from "react";
+
+import { useLoad } from "@/lib/hooks/use-load";
 
 import { quoteScene } from "@/features/studio/assist-actions";
 
@@ -30,21 +32,19 @@ export async function cachedLongQuote(totalSeconds: number, sound = false): Prom
   return quotes.some((quote) => quote === null) ? null : quotes.reduce<number>((sum, quote) => sum + (quote ?? 0), 0);
 }
 
-/** The credit cost of every offered length, fetched together in the background. */
+const NO_QUOTES: Readonly<Record<number, number | null>> = {};
+
+/** Every offered length's quote, asked for together; one that fails is null. */
+async function allQuotes(sound: boolean): Promise<Readonly<Record<number, number | null>>> {
+  const lengths = [...LENGTHS, ...LONG_LENGTHS];
+  const credits = await Promise.all(lengths.map((length) => (length > 15 ? cachedLongQuote(length, sound) : cachedSceneQuote(length, sound))));
+  return Object.fromEntries(lengths.map((length, i) => [length, credits[i] ?? null]));
+}
+
+/** The credit cost of every offered length, fetched together in the background. Switching sound keeps the last prices on screen until the new ones arrive. */
 export function useSceneQuotes(sound = false): Readonly<Record<number, number | null>> {
-  const [quotes, setQuotes] = useState<Readonly<Record<number, number | null>>>({});
-
-  useEffect(() => {
-    let active = true;
-    for (const length of [...LENGTHS, ...LONG_LENGTHS]) {
-      void (length > 15 ? cachedLongQuote(length, sound) : cachedSceneQuote(length, sound)).then((credits) => {
-        if (active) setQuotes((current) => ({ ...current, [length]: credits }));
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [sound]);
-
-  return quotes;
+  const quotes = useLoad(() => allQuotes(sound), String(sound));
+  const shown = useRef(NO_QUOTES);
+  if (quotes.status === "done") shown.current = quotes.value;
+  return shown.current;
 }

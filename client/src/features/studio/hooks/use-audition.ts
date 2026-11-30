@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
+import { useAttached } from "@/lib/hooks/use-attached";
 
 /** Only one thing is auditioned at a time: starting another stops the first. */
 let current: HTMLMediaElement | null = null;
@@ -20,8 +22,7 @@ export function stopAudition(): void {
 /** Whether a media element is playing, kept in step with its own events. */
 export function usePlaying(element: HTMLMediaElement | null): boolean {
   const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    if (!element) return;
+  useAttached(element, (element) => {
     const on = (): void => setPlaying(true);
     const off = (): void => setPlaying(false);
     element.addEventListener("play", on);
@@ -33,6 +34,6 @@ export function usePlaying(element: HTMLMediaElement | null): boolean {
       element.removeEventListener("ended", off);
       if (current === element) stopAudition();
     };
-  }, [element]);
+  });
   return playing;
 }

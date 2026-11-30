@@ -1,10 +1,12 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { type JobView } from "@/lib/go-api/jobs";
-import { useJobSocket } from "@/lib/go-api/use-job-socket";
+import { useJobSocket } from "@/lib/hooks/use-job-socket";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
+import { usePolling } from "@/lib/hooks/use-timers";
 
 import { adoptVideo, sceneStatus, startScene } from "../assist-actions";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
@@ -33,6 +35,25 @@ function patchPart(key: string, change: Partial<LongPart>): void {
 }
 
 /**
+ * Once every part is copied in, puts them on the timeline in order with the
+ * one voiceover under them, once: the generation stops being "running" in the
+ * same step. Runs when a part lands, and when the editor opens on a long video
+ * that finished while it was closed.
+ */
+function placePartsWhenAllReady(): void {
+  const generation = useStudio.getState().history.present.generation;
+  const parts = generation?.parts;
+  if (!parts || generation.state !== "running" || !allReady(parts)) return;
+  let error: string | null = null;
+  parts.forEach((part, index) => {
+    if (error || !part.mediaId) return;
+    error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`).error;
+  });
+  if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
+  saveParts((current) => current, error ? "failed" : "completed", error ?? "Every part is on your timeline, in order.");
+}
+
+/**
  * Makes a long video as several clips. At most three render at once (the
  * server's limit), the next starts as one finishes, each finished clip is
  * copied in, and once all are in they are placed on the timeline in order.
@@ -43,8 +64,6 @@ export function LongVideoJob() {
   const generation = useStudio((state) => state.history.present.generation);
   const parts: Parts = generation?.parts ?? NO_PARTS;
   const starting = useRef(new Set<string>());
-  const placing = useRef(false);
-  const ready = allReady(parts);
   const running = generation?.state === "running";
 
   const startNext = useCallback(async (): Promise<void> => {
@@ -70,25 +89,8 @@ export function LongVideoJob() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!running) return;
-    void startNext();
-    const interval = setInterval(() => void startNext(), 10_000);
-    return () => clearInterval(interval);
-  }, [running, startNext, parts]);
-
-  useEffect(() => {
-    if (!ready || !running || placing.current) return;
-    placing.current = true;
-    let error: string | null = null;
-    parts.forEach((part, index) => {
-      if (error || !part.mediaId) return;
-      error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`).error;
-    });
-    // The one recording goes under the finished clips, so the voice is the same all the way through.
-    if (!error && generation?.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
-    saveParts((current) => current, error ? "failed" : "completed", error ?? "Every part is on your timeline, in order.");
-  }, [ready, running, parts, generation?.voiceoverMediaId, generation?.voiceoverSeconds]);
+  usePolling(() => void startNext(), running ? 10_000 : null, parts);
+  useOnMount(placePartsWhenAllReady);
 
   if (!generation || parts.length === 0) return null;
   const done = parts.filter((part) => part.mediaId !== undefined).length;
@@ -138,7 +140,10 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
         patchPart(part.key, { state: "failed", message: status.message.slice(0, 300) });
       } else if (status.state === "done") {
         const copied = await adoptVideo(jobId);
-        if (copied.ok) patchPart(part.key, { state: "completed", mediaId: copied.mediaId, seconds: status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds });
+        if (copied.ok) {
+          patchPart(part.key, { state: "completed", mediaId: copied.mediaId, seconds: status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds });
+          placePartsWhenAllReady();
+        }
         else patchPart(part.key, { state: "failed", message: copied.message.slice(0, 300) });
       }
     } finally {
@@ -152,12 +157,7 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
 
   useJobSocket({ jobId: jobId ?? "", active, onUpdate, onResync: () => void check(), onConnection: () => undefined });
 
-  useEffect(() => {
-    if (!active) return;
-    void check();
-    const interval = setInterval(() => void check(), 5_000);
-    return () => clearInterval(interval);
-  }, [active, check]);
+  usePolling(() => void check(), active ? 5_000 : null, check);
 
   const label = part.mediaId !== undefined ? "ready" : part.state === "failed" ? "failed" : part.state === "pending" ? "waiting" : "generating";
   return (

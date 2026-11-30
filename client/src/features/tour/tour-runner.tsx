@@ -6,12 +6,21 @@ import "./tour.css";
 import { driver, type Driver } from "driver.js";
 import { type Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+
+import { useWindowEvent } from "@/lib/hooks/use-event";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { hideCursor, showCursor } from "./cursor";
 import { TOURS, pageRun, pageStart, parseProgress, type TourId, type TourProgress } from "./steps";
 
 const REPLAY_EVENT = "bs:tour-replay";
+
+declare global {
+  interface WindowEventMap {
+    "bs:tour-replay": CustomEvent<TourId>;
+  }
+}
 const key = (tour: TourId): string => `bs:tour:${tour}`;
 
 /** The old walkthrough's record: anyone who finished it has already been shown around. */
@@ -52,19 +61,29 @@ export function replayTour(tour: TourId): void {
  */
 export function TourRunner({ tour }: { tour: TourId }) {
   const pathname = usePathname();
+  const [replays, setReplays] = useState(0);
+  useWindowEvent(REPLAY_EVENT, (event) => {
+    if (event.detail === tour) setReplays((count) => count + 1);
+  });
+  return <TourOnPage key={`${tour}|${pathname}|${replays}`} tour={tour} pathname={pathname} replayed={replays > 0} />;
+}
+
+/**
+ * The tour's steps for one page. It is keyed by tour, page and replay, so
+ * moving to another page or pressing replay starts it over from the saved step.
+ */
+function TourOnPage({ tour, pathname, replayed }: { tour: TourId; pathname: string; replayed: boolean }) {
   const router = useRouter();
   const active = useRef<Driver | null>(null);
-  // Changes when the tour is replayed, so the effect below starts it over.
-  const [replays, setReplays] = useState(0);
 
-  useEffect(() => {
+  useOnMount(() => {
     const steps = TOURS[tour];
     const progress = read(tour);
     if (progress.done) return;
     const run = pageRun(steps, pageStart(steps, progress.step), pathname);
     if (!run) {
       // A replay from another page goes to where the tour starts.
-      if (replays > 0 && progress.step === 0) router.push(steps[0]!.page as Route);
+      if (replayed && progress.step === 0) router.push(steps[0]!.page as Route);
       return;
     }
     const [first, last] = run;
@@ -168,15 +187,7 @@ export function TourRunner({ tour }: { tour: TourId }) {
         write(tour, { step: at === undefined ? first : first + at, done: false });
       }
     };
-  }, [tour, pathname, replays, router]);
-
-  useEffect(() => {
-    const onReplay = (event: Event): void => {
-      if ((event as CustomEvent<TourId>).detail === tour) setReplays((count) => count + 1);
-    };
-    window.addEventListener(REPLAY_EVENT, onReplay);
-    return () => window.removeEventListener(REPLAY_EVENT, onReplay);
-  }, [tour]);
+  });
 
   return null;
 }

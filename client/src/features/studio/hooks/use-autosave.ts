@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
+import { useRef } from "react";
 
 import { saveProject } from "../actions";
 import { STUDIO_SAVE } from "../config";
@@ -30,7 +31,7 @@ export function useAutosave(): void {
   const inFlight = useRef(false);
   const failures = useRef(0);
 
-  useEffect(() => {
+  useOnMount(() => {
     const clear = (): void => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
@@ -122,5 +123,5 @@ export function useAutosave(): void {
       leave();
       clear();
     };
-  }, []);
+  });
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+
+import { useAttached } from "@/lib/hooks/use-attached";
 
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
@@ -58,8 +60,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
   const images = useRef(new Map<string, HTMLImageElement>());
   const dirty = useRef(true);
 
-  useEffect(() => {
-    if (!canvas) return;
+  useAttached(canvas, (canvas) => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const redraw = (): void => {
@@ -260,6 +261,6 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
       playing.clear();
       pictures.clear();
     };
-  }, [canvas]);
+  });
   return loading;
 }

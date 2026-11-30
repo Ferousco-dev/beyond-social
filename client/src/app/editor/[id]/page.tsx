@@ -51,6 +51,7 @@ export default async function EditorPage({
 
   return (
     <StudioScreen
+      key={id}
       id={id}
       title={title}
       version={version}

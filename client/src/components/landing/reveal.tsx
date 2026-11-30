@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,7 @@ type State = "initial" | "hidden" | "shown";
  * hidden and then animated in, which is invisible to the reader because they
  * cannot see it yet. Content already in view stays put, so nothing flashes and
  * the first paint is never animated. Reduced motion skips the effect entirely.
+ * The check runs once, when the element arrives, through its ref.
  */
 export function Reveal({
   children,
@@ -26,11 +27,9 @@ export function Reveal({
   delay?: number;
   className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>("initial");
 
-  useEffect(() => {
-    const node = ref.current;
+  const ref = useCallback((node: HTMLDivElement | null): (() => void) | undefined => {
     if (!node) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

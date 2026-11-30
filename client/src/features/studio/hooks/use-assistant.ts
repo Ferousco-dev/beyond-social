@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { saveMemory } from "@/features/memory/actions";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
@@ -65,12 +67,12 @@ export function useAssistant(): Assistant {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const alive = useRef(true);
-  useEffect(() => {
+  useOnMount(() => {
     alive.current = true;
     return () => {
       alive.current = false;
     };
-  }, []);
+  });
 
   const add = useCallback((message: Omit<AssistantMessage, "id">): string => {
     const id = makeId();

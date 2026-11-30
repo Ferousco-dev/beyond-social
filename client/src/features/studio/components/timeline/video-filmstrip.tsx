@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { resolveSrc } from "../../lib/media-ref";
 import { cachedThumbnail, loadThumbnails } from "../../lib/video-thumbnails";
@@ -18,6 +18,11 @@ interface VideoFilmstripProps {
 const MAX_TILES = 12;
 const STRIP_HEIGHT = 56;
 
+/**
+ * Thumbnails along a clip on the timeline. They load while the strip is on
+ * screen, through its ref: a new file or a new set of times starts over, and
+ * the old request is dropped.
+ */
 export function VideoFilmstrip({ src, trimIn, duration, speed, widthPx, aspectRatio }: VideoFilmstripProps) {
   const url = useStudio((s) => resolveSrc(src, s.mediaUrls));
 
@@ -30,8 +35,8 @@ export function VideoFilmstrip({ src, trimIn, duration, speed, widthPx, aspectRa
 
   const [frames, setFrames] = useState<Record<number, string>>({});
 
-  useEffect(() => {
-    if (!url) return;
+  const loadFrames = useCallback((strip: HTMLDivElement | null): (() => void) | undefined => {
+    if (!strip || !url) return;
     const controller = new AbortController();
     const initial: Record<number, string> = {};
     for (const t of times) {
@@ -55,7 +60,7 @@ export function VideoFilmstrip({ src, trimIn, duration, speed, widthPx, aspectRa
   if (!url) return null;
 
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
+    <div ref={loadFrames} aria-hidden className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
       {times.map((t, index) => (
         <div key={index} className="h-full min-w-0 flex-1 overflow-hidden border-r border-black/25 last:border-r-0">
           {frames[t] ? (

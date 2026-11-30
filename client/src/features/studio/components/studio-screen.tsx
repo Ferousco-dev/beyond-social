@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { repairProject } from "../core/repair.ts";
 import { parseProject } from "../core/validate.ts";
@@ -22,7 +24,7 @@ import { ConversationJob } from "./conversation-job";
 import { LongVideoJob } from "./long-video-job";
 import { LiveAvatarJob } from "./live-avatar-job";
 import { TourRunner } from "@/features/tour/tour-runner";
-import { type ProjectGeneration } from "../core/types.ts";
+import { type Project, type ProjectGeneration } from "../core/types.ts";
 
 interface StudioScreenProps {
   id: string;
@@ -33,6 +35,25 @@ interface StudioScreenProps {
   generation?: ProjectGeneration;
   /** Links for the files the timeline plays, sent with the project so no separate request is needed. */
   mediaLinks?: Readonly<Record<string, { url: string; expiresAt: number }>>;
+}
+
+/**
+ * Puts this project in the editor's store. The screen is keyed by project, so
+ * this runs once when it opens, and the screen shows nothing until the store
+ * holds the project, so no panel ever reads a stale one. Edits kept on this
+ * device that never reached the server come back, but only when nobody has
+ * saved since (same version), so another tab's work is never overwritten.
+ */
+function openInStore(id: string, title: string, version: number, project: Project): void {
+  useStudio.getState().load(id, title, version, project);
+  const backup = readBackup(id);
+  if (backup && backup.version === version) {
+    const kept = parseProject(backup.document);
+    if (kept.ok && JSON.stringify(kept.value) !== JSON.stringify(project)) {
+      useStudio.getState().restoreDraft(kept.value, backup.title.trim() || title);
+      useStudio.getState().setNotice("Restored your unsaved changes from this device.");
+    } else clearBackup(id);
+  } else if (backup) clearBackup(id);
 }
 
 export function StudioScreen({ id, title, version, document, backHref, generation, mediaLinks }: StudioScreenProps) {
@@ -49,25 +70,12 @@ export function StudioScreen({ id, title, version, document, backHref, generatio
   const loadedId = useStudio((s) => s.projectId);
   const desktop = useMediaQuery(STUDIO_PANELS.DESKTOP_QUERY);
 
-  // The screen shows nothing until the store holds this project, so no panel ever reads a stale one.
   const project = opened.project;
-  useEffect(() => {
+  useOnMount(() => {
     if (mediaLinks) rememberLinks(mediaLinks);
-    if (project && useStudio.getState().projectId !== id) {
-      useStudio.getState().load(id, title, version, project);
-      // Edits kept on this device that never reached the server: bring them back, but only when
-      // nobody has saved since (same version), so another tab's work is never overwritten.
-      const backup = readBackup(id);
-      if (backup && backup.version === version) {
-        const kept = parseProject(backup.document);
-        if (kept.ok && JSON.stringify(kept.value) !== JSON.stringify(project)) {
-          useStudio.getState().restoreDraft(kept.value, backup.title.trim() || title);
-          useStudio.getState().setNotice("Restored your unsaved changes from this device.");
-        } else clearBackup(id);
-      } else if (backup) clearBackup(id);
-    }
-  }, [id, title, version, project, mediaLinks]);
-  useEffect(() => () => useStudio.getState().setPlaying(false), []);
+    if (project && useStudio.getState().projectId !== id) openInStore(id, title, version, project);
+    return () => useStudio.getState().setPlaying(false);
+  });
   useAutosave();
   useMediaUrls();
   useShortcuts();
