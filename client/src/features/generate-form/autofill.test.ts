@@ -28,6 +28,8 @@ const brief = {
   environment_asset_id: "",
   continuity: "",
   shots: [],
+  first_frame_media_id: "",
+  seen: [],
 };
 
 test("a brief fills every step of the form", () => {
@@ -53,4 +55,10 @@ test("a conversation gets two empty turns to fill", () => {
   const patch = valuesFromBrief(EMPTY_FORM, { ...brief, speaker_mode: "conversation" });
   assert.equal(patch.speakerMode, "conversation");
   assert.equal(patch.turns?.length, 2);
+});
+
+test("an attached photo our AI chose to open on becomes the clip's first frame", () => {
+  const current = { ...EMPTY_FORM, firstFrameId: "library-face" };
+  assert.equal(valuesFromBrief(current, { ...brief, first_frame_media_id: "photo-1" }).firstFrameId, "photo-1");
+  assert.equal(valuesFromBrief(current, brief).firstFrameId, undefined, "no choice leaves the person's own picture alone");
 });

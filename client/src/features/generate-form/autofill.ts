@@ -38,5 +38,6 @@ export function valuesFromBrief(current: GenerateFormValues, brief: Brief): Part
   patch.voiceAssetId = "";
   if (brief.product_asset_id) patch.productAssetId = brief.product_asset_id;
   if (brief.environment_asset_id) patch.environmentAssetId = brief.environment_asset_id;
+  if (brief.first_frame_media_id) patch.firstFrameId = brief.first_frame_media_id;
   return patch;
 }

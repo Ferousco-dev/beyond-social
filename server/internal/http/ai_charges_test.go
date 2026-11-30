@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/autofill"
@@ -11,7 +12,7 @@ import (
 
 type fakeAutofill struct{ err error }
 
-func (f fakeAutofill) Fill(context.Context, string, string, int) (autofill.Brief, error) {
+func (f fakeAutofill) Fill(context.Context, string, string, int, []string) (autofill.Brief, error) {
 	return autofill.Brief{Title: "Cake"}, f.err
 }
 
@@ -58,5 +59,39 @@ func TestFillingTheFormAndWritingACaptionAreChargedAndRefundedOnFailure(t *testi
 				t.Fatalf("an empty balance still got an answer: %d", res.Code)
 			}
 		})
+	}
+}
+
+// A brief with files is refused before anything is reserved when the files
+// are too many or not ids, and an unreadable file is refunded with its own message.
+func TestAttachedFilesAreCheckedAndAnUnreadableOneIsRefunded(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	biller := &fakeBiller{}
+	h.deps.Autofill = fakeAutofill{}
+	h.deps.AutofillBiller = biller
+	h.rebuild()
+	a := h.token(t, alice)
+
+	id := "7b0c5c8e-1f53-4f2c-9a55-0b5c2a7f3e11"
+	for name, body := range map[string]string{
+		"four files": `{"idea":"a cake promo","attachments":["` + id + `","` + id + `","` + id + `","` + id + `"]}`,
+		"not an id":  `{"idea":"a cake promo","attachments":["../etc/passwd"]}`,
+	} {
+		if res := send(h, http.MethodPost, "/api/v1/compose/brief", a, body); res.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", name, res.Code)
+		}
+	}
+	if len(biller.closed) != 0 {
+		t.Fatalf("a refused request reserved credits: %v", biller.closed)
+	}
+
+	h.deps.Autofill = fakeAutofill{err: autofill.ErrAttachment}
+	h.rebuild()
+	res := send(h, http.MethodPost, "/api/v1/compose/brief", a, `{"idea":"a cake promo","attachments":["`+id+`"]}`)
+	if res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "invalid_attachment") {
+		t.Fatalf("unreadable file: %d %s", res.Code, res.Body)
+	}
+	if len(biller.closed) != 1 || biller.closed[0] {
+		t.Fatalf("an unreadable file was charged: %v", biller.closed)
 	}
 }

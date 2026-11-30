@@ -1,3 +1,4 @@
+import { type IdeaAttachment } from "./attachments.ts";
 import { type PlannedShot } from "./shot-plan.ts";
 import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
 import type { Storyboard, Voiceover } from "./storyboard.ts";
@@ -46,7 +47,9 @@ export interface GenerateFormValues {
   continuity: string;
   tone: string;
   cta: string;
-  /** The media the clip starts from: the chosen face, product or environment picture. */
+  /** Photos and videos the person attached to the idea, for our AI to look at. */
+  attachments: IdeaAttachment[];
+  /** The media the clip starts from: an attached photo, or the chosen face, product or environment picture. */
   firstFrameId: string;
   faceAssetId: string;
   voiceAssetId: string;
@@ -89,6 +92,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   continuity: "",
   tone: "Natural",
   cta: "",
+  attachments: [],
   firstFrameId: "",
   faceAssetId: "",
   voiceAssetId: "",

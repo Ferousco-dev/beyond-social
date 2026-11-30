@@ -32,17 +32,30 @@ const briefSchema = z.object({
   voice_asset_id: z.string(),
   product_asset_id: z.string(),
   environment_asset_id: z.string(),
+  first_frame_media_id: z.string().default(""),
+  seen: z
+    .array(z.object({ media_id: z.string(), kind: z.string(), about: z.string() }))
+    .nullable()
+    .default([])
+    .transform((seen) => seen ?? []),
 });
 export type Brief = z.infer<typeof briefSchema>;
 
 export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { readonly ok: false; readonly message: string };
 
-/** Asks our AI to fill the whole form from a sentence or two. Free, capped per hour by the server. */
-export async function autofillVideo(idea: string, seconds = 0): Promise<AutofillResult> {
+/**
+ * Asks our AI to fill the whole form from a sentence or two, capped per hour by
+ * the server. `attachments` are uploaded photos or videos it looks at first.
+ */
+export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = []): Promise<AutofillResult> {
   const text = idea.trim();
   if (text === "" || text.length > 2000) return { ok: false, message: "Describe your video in a sentence or two." };
   if (!isGoApiConfigured()) return { ok: false, message: "This is not available right now. Fill it in yourself." };
-  const result = await goApi("/api/v1/compose/brief", z.object({ data: briefSchema }), { method: "POST", body: { idea: text, ...(seconds > 0 ? { seconds } : {}) }, timeoutMs: 60_000 });
+  const result = await goApi("/api/v1/compose/brief", z.object({ data: briefSchema }), {
+    method: "POST",
+    body: { idea: text, ...(seconds > 0 ? { seconds } : {}), ...(attachments.length > 0 ? { attachments } : {}) },
+    timeoutMs: attachments.length > 0 ? 120_000 : 60_000,
+  });
   if (result.ok) return { ok: true, brief: result.data.data };
   return { ok: false, message: result.status === 404 ? "This is not available right now. Fill it in yourself." : result.message };
 }

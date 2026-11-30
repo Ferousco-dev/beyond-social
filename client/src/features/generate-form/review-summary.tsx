@@ -59,8 +59,10 @@ export function ReviewSummary({
         ? `${new Set(values.turns.map((turn) => turn.faceAssetId)).size} people from your library`
         : isTalking(values)
           ? "Face and voice from your library"
-          : values.firstFrameId !== ""
-            ? "Starting picture from your library"
+          : values.attachments.some((item) => item.mediaId === values.firstFrameId)
+            ? "Your photo opens the video"
+            : values.firstFrameId !== ""
+              ? "Starting picture from your library"
             : "None",
     ],
   ];

@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import { clearDraft } from "@/features/generate-form/draft";
 import { Spinner } from "@/components/ui/spinner";
+import { type IdeaAttachment } from "@/features/generate-form/attachments";
+import { IdeaComposer } from "@/features/generate-form/idea-composer";
 
 const fieldClass =
   "h-11 w-full rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
@@ -13,6 +15,8 @@ const fieldClass =
 export interface OwnIdea {
   title?: string;
   objective: string;
+  /** Photos and videos added with the +, already uploaded. */
+  attachments?: IdeaAttachment[];
 }
 
 export const OWN_IDEA_KEY = "bs:own-idea";
@@ -21,11 +25,12 @@ const QUICK_KEY = "bs:quick-start";
 /** Option 3: project title and what the video is for. Length, look and the rest are chosen on the next page. */
 export function OwnIdeaPanel() {
   const router = useRouter();
-  const [fields, setFields] = useState<OwnIdea>({ title: "", objective: "" });
+  const [fields, setFields] = useState<OwnIdea>({ title: "", objective: "", attachments: [] });
+  const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function set(key: keyof OwnIdea, value: string): void {
+  function set(key: "title" | "objective", value: string): void {
     setSubmitError(null);
     setFields((current) => ({ ...current, [key]: value }));
   }
@@ -33,7 +38,7 @@ export function OwnIdeaPanel() {
   const ready = fields.objective.trim() !== "";
 
   function go(quick: boolean): void {
-    if (!ready || submitting) return;
+    if (!ready || submitting || uploading) return;
     setSubmitting(true);
     try {
       clearDraft();
@@ -63,13 +68,17 @@ export function OwnIdeaPanel() {
         </span>
         <input value={fields.title ?? ""} maxLength={120} onChange={(event) => set("title", event.target.value)} placeholder="e.g. Summer serum launch" aria-label="Project title" className={fieldClass} />
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-ink sm:col-span-2">
-        What is the video about?
-        <textarea
+      <div className="flex flex-col gap-1.5 text-sm font-medium text-ink sm:col-span-2">
+        <label htmlFor="own-idea-text">What is the video about?</label>
+        <IdeaComposer
+          id="own-idea-text"
           value={fields.objective}
+          onChange={(value) => set("objective", value)}
+          attachments={fields.attachments ?? []}
+          onAttachmentsChange={(attachments) => setFields((current) => ({ ...current, attachments }))}
+          onUploadingChange={setUploading}
           maxLength={500}
           rows={3}
-          onChange={(event) => set("objective", event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
               event.preventDefault();
@@ -77,23 +86,22 @@ export function OwnIdeaPanel() {
             }
           }}
           placeholder="e.g. Me showing my new glow serum to women 25 to 34, upbeat, ends with shop now"
-          aria-label="What is the video about?"
-          data-tour="idea-text"
-          className="field-sizing-content min-h-20 w-full resize-none rounded-[10px] border border-hairline bg-paper px-3 py-2.5 text-sm leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
+          label="What is the video about?"
+          dataTour="idea-text"
         />
-      </label>
+      </div>
       <div className="sm:col-span-2">
         {submitError ? <p role="alert" className="mb-2 text-sm text-destructive">{submitError}</p> : null}
         {/* One way forward: our AI fills in every step from the idea, and the person checks it before anything is charged. */}
         <button
           type="submit"
           data-tour="idea-continue"
-          disabled={!ready || submitting}
+          disabled={!ready || submitting || uploading}
           aria-busy={submitting}
           className="btn btn-primary btn-lg w-full sm:w-auto"
         >
           {submitting ? <Spinner className="size-4" /> : null}
-          {submitting ? "Opening" : "Continue"}
+          {submitting ? "Opening" : uploading ? "Adding your files" : "Continue"}
         </button>
       </div>
     </form>

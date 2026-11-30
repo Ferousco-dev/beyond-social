@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lightbulb, Pencil } from "lucide-react";
+import { Check, Lightbulb, Paperclip, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";
@@ -11,6 +11,8 @@ import { spokenText, toVideoLength } from "./pacing";
 import { FormatPicker } from "./format-picker";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
+import { type IdeaAttachment } from "./attachments.ts";
+import { IdeaComposer } from "./idea-composer";
 import { type GenerateFormValues } from "./types";
 import { StylePicker } from "./style-picker";
 
@@ -34,7 +36,19 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
  * draft, or our AI), so it does not take room it does not need. With no idea
  * yet, or when Generate says one is missing, the full box is open to type in.
  */
-function IdeaField({ idea, error, onChange }: { idea: string; error: string | null; onChange: (idea: string) => void }): ReactNode {
+function IdeaField({
+  idea,
+  attachments,
+  error,
+  onChange,
+  onUploadingChange,
+}: {
+  idea: string;
+  attachments: readonly IdeaAttachment[];
+  error: string | null;
+  onChange: (patch: Partial<GenerateFormValues>) => void;
+  onUploadingChange: (uploading: boolean) => void;
+}): ReactNode {
   const [editing, setEditing] = useState(false);
   if (idea.trim() !== "" && !editing && error === null) {
     return (
@@ -42,6 +56,12 @@ function IdeaField({ idea, error, onChange }: { idea: string; error: string | nu
         <p className="min-w-0 flex-1 truncate text-sm text-ink" title={idea}>
           {idea}
         </p>
+        {attachments.length > 0 ? (
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-soft" title={attachments.map((item) => item.name).join(", ")}>
+            <Paperclip className="size-3.5" aria-hidden />
+            {attachments.length === 1 ? "1 file" : `${attachments.length} files`}
+          </span>
+        ) : null}
         <button type="button" onClick={() => setEditing(true)} className="btn btn-ghost btn-sm shrink-0">
           <Pencil aria-hidden />
           Edit
@@ -50,19 +70,25 @@ function IdeaField({ idea, error, onChange }: { idea: string; error: string | nu
     );
   }
   return (
-    <textarea
+    <IdeaComposer
       id="field-idea"
       value={idea}
-      onChange={(event) => {
+      onChange={(next) => {
         setEditing(true);
-        onChange(event.target.value);
+        onChange({ idea: next });
       }}
+      attachments={attachments}
+      onAttachmentsChange={(next) => {
+        setEditing(true);
+        onChange({ attachments: next });
+      }}
+      onUploadingChange={onUploadingChange}
       rows={2}
       maxLength={1000}
       autoFocus={editing}
       placeholder="A 15-second promo for our new serum, showing a morning skincare routine"
-      aria-invalid={error !== null}
-      className={areaClass}
+      label="Your idea"
+      invalid={error !== null}
     />
   );
 }
@@ -82,16 +108,18 @@ export function QuickForm({
   onChange,
   ideaError,
   extras,
+  onUploadingChange,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
+  onUploadingChange: (uploading: boolean) => void;
   ideaError: string | null;
   extras: ExtrasState;
 }) {
   return (
     <div className="flex flex-col gap-6">
       <Section title="Your idea">
-        <IdeaField idea={values.idea} error={ideaError} onChange={(idea) => onChange({ idea })} />
+        <IdeaField idea={values.idea} attachments={values.attachments} error={ideaError} onChange={onChange} onUploadingChange={onUploadingChange} />
         {ideaError ? (
           <span role="alert" className="text-xs text-destructive">
             {ideaError}

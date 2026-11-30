@@ -92,3 +92,28 @@ test("after Generate asks for an idea, the box stays open while you type it", as
   await expect(box).toHaveValue("A cake promo");
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
 });
+
+/** A small real PNG, so the upload and the server's type check both pass. */
+const PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("a photo added with + is read by our AI and opens the video", async ({ page }) => {
+  test.setTimeout(180_000);
+  const before = (await providerCalls()).gemini ?? 0;
+
+  await page.goto("/dashboard/new");
+  await page.getByRole("button", { name: /start with my own idea/iu }).click();
+  await page.getByLabel("What is the video about?").fill("A short promo for our new glow serum");
+  await page.locator('input[type="file"]').setInputFiles({ name: "serum.png", mimeType: "image/png", buffer: PHOTO });
+  await expect(page.getByRole("button", { name: "Remove serum.png" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await page.waitForURL(/\/dashboard\/videos\/new/u);
+  await expect(page.getByText("1 file")).toBeVisible({ timeout: 90_000 });
+  expect((await providerCalls()).gemini ?? 0, "our AI looked at the photo").toBeGreaterThan(before);
+
+  await page.getByRole("button", { name: "Generate video" }).last().click();
+  await expect(page.getByRole("dialog").getByText("Your photo opens the video")).toBeVisible({ timeout: 60_000 });
+});

@@ -7,13 +7,15 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/google/uuid"
+
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/autofill"
 )
 
 // Autofill writes the video form's answers from one sentence.
 type Autofill interface {
-	Fill(ctx context.Context, userID, idea string, seconds int) (autofill.Brief, error)
+	Fill(ctx context.Context, userID, idea string, seconds int, attachments []string) (autofill.Brief, error)
 	Captions(ctx context.Context, about string, platforms []string) (map[string]autofill.Post, error)
 }
 
@@ -34,9 +36,21 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		Idea string `json:"idea"`
 		// Seconds fixes the length when the person has chosen one; 0 lets the AI choose.
 		Seconds int `json:"seconds"`
+		// Attachments are ids of pictures or videos the person uploaded for our AI to look at.
+		Attachments []string `json:"attachments"`
 	}
 	if !decodeJSONLimit(w, r, &req, 16<<10) {
 		return
+	}
+	if len(req.Attachments) > autofill.MaxAttachments {
+		writeError(w, http.StatusBadRequest, "invalid_request", "attach up to 3 pictures or videos")
+		return
+	}
+	for _, id := range req.Attachments {
+		if _, err := uuid.Parse(id); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_request", "one of the attached files is not one of yours")
+			return
+		}
 	}
 	if allowed, wait := a.autofills.allow(identity.UserID); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
@@ -47,11 +61,13 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	brief, err := a.deps.Autofill.Fill(r.Context(), identity.UserID, req.Idea, req.Seconds)
+	brief, err := a.deps.Autofill.Fill(r.Context(), identity.UserID, req.Idea, req.Seconds, req.Attachments)
 	a.settleFor(r, identity.UserID, a.deps.AutofillBiller, charge, err == nil)
 	switch {
 	case errors.Is(err, autofill.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", "describe the video in a sentence or two")
+	case errors.Is(err, autofill.ErrAttachment):
+		writeError(w, http.StatusBadRequest, "invalid_attachment", "one of your files could not be read; remove it or add it again. You were not charged")
 	case errors.Is(err, autofill.ErrUnavailable):
 		writeError(w, http.StatusBadGateway, "provider_unavailable", "our AI could not fill it in right now; you were not charged")
 	case err != nil:

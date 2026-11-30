@@ -15,6 +15,7 @@ import { useTimeout } from "@/lib/hooks/use-timers";
 import { toAudience } from "./audience";
 import { autofillVideo } from "./autofill-actions";
 import { valuesFromBrief } from "./autofill";
+import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
 import { valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
@@ -37,10 +38,10 @@ function scriptStore(): ScriptStore {
   }
 }
 
-/** What the script is written from: the idea (or, for older drafts, the title and goal) and any extras. */
+/** What the script is written from: the idea (or, for older drafts, the title and goal), any extras, and the attached files. */
 function scriptSource(values: GenerateFormValues): string {
   const idea = (values.idea || [values.title, values.objective].filter(Boolean).join(". ")).trim();
-  return [idea, values.extras.trim() ? `Extras: ${values.extras.trim()}` : ""].filter(Boolean).join("\n\n");
+  return [idea, values.extras.trim() ? `Extras: ${values.extras.trim()}` : "", attachmentKey(values.attachments)].filter(Boolean).join("\n\n");
 }
 
 /** How long after the last length tap the script is rewritten for it. */
@@ -103,7 +104,8 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   const [ideaError, setIdeaError] = useState<string | null>(null);
   // The idea and extras our AI last wrote the form from, so Generate only asks again when they changed.
-  const appliedPrompt = useRef<{ idea: string; extras: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const appliedPrompt = useRef<{ idea: string; extras: string; files: string } | null>(null);
   const [refining, setRefining] = useState<"idle" | "working" | "failed">("idle");
 
   const library = useLibrary();
@@ -168,13 +170,14 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     if (!idea) return;
     const quick = readJSON<boolean>(QUICK_KEY);
     removeKey(QUICK_KEY);
-    setValues((current) => ({ ...current, title: idea.title ?? "", objective: idea.objective }));
+    const files = idea.attachments ?? [];
+    setValues((current) => ({ ...current, title: idea.title ?? "", objective: idea.objective, attachments: files }));
     setFilling("working");
     const who = person.current ? `The person in the video is ${person.current.name}.` : "";
     const ideaText = [idea.title, idea.objective, who].filter(Boolean).join(". ");
     setValues((current) => ({ ...current, idea: ideaText }));
-    appliedPrompt.current = { idea: ideaText.trim(), extras: "" };
-    void autofillVideo(ideaText).then((result) => {
+    appliedPrompt.current = { idea: ideaText.trim(), extras: "", files: attachmentKey(files) };
+    void autofillVideo(ideaText, 0, attachmentIds(files)).then((result) => {
       creditsChanged();
       if (result.ok) {
         setValues((current) => {
@@ -189,7 +192,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
             .map((id) => assets.find((asset) => asset.id === id))
             .find((asset) => asset?.file_kind === "image");
           filledFor.current = next.seconds;
-          return { ...next, firstFrameId: frame?.media_id ?? next.firstFrameId };
+          return { ...next, firstFrameId: result.brief.first_frame_media_id || (frame?.media_id ?? next.firstFrameId) };
         });
         setFilling("idle");
       } else {
@@ -212,7 +215,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     if (source === "") return;
     setRefitting(true);
     setRefitFailed(false);
-    void autofillVideo(source, seconds).then((result) => {
+    void autofillVideo(source, seconds, attachmentIds(values.attachments)).then((result) => {
       setRefitting(false);
       creditsChanged();
       if (!result.ok) {
@@ -233,8 +236,12 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   useSavedValue(DRAFT_KEY, values, hydrated);
 
-  function patch(next: Partial<GenerateFormValues>): void {
-    if (next.idea !== undefined) setIdeaError(null);
+  function patch(change: Partial<GenerateFormValues>): void {
+    if (change.idea !== undefined) setIdeaError(null);
+    const removedFrame =
+      change.attachments !== undefined &&
+      values.attachments.some((item) => item.mediaId === values.firstFrameId && !change.attachments?.some((kept) => kept.mediaId === item.mediaId));
+    const next = removedFrame ? { ...change, firstFrameId: "" } : change;
     if (next.seconds !== undefined && next.seconds !== values.seconds) {
       if (filledFor.current === null) filledFor.current = values.seconds;
       const source = scriptSource(values);
@@ -268,20 +275,22 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     }
     const extras = values.extras.trim();
     const last = appliedPrompt.current;
-    const changed = extras !== (last?.extras ?? "") || (values.idea.trim() !== "" && values.idea.trim() !== (last?.idea ?? values.idea.trim()));
+    const files = attachmentKey(values.attachments);
+    const changed =
+      extras !== (last?.extras ?? "") || files !== (last?.files ?? "") || (values.idea.trim() !== "" && values.idea.trim() !== (last?.idea ?? values.idea.trim()));
     if (!changed) {
       if (values.objective.trim() === "") patch({ objective: idea });
       setReviewing(true);
       return;
     }
     setRefining("working");
-    const result = await autofillVideo(refinePrompt({ ...values, idea }), values.seconds);
+    const result = await autofillVideo(refinePrompt({ ...values, idea }), values.seconds, attachmentIds(values.attachments));
     creditsChanged();
     if (!result.ok) {
       setRefining("failed");
       return;
     }
-    appliedPrompt.current = { idea: values.idea.trim(), extras };
+    appliedPrompt.current = { idea: values.idea.trim(), extras, files };
     setValues((current) => {
       const next = { ...current, ...valuesFromBrief(current, result.brief) };
       // What the person picked on this screen stays as they picked it.
@@ -296,7 +305,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
         voiceAssetId: current.voiceAssetId,
         productAssetId: current.productAssetId,
         environmentAssetId: current.environmentAssetId,
-        firstFrameId: current.firstFrameId,
+        firstFrameId: result.brief.first_frame_media_id || current.firstFrameId,
       };
     });
     filledFor.current = values.seconds;
@@ -352,7 +361,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
       {filling === "working" ? (
         <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
           <Spinner className="size-4 text-primary" />
-          Filling in your video from your idea…
+          {values.attachments.length > 0 ? "Our AI is looking at your files and writing your video…" : "Filling in your video from your idea…"}
         </div>
       ) : filling === "failed" ? (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">
@@ -362,7 +371,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           </button>
         </div>
       ) : null}
-      <QuickForm values={values} onChange={patch} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
+      <QuickForm values={values} onChange={patch} onUploadingChange={setUploading} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
 
       {refining === "failed" ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
@@ -397,14 +406,16 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           type="button"
           onClick={() => void generate()}
           data-tour="video-generate"
-          disabled={writing || refining === "working" || filling === "working"}
+          disabled={writing || uploading || refining === "working" || filling === "working"}
           className="btn btn-primary btn-md"
         >
           {refining === "working" ? (
             <>
               <Spinner className="size-4" />
-              Adding your extras…
+              {values.attachments.length > 0 ? "Reading your files…" : "Adding your extras…"}
             </>
+          ) : uploading ? (
+            "Adding your files…"
           ) : writing ? (
             "Writing your script…"
           ) : (

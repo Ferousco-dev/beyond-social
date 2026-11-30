@@ -16,10 +16,17 @@ type stubModel struct {
 	reply  string
 	err    error
 	prompt string
+	system string
+	media  []gemini.Media
 }
 
 func (m *stubModel) GenerateJSON(_ context.Context, _, user string, _ *genai.Schema) ([]byte, gemini.Usage, error) {
 	m.prompt = user
+	return []byte(m.reply), gemini.Usage{}, m.err
+}
+
+func (m *stubModel) GenerateJSONFromMedia(_ context.Context, system, user string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+	m.prompt, m.system, m.media = user, system, media
 	return []byte(m.reply), gemini.Usage{}, m.err
 }
 
@@ -47,7 +54,7 @@ func TestFillKeepsOnlyChoicesTheFormCanShow(t *testing.T) {
 	"hook":"Stop scrolling","scenes":"Ada holds the serum","dialogue":"This changed my skin","tone":"Calm","cta":"Shop now, link in bio","speaker_mode":"single",
 	"face_asset_id":"face-ok","voice_asset_id":"voice-ok","product_asset_id":"made-up-id","environment_asset_id":"serum"}`}
 	svc := NewService(m, stubLibrary{assets: library()})
-	b, err := svc.Fill(context.Background(), "u1", "A video for my new glow serum, me talking to camera", 0)
+	b, err := svc.Fill(context.Background(), "u1", "A video for my new glow serum, me talking to camera", 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,10 +90,10 @@ func TestAFaceWithoutConsentIsNeverChosen(t *testing.T) {
 
 func TestFillRefusesEmptyIdeasAndReportsModelFailures(t *testing.T) {
 	svc := NewService(&stubModel{err: errors.New("busy")}, stubLibrary{})
-	if _, err := svc.Fill(context.Background(), "u1", "  ", 0); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Fill(context.Background(), "u1", "  ", 0, nil); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("empty idea: %v", err)
 	}
-	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 0); !errors.Is(err, ErrUnavailable) {
+	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 0, nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("model failure: %v", err)
 	}
 }
@@ -94,14 +101,14 @@ func TestFillRefusesEmptyIdeasAndReportsModelFailures(t *testing.T) {
 func TestAChosenLengthIsKeptAndTheScriptIsAskedToFitIt(t *testing.T) {
 	m := &stubModel{reply: `{"seconds":10,"hook":"h","scenes":"s","dialogue":"d"}`}
 	svc := NewService(m, stubLibrary{})
-	b, err := svc.Fill(context.Background(), "u1", "a coffee video", 60)
+	b, err := svc.Fill(context.Background(), "u1", "a coffee video", 60, nil)
 	if err != nil || b.Seconds != 60 {
 		t.Fatalf("seconds = %d, %v; the person's choice must stand", b.Seconds, err)
 	}
 	if !strings.Contains(m.prompt, "exactly 60 seconds") || !strings.Contains(m.prompt, "150 spoken words") {
 		t.Fatalf("the model was not told the length: %s", m.prompt)
 	}
-	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 7); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 7, nil); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a length the form does not offer must be refused: %v", err)
 	}
 }

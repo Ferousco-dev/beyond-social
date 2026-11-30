@@ -288,7 +288,7 @@ func run() error {
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,
 		LibraryGroups:       assetLibrary,
-		Autofill:            autofill.NewService(geminiClient, assetLibrary),
+		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService),
 		Monitoring:          database.NewMonitoringStore(pool),
 		Probe:               providers.NewChecker(),
 		Alerts:              alertService,
