@@ -62,6 +62,14 @@ type Prepared struct {
 	Input map[string]any
 }
 
+// ErrNotReady is a builder saying it is waiting on something it started, such
+// as a hero photo being drawn. The job is looked at again shortly, without
+// holding the worker and without counting as a failed attempt.
+var ErrNotReady = errors.New("not ready yet")
+
+// notReadyDelay is how soon a job that was not ready is looked at again.
+const notReadyDelay = 10 * time.Second
+
 // UserError is a problem a builder found that retrying cannot fix. Its message
 // is shown to the user as the reason the job failed.
 type UserError struct{ Message string }

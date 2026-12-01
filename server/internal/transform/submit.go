@@ -141,6 +141,11 @@ func extension(mimeType string) string {
 // recorded-before-spending rule as a transformation.
 func (p *Processor) submitBuilt(ctx context.Context, job jobs.Job, build Builder) {
 	prepared, err := build(ctx, job)
+	if errors.Is(err, ErrNotReady) {
+		next := p.now().Add(notReadyDelay)
+		p.advance(ctx, job, jobs.Update{NextRun: &next})
+		return
+	}
 	if err != nil {
 		p.prepFailed(ctx, job, err)
 		return

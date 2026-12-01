@@ -55,7 +55,22 @@ type Request struct {
 	Sound bool
 	// NotifyEmail sends the owner an email when the clip finishes.
 	NotifyEmail bool
+	// Engine is the video model, set by the server when the clip is queued so
+	// the price and the model always agree. Empty is Kling 3.0.
+	Engine string
+	// Look says who is on camera and where, the same for every part of a long
+	// video. With a hero photo on, it is drawn once and every part follows it.
+	Look string
 }
+
+// Engines.
+const (
+	EngineKling3 = ""
+	EngineKling4 = "kling-4.0"
+)
+
+// MaxLookRunes bounds the look line, as the form's continuity field does.
+const MaxLookRunes = 300
 
 // TotalSeconds is the length of the clip, and what it is charged for.
 func (r Request) TotalSeconds() int {
@@ -88,6 +103,12 @@ func (r Request) Validate() error {
 			return fmt.Errorf("%w: scene %d must run 1 to %d seconds", ErrInvalid, i+1, MaxShotSeconds)
 		}
 	}
+	if r.Engine != EngineKling3 && r.Engine != EngineKling4 {
+		return fmt.Errorf("%w: unknown video model", ErrInvalid)
+	}
+	if utf8.RuneCountInString(r.Look) > MaxLookRunes {
+		return fmt.Errorf("%w: the look runs up to %d characters", ErrInvalid, MaxLookRunes)
+	}
 	if r.AspectRatio != "" && !aspectRatios[r.AspectRatio] {
 		return fmt.Errorf("%w: unsupported aspect ratio", ErrInvalid)
 	}
@@ -105,7 +126,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "aspect_ratio", "sound", "notify_email":
+		case "scenes", "image_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -132,6 +153,9 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.AspectRatio, _ = args["aspect_ratio"].(string)
 	r.Sound, _ = args["sound"].(bool)
 	r.NotifyEmail, _ = args["notify_email"].(bool)
+	r.Engine, _ = args["engine"].(string)
+	r.Look, _ = args["look"].(string)
+	r.Look = strings.TrimSpace(r.Look)
 	return r, r.Validate()
 }
 
@@ -166,6 +190,12 @@ func (r Request) Args() map[string]any {
 	if r.NotifyEmail {
 		args["notify_email"] = true
 	}
+	if r.Engine != EngineKling3 {
+		args["engine"] = r.Engine
+	}
+	if r.Look != "" {
+		args["look"] = r.Look
+	}
 	return args
 }
 
@@ -175,9 +205,28 @@ type Jobs interface {
 	CountActive(ctx context.Context, userID, jobType string) (int, error)
 }
 
-type Service struct{ jobs Jobs }
+type Service struct {
+	jobs   Jobs
+	engine func(context.Context) string
+}
 
-func NewService(j Jobs) *Service { return &Service{jobs: j} }
+func NewService(j Jobs) *Service {
+	return &Service{jobs: j, engine: func(context.Context) string { return EngineKling3 }}
+}
+
+// WithEngine reads the video model an admin chose for new clips.
+func (s *Service) WithEngine(engine func(context.Context) string) *Service {
+	s.engine = engine
+	return s
+}
+
+// Engine is the video model new clips are made with now.
+func (s *Service) Engine(ctx context.Context) string {
+	if engine := s.engine(ctx); engine == EngineKling4 {
+		return engine
+	}
+	return EngineKling3
+}
 
 // Submit queues one clip. Credits are held by the job service before anything
 // runs, so a short balance fails here and nothing is queued.
@@ -192,5 +241,6 @@ func (s *Service) Submit(ctx context.Context, userID string, r Request, key stri
 	if active >= maxActivePerUser {
 		return jobs.Job{}, false, ErrTooManyBusy
 	}
+	r.Engine = s.Engine(ctx)
 	return s.jobs.Create(ctx, userID, JobType, r.Args(), key)
 }

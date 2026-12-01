@@ -5,6 +5,7 @@ const NAMES: Readonly<Record<string, string>> = {
   video_generate_second: "Making a video, no sound",
   video_edit_second: "Editing your own video",
   video_generate_sound_second: "Making a video, with sound",
+  video_generate_k4_second: "Making a video with Kling 4.0 (always with sound)",
   "video_transform:5:720p": "Remixing a video, 5 seconds, 720p",
   "video_transform:5:1080p": "Remixing a video, 5 seconds, 1080p",
   "video_transform:10:720p": "Remixing a video, 10 seconds, 720p",

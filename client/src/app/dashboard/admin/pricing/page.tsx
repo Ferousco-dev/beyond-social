@@ -3,16 +3,18 @@ import { type ReactNode } from "react";
 
 import { PriceForm } from "@/features/admin-console/components/price-form";
 import { SettingForm } from "@/features/admin-console/components/setting-form";
+import { VideoModelForm } from "@/features/admin-console/components/video-model-form";
 import { CREDIT_USD, SETTING_GROUPS } from "@/features/admin-console/pricing-config";
-import { pricesResponse, settingsResponse } from "@/lib/go-api/admin-schemas";
+import { pricesResponse, settingsResponse, videoSettingsResponse } from "@/lib/go-api/admin-schemas";
 import { goApi } from "@/lib/go-api/client";
 
 export const metadata: Metadata = { title: "Admin · Pricing" };
 
 export default async function AdminPricingPage(): Promise<ReactNode> {
-  const [prices, settings] = await Promise.all([
+  const [prices, settings, video] = await Promise.all([
     goApi("/api/v1/admin/credits/prices", pricesResponse),
     goApi("/api/v1/admin/credits/settings", settingsResponse),
+    goApi("/api/v1/admin/video-settings", videoSettingsResponse),
   ]);
 
   const rows = settings.ok ? settings.data.data : [];
@@ -28,6 +30,8 @@ export default async function AdminPricingPage(): Promise<ReactNode> {
         <h1 className="text-xl font-semibold tracking-tight text-ink">Pricing</h1>
         <p className="mt-1 text-sm text-ink-soft">One credit is ${CREDIT_USD.toFixed(2)}.</p>
       </header>
+
+      {video.ok ? <VideoModelForm engine={video.data.data.engine} heroPhotos={video.data.data.hero_photos} /> : null}
 
       <section>
         <h2 className="text-sm font-semibold text-ink">Actions</h2>

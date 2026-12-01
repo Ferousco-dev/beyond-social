@@ -7,6 +7,7 @@ import (
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 )
 
 // CreditReader is the user-facing side of the credit system.
@@ -111,8 +112,9 @@ func (a *App) listMyPrices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	list := make([]pricedAction, 0, len(rows))
+	kling4 := a.deps.EmailSettings != nil && VideoEngine(a.deps.EmailSettings)(r.Context()) == generate.EngineKling4
 	for _, row := range rows {
-		if !row.Enabled {
+		if !row.Enabled || (row.Action == credits.ActionKling4Second && !kling4) {
 			continue
 		}
 		mine, err := a.priceFor(r.Context(), identity.UserID, row.Credits)

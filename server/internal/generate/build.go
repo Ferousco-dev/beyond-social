@@ -29,6 +29,9 @@ type Builder struct {
 	// Director rewrites each shot's brief into a realistic shot description. Optional:
 	// without it, or when it fails, a fixed realism treatment is applied instead.
 	Director Director
+	// Hero draws one photo of a long video's look for Kling 4.0 to follow.
+	// Optional, and it returns no photo while an admin has them turned off.
+	Hero HeroMaker
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -41,6 +44,9 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 	req, err := ParseArgs(job.Input)
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
+	}
+	if req.Engine == EngineKling4 {
+		return b.buildKling4(ctx, job, req)
 	}
 	input := map[string]any{
 		"sound":    req.Sound,
@@ -59,10 +65,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		input["multi_prompt"] = shots
 	}
 	if req.ImageMediaID != "" {
-		url, err := b.uploadPicture(ctx, job.UserID, req.ImageMediaID)
-		if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrNotUploaded) || errors.Is(err, media.ErrTooLarge) || errors.Is(err, media.ErrUnsupported) {
-			return transform.Prepared{}, &transform.UserError{Message: "That picture could not be used. Attach it again."}
-		}
+		url, err := b.picture(ctx, job.UserID, req.ImageMediaID)
 		if err != nil {
 			return transform.Prepared{}, err
 		}
@@ -76,6 +79,16 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		input["aspect_ratio"] = ratio
 	}
 	return transform.Prepared{Model: Model, Input: input}, nil
+}
+
+// picture uploads the person's attached picture, wording a picture that cannot
+// be used for them.
+func (b Builder) picture(ctx context.Context, userID, id string) (string, error) {
+	url, err := b.uploadPicture(ctx, userID, id)
+	if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrNotUploaded) || errors.Is(err, media.ErrTooLarge) || errors.Is(err, media.ErrUnsupported) {
+		return "", &transform.UserError{Message: "That picture could not be used. Attach it again."}
+	}
+	return url, err
 }
 
 func (b Builder) uploadPicture(ctx context.Context, userID, id string) (string, error) {

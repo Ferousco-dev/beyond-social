@@ -213,3 +213,16 @@ func TestACallbackDuringACheckDoesNotHandTheJobToASecondWorker(t *testing.T) {
 		t.Fatalf("a callback during the check must leave the worker's lease in place, next run %v", heldUntil)
 	}
 }
+
+func TestABuilderThatIsNotReadyIsLookedAtAgainWithoutCountingAFailure(t *testing.T) {
+	r := newRig(t)
+	r.proc.Builders = map[string]Builder{JobType: func(context.Context, jobs.Job) (Prepared, error) { return Prepared{}, ErrNotReady }}
+	job := r.queued()
+	for range maxAttempts + 2 {
+		r.proc.Handle(ctx, r.jobs.get(job.ID))
+	}
+	got := r.jobs.get(job.ID)
+	if got.Status != jobs.StatusRunning || got.RetryCount != 0 || r.provider.creates != 0 || got.NextRunAt == nil {
+		t.Fatalf("waiting on a hero photo is not a failure: %+v", got)
+	}
+}

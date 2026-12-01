@@ -120,8 +120,11 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
         const firstPart = plan[0];
         const firstKey = keys[0];
         if (!firstPart || !firstKey) return { ok: false, message: "That video could not be planned. Try again." };
+        const look = values.continuity.trim().slice(0, 300);
+        const sharedLook = look !== "" ? { look } : {};
         // The first clip starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
         const first = await startScene({
+          ...sharedLook,
           prompt: firstPart.prompt,
           seconds: firstPart.seconds,
           key: firstKey,
@@ -138,6 +141,7 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
             script,
             state: "running",
             generator: "long",
+            ...sharedLook,
             aspectRatio: values.aspectRatio,
             sound,
             ...(voice ? { voiceoverMediaId: voice.mediaId, voiceoverSeconds: voice.seconds } : {}),

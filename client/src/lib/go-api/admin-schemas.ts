@@ -180,3 +180,5 @@ export const monitoringSnapshotResponse = z.object({
 });
 
 export const alertEmailResponse = z.object({ data: z.object({ email: z.string() }) });
+
+export const videoSettingsResponse = z.object({ data: z.object({ engine: z.enum(["", "kling-4.0"]), hero_photos: z.boolean() }) });

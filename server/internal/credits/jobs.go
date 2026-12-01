@@ -62,7 +62,7 @@ func (b *JobBiller) quantity(job jobs.Job) (action string, units int, err error)
 		if err != nil {
 			return "", 0, err
 		}
-		return VideoAction(req.Sound), req.TotalSeconds(), nil
+		return VideoAction(req.Sound, req.Engine), req.TotalSeconds(), nil
 	case kietools.JobTalk:
 		req, err := kietools.ParseTalk(job.Input)
 		if err != nil {

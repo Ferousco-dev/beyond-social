@@ -47,7 +47,7 @@ function placePartsWhenAllReady(): void {
   let error: string | null = null;
   parts.forEach((part, index) => {
     if (error || !part.mediaId) return;
-    error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`).error;
+    error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`, generation.voiceoverMediaId ? 0 : 1).error;
   });
   if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
   const checked = parts.filter((part) => part.message).length;
@@ -83,6 +83,7 @@ export function LongVideoJob() {
         notifyEmail: false,
         ...(current.aspectRatio ? { aspectRatio: current.aspectRatio } : {}),
         ...(current.imageMediaId ? { imageMediaId: current.imageMediaId } : {}),
+        ...(current.look ? { look: current.look } : {}),
       });
       starting.current.delete(part.key);
       if (result.ok) patchPart(part.key, { state: "running", jobId: result.jobId });

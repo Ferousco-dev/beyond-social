@@ -82,6 +82,8 @@ const sceneSchema = z.object({
   sound: z.boolean().default(false),
   notifyEmail: z.boolean().default(false),
   imageMediaId: z.string().uuid().optional(),
+  /** Who is on camera and where, the same for every part of a long video. */
+  look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
   shots: z
     .array(z.object({ prompt: z.string().trim().min(1).max(500), seconds: z.number().int().min(1).max(12) }))

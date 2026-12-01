@@ -87,7 +87,7 @@ type Deps struct {
 	AutofillBiller     ResourceBiller
 	CaptionWriteBiller ResourceBiller
 	ScriptBiller       ResourceBiller
-	Scenes             SceneService
+	Scenes         SceneService
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
@@ -167,6 +167,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/jobs/{id}", protected(http.HandlerFunc(a.getJob)))
 	mux.Handle("POST /api/v1/jobs/video-transform", protected(http.HandlerFunc(a.createTransform)))
 	mux.Handle("GET /api/v1/admin/alerts", protected(a.requireAdmin(a.listAlerts)))
+	mux.Handle("GET /api/v1/admin/video-settings", protected(a.requireAdmin(a.getVideoSettings)))
+	mux.Handle("PUT /api/v1/admin/video-settings", protected(a.requireAdmin(a.setVideoSettings)))
 	mux.Handle("GET /api/v1/admin/alerts/email", protected(a.requireAdmin(a.getAlertEmail)))
 	mux.Handle("PUT /api/v1/admin/alerts/email", protected(a.requireAdmin(a.setAlertEmail)))
 	mux.Handle("GET /api/v1/admin/monitoring", protected(a.requireAdmin(a.monitoringSnapshot)))

@@ -106,3 +106,8 @@ export async function saveAlertEmail(email: string): Promise<AdminResult & { rea
   revalidatePath("/dashboard/admin/alerts");
   return { ok: true, testSent: result.data.data.test_sent === true };
 }
+
+export async function saveVideoSettings(engine: "" | "kling-4.0", heroPhotos: boolean): Promise<AdminResult> {
+  if (engine !== "" && engine !== "kling-4.0") return invalid;
+  return send("/api/v1/admin/video-settings", "PUT", { engine, hero_photos: heroPhotos }, "/dashboard/admin/pricing");
+}

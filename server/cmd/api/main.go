@@ -144,7 +144,8 @@ func run() error {
 
 	footage := storage.NewClient(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)
 	mediaService := media.NewService(database.NewMediaStore(pool), footage, transformProcessor.Fetcher)
-	generateService := generate.NewService(jobService)
+	settingsStore := database.NewSettingsStore(pool)
+	generateService := generate.NewService(jobService).WithEngine(httpserver.VideoEngine(settingsStore))
 	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads}.Builders()
 	transformProcessor.Builders = mediaBuilders
 	transformProcessor.ResultKeys = kietools.ResultKeys
@@ -166,7 +167,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}}.Build
+	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore)}
+	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
 	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
@@ -180,7 +182,6 @@ func run() error {
 	transformProcessor.Finishers = map[string]transform.Finisher{videoedit.JobType: editFinisher.Finish}
 	editService := videoedit.NewService(jobService, mediaService)
 	profileStore := database.NewProfileStore(pool).WithAdminEmails(cfg.AdminEmails)
-	settingsStore := database.NewSettingsStore(pool)
 	emails := mailer.NewNotifier(mailer.NewResend(vault.Key(secrets.NameResend), func(ctx context.Context) string {
 		from, _, _ := settingsStore.Get(ctx, httpserver.EmailFromKey)
 		return from

@@ -161,6 +161,8 @@ export const projectGenerationSchema = z.object({
   sound: z.boolean().optional(),
   notifyEmail: z.boolean().optional(),
   imageMediaId: z.string().uuid().optional(),
+  /** Who is on camera and where, sent with every part of a long video so they stay the same. */
+  look: z.string().max(300).optional(),
   /** The one voiceover laid over a long video's silent clips, placed once they are all in. */
   voiceoverMediaId: z.string().uuid().optional(),
   voiceoverSeconds: z.number().min(0).max(600).optional(),
