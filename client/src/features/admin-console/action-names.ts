@@ -1,6 +1,7 @@
 const NAMES: Readonly<Record<string, string>> = {
   discovery_search: "Discover search",
   chat_message: "Chat message",
+  week_plan: "Writing the week's video ideas",
   video_analysis: "Watching a link video",
   video_generate_second: "Making a video, no sound",
   video_edit_second: "Editing your own video",

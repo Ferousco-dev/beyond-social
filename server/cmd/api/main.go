@@ -52,6 +52,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/supabaseauth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
+	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/worker"
 	"github.com/Ferousco-dev/beyond-social/server/migrations"
 )
@@ -326,6 +327,8 @@ func run() error {
 		Watcher:             editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
 		WatchBiller:         credits.NewActionBiller(creditService, credits.ActionEditorWatch),
 		AutofillBiller:      credits.NewActionBiller(creditService, credits.ActionAutofill),
+		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block),
+		WeekPlanBiller:      credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),
 		Scenes:              editorScenes{generate: generateService, credits: creditService},

@@ -3,7 +3,7 @@ import { expectNoErrorScreen, test } from "./support/watch";
 import { type Page } from "@playwright/test";
 
 /** Buttons that change or spend something for real; their own flows are tested in the journey specs. */
-const LEAVE_ALONE = /delete|remove|sign out|log out|suspend|restore|purchase|buy|upgrade|checkout|pay|generate|start generation|post to|schedule for|disconnect|reset|clear|send|approve|save to laptop|export|rotate|pause/iu;
+const LEAVE_ALONE = /delete|remove|sign out|log out|suspend|restore|purchase|buy|upgrade|checkout|pay|generate|start generation|post to|schedule for|disconnect|reset|clear|send|approve|save to laptop|export|rotate|pause|plan my week|make this/iu;
 
 async function pressEveryButton(page: Page, path: string): Promise<number> {
   await page.goto(path);

@@ -87,6 +87,9 @@ type Deps struct {
 	AutofillBiller     ResourceBiller
 	CaptionWriteBiller ResourceBiller
 	ScriptBiller       ResourceBiller
+	// WeekPlans and WeekPlanBiller write a person's ideas for the week. Nil hides the routes.
+	WeekPlans      WeekPlans
+	WeekPlanBiller ResourceBiller
 	Scenes         SceneService
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
@@ -160,6 +163,10 @@ func (a *App) Handler() http.Handler {
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
 	mux.Handle("GET /api/v1/me", protected(http.HandlerFunc(a.me)))
+	if a.deps.WeekPlans != nil {
+		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))
+		mux.Handle("POST /api/v1/week-plan", protected(http.HandlerFunc(a.makeWeekPlan)))
+	}
 	if a.deps.Alerts != nil {
 		mux.Handle("POST /api/v1/page-errors", protected(http.HandlerFunc(a.reportPageError)))
 	}
