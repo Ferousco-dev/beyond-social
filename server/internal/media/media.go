@@ -4,20 +4,15 @@
 package media
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"net/http"
 	"path"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
 	"github.com/Ferousco-dev/beyond-social/server/internal/storage"
 	"github.com/google/uuid"
 	"golang.org/x/sync/singleflight"
@@ -237,63 +232,6 @@ func (s *Service) Resolve(ctx context.Context, userID string, ids []string) ([]I
 	return items, nil
 }
 
-// ViewURL is a short-lived link for showing the user their own file.
-func (s *Service) ViewURL(ctx context.Context, userID, id string) (string, error) {
-	item, err := s.store.Get(ctx, userID, id)
-	if err != nil {
-		return "", err
-	}
-	if !item.Ready {
-		return "", ErrNotUploaded
-	}
-	return s.storage.SignedURL(ctx, Bucket, item.Path, viewTTL)
-}
-
-// Link is a short-lived address for one file, with when it stops working.
-type Link struct {
-	URL       string    `json:"url"`
-	ExpiresAt time.Time `json:"expires_at"`
-}
-
-// maxLinks bounds one batch, and linkWorkers how many are signed at once.
-const (
-	MaxLinks    = 100
-	linkWorkers = 8
-)
-
-// ViewLinks returns links for the user's own finished files, signed together.
-// A file that is not theirs, not finished or cannot be signed is left out, the
-// same answer a single request would give, so a caller can ask for a whole
-// timeline's files in one go.
-func (s *Service) ViewLinks(ctx context.Context, userID string, ids []string) map[string]Link {
-	if len(ids) > MaxLinks {
-		ids = ids[:MaxLinks]
-	}
-	var (
-		mu    sync.Mutex
-		wg    sync.WaitGroup
-		links = make(map[string]Link, len(ids))
-		slots = make(chan struct{}, linkWorkers)
-	)
-	for _, id := range ids {
-		wg.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer func() { <-slots; wg.Done() }()
-			expires := time.Now().Add(viewTTL)
-			url, err := s.ViewURL(ctx, userID, id)
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			links[id] = Link{URL: url, ExpiresAt: expires}
-			mu.Unlock()
-		}()
-	}
-	wg.Wait()
-	return links
-}
-
 func cleanName(raw string) string {
 	name := strings.TrimSpace(path.Base(strings.ReplaceAll(raw, "\\", "/")))
 	if name == "." || name == "/" {
@@ -309,162 +247,4 @@ func cleanName(raw string) string {
 		name = string([]rune(name)[:120])
 	}
 	return name
-}
-
-// Load returns a file's bytes and type for a model to read. It refuses anything
-// larger than max rather than truncating it.
-func (s *Service) Load(ctx context.Context, userID, id string, max int64) ([]byte, string, error) {
-	item, err := s.store.Get(ctx, userID, id)
-	if err != nil {
-		return nil, "", err
-	}
-	if !item.Ready {
-		return nil, "", ErrNotUploaded
-	}
-	if item.Size > max {
-		return nil, "", ErrTooLarge
-	}
-	link, err := s.storage.SignedURL(ctx, Bucket, item.Path, viewTTL)
-	if err != nil {
-		return nil, "", err
-	}
-	data, err := s.fetcher.Fetch(ctx, link, max)
-	if err != nil {
-		return nil, "", err
-	}
-	// The type was declared by the browser that uploaded the file. Check the
-	// bytes before they go to a model, so a renamed page or program never does.
-	if !bytesMatchKind(item.Kind, data) {
-		return nil, "", ErrUnsupported
-	}
-	return data, item.MIME, nil
-}
-
-// ebml starts Matroska and WebM files, which carry video or audio.
-var ebml = []byte{0x1A, 0x45, 0xDF, 0xA3}
-
-// bytesMatchKind says whether a file's leading bytes are a picture, a video or
-// a sound file, as its kind says they should be.
-func bytesMatchKind(kind Kind, data []byte) bool {
-	switch kind {
-	case KindImage:
-		switch http.DetectContentType(data) {
-		case "image/jpeg", "image/png", "image/webp":
-			return true
-		}
-		return false
-	case KindVideo:
-		_, err := safenet.SniffVideo(data)
-		return err == nil
-	case KindAudio:
-		if _, err := safenet.SniffAudio(data); err == nil {
-			return true
-		}
-		return bytes.HasPrefix(data, ebml)
-	}
-	return false
-}
-
-// AdoptVideo copies a finished video from a provider's link into the user's own
-// storage, so it keeps working after the provider's link expires and the editor
-// can read it. Copying the same job twice returns the first copy.
-func (s *Service) AdoptVideo(ctx context.Context, userID, jobID, sourceURL, name string) (Descriptor, error) {
-	v, err, _ := s.adopting.Do(userID+"/"+jobID, func() (any, error) {
-		// One caller leaving must not fail the others waiting on the same copy.
-		shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Minute)
-		defer cancel()
-		return s.adopt(shared, userID, jobID, sourceURL, name)
-	})
-	if err != nil {
-		return Descriptor{}, err
-	}
-	return v.(Descriptor), nil
-}
-
-// Mixer lays the sound of source under the picture of video.
-type Mixer func(ctx context.Context, video, source []byte) ([]byte, error)
-
-// AdoptWithSound copies a finished video like AdoptVideo, first laying the sound
-// of the user's own video originalID under it. Providers that change a video
-// return it silent; this gives the person their voice back. When the sound
-// cannot be added, the silent video is kept rather than lost, and soundAdded
-// is false.
-func (s *Service) AdoptWithSound(ctx context.Context, userID, jobID, sourceURL, originalID, name string, mix Mixer) (d Descriptor, soundAdded bool, err error) {
-	type out struct {
-		d     Descriptor
-		sound bool
-	}
-	v, err, _ := s.adopting.Do(userID+"/"+jobID, func() (any, error) {
-		shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Minute)
-		defer cancel()
-		if existing, found, err := s.store.FindByJob(shared, userID, jobID); err != nil {
-			return nil, err
-		} else if found {
-			return out{d: existing.Descriptor()}, nil
-		}
-		data, err := s.fetcher.Fetch(shared, sourceURL, maxBytes[KindVideo])
-		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrNotUploaded, err)
-		}
-		sound := false
-		if original, _, err := s.Load(shared, userID, originalID, maxBytes[KindVideo]); err != nil {
-			slog.Warn("original video unavailable, keeping the edit silent", "job_id", jobID, "error", err)
-		} else if mixed, err := mix(shared, data, original); err != nil {
-			slog.Warn("could not add the original sound, keeping the edit silent", "job_id", jobID, "error", err)
-		} else {
-			data, sound = mixed, true
-		}
-		d, err := s.StoreVideo(shared, userID, jobID, name, data)
-		return out{d: d, sound: sound}, err
-	})
-	if err != nil {
-		return Descriptor{}, false, err
-	}
-	o := v.(out)
-	return o.d, o.sound, nil
-}
-
-func (s *Service) adopt(ctx context.Context, userID, jobID, sourceURL, name string) (Descriptor, error) {
-	if existing, found, err := s.store.FindByJob(ctx, userID, jobID); err != nil {
-		return Descriptor{}, err
-	} else if found {
-		return existing.Descriptor(), nil
-	}
-	data, err := s.fetcher.Fetch(ctx, sourceURL, maxBytes[KindVideo])
-	if err != nil {
-		return Descriptor{}, fmt.Errorf("%w: %v", ErrNotUploaded, err)
-	}
-	return s.StoreVideo(ctx, userID, jobID, name, data)
-}
-
-// StoreVideo saves video bytes already in hand as the user's own file. Storing
-// the same job twice returns the first copy.
-func (s *Service) StoreVideo(ctx context.Context, userID, jobID, name string, data []byte) (Descriptor, error) {
-	if existing, found, err := s.store.FindByJob(ctx, userID, jobID); err != nil {
-		return Descriptor{}, err
-	} else if found {
-		return existing.Descriptor(), nil
-	}
-	mime, err := safenet.SniffVideo(data)
-	if err != nil {
-		return Descriptor{}, ErrUnsupported
-	}
-	name = cleanName(name)
-	if name == "" {
-		name = "Video"
-	}
-	id := uuid.NewString()
-	p := userID + "/" + id + extensions[mime]
-	if err := s.storage.Upload(ctx, Bucket, p, mime, data); err != nil {
-		return Descriptor{}, err
-	}
-	item, err := s.store.Create(ctx, Item{ID: id, UserID: userID, Kind: KindVideo, Name: name, MIME: mime, Size: int64(len(data)), Path: p, SourceJobID: jobID})
-	if err != nil {
-		return Descriptor{}, err
-	}
-	if err := s.store.MarkReady(ctx, item.ID, item.Size); err != nil {
-		return Descriptor{}, err
-	}
-	item.Ready = true
-	return item.Descriptor(), nil
 }

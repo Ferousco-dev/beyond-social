@@ -19,81 +19,15 @@ import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
 import { valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
-import { QuickForm, type ExtrasState } from "./quick-form";
+import { QuickForm } from "./quick-form";
 import { useSceneQuotes } from "./scene-quotes";
-import { recallScript, rememberScript, type ScriptStore } from "./script-cache";
+import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
 import { spokenText, toVideoLength } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
 import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
 
-const IDEA_KEY = "bs:own-idea";
-const QUICK_KEY = "bs:quick-start";
-/** Where written scripts are kept for a while, or nothing when the browser blocks storage. */
-function scriptStore(): ScriptStore {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => undefined };
-  }
-}
-
-/** What the script is written from: the idea (or, for older drafts, the title and goal), any extras, and the attached files. */
-function scriptSource(values: GenerateFormValues): string {
-  const idea = (values.idea || [values.title, values.objective].filter(Boolean).join(". ")).trim();
-  return [idea, values.extras.trim() ? `Extras: ${values.extras.trim()}` : "", attachmentKey(values.attachments)].filter(Boolean).join("\n\n");
-}
-
-/** How long after the last length tap the script is rewritten for it. */
-const REFIT_DELAY_MS = 700;
-
-interface AvatarPack {
-  readonly face?: string;
-  readonly voice?: string;
-  readonly product?: string;
-  readonly environment?: string;
-}
-
-function readJSON<T>(key: string): T | null {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Takes a one-time hand-off out of storage, so it cannot reappear on a later visit. */
-function removeKey(key: string): void {
-  try {
-    window.sessionStorage.removeItem(key);
-  } catch {
-    return;
-  }
-}
-
-/** What our AI is asked when the idea changed or extras were added, keeping the person's script unless told otherwise. */
-function refinePrompt(values: GenerateFormValues): string {
-  const script = [
-    values.hook.trim() ? `Opening: ${values.hook.trim()}` : "",
-    values.scenes.trim() ? `Scenes: ${values.scenes.trim()}` : "",
-    values.dialogue.trim() ? `Said: ${values.dialogue.trim()}` : "",
-  ].filter(Boolean);
-  return [
-    values.idea.trim(),
-    values.extras.trim() ? `Extras: ${values.extras.trim()}` : "",
-    script.length > 0 ? `Keep this script unless the idea or extras ask for a change.\n${script.join("\n")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-/** Whether the words in Extras are still waiting for our AI or already in the script. */
-function extrasState(typed: string, applied: string): ExtrasState {
-  const now = typed.trim();
-  if (now === "") return "empty";
-  return now === applied ? "added" : "waiting";
-}
+import { extrasState, IDEA_KEY, QUICK_KEY, readJSON, REFIT_DELAY_MS, refinePrompt, removeKey, scriptSource, scriptStore, type AvatarPack } from "./form-shell-support";
 
 /** Configure video on one screen, with the final review in a popup. Prefills from the New Video flow, autosaves. */
 export function GenerateFormShell({ balance, proPrice }: { balance: number | null; proPrice: string | null }) {
