@@ -1,0 +1,100 @@
+# A copy of the database every night, so losing the Supabase project does not
+# lose anyone's account, credits, projects or posts.
+#
+# The repository is public, so the copy is locked with age to a key only the
+# owner holds before it is stored. GitHub keeps each copy for 30 days.
+#
+# Set up once:
+#   1. On your own computer: `brew install age` then `age-keygen -o beyond-social-backup.key`.
+#      Keep that file somewhere safe and offline (a password manager). Without it
+#      no copy can be opened, and with it every copy can.
+#   2. Repository variable BACKUP_AGE_RECIPIENT: the "public key: age1..." line it printed.
+#   3. Repository secret BACKUP_DATABASE_URL: Supabase > Connect > Session pooler URL.
+#
+# What it holds: the rows of the public, auth and storage schemas. Not the
+# stored files themselves (videos and pictures live in Supabase Storage), and
+# not the project's auth settings, API keys or Vault keys.
+#
+# Restore into a fresh Supabase project: download the "database-<run id>"
+# artifact from a run, then
+#   age -d -i beyond-social-backup.key database.dump.age > database.dump
+#   pg_restore --no-owner --no-privileges --schema=public --schema-only -d "$URL" database.dump
+#   pg_restore --data-only --schema=auth --schema=storage --schema=public -f data.sql database.dump
+#   psql "$URL" --single-transaction -v ON_ERROR_STOP=1 -c 'SET session_replication_role = replica' -f data.sql
+# The new project already has its own auth and storage tables, so only public's
+# tables are created; the data of all three goes in with triggers held off.
+#
+# GitHub pauses scheduled workflows in a public repository after 60 days with
+# no commits; run it by hand once to wake it.
+name: Database backup
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Backup is set up
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$RECIPIENT" ]; then
+            echo "::error::Set the BACKUP_DATABASE_URL secret and the BACKUP_AGE_RECIPIENT variable (see the top of .github/workflows/backup.yml)."
+            exit 1
+          fi
+          case "$RECIPIENT" in age1*) ;; *) echo "::error::BACKUP_AGE_RECIPIENT must be an age public key (age1...)."; exit 1 ;; esac
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: Copy the database
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          mkdir -p backup
+          docker run --rm -e DATABASE_URL postgres:17-bookworm sh -c '
+            pg_dump "$DATABASE_URL" --format=custom --compress=9 \
+              --schema=public --schema=auth --schema=storage \
+              --exclude-table-data=storage.buckets_vectors --exclude-table-data=storage.vector_indexes \
+              --no-owner --no-privileges' > backup/database.dump
+
+      - name: The copy can be read back
+        run: |
+          size=$(stat -c %s backup/database.dump)
+          if [ "$size" -lt 10000 ]; then
+            echo "::error::The copy is only $size bytes; something went wrong."
+            exit 1
+          fi
+          tables=$(docker run --rm -i postgres:17-bookworm pg_restore --list < backup/database.dump | grep -c " TABLE DATA public " || true)
+          if [ "${tables:-0}" -lt 40 ]; then
+            echo "::error::The copy holds data for ${tables:-0} public tables; server/migrations makes 42."
+            exit 1
+          fi
+          echo "Copy: $size bytes, data for $tables public tables." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lock the copy to the owner's key
+        env:
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          age -r "$RECIPIENT" -o backup/database.dump.age backup/database.dump
+          shred -u backup/database.dump
+
+      - name: Keep the locked copy for 30 days
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: database-${{ github.run_id }}
+          path: backup/database.dump.age
+          retention-days: 30
+          if-no-files-found: error
