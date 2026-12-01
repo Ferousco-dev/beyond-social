@@ -15,6 +15,8 @@ import (
 
 // Alert is one open problem. Repeats of the same problem (same kind and
 // provider) update the existing alert instead of creating a flood.
+// On Record, Count is how many occurrences the call stands for (0 means one);
+// on the way back it is the running total.
 type Alert struct {
 	ID         string     `json:"id"`
 	Kind       string     `json:"kind"`
@@ -59,11 +61,14 @@ type Reporter interface {
 }
 
 type Service struct {
-	store  Store
-	sender Sender // optional
+	store   Store
+	sender  Sender // optional
+	crashes *crashGate
 }
 
-func NewService(store Store, sender Sender) *Service { return &Service{store: store, sender: sender} }
+func NewService(store Store, sender Sender) *Service {
+	return &Service{store: store, sender: sender, crashes: newCrashGate(time.Now)}
+}
 
 // Report never fails the caller: alerting is best effort and must not turn a
 // handled failure into an unhandled one.

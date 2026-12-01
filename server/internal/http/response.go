@@ -38,6 +38,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 // writeInternal logs the real cause and gives the client nothing to work with.
 func writeInternal(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	noteCrash(r, err.Error())
 	writeError(w, http.StatusInternalServerError, "internal_error", provider.UserMessage)
 }
 

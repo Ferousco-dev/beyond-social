@@ -121,10 +121,14 @@ type App struct {
 	drafts *rewriteGate
 	// autofills caps free form filling.
 	autofills *rewriteGate
+	// pageErrors caps page error reports per person, allPageErrors for everyone together.
+	pageErrors    *rewriteGate
+	allPageErrors *rewriteGate
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour)}
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour),
+		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
 func (a *App) Handler() http.Handler {
@@ -153,6 +157,9 @@ func (a *App) Handler() http.Handler {
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
 	mux.Handle("GET /api/v1/me", protected(http.HandlerFunc(a.me)))
+	if a.deps.Alerts != nil {
+		mux.Handle("POST /api/v1/page-errors", protected(http.HandlerFunc(a.reportPageError)))
+	}
 	mux.Handle("GET /api/v1/jobs", protected(revalidated(http.HandlerFunc(a.listJobs))))
 	mux.Handle("GET /api/v1/jobs/{id}", protected(http.HandlerFunc(a.getJob)))
 	mux.Handle("POST /api/v1/jobs/video-transform", protected(http.HandlerFunc(a.createTransform)))
@@ -278,7 +285,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/workflows/{id}/start", protected(http.HandlerFunc(a.startWorkflow)))
 	mux.Handle("POST /api/v1/workflows/{id}/cancel", protected(http.HandlerFunc(a.cancelWorkflow)))
 
-	return withRecover(withLogging(jsonRouting(mux)))
+	return a.withCrashReports(withRecover(withLogging(jsonRouting(mux))))
 }
 
 // jsonRouting makes the mux's own 404 and 405 answers follow the API error format.

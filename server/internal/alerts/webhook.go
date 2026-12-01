@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/provider"
@@ -28,6 +29,9 @@ func NewWebhook(url provider.KeyFunc) *Webhook {
 
 func (w *Webhook) Send(ctx context.Context, a Alert) error {
 	text := fmt.Sprintf("Beyond Social alert (%s): %s. Seen %d time(s).", a.Kind, a.Message, a.Count)
+	if IsCrash(a.Kind) {
+		text = fmt.Sprintf("Beyond Social alert (%s) at `%s`. Seen %d time(s). Details are on the admin Alerts page.", a.Kind, chatSafe(a.Provider), a.Count)
+	}
 	return w.Post(ctx, text)
 }
 
@@ -61,3 +65,7 @@ func PostText(ctx context.Context, client *http.Client, url, text string) error 
 	}
 	return nil
 }
+
+// chatSafe stops text that came from a browser from turning into a mention or a
+// link in Slack or Discord.
+var chatSafe = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "@", "@\u200b", "`", "'").Replace
