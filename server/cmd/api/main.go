@@ -38,6 +38,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
 	"github.com/Ferousco-dev/beyond-social/server/internal/orchestrator"
+	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"github.com/Ferousco-dev/beyond-social/server/internal/providers"
 	"github.com/Ferousco-dev/beyond-social/server/internal/publish"
 	"github.com/Ferousco-dev/beyond-social/server/internal/purge"
@@ -302,7 +303,7 @@ func run() error {
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,
 		LibraryGroups:       assetLibrary,
-		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService),
+		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
 		Monitoring:          database.NewMonitoringStore(pool),
 		Probe:               providers.NewChecker(),
 		Alerts:              alertService,

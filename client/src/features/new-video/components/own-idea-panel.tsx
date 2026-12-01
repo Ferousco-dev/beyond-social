@@ -85,7 +85,7 @@ export function OwnIdeaPanel() {
               go(false);
             }
           }}
-          placeholder="e.g. Me showing my new glow serum to women 25 to 34, upbeat, ends with shop now"
+          placeholder="e.g. Me showing my new glow serum to women 25 to 34, upbeat, ends with shop now. Or paste your product page link."
           label="What is the video about?"
           dataTour="idea-text"
         />

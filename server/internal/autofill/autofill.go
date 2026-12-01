@@ -137,6 +137,7 @@ type Service struct {
 	model   Model
 	library Library
 	uploads Uploads
+	pages   Pages
 }
 
 func NewService(model Model, library Library) *Service {
@@ -296,19 +297,24 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 	}
 	assets, groups := s.libraryFor(ctx, userID)
 	user := prompt(idea, assets, groups)
+	rules := system
+	if page := s.linkedPage(ctx, idea); page != "" {
+		user += "\n" + page
+		rules += pageRules
+	}
 	if seconds > 0 {
 		user += fmt.Sprintf("\nThe person chose exactly %d seconds. Set \"seconds\" to %d and write the hook, scenes and dialogue to fill that length: about %d spoken words, and about one scene for every 5 seconds.\n",
 			seconds, seconds, int(float64(seconds)*2.5))
 	}
 	var raw []byte
 	if len(files) == 0 {
-		raw, _, err = s.model.GenerateJSON(gemini.Tag(ctx, "autofill"), system, user, schema())
+		raw, _, err = s.model.GenerateJSON(gemini.Tag(ctx, "autofill"), rules, user, schema())
 	} else {
 		media := make([]gemini.Media, len(files))
 		for i, f := range files {
 			media[i] = f.media
 		}
-		raw, _, err = s.model.GenerateJSONFromMedia(gemini.Tag(ctx, "autofill"), system+attachedRules, user+listFiles(files), media, withSeen(schema()))
+		raw, _, err = s.model.GenerateJSONFromMedia(gemini.Tag(ctx, "autofill"), rules+attachedRules, user+listFiles(files), media, withSeen(schema()))
 	}
 	if err != nil {
 		return Brief{}, fmt.Errorf("%w: %v", ErrUnavailable, err)

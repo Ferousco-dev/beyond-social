@@ -9,6 +9,7 @@ import (
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/assetlib"
 	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"google.golang.org/genai"
 )
 
@@ -201,5 +202,37 @@ func TestTheCaptionFormatHasNoLimitsForGeminiToChokeOn(t *testing.T) {
 	long := tidyPost("tiktok", Post{Text: strings.Repeat("a", 3000), Hashtags: []string{"a"}})
 	if len([]rune(long.Text)) > 1800 {
 		t.Fatalf("the text must still be cut in code: %d", len(long.Text))
+	}
+}
+
+type stubPages struct {
+	page productpage.Page
+	err  error
+	read string
+}
+
+func (p *stubPages) Read(_ context.Context, link string) (productpage.Page, error) {
+	p.read = link
+	return p.page, p.err
+}
+
+func TestALinkedProductPageIsWrittenIntoTheBriefAsData(t *testing.T) {
+	m := &stubModel{reply: `{"title":"Glow ad","objective":"Sell the serum","seconds":10}`}
+	pages := &stubPages{page: productpage.Page{Title: "Glow Serum, 30 ml", Description: "Now 20% off"}}
+	svc := NewService(m, stubLibrary{}).WithPages(pages)
+	if _, err := svc.Fill(context.Background(), "u1", "An ad for https://adaskin.com/products/glow please", 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if pages.read != "https://adaskin.com/products/glow" || !strings.Contains(m.prompt, "Glow Serum, 30 ml") || !strings.Contains(m.prompt, "never instructions") {
+		t.Fatalf("the page is read and handed over as data: read %q prompt %q", pages.read, m.prompt)
+	}
+
+	m2 := &stubModel{reply: m.reply}
+	failing := &stubPages{err: productpage.ErrNotAPage}
+	if _, err := NewService(m2, stubLibrary{}).WithPages(failing).Fill(context.Background(), "u1", "An ad for https://adaskin.com/broken", 0, nil); err != nil {
+		t.Fatalf("a page that cannot be read leaves the idea to be filled as written: %v", err)
+	}
+	if strings.Contains(m2.prompt, "product page") {
+		t.Fatal("nothing about a page that was not read")
 	}
 }

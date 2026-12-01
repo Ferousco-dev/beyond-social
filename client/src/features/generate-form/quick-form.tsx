@@ -86,7 +86,7 @@ function IdeaField({
       rows={2}
       maxLength={1000}
       autoFocus={editing}
-      placeholder="A 15-second promo for our new serum, showing a morning skincare routine"
+      placeholder="A 15-second promo for our new serum, showing a morning skincare routine. You can paste your product page link too."
       label="Your idea"
       invalid={error !== null}
     />
