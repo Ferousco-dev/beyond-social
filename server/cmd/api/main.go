@@ -203,7 +203,10 @@ func run() error {
 	purger := purge.New(database.NewPurgeStore(pool), footage, media.Bucket, "avatar-footage")
 	registry := orchestrator.DefaultRegistry()
 	planner := orchestrator.NewPlanner(geminiClient, registry)
-	youtube, tiktok, instagram := social.NewYouTube(), social.NewTikTok(), social.NewInstagram()
+	// TikTok and Meta must approve the stats scopes before sign-in may ask for them.
+	youtube := social.NewYouTube()
+	tiktok := social.NewTikTok().WithStats(os.Getenv("TIKTOK_STATS") == "on")
+	instagram := social.NewInstagram().WithInsights(os.Getenv("INSTAGRAM_INSIGHTS") == "on")
 	socialProviders := []social.Provider{youtube, tiktok, instagram}
 	publishers := map[social.Platform]social.Publisher{social.YouTube: youtube, social.TikTok: tiktok, social.Instagram: instagram}
 	switch {
@@ -260,6 +263,12 @@ func run() error {
 		Publishers: publishers, Alerts: alertService,
 	}
 	insightsService := insights.NewService(database.NewMetricsStore(pool), socialService, youtube)
+	if os.Getenv("TIKTOK_STATS") == "on" {
+		insightsService.WithPlatform(social.TikTok, tiktok)
+	}
+	if os.Getenv("INSTAGRAM_INSIGHTS") == "on" {
+		insightsService.WithPlatform(social.Instagram, instagram)
+	}
 	go insights.NewCollector(insightsService, 15*time.Minute).Run(ctx)
 	memoryStore := database.NewMemoryStore(pool)
 	memoryService := memory.NewService(memoryStore)

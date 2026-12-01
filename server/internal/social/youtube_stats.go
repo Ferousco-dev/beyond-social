@@ -16,6 +16,7 @@ type Stats struct {
 	Views    int64
 	Likes    int64
 	Comments int64
+	Shares   int64
 }
 
 var ErrStatsUnsupported = &provider.Error{Provider: "social", Message: "this platform does not share metrics"}

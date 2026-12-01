@@ -27,6 +27,14 @@ services:
       # The Dockerfile listens on 8080; Render's default port is 10000.
       - key: PORT
         value: "8080"
+      # Post stats from TikTok and Instagram. Turn each on only after TikTok
+      # approves the Display API (video.list) or Meta approves
+      # instagram_manage_insights for the app; asking for an unapproved
+      # scope stops people signing in. People then connect again once.
+      - key: TIKTOK_STATS
+        value: "off"
+      - key: INSTAGRAM_INSIGHTS
+        value: "off"
       - key: APP_ENV
         value: production
       # Use Supabase's pooled connection string (Settings > Database > Connection

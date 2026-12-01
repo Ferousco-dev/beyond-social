@@ -3,6 +3,7 @@ package insights
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -77,6 +78,69 @@ func TestCollectSkipsUnsupportedPlatforms(t *testing.T) {
 	}
 }
 
+func TestTikTokAndInstagramAreCollectedWithTheirShares(t *testing.T) {
+	repo := &recordingRepo{fakeRepo: fakeRepo{due: []DuePost{
+		{ID: "p1", UserID: "u1", Platform: social.TikTok, ExternalID: "publish-1"},
+		{ID: "p2", UserID: "u1", Platform: social.Instagram, ExternalID: "media-2"},
+		{ID: "p3", UserID: "u1", Platform: social.TikTok, ExternalID: "private-3"},
+	}}}
+	service := NewService(repo, fakeTokens{}, fakeStats{}).
+		WithPlatform(social.TikTok, byID{"publish-1": {Views: 900, Shares: 12}, "private-3": {}}).
+		WithPlatform(social.Instagram, byID{"media-2": {Views: 300, Likes: 40, Shares: 5}})
+	collected, err := service.Collect(context.Background())
+	if err != nil || collected != 2 {
+		t.Fatalf("two readable posts, the private one skipped: %d %v", collected, err)
+	}
+	if repo.shares["p1"] != 12 || repo.shares["p2"] != 5 {
+		t.Fatalf("shares are kept: %v", repo.shares)
+	}
+}
+
+// byID answers per post; a post it has no numbers for cannot be read.
+type byID map[string]social.Stats
+
+func (b byID) VideoStats(_ context.Context, _, id string) (social.Stats, error) {
+	if stats, ok := b[id]; ok && stats != (social.Stats{}) {
+		return stats, nil
+	}
+	return social.Stats{}, social.ErrStatsUnsupported
+}
+
+type recordingRepo struct {
+	fakeRepo
+	shares map[string]int64
+}
+
+func (r *recordingRepo) Insert(ctx context.Context, userID, postID string, views, likes, comments, shares int64) (Metrics, error) {
+	if r.shares == nil {
+		r.shares = map[string]int64{}
+	}
+	r.shares[postID] = shares
+	return r.fakeRepo.Insert(ctx, userID, postID, views, likes, comments, shares)
+}
+
+func TestADisconnectedAccountRestsAndDoesNotCrowdOutOthers(t *testing.T) {
+	due := []DuePost{}
+	for i := range collectBatch {
+		due = append(due, DuePost{ID: fmt.Sprintf("gone-%d", i), UserID: "gone", Platform: social.YouTube, ExternalID: "v"})
+	}
+	due = append(due, DuePost{ID: "ok", UserID: "u1", Platform: social.YouTube, ExternalID: "v"})
+	service := NewService(&fakeRepo{due: due}, tokensFor{"gone": errors.New("reconnect")}, fakeStats{stats: social.Stats{Views: 1}})
+	_, _ = service.Collect(context.Background())
+	if n, _ := service.Collect(context.Background()); n != 1 {
+		t.Fatalf("the connected account's post is read on the next round, collected %d", n)
+	}
+}
+
+type tokensFor map[string]error
+
+func (t tokensFor) Token(_ context.Context, userID string, _ social.Platform) (social.Tokens, social.Connection, error) {
+	if err := t[userID]; err != nil {
+		return social.Tokens{}, social.Connection{}, err
+	}
+	return social.Tokens{Access: "tok"}, social.Connection{}, nil
+}
+
 func TestCollectSkipsDisconnectedAccounts(t *testing.T) {
 	repo := &fakeRepo{due: []DuePost{{ID: "p1", UserID: "u1", Platform: social.YouTube, ExternalID: "vid-1"}}}
 	service := NewService(repo, fakeTokens{err: errors.New("reconnect")}, fakeStats{})
@@ -125,4 +189,26 @@ func TestRecommendNeedsHistory(t *testing.T) {
 
 func (f *fakeRepo) Recent(_ context.Context, _ string, _, _ int) (map[string][]Metrics, error) {
 	return map[string][]Metrics{}, nil
+}
+
+func TestPostsThatCannotBeReadRestAndDoNotCrowdOutOthers(t *testing.T) {
+	due := []DuePost{}
+	for i := range collectBatch {
+		due = append(due, DuePost{ID: fmt.Sprintf("private-%d", i), UserID: "u1", Platform: social.TikTok, ExternalID: "private"})
+	}
+	due = append(due, DuePost{ID: "yt", UserID: "u1", Platform: social.YouTube, ExternalID: "vid"})
+	repo := &fakeRepo{due: due}
+	service := NewService(repo, fakeTokens{}, fakeStats{stats: social.Stats{Views: 5}}).
+		WithPlatform(social.TikTok, byID{})
+
+	if n, _ := service.Collect(context.Background()); n != 0 {
+		t.Fatalf("the first round tries the unreadable posts, collected %d", n)
+	}
+	if n, _ := service.Collect(context.Background()); n != 1 || repo.inserted != 1 {
+		t.Fatalf("the next round skips the resting posts and reads YouTube, collected %d", n)
+	}
+	service.now = func() time.Time { return time.Now().Add(failedRest + time.Minute) }
+	if n, _ := service.Collect(context.Background()); n != 0 {
+		t.Fatalf("after a day the unreadable posts are tried again first, collected %d", n)
+	}
 }
