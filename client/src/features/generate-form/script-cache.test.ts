@@ -8,12 +8,19 @@ function memoryStore(): ScriptStore {
   return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) };
 }
 
-const eight = { hook: "Eight hook", scenes: "Eight scenes", dialogue: "Eight words", shots: null, continuity: "" };
+const eight = { hook: "Eight hook", scenes: "Eight scenes", dialogue: "Eight words", shots: null, continuity: "", openings: [] };
 const tenShots = [
   { seconds: 3, beat: "hook", framing: "close-up", action: "Ten hook shot", says: "Ten" },
   { seconds: 7, beat: "cta", framing: "medium", action: "Ten close shot", says: "words" },
 ];
-const ten = { hook: "Ten hook", scenes: "Ten scenes", dialogue: "Ten words", shots: tenShots, continuity: "Ada in a white tee" };
+const ten = {
+  hook: "Ten hook",
+  scenes: "Ten scenes",
+  dialogue: "Ten words",
+  shots: tenShots,
+  continuity: "Ada in a white tee",
+  openings: [{ hook: "Another way in", action: "Ten other shot", says: "Hi" }],
+};
 
 test("going back to a length shows its script and its planned cuts again without asking our AI", () => {
   const store = memoryStore();

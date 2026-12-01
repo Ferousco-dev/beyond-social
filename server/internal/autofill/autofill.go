@@ -95,6 +95,17 @@ type Brief struct {
 	FirstFrameMediaID string `json:"first_frame_media_id"`
 	// Seen says what the model saw in each attached file, in the order given.
 	Seen []Seen `json:"seen"`
+	// Openings are other ways to open the same clip, to make versions and see
+	// which one people watch. Each replaces the hook and the first shot only.
+	// Empty when the clip has no planned shots.
+	Openings []Opening `json:"openings"`
+}
+
+// Opening is another first moment for a planned clip.
+type Opening struct {
+	Hook   string `json:"hook"`
+	Action string `json:"action"`
+	Says   string `json:"says"`
 }
 
 // Seen is what one attached file shows, as the model described it.
@@ -155,6 +166,7 @@ Fill in every field so they could make the video without changing anything:
   - "says" is only the words spoken during that shot. All the "says" joined in order must equal "dialogue" word for word. Leave the call to action out of "says": it is added to the last shot.
   - The shots' "seconds" add up to "seconds". About one cut every 3 to 4 seconds: 5 seconds is 1 shot, 8 is 2, 10 is 2 or 3, 15 is 3 or 4.
   - "scenes" lists the shots' actions, one per line, in the same order.
+- "openings": two other ways to open the same video, each a different kind of hook from shot 1 and from each other (a question, a bold claim, the problem shown up close, a surprising result). Each has "hook", "action" (shot 1's action instead) and "says" (shot 1's words instead, about as many words, or "" when shot 1 is silent). Return [] when "shots" is [].
 - "continuity": one line describing what stays the same in every shot so the video looks like one real shoot: who is on camera (age and look), what they wear, the place and the light. Use what the idea says and keep it plain.
 - "speaker_mode": "conversation" only when two or more people talk to each other, otherwise "single".
 - Assets: you are given the person's saved library, grouped. Pick a face, product or place id only when it clearly fits the idea. Always leave "voice_asset_id" as "": a saved recording says fixed words, and the video must speak the dialogue you write. Use "" when nothing fits. Never make up an id.
@@ -196,6 +208,7 @@ func schema() *genai.Schema {
 	enum := func(values []string) *genai.Schema { return &genai.Schema{Type: genai.TypeString, Enum: values} }
 	interests := int64(8)
 	maxShots := int64(scenes.MaxShots)
+	maxOpenings := int64(MaxOpenings)
 	return &genai.Schema{
 		Type: genai.TypeObject,
 		Properties: map[string]*genai.Schema{
@@ -229,6 +242,19 @@ func schema() *genai.Schema {
 			"product_asset_id":     str(40),
 			"environment_asset_id": str(40),
 			"continuity":           str(300),
+			"openings": {
+				Type:     genai.TypeArray,
+				MaxItems: &maxOpenings,
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"hook":   str(300),
+						"action": str(240),
+						"says":   str(400),
+					},
+					Required: []string{"hook", "action", "says"},
+				},
+			},
 			"shots": {
 				Type:     genai.TypeArray,
 				MaxItems: &maxShots,
@@ -247,7 +273,7 @@ func schema() *genai.Schema {
 		},
 		Required: []string{"title", "objective", "purpose", "audience", "product", "language", "platform", "seconds", "visual_style",
 			"environment", "content_kind", "hook", "scenes", "dialogue", "tone", "cta", "speaker_mode",
-			"face_asset_id", "voice_asset_id", "product_asset_id", "environment_asset_id", "continuity", "shots"},
+			"face_asset_id", "voice_asset_id", "product_asset_id", "environment_asset_id", "continuity", "shots", "openings"},
 	}
 }
 
@@ -392,7 +418,8 @@ const maxPlannedSeconds = 15
 // say exactly the dialogue the person sees.
 func planShots(b Brief) Brief {
 	plan := scenes.Plan{Continuity: b.Continuity, Shots: b.Shots}
-	b.Shots, b.Continuity = nil, clip(strings.TrimSpace(b.Continuity), 300)
+	offered := b.Openings
+	b.Shots, b.Continuity, b.Openings = nil, clip(strings.TrimSpace(b.Continuity), 300), nil
 	if b.Seconds > maxPlannedSeconds || len(plan.Shots) == 0 {
 		return b
 	}
@@ -402,7 +429,42 @@ func planShots(b Brief) Brief {
 	}
 	b.Shots = plan.Shots
 	b.Scenes = scenes.Lines(plan)
+	b.Openings = openings(offered, b.Hook, plan.Shots[0])
 	return b
+}
+
+// MaxOpenings is how many other openings a brief offers.
+const MaxOpenings = 2
+
+// oneLine folds any run of spaces and line breaks into one space.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// openings keeps the other openings that can stand in for the first shot: a
+// hook and an action, spoken when the first shot is spoken and silent when it
+// is silent, no longer than the words they replace so the clip still fits its
+// length, and different from the first shot and from each other.
+func openings(offered []Opening, hook string, first scenes.Shot) []Opening {
+	words := len(strings.Fields(first.Says))
+	key := func(s string) string { return strings.ToLower(oneLine(s)) }
+	seen := map[string]bool{key(hook): true, key(first.Action): true}
+	kept := []Opening{}
+	for _, o := range offered {
+		o = Opening{Hook: clip(oneLine(o.Hook), 300), Action: clip(oneLine(o.Action), 240), Says: clip(oneLine(o.Says), 400)}
+		said := len(strings.Fields(o.Says))
+		switch {
+		case o.Hook == "" || o.Action == "" || seen[key(o.Hook)] || seen[key(o.Action)]:
+			continue
+		case (words == 0) != (said == 0), said > words:
+			continue
+		}
+		seen[key(o.Action)] = true
+		seen[strings.ToLower(o.Hook)] = true
+		kept = append(kept, o)
+		if len(kept) == MaxOpenings {
+			break
+		}
+	}
+	return kept
 }
 
 // sameWords compares spoken text ignoring case, spacing and punctuation at word edges.

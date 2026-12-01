@@ -30,6 +30,7 @@ const brief = {
   shots: [],
   first_frame_media_id: "",
   seen: [],
+  openings: [],
 };
 
 test("a brief fills every step of the form", () => {

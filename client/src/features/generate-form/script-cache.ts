@@ -1,3 +1,4 @@
+import { type Opening } from "./openings.ts";
 import { type PlannedShot } from "./shot-plan.ts";
 
 /** What a length rewrite produces: the words, and the cuts planned for them. */
@@ -7,6 +8,7 @@ export interface CachedScript {
   readonly dialogue: string;
   readonly shots?: readonly PlannedShot[] | null;
   readonly continuity?: string;
+  readonly openings?: readonly Opening[];
 }
 
 interface Entry extends CachedScript {
@@ -52,12 +54,12 @@ function write(store: ScriptStore, entries: readonly Entry[]): void {
  */
 export function recallScript(store: ScriptStore, source: string, seconds: number, now = Date.now()): CachedScript | null {
   const hit = read(store, now).find((entry) => entry.key === keyFor(source, seconds));
-  return hit ? { hook: hit.hook, scenes: hit.scenes, dialogue: hit.dialogue, shots: hit.shots ?? null, continuity: hit.continuity ?? "" } : null;
+  return hit ? { hook: hit.hook, scenes: hit.scenes, dialogue: hit.dialogue, shots: hit.shots ?? null, continuity: hit.continuity ?? "", openings: Array.isArray(hit.openings) ? hit.openings : [] } : null;
 }
 
 /** Keeps a script for this idea and length. Old and expired ones are dropped. */
 export function rememberScript(store: ScriptStore, source: string, seconds: number, script: CachedScript, now = Date.now()): void {
   if (source.trim() === "" || (script.hook === "" && script.scenes === "" && script.dialogue === "")) return;
   const key = keyFor(source, seconds);
-  write(store, [{ key, at: now, hook: script.hook, scenes: script.scenes, dialogue: script.dialogue, shots: script.shots ?? null, continuity: script.continuity ?? "" }, ...read(store, now).filter((entry) => entry.key !== key)]);
+  write(store, [{ key, at: now, hook: script.hook, scenes: script.scenes, dialogue: script.dialogue, shots: script.shots ?? null, continuity: script.continuity ?? "", openings: script.openings ?? [] }, ...read(store, now).filter((entry) => entry.key !== key)]);
 }

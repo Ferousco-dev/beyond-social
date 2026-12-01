@@ -24,6 +24,7 @@ export function valuesFromBrief(current: GenerateFormValues, brief: Brief): Part
     scenes: keep(brief.scenes, current.scenes),
     dialogue: keep(brief.dialogue, current.dialogue),
     shots: brief.shots.length > 1 ? brief.shots : null,
+    openings: brief.shots.length > 1 ? brief.openings : [],
     continuity: brief.continuity.trim(),
     tone: keep(brief.tone, current.tone),
     cta: keep(brief.cta, current.cta),

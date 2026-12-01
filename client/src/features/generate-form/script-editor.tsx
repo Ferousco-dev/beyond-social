@@ -5,7 +5,9 @@ import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { fits, speechSeconds, spokenText } from "./pacing";
+import { withOpening } from "./openings";
 import { usableShots } from "./shot-plan";
+import { videoKind } from "./start-generation";
 import { isTalking, type GenerateFormValues } from "./types";
 
 const inputClass =
@@ -70,6 +72,7 @@ export function ScriptEditor({ values, onChange }: { values: GenerateFormValues;
         </span>
         <input value={values.hook} onChange={(event) => onChange({ hook: event.target.value })} placeholder="The first thing people see or hear" className={inputClass} />
       </label>
+      <OtherOpenings values={values} onChange={onChange} />
 
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-soft">Scenes</span>
@@ -121,6 +124,39 @@ export function ScriptEditor({ values, onChange }: { values: GenerateFormValues;
           Your saved person speaks their own recording, not this text. Write what the recording says, so the two match.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Other ways our AI would open the same video. Choosing one swaps the opening
+ * line and the first shot, so a second version can be made to see which one
+ * people keep watching. Hidden once the person rewrites the scenes themselves.
+ */
+function OtherOpenings({ values, onChange }: { values: GenerateFormValues; onChange: (patch: Partial<GenerateFormValues>) => void }) {
+  if (videoKind(values) !== "clip") return null;
+  const choices = values.openings.filter((opening) => withOpening(values, opening) !== null);
+  if (choices.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-ink-soft">Other openings to test. Make one version, then swap and make another to see which keeps people watching.</span>
+      <ul className="flex flex-col gap-1.5">
+        {choices.map((opening) => (
+          <li key={`${opening.hook}|${opening.action}`}>
+            <button
+              type="button"
+              onClick={() => {
+                const next = withOpening(values, opening);
+                if (next) onChange(next);
+              }}
+              className="w-full cursor-pointer rounded-lg border border-dashed border-hairline bg-paper px-2.5 py-2 text-left text-sm text-ink transition-colors hover:border-ink/30 focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <span className="block">{opening.hook}</span>
+              <span className="mt-0.5 block text-xs text-ink-soft">{opening.action}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
