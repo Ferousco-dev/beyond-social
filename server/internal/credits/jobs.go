@@ -41,6 +41,9 @@ func (b *JobBiller) Finish(ctx context.Context, job jobs.Job) error {
 	if job.Status == jobs.StatusFailed {
 		return b.svc.Refund(ctx, job.UserID, job.ID, "job failed")
 	}
+	if job.QualityRefunded() {
+		return b.svc.Refund(ctx, job.UserID, job.ID, "video failed its quality check")
+	}
 	// Every job is priced before it starts and costs exactly what was reserved, so the charge is
 	// kept as it is. Settling through Service.Settle would apply a free user's price multiplier
 	// a second time to an amount that already includes it, handing credits back when it is below 100%.

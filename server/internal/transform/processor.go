@@ -88,7 +88,10 @@ type Processor struct {
 	Finishers map[string]Finisher
 	// ResultKeys names where a job type's finished file is stored in its
 	// result. Types not listed make videos, stored as video_url.
-	ResultKeys  map[string]string
+	ResultKeys map[string]string
+	// Checks watch a finished clip of their job type; a broken one is made
+	// again once (see remake.go). Types not listed are delivered unchecked.
+	Checks      map[string]Checker
 	Jobs        *jobs.Service
 	Provider    Provider
 	Fetcher     Fetcher
@@ -129,15 +132,19 @@ func (p *Processor) now() time.Time {
 // Handle advances one claimed job by one step.
 func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	switch {
-	case p.now().Sub(job.CreatedAt) > maxJobAge:
+	case p.now().Sub(startedAt(job)) > maxJobAge:
 		p.fail(ctx, job, msgTimedOut)
-	case job.ProviderTaskID != "":
-		p.poll(ctx, job)
 	case job.Stage == stageSubmitting:
 		// The previous worker died around the submit call. The task may or may
 		// not exist at KIE, and submitting again could bill twice, so stop here.
+		// A saved task id is recorded together with a later stage, so this
+		// never catches a job whose task was recorded.
 		slog.Error("job interrupted while submitting", "job_id", job.ID)
 		p.fail(ctx, job, msgInterrupted)
+	case remaking(job):
+		p.submit(ctx, job)
+	case job.ProviderTaskID != "":
+		p.poll(ctx, job)
 	default:
 		p.submit(ctx, job)
 	}
@@ -149,6 +156,18 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 func (p *Processor) Reconcile(ctx context.Context, taskID string) {
 	job, err := p.Jobs.ByProviderTask(ctx, taskID)
 	if err != nil || job.Status.Terminal() {
+		return
+	}
+	if _, checked := p.Checks[job.Type]; checked {
+		// Watching the clip takes longer than a callback may hold the request,
+		// and only the worker holding the job's lease may start a remake, so
+		// the callback only makes the job due now.
+		// A next run minutes away is a worker's held lease while it checks the
+		// clip; pulling it forward would let a second worker check it too.
+		now := p.now()
+		if job.NextRunAt == nil || job.NextRunAt.Sub(now) <= slowPoll {
+			p.advance(ctx, job, jobs.Update{NextRun: &now})
+		}
 		return
 	}
 	p.poll(ctx, job)
@@ -178,10 +197,19 @@ func (p *Processor) poll(ctx context.Context, job jobs.Job) {
 	}
 	switch task.State {
 	case kie.StateSuccess:
-		p.finish(ctx, job, task.ResultURLs)
-		p.advance(ctx, job, jobs.Update{
-			Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100),
-			Result: p.result(job.Type, task.ResultURLs),
+		urls, quality := p.review(ctx, job, task.ResultURLs)
+		if urls == nil {
+			return
+		}
+		p.finish(ctx, job, urls)
+		result := p.result(job.Type, urls)
+		if quality != nil {
+			result[jobs.ResultQuality] = quality
+		}
+		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		p.advance(saveCtx, job, jobs.Update{
+			Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100), Result: result,
 		})
 		p.notifyVideoReady(job)
 	case kie.StateFailed:
@@ -218,6 +246,11 @@ func (p *Processor) reschedule(ctx context.Context, job jobs.Job, after time.Dur
 }
 
 func (p *Processor) fail(ctx context.Context, job jobs.Job, message string) {
+	if first, ok := firstOf(job); ok {
+		slog.Warn("remake failed, delivering the first clip refunded", "job_id", job.ID, "reason", message)
+		p.keepFirst(ctx, job, first)
+		return
+	}
 	// Detached so the failure is recorded even while shutting down.
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()

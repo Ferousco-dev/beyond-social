@@ -1,0 +1,141 @@
+// Package quality has our AI watch a finished clip before the person sees it,
+// for the faults that make a video look broken: hands with the wrong number of
+// fingers, text that is gibberish, a face that turns into another person, a
+// mouth that freezes while speech plays. A clip with one of these is made
+// again once, at our cost (see transform.Processor).
+package quality
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"google.golang.org/genai"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
+	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
+	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
+)
+
+// MaxClipBytes is the largest clip sent inline to the model. A longer clip is
+// passed through unchecked rather than held up.
+const MaxClipBytes = 18 << 20
+
+const (
+	maxProblems    = 4
+	maxProblemText = 160
+)
+
+// Verdict is what the model saw. Score runs from 1 (unusable) to 10 (looks filmed).
+type Verdict = transform.Verdict
+
+// Model is the part of the Gemini client the check uses.
+type Model interface {
+	GenerateJSONFromMedia(ctx context.Context, system, user string, media []gemini.Media, schema *genai.Schema) ([]byte, gemini.Usage, error)
+}
+
+// Fetcher downloads a finished clip with a size limit.
+type Fetcher interface {
+	Fetch(ctx context.Context, rawURL string, maxBytes int64) ([]byte, error)
+}
+
+// Checker watches clips.
+type Checker struct {
+	Model   Model
+	Fetcher Fetcher
+}
+
+const system = `You check AI-generated video clips before a customer sees them.
+Mark the clip broken only for faults a viewer would notice at once:
+- hands or fingers that are malformed, merge, or have the wrong count
+- written text, signs or labels that are gibberish or melt
+- a person's face or body changing into someone else mid-clip
+- limbs or objects that pass through each other or appear and vanish
+- a mouth frozen or moving with no relation to the speech
+- the clip freezing, flashing, or being mostly black
+Small softness, ordinary camera motion, or a style choice is not a fault.
+When in doubt, do not mark it broken.`
+
+func schema() *genai.Schema {
+	low, high := float64(1), float64(10)
+	most := int64(maxProblems)
+	length := int64(maxProblemText)
+	return &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"has_problems": {Type: genai.TypeBoolean, Description: "true only when the clip has one of the listed faults"},
+			"score":        {Type: genai.TypeInteger, Minimum: &low, Maximum: &high, Description: "1 unusable, 10 looks filmed"},
+			"problems": {
+				Type: genai.TypeArray, MaxItems: &most,
+				Items:       &genai.Schema{Type: genai.TypeString, MaxLength: &length},
+				Description: "each fault in a few plain words, with the second it happens",
+			},
+		},
+		Required: []string{"has_problems", "score", "problems"},
+	}
+}
+
+// Check watches the clip at url, made for job. A clip that cannot be fetched
+// or checked returns an error and is passed through as it is.
+func (c Checker) Check(ctx context.Context, job jobs.Job, url string) (Verdict, error) {
+	data, err := c.Fetcher.Fetch(ctx, url, MaxClipBytes)
+	if err != nil {
+		return Verdict{}, fmt.Errorf("fetch clip: %w", err)
+	}
+	mime, err := safenet.SniffVideo(data)
+	if err != nil {
+		return Verdict{}, fmt.Errorf("clip type: %w", err)
+	}
+	raw, _, err := c.Model.GenerateJSONFromMedia(ctx, system, intent(job), []gemini.Media{{Data: data, MIME: mime}}, schema())
+	if err != nil {
+		return Verdict{}, fmt.Errorf("check clip: %w", err)
+	}
+	return Decode(raw)
+}
+
+// intent tells the model what the clip was meant to show, so it can tell a
+// fault from what was asked for.
+func intent(job jobs.Job) string {
+	req, err := generate.ParseArgs(job.Input)
+	if err != nil || len(req.Scenes) == 0 {
+		return "Check this clip."
+	}
+	var b strings.Builder
+	b.WriteString("The clip was made from this direction. Check it.\n")
+	for i, scene := range req.Scenes {
+		fmt.Fprintf(&b, "Shot %d (%d s): %s\n", i+1, scene.Seconds, scene.Prompt)
+	}
+	return b.String()
+}
+
+// Decode reads the model's answer. A broken verdict must name a problem, so a
+// bare "broken" with nothing said never costs a remake.
+func Decode(raw []byte) (Verdict, error) {
+	var answer struct {
+		HasProblems bool     `json:"has_problems"`
+		Score       float64  `json:"score"`
+		Problems    []string `json:"problems"`
+	}
+	if err := json.Unmarshal(raw, &answer); err != nil {
+		return Verdict{}, fmt.Errorf("read verdict: %w", err)
+	}
+	v := Verdict{Score: min(max(int(answer.Score), 1), 10)}
+	for _, p := range answer.Problems {
+		p = strings.TrimSpace(p)
+		if p == "" || len(v.Problems) == maxProblems {
+			continue
+		}
+		if len(p) > maxProblemText {
+			p = strings.ToValidUTF8(p[:maxProblemText], "")
+		}
+		v.Problems = append(v.Problems, p)
+	}
+	v.Broken = answer.HasProblems && len(v.Problems) > 0
+	if !v.Broken {
+		v.Problems = nil
+	}
+	return v, nil
+}

@@ -50,7 +50,9 @@ function placePartsWhenAllReady(): void {
     error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`).error;
   });
   if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
-  saveParts((current) => current, error ? "failed" : "completed", error ?? "Every part is on your timeline, in order.");
+  const checked = parts.filter((part) => part.message).length;
+  const note = checked === 0 ? "" : ` Our AI spotted a fault in ${checked === 1 ? "one part" : `${checked} parts`} and made it again or returned the credits; point at a part to see which.`;
+  saveParts((current) => current, error ? "failed" : "completed", error ?? `Every part is on your timeline, in order.${note}`);
 }
 
 /**
@@ -141,7 +143,7 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
       } else if (status.state === "done") {
         const copied = await adoptVideo(jobId);
         if (copied.ok) {
-          patchPart(part.key, { state: "completed", mediaId: copied.mediaId, seconds: status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds });
+          patchPart(part.key, { state: "completed", mediaId: copied.mediaId, seconds: status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds, message: status.note?.slice(0, 300) });
           placePartsWhenAllReady();
         }
         else patchPart(part.key, { state: "failed", message: copied.message.slice(0, 300) });
@@ -161,7 +163,7 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
 
   const label = part.mediaId !== undefined ? "ready" : part.state === "failed" ? "failed" : part.state === "pending" ? "waiting" : "generating";
   return (
-    <li className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-2.5 py-1 text-xs" title={part.state === "failed" ? part.message : undefined}>
+    <li className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-2.5 py-1 text-xs" title={part.message}>
       <span className="font-medium">Part {index + 1}</span>
       <span className={part.state === "failed" ? "text-destructive" : "text-ink-soft"}>{label}</span>
       {part.state === "failed" ? (

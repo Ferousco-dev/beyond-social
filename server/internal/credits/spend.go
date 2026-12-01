@@ -44,6 +44,9 @@ func (r *SpendRecorder) JobFinished(ctx context.Context, job jobs.Job) {
 	if err != nil || action == "" || units <= 0 {
 		return
 	}
+	if job.QualityRemade() {
+		units *= 2
+	}
 	provider, unitCost, ok, err := r.store.UnitCost(ctx, action)
 	if err != nil {
 		slog.Warn("read unit cost", "job_id", job.ID, "action", action, "error", err)
