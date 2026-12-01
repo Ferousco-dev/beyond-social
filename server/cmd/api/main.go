@@ -271,6 +271,7 @@ func run() error {
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
 	app := httpserver.NewApp(httpserver.Deps{
+		SoundMixer:          mixer.Available(),
 		Chat:                chatService,
 		Media:               mediaService,
 		Social:              socialService,

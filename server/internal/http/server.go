@@ -26,6 +26,9 @@ type Pinger interface {
 }
 
 type Deps struct {
+	// SoundMixer says whether ffmpeg is installed, which edits need to keep the
+	// person's own sound. /ready reports it so a deploy shows when it is missing.
+	SoundMixer bool
 	Jobs       *jobs.Service
 	Discovery  *discovery.Service
 	Transform  *transform.Service
