@@ -1,6 +1,10 @@
 package credits
 
-import "context"
+import (
+	"context"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
+)
 
 // Actions charged one flat price per resource.
 const (
@@ -24,7 +28,14 @@ const (
 
 // VideoAction is the priced action for a generated clip: speech and ambience cost the
 // provider more per second, so a clip with sound has its own price.
-func VideoAction(sound bool) string {
+// ActionKling4Second prices a second of Kling 4.0 video, sound included.
+const ActionKling4Second = "video_generate_k4_second"
+
+func VideoAction(sound bool, engine string) string {
+	if engine == generate.EngineKling4 {
+		// Kling 4.0 always makes sound, and costs more than Kling 3.0 with it.
+		return ActionKling4Second
+	}
 	if sound {
 		return "video_generate_sound_second"
 	}

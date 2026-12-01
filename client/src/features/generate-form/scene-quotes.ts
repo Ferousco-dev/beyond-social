@@ -9,16 +9,20 @@ import { quoteScene } from "@/features/studio/assist-actions";
 import { partSeconds } from "./long-video";
 import { LENGTHS, LONG_LENGTHS } from "./pacing";
 
-// Prices change rarely, so one answer per length serves the whole visit and
-// every step that shows a cost reads it without waiting again.
-const cache = new Map<string, Promise<number | null>>();
+/**
+ * Prices change rarely, so one answer per length serves a few minutes and
+ * every step that shows a cost reads it without waiting again. It is not kept
+ * for the whole visit, so a price or model an admin changes shows up soon.
+ */
+const QUOTE_TTL_MS = 5 * 60 * 1000;
+const cache = new Map<string, { readonly at: number; readonly quote: Promise<number | null> }>();
 
 export function cachedSceneQuote(seconds: number, sound = false): Promise<number | null> {
   const id = `${seconds}:${sound}`;
   const hit = cache.get(id);
-  if (hit) return hit;
+  if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.quote;
   const pending = quoteScene(seconds, sound).catch(() => null);
-  cache.set(id, pending);
+  cache.set(id, { at: Date.now(), quote: pending });
   // A failed quote is not kept, so the next look asks again.
   void pending.then((credits) => {
     if (credits === null) cache.delete(id);

@@ -1,13 +1,17 @@
 "use client";
 
+import { useReportError } from "@/lib/hooks/use-page-effects";
+
 import "./globals.css";
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useReportError(error);
   return (
     <html lang="en">
       <body>

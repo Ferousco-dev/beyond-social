@@ -1,7 +1,9 @@
 // Package insights collects per-video engagement and learns posting times
-// from it. Collection runs per provider capability: YouTube exposes public
-// counters, TikTok and Instagram do not, and the collector says so instead
-// of recording zeros that would poison the recommendations.
+// from it. Each platform has its own reader: YouTube's public counters,
+// TikTok's video query and Instagram's post insights. A post whose numbers
+// cannot be read (private, still processing, or a sign-in without the
+// scope) is skipped instead of recorded as zeros that would poison the
+// recommendations.
 package insights
 
 import (
@@ -54,8 +56,14 @@ const (
 	// collectEvery sets staleness: a post is re-read when its newest snapshot
 	// is older than this.
 	collectEvery = 6 * time.Hour
-	// collectBatch bounds one collector pass.
+	// collectBatch bounds the posts one collector pass reads; dueWindow is how
+	// many due posts it looks through to find them.
 	collectBatch = 20
+	dueWindow    = 200
+	// failedRest is how long a post whose numbers could not be read waits
+	// before it is tried again, so private or unreadable posts never crowd
+	// out the readable ones.
+	failedRest = 24 * time.Hour
 	// minBucketPosts keeps one viral post from declaring a time slot.
 	minBucketPosts = 2
 	// maxSlots caps the advice to a readable few.
@@ -83,13 +91,21 @@ type StatsFetcher interface {
 }
 
 type Service struct {
-	repo    Repository
-	tokens  TokenSource
-	youtube StatsFetcher
+	repo     Repository
+	tokens   TokenSource
+	fetchers map[social.Platform]StatsFetcher
+	failed   map[string]time.Time
+	now      func() time.Time
 }
 
 func NewService(repo Repository, tokens TokenSource, youtube StatsFetcher) *Service {
-	return &Service{repo: repo, tokens: tokens, youtube: youtube}
+	return &Service{repo: repo, tokens: tokens, fetchers: map[social.Platform]StatsFetcher{social.YouTube: youtube}, failed: map[string]time.Time{}, now: time.Now}
+}
+
+// WithPlatform adds a platform's reader.
+func (s *Service) WithPlatform(platform social.Platform, f StatsFetcher) *Service {
+	s.fetchers[platform] = f
+	return s
 }
 
 func (s *Service) Latest(ctx context.Context, userID, postID string) (Metrics, error) {
@@ -110,27 +126,40 @@ func (s *Service) Recent(ctx context.Context, userID string, posts int) (map[str
 // skipped openly: recording zeros for unmeasurable platforms would read as
 // failure and teach the recommender lies.
 func (s *Service) Collect(ctx context.Context) (int, error) {
-	due, err := s.repo.DuePublished(ctx, time.Now().Add(-collectEvery), collectBatch)
+	now := s.now()
+	due, err := s.repo.DuePublished(ctx, now.Add(-collectEvery), dueWindow)
 	if err != nil {
 		return 0, err
 	}
-	collected := 0
+	for id, at := range s.failed {
+		if now.Sub(at) >= failedRest {
+			delete(s.failed, id)
+		}
+	}
+	collected, tried := 0, 0
 	for _, post := range due {
-		if post.Platform != social.YouTube {
+		fetcher, ok := s.fetchers[post.Platform]
+		if !ok || fetcher == nil || post.ExternalID == "" {
 			continue
 		}
-		if post.ExternalID == "" {
+		if _, resting := s.failed[post.ID]; resting {
 			continue
 		}
+		if tried == collectBatch {
+			break
+		}
+		tried++
 		tokens, _, err := s.tokens.Token(ctx, post.UserID, post.Platform)
 		if err != nil {
+			s.failed[post.ID] = now
 			continue
 		}
-		stats, err := s.youtube.VideoStats(ctx, tokens.Access, post.ExternalID)
+		stats, err := fetcher.VideoStats(ctx, tokens.Access, post.ExternalID)
 		if err != nil {
+			s.failed[post.ID] = now
 			continue
 		}
-		if _, err := s.repo.Insert(ctx, post.UserID, post.ID, stats.Views, stats.Likes, stats.Comments, 0); err != nil {
+		if _, err := s.repo.Insert(ctx, post.UserID, post.ID, stats.Views, stats.Likes, stats.Comments, stats.Shares); err != nil {
 			return collected, err
 		}
 		collected++

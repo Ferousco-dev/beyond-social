@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
@@ -29,6 +30,8 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		Sound        bool   `json:"sound"`
 		NotifyEmail  bool   `json:"notify_email"`
 		ImageMediaID string `json:"image_media_id"`
+		// Look says who is on camera and where, the same for every part of a long video.
+		Look string `json:"look"`
 		// Shots, when given, are the planned cuts of the clip, each with its own
 		// description and length; they replace prompt and seconds.
 		Shots []struct {
@@ -52,6 +55,7 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		Sound:        req.Sound,
 		NotifyEmail:  req.NotifyEmail,
 		ImageMediaID: req.ImageMediaID,
+		Look:         strings.TrimSpace(req.Look),
 	}, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):

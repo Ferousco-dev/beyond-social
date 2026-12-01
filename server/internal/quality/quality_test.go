@@ -1,0 +1,78 @@
+package quality
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"google.golang.org/genai"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
+)
+
+func TestABrokenVerdictMustNameAProblem(t *testing.T) {
+	for raw, want := range map[string]bool{
+		`{"has_problems":true,"score":2,"problems":["six fingers at 2 s"]}`: true,
+		`{"has_problems":true,"score":2,"problems":["  "]}`:                 false,
+		`{"has_problems":false,"score":9,"problems":["slightly soft"]}`:     false,
+	} {
+		v, err := Decode([]byte(raw))
+		if err != nil || v.Broken != want {
+			t.Errorf("%s: broken=%v err=%v, want broken=%v", raw, v.Broken, err, want)
+		}
+		if !v.Broken && len(v.Problems) != 0 {
+			t.Errorf("%s: a clip that passes carries no problems, got %v", raw, v.Problems)
+		}
+	}
+}
+
+func TestAVerdictIsBounded(t *testing.T) {
+	long := strings.Repeat("é", 200)
+	v, err := Decode([]byte(`{"has_problems":true,"score":40,"problems":["` + long + `","b","c","d","e","f"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Score != 10 || len(v.Problems) != maxProblems || len(v.Problems[0]) > maxProblemText || !strings.HasSuffix(v.Problems[0], "é") {
+		t.Fatalf("score kept in 1-10, at most %d problems of %d bytes, cut on a character: %+v", maxProblems, maxProblemText, v)
+	}
+}
+
+type model struct {
+	user  string
+	media []gemini.Media
+	err   error
+}
+
+func (m *model) GenerateJSONFromMedia(_ context.Context, _, user string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+	m.user, m.media = user, media
+	return []byte(`{"has_problems":false,"score":8,"problems":[]}`), gemini.Usage{}, m.err
+}
+
+type fetcher struct{ data []byte }
+
+func (f fetcher) Fetch(context.Context, string, int64) ([]byte, error) { return f.data, nil }
+
+var mp4 = append([]byte{0, 0, 0, 0x18}, []byte("ftypmp42 padding")...)
+
+func TestTheCheckWatchesTheClipKnowingWhatWasAsked(t *testing.T) {
+	m := &model{}
+	job := jobs.Job{Input: map[string]any{"scenes": []any{map[string]any{"prompt": "A baker lifts a chocolate cake", "seconds": float64(5)}}}}
+	v, err := Checker{Model: m, Fetcher: fetcher{data: mp4}}.Check(context.Background(), job, "https://cdn.kie/out.mp4")
+	if err != nil || v.Broken {
+		t.Fatalf("verdict %+v err %v", v, err)
+	}
+	if !strings.Contains(m.user, "A baker lifts a chocolate cake") || len(m.media) != 1 || m.media[0].MIME != "video/mp4" {
+		t.Fatalf("the model gets the direction and the clip: %q %+v", m.user, m.media)
+	}
+}
+
+func TestACheckThatCannotRunIsAnError(t *testing.T) {
+	if _, err := (Checker{Model: &model{}, Fetcher: fetcher{data: []byte("not a video")}}).Check(context.Background(), jobs.Job{}, "u"); err == nil {
+		t.Fatal("a file that is not a video cannot be checked")
+	}
+	if _, err := (Checker{Model: &model{err: errors.New("down")}, Fetcher: fetcher{data: mp4}}).Check(context.Background(), jobs.Job{}, "u"); err == nil {
+		t.Fatal("a model error is returned so the clip is delivered unchecked")
+	}
+}

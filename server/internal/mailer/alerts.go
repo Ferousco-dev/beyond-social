@@ -30,6 +30,10 @@ func providerName(name string) string {
 func alertLetter(providerKey, kind string, count int) letter {
 	name := providerName(providerKey)
 	l := letter{button: "Open alerts", path: "/dashboard/admin/alerts"}
+	switch kind {
+	case "server_error", "page_error":
+		return crashLetter(kind, count)
+	}
 	if kind == "quota" {
 		l.subject = name + " is running out of credit"
 		l.heading = name + " is running out of credit"
@@ -38,6 +42,26 @@ func alertLetter(providerKey, kind string, count int) letter {
 		l.subject = name + " refused its key"
 		l.heading = name + " refused its key"
 		l.body = []string{name + " is not accepting the key it was given, so the features that use it have stopped.", "Replace the key in Provider keys to fix it."}
+	}
+	if count > 1 {
+		l.body = append(l.body, fmt.Sprintf("This has happened %d times so far.", count))
+	}
+	return l
+}
+
+// crashLetter is the email for a failure in our own code. It names neither the
+// page nor the cause: a page report comes from a browser, so its text is not
+// ours to put in an email. Both are on the alerts page.
+func crashLetter(kind string, count int) letter {
+	l := letter{button: "Open alerts", path: "/dashboard/admin/alerts"}
+	if kind == "page_error" {
+		l.subject = "A page crashed for someone"
+		l.heading = "A page crashed"
+		l.body = []string{"Someone saw an error screen instead of the page they opened.", "The alerts page shows which page and the error it hit."}
+	} else {
+		l.subject = "The server hit an error"
+		l.heading = "The server hit an error"
+		l.body = []string{"A request to our server failed with an error in our own code.", "The alerts page shows which route and the error it hit."}
 	}
 	if count > 1 {
 		l.body = append(l.body, fmt.Sprintf("This has happened %d times so far.", count))

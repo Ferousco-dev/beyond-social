@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { reportPageError } from "@/lib/errors/report-action";
+
 /** Stops the page behind from scrolling while `locked` is true, and always lets go. */
 export function useBodyScrollLock(locked: boolean): void {
   useEffect(() => {
@@ -14,10 +16,17 @@ export function useBodyScrollLock(locked: boolean): void {
   }, [locked]);
 }
 
-/** Logs an error that reached an error screen, once per error. */
+/** Logs an error that reached an error screen and tells us about it, once per error. */
 export function useReportError(error: unknown): void {
   useEffect(() => {
     console.error(error);
+    const details = error instanceof Error ? error : new Error(String(error));
+    const digest = "digest" in details && typeof details.digest === "string" ? details.digest : "";
+    void reportPageError({
+      page: window.location.pathname.slice(0, 300),
+      message: `${details.name}: ${details.message}`.slice(0, 1000),
+      digest: digest.slice(0, 100),
+    }).catch(() => undefined);
   }, [error]);
 }
 

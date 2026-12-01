@@ -1,4 +1,5 @@
 import { type IdeaAttachment } from "./attachments.ts";
+import { type Opening } from "./openings.ts";
 import { type PlannedShot } from "./shot-plan.ts";
 import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
 import type { Storyboard, Voiceover } from "./storyboard.ts";
@@ -45,6 +46,8 @@ export interface GenerateFormValues {
   shots: readonly PlannedShot[] | null;
   /** What stays the same in every cut: the person, the clothes, the place, the light. */
   continuity: string;
+  /** Other ways to open the planned clip, to make versions and compare them. */
+  openings: readonly Opening[];
   tone: string;
   cta: string;
   /** Photos and videos the person attached to the idea, for our AI to look at. */
@@ -90,6 +93,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   dialogue: "",
   shots: null,
   continuity: "",
+  openings: [],
   tone: "Natural",
   cta: "",
   attachments: [],

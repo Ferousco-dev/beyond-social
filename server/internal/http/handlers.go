@@ -37,8 +37,15 @@ func (a *App) ready(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ready",
 		"version": buildinfo.Commit,
-		"checks":  map[string]string{"database": "ok"},
+		"checks":  map[string]string{"database": "ok", "ffmpeg": presence(a.deps.SoundMixer)},
 	})
+}
+
+func presence(ok bool) string {
+	if ok {
+		return "ok"
+	}
+	return "missing"
 }
 
 func (a *App) me(w http.ResponseWriter, r *http.Request) {

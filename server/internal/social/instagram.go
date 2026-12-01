@@ -20,6 +20,7 @@ type InstagramProvider struct {
 	// poll is how often a Reel is checked while Instagram processes it, and
 	// limit is how long we wait. Tests shorten both.
 	poll, limit time.Duration
+	insights    bool
 }
 
 const graphVersion = "v21.0"
@@ -38,9 +39,27 @@ func (p *InstagramProvider) Label() string      { return "Instagram" }
 
 const instagramScopes = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement"
 
+// insightsScope reads a post's views and shares. Meta must approve it for the
+// app first, so it is asked for only once WithInsights says so
+// (INSTAGRAM_INSIGHTS=on).
+const insightsScope = "instagram_manage_insights"
+
+// WithInsights asks for the insights scope at sign-in.
+func (p *InstagramProvider) WithInsights(on bool) *InstagramProvider {
+	p.insights = on
+	return p
+}
+
+func (p *InstagramProvider) scopes() string {
+	if p.insights {
+		return instagramScopes + "," + insightsScope
+	}
+	return instagramScopes
+}
+
 func (p *InstagramProvider) AuthorizeURL(c Credentials, redirectURI, state, _ string) string {
 	// Facebook Login does not use PKCE; the single-use state protects the flow.
-	q := url.Values{"client_id": {c.ID}, "redirect_uri": {redirectURI}, "state": {state}, "scope": {instagramScopes}, "response_type": {"code"}}
+	q := url.Values{"client_id": {c.ID}, "redirect_uri": {redirectURI}, "state": {state}, "scope": {p.scopes()}, "response_type": {"code"}}
 	return p.auth + "?" + q.Encode()
 }
 

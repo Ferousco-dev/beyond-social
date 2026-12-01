@@ -24,10 +24,10 @@ func (s *AlertStore) Record(ctx context.Context, a alerts.Alert) (alerts.Alert, 
 	var saved alerts.Alert
 	var notify bool
 	err := s.pool.QueryRow(ctx, `
-		insert into public.admin_alerts (kind, provider, message, last_user_id, last_resource, notified_at)
-		values ($1, $2, $3, nullif($4, '')::uuid, nullif($5, ''), now())
+		insert into public.admin_alerts (kind, provider, message, last_user_id, last_resource, notified_at, count)
+		values ($1, $2, $3, nullif($4, '')::uuid, nullif($5, ''), now(), greatest($6::int, 1))
 		on conflict (kind, provider) where resolved_at is null do update set
-			count = admin_alerts.count + 1,
+			count = admin_alerts.count + excluded.count,
 			last_seen = now(),
 			message = excluded.message,
 			last_user_id = excluded.last_user_id,
@@ -35,7 +35,7 @@ func (s *AlertStore) Record(ctx context.Context, a alerts.Alert) (alerts.Alert, 
 			notified_at = case when admin_alerts.notified_at is null or admin_alerts.notified_at < now() - interval '1 hour'
 			                   then now() else admin_alerts.notified_at end
 		returning `+alertColumns+`, notified_at = now()`,
-		a.Kind, a.Provider, a.Message, a.UserID, a.Resource).
+		a.Kind, a.Provider, a.Message, a.UserID, a.Resource, a.Count).
 		Scan(&saved.ID, &saved.Kind, &saved.Provider, &saved.Message, &saved.UserID, &saved.Resource,
 			&saved.Count, &saved.FirstSeen, &saved.LastSeen, &saved.ResolvedAt, &notify)
 	return saved, notify, err

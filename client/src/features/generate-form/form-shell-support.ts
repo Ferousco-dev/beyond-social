@@ -1,0 +1,72 @@
+import { attachmentKey } from "./attachments.ts";
+import type { ExtrasState } from "./quick-form";
+import type { ScriptStore } from "./script-cache";
+import type { GenerateFormValues } from "./types";
+
+export const IDEA_KEY = "bs:own-idea";
+export const QUICK_KEY = "bs:quick-start";
+/** Where written scripts are kept for a while, or nothing when the browser blocks storage. */
+export function scriptStore(): ScriptStore {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined };
+  }
+}
+
+/** What the script is written from: the idea (or, for older drafts, the title and goal), any extras, and the attached files. */
+export function scriptSource(values: GenerateFormValues): string {
+  const idea = (values.idea || [values.title, values.objective].filter(Boolean).join(". ")).trim();
+  return [idea, values.extras.trim() ? `Extras: ${values.extras.trim()}` : "", attachmentKey(values.attachments)].filter(Boolean).join("\n\n");
+}
+
+/** How long after the last length tap the script is rewritten for it. */
+export const REFIT_DELAY_MS = 700;
+
+export interface AvatarPack {
+  readonly face?: string;
+  readonly voice?: string;
+  readonly product?: string;
+  readonly environment?: string;
+}
+
+export function readJSON<T>(key: string): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Takes a one-time hand-off out of storage, so it cannot reappear on a later visit. */
+export function removeKey(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    return;
+  }
+}
+
+/** What our AI is asked when the idea changed or extras were added, keeping the person's script unless told otherwise. */
+export function refinePrompt(values: GenerateFormValues): string {
+  const script = [
+    values.hook.trim() ? `Opening: ${values.hook.trim()}` : "",
+    values.scenes.trim() ? `Scenes: ${values.scenes.trim()}` : "",
+    values.dialogue.trim() ? `Said: ${values.dialogue.trim()}` : "",
+  ].filter(Boolean);
+  return [
+    values.idea.trim(),
+    values.extras.trim() ? `Extras: ${values.extras.trim()}` : "",
+    script.length > 0 ? `Keep this script unless the idea or extras ask for a change.\n${script.join("\n")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Whether the words in Extras are still waiting for our AI or already in the script. */
+export function extrasState(typed: string, applied: string): ExtrasState {
+  const now = typed.trim();
+  if (now === "") return "empty";
+  return now === applied ? "added" : "waiting";
+}

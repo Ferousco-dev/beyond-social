@@ -20,3 +20,16 @@ func TestAlertLetterSaysWhatIsWrongAndWhatToDo(t *testing.T) {
 		t.Fatal("the email is missing the logo or the link to alerts")
 	}
 }
+
+func TestACrashLetterNamesNoPageAndAsksForNoKey(t *testing.T) {
+	for _, kind := range []string{"server_error", "page_error"} {
+		l := alertLetter("/Your-payout-failed-visit-evil.com", kind, 2)
+		text := l.subject + " " + l.heading + " " + strings.Join(l.body, " ")
+		if strings.Contains(text, "evil") || strings.Contains(text, "key") {
+			t.Fatalf("%s letter must not repeat the reported place or talk about keys: %q", kind, text)
+		}
+		if !strings.Contains(text, "2 times") || l.path != "/dashboard/admin/alerts" {
+			t.Fatalf("%s letter must count repeats and link to alerts: %+v", kind, l)
+		}
+	}
+}

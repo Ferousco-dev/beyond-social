@@ -26,6 +26,9 @@ type Pinger interface {
 }
 
 type Deps struct {
+	// SoundMixer says whether ffmpeg is installed, which edits need to keep the
+	// person's own sound. /ready reports it so a deploy shows when it is missing.
+	SoundMixer bool
 	Jobs       *jobs.Service
 	Discovery  *discovery.Service
 	Transform  *transform.Service
@@ -84,7 +87,10 @@ type Deps struct {
 	AutofillBiller     ResourceBiller
 	CaptionWriteBiller ResourceBiller
 	ScriptBiller       ResourceBiller
-	Scenes             SceneService
+	// WeekPlans and WeekPlanBiller write a person's ideas for the week. Nil hides the routes.
+	WeekPlans      WeekPlans
+	WeekPlanBiller ResourceBiller
+	Scenes         SceneService
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
@@ -121,10 +127,14 @@ type App struct {
 	drafts *rewriteGate
 	// autofills caps free form filling.
 	autofills *rewriteGate
+	// pageErrors caps page error reports per person, allPageErrors for everyone together.
+	pageErrors    *rewriteGate
+	allPageErrors *rewriteGate
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour)}
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour),
+		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
 func (a *App) Handler() http.Handler {
@@ -153,10 +163,19 @@ func (a *App) Handler() http.Handler {
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
 	mux.Handle("GET /api/v1/me", protected(http.HandlerFunc(a.me)))
+	if a.deps.WeekPlans != nil {
+		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))
+		mux.Handle("POST /api/v1/week-plan", protected(http.HandlerFunc(a.makeWeekPlan)))
+	}
+	if a.deps.Alerts != nil {
+		mux.Handle("POST /api/v1/page-errors", protected(http.HandlerFunc(a.reportPageError)))
+	}
 	mux.Handle("GET /api/v1/jobs", protected(revalidated(http.HandlerFunc(a.listJobs))))
 	mux.Handle("GET /api/v1/jobs/{id}", protected(http.HandlerFunc(a.getJob)))
 	mux.Handle("POST /api/v1/jobs/video-transform", protected(http.HandlerFunc(a.createTransform)))
 	mux.Handle("GET /api/v1/admin/alerts", protected(a.requireAdmin(a.listAlerts)))
+	mux.Handle("GET /api/v1/admin/video-settings", protected(a.requireAdmin(a.getVideoSettings)))
+	mux.Handle("PUT /api/v1/admin/video-settings", protected(a.requireAdmin(a.setVideoSettings)))
 	mux.Handle("GET /api/v1/admin/alerts/email", protected(a.requireAdmin(a.getAlertEmail)))
 	mux.Handle("PUT /api/v1/admin/alerts/email", protected(a.requireAdmin(a.setAlertEmail)))
 	mux.Handle("GET /api/v1/admin/monitoring", protected(a.requireAdmin(a.monitoringSnapshot)))
@@ -278,7 +297,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/workflows/{id}/start", protected(http.HandlerFunc(a.startWorkflow)))
 	mux.Handle("POST /api/v1/workflows/{id}/cancel", protected(http.HandlerFunc(a.cancelWorkflow)))
 
-	return withRecover(withLogging(jsonRouting(mux)))
+	return a.withCrashReports(withRecover(withLogging(jsonRouting(mux))))
 }
 
 // jsonRouting makes the mux's own 404 and 405 answers follow the API error format.

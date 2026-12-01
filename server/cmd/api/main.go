@@ -38,9 +38,11 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
 	"github.com/Ferousco-dev/beyond-social/server/internal/orchestrator"
+	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"github.com/Ferousco-dev/beyond-social/server/internal/providers"
 	"github.com/Ferousco-dev/beyond-social/server/internal/publish"
 	"github.com/Ferousco-dev/beyond-social/server/internal/purge"
+	"github.com/Ferousco-dev/beyond-social/server/internal/quality"
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
 	"github.com/Ferousco-dev/beyond-social/server/internal/secrets"
@@ -51,6 +53,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/supabaseauth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
+	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/worker"
 	"github.com/Ferousco-dev/beyond-social/server/migrations"
 )
@@ -143,7 +146,8 @@ func run() error {
 
 	footage := storage.NewClient(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)
 	mediaService := media.NewService(database.NewMediaStore(pool), footage, transformProcessor.Fetcher)
-	generateService := generate.NewService(jobService)
+	settingsStore := database.NewSettingsStore(pool)
+	generateService := generate.NewService(jobService).WithEngine(httpserver.VideoEngine(settingsStore))
 	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads}.Builders()
 	transformProcessor.Builders = mediaBuilders
 	transformProcessor.ResultKeys = kietools.ResultKeys
@@ -165,7 +169,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}}.Build
+	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore)}
+	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
+	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
 	mixer := ffmpeg.Find()
@@ -178,7 +184,6 @@ func run() error {
 	transformProcessor.Finishers = map[string]transform.Finisher{videoedit.JobType: editFinisher.Finish}
 	editService := videoedit.NewService(jobService, mediaService)
 	profileStore := database.NewProfileStore(pool).WithAdminEmails(cfg.AdminEmails)
-	settingsStore := database.NewSettingsStore(pool)
 	emails := mailer.NewNotifier(mailer.NewResend(vault.Key(secrets.NameResend), func(ctx context.Context) string {
 		from, _, _ := settingsStore.Get(ctx, httpserver.EmailFromKey)
 		return from
@@ -199,7 +204,10 @@ func run() error {
 	purger := purge.New(database.NewPurgeStore(pool), footage, media.Bucket, "avatar-footage")
 	registry := orchestrator.DefaultRegistry()
 	planner := orchestrator.NewPlanner(geminiClient, registry)
-	youtube, tiktok, instagram := social.NewYouTube(), social.NewTikTok(), social.NewInstagram()
+	// TikTok and Meta must approve the stats scopes before sign-in may ask for them.
+	youtube := social.NewYouTube()
+	tiktok := social.NewTikTok().WithStats(os.Getenv("TIKTOK_STATS") == "on")
+	instagram := social.NewInstagram().WithInsights(os.Getenv("INSTAGRAM_INSIGHTS") == "on")
 	socialProviders := []social.Provider{youtube, tiktok, instagram}
 	publishers := map[social.Platform]social.Publisher{social.YouTube: youtube, social.TikTok: tiktok, social.Instagram: instagram}
 	switch {
@@ -256,6 +264,12 @@ func run() error {
 		Publishers: publishers, Alerts: alertService,
 	}
 	insightsService := insights.NewService(database.NewMetricsStore(pool), socialService, youtube)
+	if os.Getenv("TIKTOK_STATS") == "on" {
+		insightsService.WithPlatform(social.TikTok, tiktok)
+	}
+	if os.Getenv("INSTAGRAM_INSIGHTS") == "on" {
+		insightsService.WithPlatform(social.Instagram, instagram)
+	}
 	go insights.NewCollector(insightsService, 15*time.Minute).Run(ctx)
 	memoryStore := database.NewMemoryStore(pool)
 	memoryService := memory.NewService(memoryStore)
@@ -271,6 +285,7 @@ func run() error {
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
 	app := httpserver.NewApp(httpserver.Deps{
+		SoundMixer:          mixer.Available(),
 		Chat:                chatService,
 		Media:               mediaService,
 		Social:              socialService,
@@ -288,7 +303,7 @@ func run() error {
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,
 		LibraryGroups:       assetLibrary,
-		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService),
+		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
 		Monitoring:          database.NewMonitoringStore(pool),
 		Probe:               providers.NewChecker(),
 		Alerts:              alertService,
@@ -322,6 +337,8 @@ func run() error {
 		Watcher:             editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
 		WatchBiller:         credits.NewActionBiller(creditService, credits.ActionEditorWatch),
 		AutofillBiller:      credits.NewActionBiller(creditService, credits.ActionAutofill),
+		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block),
+		WeekPlanBiller:      credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),
 		Scenes:              editorScenes{generate: generateService, credits: creditService},

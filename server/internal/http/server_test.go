@@ -349,3 +349,15 @@ func TestMain(m *testing.M) {
 }
 
 func (r *fakeRepo) CountSince(context.Context, string, string, time.Time) (int, error) { return 0, nil }
+
+func TestReadySaysWhetherEditsCanKeepTheirSound(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	if res := h.get("/ready", ""); !strings.Contains(res.Body.String(), `"ffmpeg":"missing"`) {
+		t.Fatalf("without ffmpeg: %s", res.Body)
+	}
+	h.deps.SoundMixer = true
+	h.rebuild()
+	if res := h.get("/ready", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"ffmpeg":"ok"`) {
+		t.Fatalf("with ffmpeg: %d %s", res.Code, res.Body)
+	}
+}

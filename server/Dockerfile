@@ -6,10 +6,12 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 # The commit is baked in so /ready can say which release is running.
-ARG COMMIT=unknown
-# Without a COMMIT argument the server reads RENDER_GIT_COMMIT when it starts.
+ARG COMMIT=
+# Render passes RENDER_GIT_COMMIT as a build argument when it is declared; with
+# neither, the server reads RENDER_GIT_COMMIT when it starts.
+ARG RENDER_GIT_COMMIT=
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags netgo -trimpath \
-    -ldflags "-s -w -X github.com/Ferousco-dev/beyond-social/server/internal/buildinfo.Commit=${COMMIT}" \
+    -ldflags "-s -w -X github.com/Ferousco-dev/beyond-social/server/internal/buildinfo.Commit=${COMMIT:-${RENDER_GIT_COMMIT:-unknown}}" \
     -o /out/app ./cmd/api
 
 # Alpine rather than distroless so ffmpeg can be installed from Alpine's own

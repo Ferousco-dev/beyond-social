@@ -3,6 +3,7 @@ package httpserver
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -35,6 +36,7 @@ func withRecover(next http.Handler) http.Handler {
 		defer func() {
 			if rec := recover(); rec != nil {
 				slog.Error("panic in handler", "path", r.URL.Path, "panic", rec)
+				noteCrash(r, fmt.Sprintf("panic: %v", rec))
 				writeError(w, http.StatusInternalServerError, "internal_error", "something went wrong on our side; try again in a moment")
 			}
 		}()

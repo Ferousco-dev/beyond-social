@@ -217,6 +217,25 @@ func TestGeneratedVideoIsChargedPerSecondAndRefundedOnFailure(t *testing.T) {
 	}
 }
 
+func TestAVideoThatFailedItsQualityCheckTwiceIsRefunded(t *testing.T) {
+	m := newMem()
+	m.prices["video_generate_second"] = Price{Credits: 4, Enabled: true}
+	m.balance["u1"] = 100
+	b := NewJobBiller(NewService(m))
+	ctx := context.Background()
+	job := jobs.Job{ID: "g2", UserID: "u1", Type: "video_generate", Input: map[string]any{
+		"scenes": []any{map[string]any{"prompt": "a", "seconds": float64(5)}},
+	}}
+	if err := b.Reserve(ctx, job); err != nil || m.balance["u1"] != 80 {
+		t.Fatalf("reserve: %v balance=%d, want 80", err, m.balance["u1"])
+	}
+	job.Status = jobs.StatusCompleted
+	job.Result = map[string]any{jobs.ResultQuality: jobs.Quality{Remade: true, Problems: []string{"melted text"}, Refunded: true}.Map()}
+	if err := b.Finish(ctx, job); err != nil || m.balance["u1"] != 100 {
+		t.Fatalf("a delivered but broken video gives the credits back: %v balance=%d", err, m.balance["u1"])
+	}
+}
+
 func TestPurchaseAddsOnceAndClawbackNeverGoesBelowZero(t *testing.T) {
 	svc, ctx := NewService(newMem()), context.Background()
 	if applied, err := svc.Purchase(ctx, "u1", 200, "purchase:p1", "bought Starter"); err != nil || !applied {

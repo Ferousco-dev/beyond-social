@@ -4,13 +4,16 @@ import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { useReportError } from "@/lib/hooks/use-page-effects";
 
 export default function Error({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useReportError(error);
   return (
     <main
       id="main"

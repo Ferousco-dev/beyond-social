@@ -5,6 +5,8 @@ import { z } from "zod";
 import { goApi } from "@/lib/go-api/client";
 import { jobResponse, wordsResponse } from "@/lib/go-api/schemas";
 
+import { qualityNote } from "./lib/quality-note";
+
 import { operationSchema, type Operation } from "./core/assist.ts";
 import { type SpokenWord } from "./core/captions.ts";
 
@@ -80,6 +82,8 @@ const sceneSchema = z.object({
   sound: z.boolean().default(false),
   notifyEmail: z.boolean().default(false),
   imageMediaId: z.string().uuid().optional(),
+  /** Who is on camera and where, the same for every part of a long video. */
+  look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
   shots: z
     .array(z.object({ prompt: z.string().trim().min(1).max(500), seconds: z.number().int().min(1).max(12) }))
@@ -111,7 +115,7 @@ export async function startScene(input: z.input<typeof sceneSchema>): Promise<Sc
 
 export type SceneStatus =
   | { readonly state: "working" }
-  | { readonly state: "done"; readonly url: string; readonly seconds: number | null }
+  | { readonly state: "done"; readonly url: string; readonly seconds: number | null; readonly note: string | null }
   | { readonly state: "failed"; readonly message: string }
   | { readonly state: "error"; readonly message: string };
 
@@ -124,7 +128,7 @@ export async function sceneStatus(jobId: string): Promise<SceneStatus> {
   const url = job.result?.["video_url"];
   const seconds = job.result?.["duration_seconds"];
   return job.status === "completed" && typeof url === "string"
-    ? { state: "done", url, seconds: typeof seconds === "number" && seconds > 0 ? seconds : null }
+    ? { state: "done", url, seconds: typeof seconds === "number" && seconds > 0 ? seconds : null, note: qualityNote(job.result) }
     : { state: "working" };
 }
 

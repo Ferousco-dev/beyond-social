@@ -19,7 +19,8 @@ import (
 type TikTokProvider struct {
 	http                                           *http.Client
 	authURL, tokenURL, revokeURL, userURL, initURL string
-	statusURL                                      string
+	statusURL, queryURL                            string
+	stats                                          bool
 }
 
 func NewTikTok() *TikTokProvider {
@@ -31,7 +32,30 @@ func NewTikTok() *TikTokProvider {
 		userURL:   "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
 		initURL:   "https://open.tiktokapis.com/v2/post/publish/video/init/",
 		statusURL: "https://open.tiktokapis.com/v2/post/publish/status/fetch/",
+		queryURL:  "https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count",
 	}
+}
+
+// tiktokScopes is what sign-in asks for. statsScope reads a posted video's
+// counters; TikTok refuses the whole sign-in when the app is not approved for
+// it, so it is asked for only once WithStats says the app has it.
+const (
+	tiktokScopes = "user.info.basic,video.publish"
+	statsScope   = "video.list"
+)
+
+// WithStats asks for the video.list scope at sign-in. Turn it on only after
+// TikTok approves the Display API for the app (TIKTOK_STATS=on).
+func (p *TikTokProvider) WithStats(on bool) *TikTokProvider {
+	p.stats = on
+	return p
+}
+
+func (p *TikTokProvider) scopes() string {
+	if p.stats {
+		return tiktokScopes + "," + statsScope
+	}
+	return tiktokScopes
 }
 
 func (p *TikTokProvider) Platform() Platform { return TikTok }
@@ -40,7 +64,7 @@ func (p *TikTokProvider) Label() string      { return "TikTok" }
 func (p *TikTokProvider) AuthorizeURL(c Credentials, redirectURI, state, challenge string) string {
 	q := url.Values{
 		"client_key": {c.ID}, "redirect_uri": {redirectURI}, "response_type": {"code"},
-		"scope": {"user.info.basic,video.publish"}, "state": {state},
+		"scope": {p.scopes()}, "state": {state},
 		"code_challenge": {challenge}, "code_challenge_method": {"S256"},
 	}
 	return p.authURL + "?" + q.Encode()

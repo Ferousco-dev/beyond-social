@@ -218,6 +218,9 @@ jobs:
             echo "attempt $i: $body"
             if echo "$body" | grep -q "\"version\":\"${GITHUB_SHA}\"" && echo "$body" | grep -q '"status":"ready"'; then
               echo "The API is running ${GITHUB_SHA} and reports ready"
+              if ! echo "$body" | grep -q '"ffmpeg":"ok"'; then
+                echo "::warning::ffmpeg is missing on the API, so edits of a person's own video come out silent. Run the Render service from server/Dockerfile (see render.yaml)."
+              fi
               exit 0
             fi
             sleep 15

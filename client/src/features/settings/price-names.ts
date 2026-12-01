@@ -2,6 +2,7 @@
 export const PRICE_NAMES: Readonly<Record<string, { readonly name: string; readonly per: string; readonly group: "Videos" | "Editor" | "AI writing" | "Discover" | "People and voices" }>> = {
   video_generate_second: { name: "Generate a video", per: "each second", group: "Videos" },
   video_generate_sound_second: { name: "Generate a video with sound", per: "each second", group: "Videos" },
+  video_generate_k4_second: { name: "Generate a video with Kling 4.0", per: "each second", group: "Videos" },
   video_edit_second: { name: "Edit your own video with AI", per: "each second", group: "Videos" },
   talking_photo_second: { name: "Talking photo", per: "each second", group: "Videos" },
   avatar_video_second: { name: "Avatar video", per: "each second", group: "Videos" },
@@ -12,6 +13,7 @@ export const PRICE_NAMES: Readonly<Record<string, { readonly name: string; reado
   editor_captions: { name: "Generate captions", per: "each clip", group: "Editor" },
   image_edit: { name: "Edit a picture with AI", per: "each picture", group: "Editor" },
   autofill: { name: "AI fills in your video", per: "each fill or new length", group: "AI writing" },
+  week_plan: { name: "Plan my week", per: "each week", group: "AI writing" },
   post_caption: { name: "AI writes your post caption", per: "each caption", group: "AI writing" },
   script_write: { name: "AI writes an avatar script", per: "each script", group: "AI writing" },
   chat_message: { name: "Chat with the AI", per: "each message", group: "AI writing" },
