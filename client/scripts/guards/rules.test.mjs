@@ -38,6 +38,15 @@ test("no-sparkle-ai-icon catches the sparkle AI icon and allows the bulb", () =>
   assert.equal(rule("no-sparkle-ai-icon").line('import { ArrowUp, Lightbulb } from "lucide-react";'), false);
 });
 
+test("no-our-ai-copy catches \"our AI\" in copy and leaves legal pages alone", () => {
+  const ourAI = rule("no-our-ai-copy");
+  assert.equal(ourAI.line('setProblem("Our AI could not plan your week. Try again.");'), true);
+  assert.equal(ourAI.line("Everything our AI does uses credits."), true);
+  assert.equal(ourAI.line('setProblem("Your week could not be planned. Try again.");'), false);
+  assert.equal(ourAI.files.test("src/features/new-video/components/week-plan.tsx"), true);
+  assert.equal(ourAI.files.test("src/lib/legal/privacy.ts"), false);
+});
+
 test("no-letter-platform-logo catches a letter standing in for a platform logo", () => {
   assert.equal(rule("no-letter-platform-logo").line('<span className="grid size-5 rounded-full bg-black text-white">T</span>'), true);
   assert.equal(rule("no-letter-platform-logo").line('<PlatformLogo platform="tiktok" className="size-4" />'), false);

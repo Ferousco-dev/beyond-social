@@ -25,7 +25,7 @@ export default function Page(): ReactNode {
       <div className="flex flex-col gap-10">
         <Question q="When am I charged, and for what?">
           <p>
-            Everything our AI or our providers do for you uses credits: searching what is trending, filling in your video, rewriting the script for a new length, making the video, captions, the
+            Everything we do for you uses credits: searching what is trending, filling in your video, rewriting the script for a new length, making the video, captions, the
             editor&rsquo;s AI and writing your post. Settings, What things cost lists the price of each action at your plan&rsquo;s rate.
           </p>
           <p>
@@ -47,7 +47,7 @@ export default function Page(): ReactNode {
         </Question>
         <Question q="How do posting times and time zones work?">
           <p>
-            When you post, our AI suggests the best time for your audience and fills in your time zone from your device. Nothing is scheduled until you press Approve. You can change the time or
+            When you post, we suggest the best time for your audience and fill in your time zone from your device. Nothing is scheduled until you press Approve. You can change the time or
             the zone first, and change or cancel a scheduled post under Schedule until it goes out.
           </p>
           <p>A post set for 9am stays at 9am across a daylight saving change, because we store your zone rather than a fixed offset.</p>

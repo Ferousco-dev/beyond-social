@@ -89,7 +89,7 @@ export function EcoProblem(): ReactNode {
               tag="Speed"
               text={
                 <>
-                  Write <Soft>one sentence</Soft>. Our AI writes the script, picks the look and makes the video in <Soft>minutes</Soft>, not hours.
+                  Write <Soft>one sentence</Soft>. We write the script, pick the look and make the video in <Soft>minutes</Soft>, not hours.
                 </>
               }
             />

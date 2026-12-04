@@ -37,7 +37,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   const [hydrated, setHydrated] = useState(false);
 
   const [ideaError, setIdeaError] = useState<string | null>(null);
-  // The idea and extras our AI last wrote the form from, so Generate only asks again when they changed.
+  // The idea and extras the AI last wrote the form from, so Generate only asks again when they changed.
   const [uploading, setUploading] = useState(false);
   const appliedPrompt = useRef<{ idea: string; extras: string; files: string } | null>(null);
   const [refining, setRefining] = useState<"idle" | "working" | "failed">("idle");
@@ -54,7 +54,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   /** A pack chosen on New Video, waiting for the library so its slots can be matched to saved assets. */
   const [pack, setPack] = useState<AvatarPack | null>(null);
-  /** The person chosen on New Video stays chosen when our AI fills in the rest. */
+  /** The person chosen on New Video stays chosen when the AI fills in the rest. */
   const person = useRef<ChosenPerson | null>(null);
   /** A length the person just picked, rewritten for a moment after the last tap. */
   const [refitFor, setRefitFor] = useState<number | null>(null);
@@ -196,7 +196,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   const cost = quotes[toVideoLength(values.seconds)];
 
   /**
-   * Generate: when the idea changed or extras were added, our AI folds them in
+   * Generate: when the idea changed or extras were added, the AI folds them in
    * first, keeping who is in it, the length and the platform. Then the final
    * review opens with the price, so nothing is spent before the person confirms.
    */
@@ -295,7 +295,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
       {filling === "working" ? (
         <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
           <Spinner className="size-4 text-primary" />
-          {values.attachments.length > 0 ? "Our AI is looking at your files and writing your video…" : "Filling in your video from your idea…"}
+          {values.attachments.length > 0 ? "Looking at your files and writing your video…" : "Filling in your video from your idea…"}
         </div>
       ) : filling === "failed" ? (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">

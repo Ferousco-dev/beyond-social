@@ -23,7 +23,7 @@ const previews = new Map<string, string>();
 
 /**
  * The idea box with a + to add photos or videos, like a chat composer. Files
- * upload as soon as they are picked; our AI looks at each one when it writes
+ * upload as soon as they are picked; the AI looks at each one when it writes
  * the video, and a photo can become the video's first frame.
  */
 export function IdeaComposer({
@@ -152,7 +152,7 @@ export function IdeaComposer({
             <Plus className="size-4" aria-hidden />
           </button>
           <span className="text-xs text-ink-soft">
-            {empty ? "Add a photo or video of your product, yourself or your place" : uploading.length > 0 ? "Adding your files…" : "Our AI looks at these when it writes your video"}
+            {empty ? "Add a photo or video of your product, yourself or your place" : uploading.length > 0 ? "Adding your files…" : "These are looked at when your video is written"}
           </span>
           <input
             ref={picker}

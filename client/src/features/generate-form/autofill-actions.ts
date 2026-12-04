@@ -49,7 +49,7 @@ export type Brief = z.infer<typeof briefSchema>;
 export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { readonly ok: false; readonly message: string };
 
 /**
- * Asks our AI to fill the whole form from a sentence or two, capped per hour by
+ * Asks the AI to fill the whole form from a sentence or two, capped per hour by
  * the server. `attachments` are uploaded photos or videos it looks at first.
  */
 export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = []): Promise<AutofillResult> {

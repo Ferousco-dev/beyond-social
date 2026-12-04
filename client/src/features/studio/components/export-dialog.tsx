@@ -26,7 +26,7 @@ export const CONNECT_RETURN_KEY = "bs:connect-return";
 
 type Accounts = { readonly status: "loading" } | { readonly status: "ready"; readonly list: readonly SocialStatus[] } | { readonly status: "error"; readonly message: string };
 
-/** Posts the finished video to connected accounts, now or at the time our AI suggests. Save to laptop sits beside Close. */
+/** Posts the finished video to connected accounts, now or at the time the AI suggests. Save to laptop sits beside Close. */
 export function ExportDialog() {
   const id = useId();
   const { state, start, cancel, reset } = useExportFlow();
@@ -47,7 +47,7 @@ export function ExportDialog() {
   const [local, setLocal] = useState("");
   const [zone, setZone] = useState(detectZone);
 
-  /** Loads the accounts, picks the first usable one, and has our AI write its caption, so the person only checks it. */
+  /** Loads the accounts, picks the first usable one, and has the AI write its caption, so the person only checks it. */
   const loadAccounts = (): void => {
     setAccounts({ status: "loading" });
     void listConnections().then((result) => {
@@ -299,7 +299,7 @@ export function ExportDialog() {
                       maxLength={2200}
                       disabled={!current}
                       onChange={(e) => setCurrent({ caption: e.target.value })}
-                      placeholder={writing ? "Our AI is writing your caption…" : "Caption"}
+                      placeholder={writing ? "Writing your caption…" : "Caption"}
                       className="field-sizing-content block min-h-20 w-full resize-none rounded-lg border border-hairline bg-paper p-3 text-sm text-ink focus-visible:border-primary focus-visible:outline-none"
                     />
                     {captionError ? <p className="mt-1 text-xs text-destructive">{captionError}</p> : null}

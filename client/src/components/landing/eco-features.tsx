@@ -314,12 +314,12 @@ export function EcoFeatures(): ReactNode {
             </h2>
           </div>
           <p className="mx-auto max-w-[400px] text-[16px] leading-[1.5] text-[#4b5058] md:mx-0 md:pb-3 md:text-[18px]">
-            Everything between your idea and a posted video happens in one place, and our AI does most of it.
+            Everything between your idea and a posted video happens in one place, and most of it is done for you.
           </p>
         </div>
 
         <ul className="mt-10 grid gap-4 md:mt-16 md:grid-cols-3 lg:mt-20 lg:gap-5">
-          <Card className="md:col-span-2" d={150} art={<ScriptArt />} title="From one sentence to a full script" text="Say what the video is for. Our AI writes the hook, the scenes and the words, timed to the length you pick." />
+          <Card className="md:col-span-2" d={150} art={<ScriptArt />} title="From one sentence to a full script" text="Say what the video is for. You get the hook, the scenes and the words, timed to the length you pick." />
           <Card d={230} art={<LookArt />} title="Pick a look" text="Bright, cinematic, pastel or warm. One tap sets the colours, light and pace." />
           <Card d={150} art={<AvatarArt />} title="Your face, your voice" text="Record one minute once. Your avatar speaks every script in your own voice." />
           <Card d={230} art={<CaptionsArt />} title="Captions that pop" text="Word-by-word captions in five styles, written from what is actually said." />
@@ -332,7 +332,7 @@ export function EcoFeatures(): ReactNode {
                 </span>
                 <h3 className="text-[19px] font-medium leading-[1.25] tracking-[-0.015em] text-[#101010] lg:text-[26px]">Posts at the best time</h3>
                 <p className="mt-2 max-w-[420px] text-[15px] leading-[1.5] text-[#4b5058] [text-wrap:pretty] lg:mt-3 lg:text-[17px]">
-                  Our AI suggests when your audience is watching. Approve it once and your posts go out to TikTok and Instagram on their own, all week.
+                  We suggest when your audience is watching. Approve it once and your posts go out to TikTok and Instagram on their own, all week.
                 </p>
               </div>
               <div className="order-1 p-2 md:order-2 lg:p-3">

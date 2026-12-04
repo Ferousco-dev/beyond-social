@@ -34,10 +34,10 @@ export function ReviewSummary({
     [
       "Made with",
       videoKind(values) === "conversation"
-        ? "Our AI, lip-synced, one clip per turn"
+        ? "Lip-synced, one clip per turn"
         : isTalking(values)
-          ? "Our AI, lip-synced to your recording"
-          : "Our AI video model",
+          ? "Lip-synced to your recording"
+          : "Video model",
     ],
     [
       "Script",

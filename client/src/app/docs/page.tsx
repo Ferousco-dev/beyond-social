@@ -29,10 +29,10 @@ const SECTIONS: readonly Section[] = [
     id: "make",
     title: "Making a video",
     steps: [
-      "Open New Video and describe your idea in a sentence or two. Our AI fills in the rest: the purpose, who it is for, the length, the look and the script.",
+      "Open New Video and describe your idea in a sentence or two. We fill in the rest: the purpose, who it is for, the length, the look and the script.",
       "Check what it chose. Change the length, the format (TikTok or Instagram 9:16, or a custom size), the look and the country. The script shows each scene with its timing.",
       "Changing the length rewrites the script to fit. Going back to a length you already tried shows that script again at once, for free, for 30 minutes.",
-      "Add anything else in Extras, such as a discount code or who to aim at. When you press Generate video, our AI folds it in.",
+      "Add anything else in Extras, such as a discount code or who to aim at. When you press Generate video, it goes into your script.",
       "The final review shows the price before anything is spent. Confirm, and the editor opens while your video is made.",
     ],
   },
@@ -59,8 +59,8 @@ const SECTIONS: readonly Section[] = [
     id: "post",
     title: "Posting and scheduling",
     steps: [
-      "Press Export. Choose the accounts to post to, and our AI writes the caption for each. Edit it as you like.",
-      "Our AI suggests the best time to post and fills in your time zone. Press Approve to schedule it, or post now.",
+      "Press Export. Choose the accounts to post to, and the caption for each is written for you. Edit it as you like.",
+      "We suggest the best time to post and fill in your time zone. Press Approve to schedule it, or post now.",
       "Change or cancel a scheduled post under Schedule until it goes out. Save to laptop downloads the video instead.",
     ],
   },
@@ -76,7 +76,7 @@ const SECTIONS: readonly Section[] = [
     id: "credits",
     title: "Credits and plans",
     steps: [
-      "Every action our AI or our providers do uses credits. Settings, What things cost lists each price at your plan's rate.",
+      "Every action uses credits. Settings, What things cost lists each price at your plan's rate.",
       "Credits are held when an action starts and kept when it finishes. If it fails, they go straight back, and you can see every charge and refund in your credit history.",
       "Free members pay with credits. Pro is a monthly plan with a session limit that refills five hours after you start and a weekly limit that refills every Monday; past them, extra usage uses credits up to a cap you set.",
     ],

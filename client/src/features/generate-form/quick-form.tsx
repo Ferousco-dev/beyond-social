@@ -33,7 +33,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 /**
  * The idea, shown as one line with Edit once it is there (from New Video, a
- * draft, or our AI), so it does not take room it does not need. With no idea
+ * draft, or the AI), so it does not take room it does not need. With no idea
  * yet, or when Generate says one is missing, the full box is open to type in.
  */
 function IdeaField({
@@ -93,13 +93,13 @@ function IdeaField({
   );
 }
 
-/** Whether our AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
+/** Whether the AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
 export type ExtrasState = "empty" | "waiting" | "added";
 
 /**
  * Configure video on one screen: the idea, three quick picks, who is in it,
  * the script folded away, and one box for anything else. Every other detail
- * (audience, country, tone, language, call to action) is filled in by our AI
+ * (audience, country, tone, language, call to action) is filled in by the AI
  * from the idea, and the Extras box is folded in when the person generates.
  */
 
@@ -174,7 +174,7 @@ export function QuickForm({
         {extras === "waiting" ? (
           <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">
             <Lightbulb className="size-3.5 text-primary" aria-hidden />
-            Our AI adds this to your script when you press Generate video.
+            We add this to your script when you press Generate video.
           </p>
         ) : extras === "added" ? (
           <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">

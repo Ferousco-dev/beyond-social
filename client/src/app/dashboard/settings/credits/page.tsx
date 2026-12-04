@@ -22,7 +22,7 @@ export default async function CreditPricesPage() {
   return (
     <div>
       <h2 className="text-xl font-semibold tracking-tight text-ink">What things cost</h2>
-      <p className="mt-1 text-sm text-ink-soft">Everything our AI does uses credits. If something fails, the credits go straight back to you.</p>
+      <p className="mt-1 text-sm text-ink-soft">Every action uses credits. If something fails, the credits go straight back to you.</p>
       {!result.ok ? (
         <p role="alert" className="mt-6 text-sm text-destructive">
           The price list could not be loaded. Try again in a moment.

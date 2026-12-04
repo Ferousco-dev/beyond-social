@@ -8,7 +8,7 @@ export interface IdeaAttachment {
 
 /** The most files one idea carries (server/internal/autofill MaxAttachments). */
 export const MAX_ATTACHMENTS = 3;
-/** What the files may add up to, since our AI reads them in one go (server/internal/autofill MaxAttachmentBytes). */
+/** What the files may add up to, since the AI reads them in one go (server/internal/autofill MaxAttachmentBytes). */
 export const MAX_ATTACHMENT_BYTES = 18 * 1024 * 1024;
 
 /** Picture or video, from the file's type; null for anything else. */
@@ -35,7 +35,7 @@ export function attachmentProblem(file: { readonly type: string; readonly size: 
   return null;
 }
 
-/** The ids sent to our AI, in the order the person added them. */
+/** The ids sent to the AI, in the order the person added them. */
 export const attachmentIds = (attachments: readonly IdeaAttachment[]): string[] => attachments.map((item) => item.mediaId);
 
 /** Part of the script cache key, so a different set of files writes a new script. */

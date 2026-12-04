@@ -48,7 +48,7 @@ export function removeKey(key: string): void {
   }
 }
 
-/** What our AI is asked when the idea changed or extras were added, keeping the person's script unless told otherwise. */
+/** What the AI is asked when the idea changed or extras were added, keeping the person's script unless told otherwise. */
 export function refinePrompt(values: GenerateFormValues): string {
   const script = [
     values.hook.trim() ? `Opening: ${values.hook.trim()}` : "",
@@ -64,7 +64,7 @@ export function refinePrompt(values: GenerateFormValues): string {
     .join("\n\n");
 }
 
-/** Whether the words in Extras are still waiting for our AI or already in the script. */
+/** Whether the words in Extras are still waiting for the AI or already in the script. */
 export function extrasState(typed: string, applied: string): ExtrasState {
   const now = typed.trim();
   if (now === "") return "empty";

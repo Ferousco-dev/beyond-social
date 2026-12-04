@@ -80,7 +80,7 @@ test("an idea that is already there shows as one line, and Edit opens it", async
 test("typing in Extras says our AI will add it when you generate", async ({ page }) => {
   await page.goto("/dashboard/videos/new");
   await page.getByPlaceholder(/want something different/iu).fill("End with the code SAVE20");
-  await expect(page.getByText("Our AI adds this to your script when you press Generate video.")).toBeVisible();
+  await expect(page.getByText("We add this to your script when you press Generate video.")).toBeVisible();
 });
 
 test("after Generate asks for an idea, the box stays open while you type it", async ({ page }) => {

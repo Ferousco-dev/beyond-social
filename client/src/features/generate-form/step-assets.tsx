@@ -86,7 +86,7 @@ export function StepAssets({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* One person or a conversation is decided by our AI when it fills in the video, so nobody is asked. */}
+      {/* One person or a conversation is decided by the AI when it fills in the video, so nobody is asked. */}
       {values.speakerMode === "conversation" ? (
         <ConversationTurns assets={assets} turns={values.turns} onChange={(turns) => onChange({ turns })} />
       ) : null}

@@ -44,7 +44,7 @@ function peopleFrom(assets: readonly LibraryAsset[], groups: readonly LibraryGro
 
 /**
  * Starts a video with a saved person: pick them, say what the video is about,
- * and our AI fills in the rest around them.
+ * and the AI fills in the rest around them.
  */
 export function AvatarPackPanel() {
   const router = useRouter();

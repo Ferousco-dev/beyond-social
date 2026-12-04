@@ -51,7 +51,7 @@ function placePartsWhenAllReady(): void {
   });
   if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
   const checked = parts.filter((part) => part.message).length;
-  const note = checked === 0 ? "" : ` Our AI spotted a fault in ${checked === 1 ? "one part" : `${checked} parts`} and made it again or returned the credits; point at a part to see which.`;
+  const note = checked === 0 ? "" : ` We spotted a fault in ${checked === 1 ? "one part" : `${checked} parts`} and made it again or returned the credits; point at a part to see which.`;
   saveParts((current) => current, error ? "failed" : "completed", error ?? `Every part is on your timeline, in order.${note}`);
 }
 

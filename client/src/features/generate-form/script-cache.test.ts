@@ -22,7 +22,7 @@ const ten = {
   openings: [{ hook: "Another way in", action: "Ten other shot", says: "Hi" }],
 };
 
-test("going back to a length shows its script and its planned cuts again without asking our AI", () => {
+test("going back to a length shows its script and its planned cuts again without asking the AI", () => {
   const store = memoryStore();
   rememberScript(store, "A cake promo", 8, eight, 1000);
   rememberScript(store, "A cake promo", 10, ten, 2000);
