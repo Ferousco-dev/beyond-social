@@ -141,7 +141,7 @@ func (p *Processor) now() time.Time {
 func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	switch {
 	case p.now().Sub(startedAt(job)) > maxJobAge:
-		p.fail(ctx, job, msgTimedOut)
+		p.expire(ctx, job)
 	case job.Stage == stageSubmitting:
 		// The previous worker died around the submit call. The task may or may
 		// not exist at KIE, and submitting again could bill twice, so stop here.
@@ -205,21 +205,7 @@ func (p *Processor) poll(ctx context.Context, job jobs.Job) {
 	}
 	switch task.State {
 	case kie.StateSuccess:
-		urls, quality := p.review(ctx, job, task.ResultURLs)
-		if urls == nil {
-			return
-		}
-		p.finish(ctx, job, urls)
-		result := p.result(job.Type, urls)
-		if quality != nil {
-			result[jobs.ResultQuality] = quality
-		}
-		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		p.advance(saveCtx, job, jobs.Update{
-			Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100), Result: result,
-		})
-		p.notifyVideoReady(job)
+		p.deliver(ctx, job, task)
 	case kie.StateFailed:
 		slog.Warn("generation failed at provider", "job_id", job.ID, "code", task.FailCode, "reason", task.FailMsg)
 		p.fail(ctx, job, msgFailed)
@@ -232,6 +218,49 @@ func (p *Processor) poll(ctx context.Context, job jobs.Job) {
 		progress := max(job.Progress, 40+task.Progress*60/100)
 		p.advance(ctx, job, jobs.Update{Progress: &progress, NextRun: &next})
 	}
+}
+
+// deliver records a video the provider finished.
+func (p *Processor) deliver(ctx context.Context, job jobs.Job, task kie.Task) {
+	urls, quality := p.review(ctx, job, task.ResultURLs)
+	if urls == nil {
+		return
+	}
+	p.finish(ctx, job, urls)
+	result := p.result(job.Type, urls)
+	if quality != nil {
+		result[jobs.ResultQuality] = quality
+	}
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	p.advance(saveCtx, job, jobs.Update{
+		Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100), Result: result,
+	})
+	p.notifyVideoReady(job)
+}
+
+// expire ends a job that has run past its age limit. The provider is asked one
+// last time first: a video it finished while this server was down or restarting
+// has been paid for, so it is delivered instead of refunded and thrown away.
+func (p *Processor) expire(ctx context.Context, job jobs.Job) {
+	if job.ProviderTaskID == "" || job.Stage == stageSubmitting {
+		p.fail(ctx, job, msgTimedOut)
+		return
+	}
+	task, err := p.Provider.GetTask(ctx, job.ProviderTaskID)
+	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("last task lookup failed", "job_id", job.ID, "error", err)
+		p.fail(ctx, job, msgTimedOut)
+		return
+	}
+	if task.State == kie.StateSuccess {
+		p.deliver(ctx, job, task)
+		return
+	}
+	p.fail(ctx, job, msgTimedOut)
 }
 
 // finish runs the job type's finisher, if it has one. It runs detached from the

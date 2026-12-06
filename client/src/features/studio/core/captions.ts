@@ -1,5 +1,5 @@
 import { speedOf } from "./find.ts";
-import { type CaptionStyle, type Item } from "./types.ts";
+import { MIN_DURATION, type CaptionStyle, type Item } from "./types.ts";
 
 export interface SpokenWord {
   readonly text: string;
@@ -39,22 +39,24 @@ export function captionsFromWords(words: readonly SpokenWord[], clip: Media, new
     .map((w) => ({ text: w.text, start: onTimeline(Math.max(w.start, from)), end: onTimeline(Math.min(w.end, to)) }))
     .filter((w) => w.end > w.start);
 
+  const clipEnd = clip.start + clip.duration;
   const phrases: (typeof inside)[] = [];
   for (const word of inside) {
     const current = phrases.at(-1);
     const last = current?.at(-1);
-    const startNew = !current || !last || word.start - last.end > BREAK_GAP || current.length >= MAX_WORDS || word.end - current[0]!.start > MAX_SECONDS || SENTENCE_END.test(last.text);
-    if (startNew) phrases.push([word]);
-    else current.push(word);
+    const wantsNew = !current || !last || word.start - last.end > BREAK_GAP || current.length >= MAX_WORDS || word.end - current[0]!.start > MAX_SECONDS || SENTENCE_END.test(last.text);
+    const room = !current || (word.start - current[0]!.start >= MIN_DURATION && clipEnd - word.start >= MIN_DURATION);
+    if (wantsNew && room) phrases.push([word]);
+    else current!.push(word);
   }
 
   return phrases.flatMap((phrase, index) => {
     const start = phrase[0]!.start;
-    // Hold each caption until the next begins, within reason, so nothing blinks off between phrases.
     const next = phrases[index + 1]?.[0]?.start;
     const natural = phrase.at(-1)!.end;
-    const end = Math.max(natural, Math.min(next ?? natural + 0.3, natural + 0.5));
-    const duration = Math.max(MIN_CAPTION, end - start);
+    const held = Math.max(natural, Math.min(next ?? natural + 0.3, natural + 0.5), start + MIN_CAPTION);
+    const duration = Math.min(held, next ?? Infinity, clipEnd) - start;
+    if (duration < MIN_DURATION) return [];
     return [
       {
         kind: "caption" as const,
@@ -62,9 +64,49 @@ export function captionsFromWords(words: readonly SpokenWord[], clip: Media, new
         start,
         duration,
         text: phrase.map((w) => w.text).join(" "),
-        words: phrase.map((w) => ({ text: w.text, start: w.start - start, end: Math.min(w.end - start, duration) })),
+        words: phrase.map((w) => ({ text: w.text, start: Math.min(w.start - start, duration), end: Math.min(w.end - start, duration) })),
         style,
       },
     ];
   });
+}
+
+type Words = NonNullable<CaptionItem["words"]>;
+
+/**
+ * The words to draw for a caption or text, each with when it starts and ends relative to the item.
+ *
+ * The text is what the person sees and edits, so it always decides the words. Word timings from
+ * speech are kept where they still fit: the same number of words keep their own times, and a
+ * rewrite with a different count is spread over the same stretch, so the highlight still moves
+ * with the voice. Plain text is split into words so a long line can wrap.
+ */
+export function spokenWords(item: Extract<Item, { kind: "caption" | "text" }>): readonly SpokenWord[] {
+  const texts = item.text.trim().split(/\s+/u).filter((word) => word !== "");
+  const timed = item.kind === "caption" ? item.words ?? [] : [];
+  if (timed.length === 0) return texts.map((text) => ({ text, start: 0, end: item.duration }));
+  if (texts.length === timed.length) return texts.map((text, i) => ({ text, start: timed[i]!.start, end: timed[i]!.end }));
+  const from = timed[0]!.start;
+  const span = Math.max(timed.at(-1)!.end - from, 0);
+  const weights = texts.map((text) => Array.from(text).length + 1);
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  let at = from;
+  return texts.map((text, i) => {
+    const length = (span * weights[i]!) / total;
+    const word = { text, start: at, end: at + length };
+    at += length;
+    return word;
+  });
+}
+
+/**
+ * Word timings after a caption's start moves by `shift` seconds and it lasts `duration`.
+ * Words that no longer show are dropped; none left means none at all.
+ */
+export function fitWords(words: Words | undefined, shift: number, duration: number): Words | undefined {
+  if (!words) return undefined;
+  const kept = words
+    .map((w) => ({ text: w.text, start: Math.max(w.start - shift, 0), end: Math.min(w.end - shift, duration) }))
+    .filter((w) => w.end > 0 && w.start < duration && w.end > w.start);
+  return kept.length > 0 ? kept : undefined;
 }

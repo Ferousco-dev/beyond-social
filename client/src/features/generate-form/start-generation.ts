@@ -2,6 +2,7 @@ import { createConversation, createLiveAvatar, quoteLiveAvatar } from "@/feature
 import { startScene } from "@/features/studio/assist-actions";
 import type { ProjectGeneration } from "@/features/studio/core/types";
 
+import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
 import { planLongVideo } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
@@ -79,18 +80,21 @@ export function longStory(values: GenerateFormValues): string {
 
 export type Started =
   | { readonly ok: true; readonly generation: ProjectGeneration }
-  | { readonly ok: false; readonly message: string };
+  | { readonly ok: false; readonly message: string; readonly unsure?: boolean };
 
-/** Starts the right kind of generation and describes it for the editor to follow. */
-export async function startGeneration(values: GenerateFormValues): Promise<Started> {
+/**
+ * Starts the right kind of generation and describes it for the editor to follow.
+ * The key names this purchase: the server charges once per key, so the caller keeps one per video.
+ */
+export async function startGeneration(values: GenerateFormValues, key: string): Promise<Started> {
   const direction = (videoKind(values) === "clip" ? buildPrompt(values) : avatarDirection(values)).slice(0, 2000);
   const script = scriptOf(values);
-  const key = crypto.randomUUID();
 
   switch (videoKind(values)) {
     case "conversation": {
       const result = await createConversation({ turns: values.turns, prompt: direction, idempotencyKey: key });
-      if (result.status !== "ok") return { ok: false, message: result.status === "unconfigured" ? "Conversations are not available right now." : result.message };
+      if (result.status === "unconfigured") return { ok: false, message: "Conversations are not available right now." };
+      if (result.status !== "ok") return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       const [first] = result.jobs;
       if (!first) return { ok: false, message: "No turn could start. Try again." };
       const turns = result.jobs.map((job, index) => {
@@ -104,7 +108,8 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
     }
     case "talking": {
       const result = await createLiveAvatar({ faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, script, prompt: direction, idempotencyKey: key });
-      if (result.status !== "ok") return { ok: false, message: result.status === "unconfigured" ? "Talking videos are not available right now." : result.message };
+      if (result.status === "unconfigured") return { ok: false, message: "Talking videos are not available right now." };
+      if (result.status !== "ok") return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,
         generation: { jobId: result.job.id, script, state: "running", generator: "live-avatar", faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, direction },
@@ -116,7 +121,7 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
       if (isLong(values.seconds)) {
         // A long video is split into clips from its script automatically; nobody has to plan the shots.
         const plan = planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
-        const keys = plan.map(() => crypto.randomUUID());
+        const keys = plan.map((_, index) => (index === 0 ? key : crypto.randomUUID()));
         const firstPart = plan[0];
         const firstKey = keys[0];
         if (!firstPart || !firstKey) return { ok: false, message: "That video could not be planned. Try again." };
@@ -133,7 +138,7 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
           notifyEmail: false,
           ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
         });
-        if (!first.ok) return { ok: false, message: first.message };
+        if (!first.ok) return { ok: false, message: first.message, unsure: outcomeUnknown(first.code) };
         return {
           ok: true,
           generation: {
@@ -161,7 +166,7 @@ export async function startGeneration(values: GenerateFormValues): Promise<Start
       const briefs = planned ? shotBriefs(values, planned) : null;
       const cuts = briefs ? { shots: briefs } : {};
       const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...cuts });
-      if (!result.ok) return { ok: false, message: result.message };
+      if (!result.ok) return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,
         generation: { jobId: result.jobId, script, state: "running", generator: "kie", seconds: values.seconds, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image },

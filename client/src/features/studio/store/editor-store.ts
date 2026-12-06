@@ -132,12 +132,13 @@ export const useStudio = create<StudioState>((set, get) => ({
   endDrag: () => {
     const { history, gestureBase } = get();
     if (!gestureBase) return;
+    if (history.present === gestureBase) return set({ gestureBase: null });
     set({ gestureBase: null, history: commit({ ...history, present: gestureBase }, history.present), saveStatus: "pending" });
   },
 
   // Stepping through history ends any run of merged edits, so the next change is its own step.
-  undo: () => set((s) => ({ history: undo(s.history), lastEdit: null, saveStatus: "pending" })),
-  redo: () => set((s) => ({ history: redo(s.history), lastEdit: null, saveStatus: "pending" })),
+  undo: () => set((s) => step(s, undo(s.history))),
+  redo: () => set((s) => step(s, redo(s.history))),
 
   restoreDraft: (project, title) =>
     set((s) => ({ history: commit(s.history, project), title, lastEdit: null, saveStatus: "pending" })),
@@ -166,5 +167,10 @@ export const useStudio = create<StudioState>((set, get) => ({
   toggleSnapping: () => set((s) => ({ snapping: !s.snapping })),
   setTool: (tool) => set({ tool }),
 }));
+
+/** A step through history. With nothing to step to, nothing changed, so there is nothing to save. */
+function step(state: StudioState, history: History<Project>): Partial<StudioState> {
+  return history === state.history ? {} : { history, lastEdit: null, saveStatus: "pending" };
+}
 
 export const selectProject = (s: StudioState): Project => s.history.present;

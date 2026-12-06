@@ -16,9 +16,9 @@ import {
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
 import { drawFrame, type VideoFrame } from "./compose";
+import { exportBitrate } from "./export-bitrate.ts";
 import { resolveSrc } from "./media-ref";
 
-const VIDEO_BITRATE = 8_000_000;
 const AUDIO_BITRATE = 128_000;
 const SAMPLE_RATE = 48_000;
 
@@ -198,7 +198,9 @@ export async function exportProject(project: Project, { urls, onProgress, signal
 
     const target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat(), target });
-    const video = new CanvasSource(canvas, { codec: "avc", bitrate: VIDEO_BITRATE });
+    const bitrate = exportBitrate(seconds, AUDIO_BITRATE);
+    if (!bitrate.fits) warn("This video is long, so the file may be over the 100 MB upload limit. Shorten it if posting fails.");
+    const video = new CanvasSource(canvas, { codec: "avc", bitrate: bitrate.video });
     output.addVideoTrack(video, { frameRate: project.fps });
     const voices = await prepareVoices(project, urls, new Map([...sinks].map(([id, { input }]) => [id, input])), opened, warn);
     const audio = voices.length > 0 ? new AudioBufferSource({ codec: "aac", bitrate: AUDIO_BITRATE }) : null;

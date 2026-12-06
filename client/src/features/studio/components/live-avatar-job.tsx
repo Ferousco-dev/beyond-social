@@ -4,7 +4,10 @@ import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { adoptVideo, quoteScene, sceneStatus, startScene } from "../assist-actions";
+import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
+import { retryKey } from "../lib/retry-key.ts";
+import { watchStep } from "../lib/watch-step.ts";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { GenerationProgress } from "./generation-progress";
 import { useJobSocket } from "@/lib/hooks/use-job-socket";
@@ -27,7 +30,11 @@ function estimateSeconds(script: string): number {
   return Math.max(3, Math.min(15, Math.round(script.trim().split(/\s+/).length / WORDS_PER_SECOND)));
 }
 
+/** Checks in a row that could not reach the server before the person is told; at one every 3 s, about 15 s. */
+const UNREACHABLE_NOTE_AFTER = 5;
+
 /** Watches an avatar generation while the editor remains usable, then places it on the timeline. */
+
 export function LiveAvatarJob({ generation }: { generation: ProjectGeneration }) {
   const { script, state: initialState } = generation;
   const isAvatarGenerator = generation.generator === "live-avatar" || generation.generator === "avatar";
@@ -43,9 +50,11 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const refusals = useRef(0);
   const [retryCredits, setRetryCredits] = useState<number | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const adopting = useRef(false);
+  const unreachable = useRef(0);
 
   const saveGenerationState = useCallback((state: ProjectGeneration["state"], detail?: string, nextJobId = jobId, expectedJobId = jobId): void => {
     useStudio.getState().edit((project) => {
@@ -60,21 +69,25 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     });
   }, [jobId]);
 
-  const finish = useCallback(async (): Promise<void> => {
-    if (adopting.current) return;
-    adopting.current = true;
+  /** Checks the video once and, when it is done, puts it on the timeline. */
+  const bringIn = useCallback(async (): Promise<void> => {
     const result = await sceneStatus(jobId);
-    if (result.state === "failed" || result.state === "error") {
-      setFinished(true);
-      setFailed(true);
-      setMessage(result.message);
-      saveGenerationState("failed", result.message);
-      adopting.current = false;
+    const step = watchStep(result.state);
+    if (result.state === "error") {
+      unreachable.current += 1;
+      if (unreachable.current >= UNREACHABLE_NOTE_AFTER) setMessage("We cannot reach the server right now. Your video is still being made; we keep checking.");
       return;
     }
-    if (result.state !== "done") {
+    unreachable.current = 0;
+    if (step === "failed") {
+      setFinished(true);
+      setFailed(true);
+      setMessage(result.state === "failed" ? result.message : "This video could not be generated.");
+      saveGenerationState("failed", result.state === "failed" ? result.message : undefined);
+      return;
+    }
+    if (step === "keep-watching" || result.state !== "done") {
       setFailed(false);
-      adopting.current = false;
       return;
     }
     setMessage("Adding the finished video to your timeline…");
@@ -84,7 +97,6 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
       setFailed(true);
       setMessage(copied.message);
       saveGenerationState("failed", copied.message);
-      adopting.current = false;
       return;
     }
     // The provider's own reported length comes first; for a Kie scene, the
@@ -98,6 +110,19 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     setMessage(placed.error ?? [`${label} added to your timeline.`, result.note].filter(Boolean).join(" "));
     saveGenerationState(placed.error ? "failed" : "completed", placed.error ?? undefined);
   }, [jobId, saveGenerationState, script, generation.seconds, isAvatarGenerator]);
+
+  /** One check at a time. The lock is always released, so a thrown call cannot leave the spinner on for good. */
+  const finish = useCallback(async (): Promise<void> => {
+    if (adopting.current) return;
+    adopting.current = true;
+    try {
+      await bringIn();
+    } catch {
+      unreachable.current += 1;
+    } finally {
+      adopting.current = false;
+    }
+  }, [bringIn]);
 
   const onUpdate = useCallback((job: JobView): void => {
     if (job.status === "failed") {
@@ -191,9 +216,10 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
             : { groupId: generation.groupId }),
           script,
           prompt: generation.direction ?? "",
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: retryKey(oldJobId, refusals.current),
         });
         if (result.status !== "ok") {
+          if (result.status === "error" && !outcomeUnknown(result.code)) refusals.current += 1;
           setRetryError(result.status === "unconfigured" ? "Avatar generation is not available right now." : result.message);
           return;
         }
@@ -202,13 +228,14 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
         const result = await startScene({
           prompt: script,
           seconds: generation.seconds ?? estimateSeconds(script),
-          key: crypto.randomUUID(),
+          key: retryKey(oldJobId, refusals.current),
           aspectRatio: generation.aspectRatio ?? "9:16",
           sound: generation.sound ?? false,
           notifyEmail: generation.notifyEmail ?? false,
           ...(generation.imageMediaId ? { imageMediaId: generation.imageMediaId } : {}),
         });
         if (!result.ok) {
+          if (!outcomeUnknown(result.code)) refusals.current += 1;
           setRetryError(result.message);
           return;
         }

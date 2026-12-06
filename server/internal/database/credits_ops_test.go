@@ -13,6 +13,40 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestWelcomeCreditsAreNotGivenAgainToTheSameEmailOnANewAccount(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	svc := credits.NewService(NewCreditStore(pool))
+	acc := accounts.NewService(NewProfileStore(pool)).WithGranter(svc)
+	email := uuid.NewString() + "@example.com"
+
+	first := uuid.NewString()
+	if _, err := acc.Active(ctx, first, email, "Sam"); err != nil {
+		t.Fatal(err)
+	}
+	if balance, _ := svc.Balance(ctx, first); balance != 300 {
+		t.Fatalf("first account balance = %d, want 300", balance)
+	}
+	// Deleting the account removes the profile and, with it, the ledger that used to be the only record.
+	if _, err := pool.Exec(ctx, `delete from public.credit_ledger where user_id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `delete from public.credit_balances where user_id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `delete from public.profiles where id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+
+	second := uuid.NewString()
+	if _, err := acc.Active(ctx, second, email, "Sam"); err != nil {
+		t.Fatal(err)
+	}
+	if balance, _ := svc.Balance(ctx, second); balance != 0 {
+		t.Fatalf("the same email got welcome credits again on a new account: %d", balance)
+	}
+}
+
 func TestSignupGrantAppliedOnceAcrossRequests(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -20,7 +54,7 @@ func TestSignupGrantAppliedOnceAcrossRequests(t *testing.T) {
 	acc := accounts.NewService(NewProfileStore(pool)).WithGranter(svc)
 	id := uuid.NewString()
 	for range 3 {
-		if _, err := acc.Active(ctx, id, "g@example.com", "G"); err != nil {
+		if _, err := acc.Active(ctx, id, id+"@example.com", "G"); err != nil {
 			t.Fatal(err)
 		}
 	}

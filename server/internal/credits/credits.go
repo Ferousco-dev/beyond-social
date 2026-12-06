@@ -65,6 +65,9 @@ type Store interface {
 	// DailyUsage reads a user's spend since a time and the limit setting in one
 	// round trip, since both are needed before every charge.
 	DailyUsage(ctx context.Context, userID, limitKey string, since time.Time) (spent, limit int, hasLimit bool, err error)
+	// SignupOwner records that an email's welcome credits belong to this account,
+	// unless another account already holds them, and returns the account that does.
+	SignupOwner(ctx context.Context, emailKey, userID string) (owner string, err error)
 }
 
 // Setting keys an admin can change.
@@ -245,15 +248,4 @@ func (s *Service) checkDailyLimit(ctx context.Context, userID string, amount int
 		return ErrDailyLimit
 	}
 	return nil
-}
-
-// SignupGrant gives a new account its starting credits. It is safe to call
-// again: the ledger key makes a second call a no-op.
-func (s *Service) SignupGrant(ctx context.Context, userID string) error {
-	amount, ok, err := s.store.Setting(ctx, SettingSignupGrant)
-	if err != nil || !ok || amount == 0 {
-		return err
-	}
-	_, err = s.Grant(ctx, userID, amount, "signup:"+userID, "welcome credits")
-	return err
 }

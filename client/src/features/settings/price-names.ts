@@ -2,7 +2,7 @@
 export const PRICE_NAMES: Readonly<Record<string, { readonly name: string; readonly per: string; readonly group: "Videos" | "Editor" | "AI writing" | "Discover" | "People and voices" }>> = {
   video_generate_second: { name: "Generate a video", per: "each second", group: "Videos" },
   video_generate_sound_second: { name: "Generate a video with sound", per: "each second", group: "Videos" },
-  video_generate_k4_second: { name: "Generate a video with Kling 4.0", per: "each second", group: "Videos" },
+  video_generate_k4_second: { name: "Generate a video, best quality", per: "each second", group: "Videos" },
   video_edit_second: { name: "Edit your own video with AI", per: "each second", group: "Videos" },
   talking_photo_second: { name: "Talking photo", per: "each second", group: "Videos" },
   avatar_video_second: { name: "Avatar video", per: "each second", group: "Videos" },

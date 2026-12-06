@@ -307,6 +307,32 @@ func TestJobsAreAbandonedAfterMaxAge(t *testing.T) {
 	}
 }
 
+func TestAnOldJobTheProviderFinishedIsDeliveredNotThrownAway(t *testing.T) {
+	r := newRig(t)
+	job := r.queued()
+	r.proc.Handle(ctx, job)
+	r.provider.task = kie.Task{State: kie.StateSuccess, ResultURLs: []string{"https://cdn.kie/out.mp4"}}
+	r.proc.Now = func() time.Time { return time.Now().Add(maxJobAge + time.Minute) }
+
+	r.proc.Handle(ctx, r.jobs.get(job.ID))
+	if got := r.jobs.get(job.ID); got.Status != jobs.StatusCompleted || got.Result["video_url"] != "https://cdn.kie/out.mp4" {
+		t.Fatalf("a finished video was thrown away: %+v", got)
+	}
+}
+
+func TestAnOldJobTheProviderCannotAnswerForStillTimesOut(t *testing.T) {
+	r := newRig(t)
+	job := r.queued()
+	r.proc.Handle(ctx, job)
+	r.provider.getErr = &provider.Error{Provider: "kie", Status: 503, Transient: true}
+	r.proc.Now = func() time.Time { return time.Now().Add(maxJobAge + time.Minute) }
+
+	r.proc.Handle(ctx, r.jobs.get(job.ID))
+	if got := r.jobs.get(job.ID); got.Status != jobs.StatusFailed || got.Error != msgTimedOut {
+		t.Fatalf("an old job must end, not wait forever: %+v", got)
+	}
+}
+
 func TestNoCallbackURLWhenNotConfigured(t *testing.T) {
 	r := newRig(t)
 	r.proc.CallbackURL = ""

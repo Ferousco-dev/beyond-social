@@ -65,6 +65,16 @@ export const RULES = [
     line: (text) => /\bour AI\b/iu.test(text),
   },
   {
+    id: "no-provider-names-in-copy",
+    fix: "7 Dec 2026: the credits page told users \"Generate a video with Kling 4.0\"; the services behind the product stay private.",
+    message: "Users never see which outside service or model does the work. Say what it does (\"Generate a video, best quality\"). Admin pages and the legal pages may name them.",
+    files: /^(?!.*(lib\/legal\/|app\/dashboard\/admin\/|features\/admin-console\/|go-api\/admin)).*\.tsx?$/u,
+    line: (text) =>
+      [...literals(text), ...[...text.matchAll(/>([^<{]+)</gu)].map((match) => match[1])].some((value) =>
+        /\b(KIE|Kie|kie\.ai|Apify|Gemini|HeyGen|Firecrawl|Kling|Seedance|Veo|ElevenLabs|OpenAI)\b/u.test(value),
+      ),
+  },
+  {
     id: "no-letter-platform-logo",
     fix: "27 Nov 2026: the landing post panel showed TikTok as a T in a black circle.",
     message: "Platforms always show their real logo. Use <PlatformLogo platform=\"tiktok\" />, never a letter in a circle.",
