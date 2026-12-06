@@ -2,7 +2,6 @@ import { Play, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode } from "react";
 
-import { PLATFORMS } from "@/lib/marketing/site";
 
 import { HeroGrid, HeroOrbit } from "./hero-orbit";
 
@@ -33,12 +32,11 @@ export function LandingHero(): ReactNode {
             <span className="text-ink-soft">For small businesses and creators</span>
           </span>
           <h1 className="mx-auto mt-8 max-w-4xl text-balance bg-gradient-to-b from-ink via-ink to-[color-mix(in_srgb,var(--ink)_55%,transparent)] bg-clip-text text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.035em] text-transparent sm:text-6xl lg:text-[4.75rem]">
-            Turn one idea into TikTok and Instagram videos
+            Turn one idea into a video
           </h1>
 
           <p className="mx-auto mt-7 max-w-2xl text-pretty text-base leading-relaxed text-ink-soft sm:text-lg">
-            Tell us about your product or idea in a sentence. We write the script, make the video with
-            captions, and post it to TikTok, Instagram and YouTube when your followers are online.
+            Describe it in a sentence. We write the script, make the video and post it for you.
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -58,7 +56,7 @@ export function LandingHero(): ReactNode {
           </div>
 
           <p className="mt-6 text-xs text-ink-soft">
-            No card required. Publishes to {PLATFORMS.join(", ")}.
+            No card required.
           </p>
         </div>
       </div>
