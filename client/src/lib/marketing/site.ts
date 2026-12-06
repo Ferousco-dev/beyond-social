@@ -2,7 +2,7 @@ import { type FooterColumn, type NavLink } from "./types";
 
 export const NAV_LINKS: readonly NavLink[] = [
   { label: "Features", href: "/#features" },
-  { label: "How it works", href: "/#ai-workflow" },
+  { label: "Workflow", href: "/#ai-workflow" },
   { label: "Pricing", href: "/pricing" },
   { label: "FAQ", href: "/#faq" },
 ];
