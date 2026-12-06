@@ -8,7 +8,6 @@ import { formatPrice } from "@/features/billing/format";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { goApi } from "@/lib/go-api/client";
 import { creditsResponse, plansResponse } from "@/lib/go-api/schemas";
-import { ConfigureArt } from "@/features/generate-form/configure-art";
 import { GenerateFormShell } from "@/features/generate-form/generate-form-shell";
 
 export const metadata: Metadata = { title: "Configure video" };
@@ -37,8 +36,7 @@ export default async function VideosNewPage(): Promise<ReactNode> {
         <ArrowLeft className="size-3.5" aria-hidden />
         New Video
       </Link>
-      <header className="mt-5 flex items-center gap-3">
-        <ConfigureArt className="size-12 shrink-0 rounded-xl bg-cloud/70 p-1" />
+      <header className="mt-5">
         <h1 className="text-xl font-semibold tracking-tight text-ink">Configure video</h1>
       </header>
       <div className="mt-6">

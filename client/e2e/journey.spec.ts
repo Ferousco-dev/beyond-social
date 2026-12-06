@@ -11,9 +11,12 @@ async function providerCalls(): Promise<Record<string, number>> {
 test("idea to finished video to post: the whole journey, with fake generation", async ({ page }) => {
   test.setTimeout(240_000);
 
-  await page.goto("/dashboard/videos/new");
-  const idea = page.getByPlaceholder(/promo for our new serum/iu);
-  await idea.fill("A 15-second promo for a bakery's new chocolate cake");
+  await page.goto("/dashboard/new");
+  await page.getByRole("button", { name: /start with my own idea/iu }).click();
+  await page.getByLabel("What is the video about?").fill("A 15-second promo for a bakery's new chocolate cake");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL(/\/dashboard\/videos\/new/u);
+  await expect(page.getByRole("button", { name: "Generate video" }).last()).toBeEnabled({ timeout: 90_000 });
   await page.getByRole("button", { name: "Generate video" }).last().click();
 
   const review = page.getByRole("dialog");
@@ -68,29 +71,17 @@ test("a notification setting stays switched after a reload", async ({ page }) =>
   await expect(page.getByRole("switch").first()).not.toHaveAttribute("aria-checked", before ?? "");
 });
 
-test("an idea that is already there shows as one line, and Edit opens it", async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem("bs:generate-draft", JSON.stringify({ idea: "A short promo for our new vitamin C serum" })));
-  await page.goto("/dashboard/videos/new");
-  await expect(page.getByText("A short promo for our new vitamin C serum")).toBeVisible();
-  await expect(page.getByPlaceholder(/promo for our new serum/iu)).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit" }).first().click();
-  await expect(page.getByPlaceholder(/promo for our new serum/iu)).toHaveValue("A short promo for our new vitamin C serum");
-});
-
 test("typing in Extras says our AI will add it when you generate", async ({ page }) => {
   await page.goto("/dashboard/videos/new");
   await page.getByPlaceholder(/want something different/iu).fill("End with the code SAVE20");
   await expect(page.getByText("We add this to your script when you press Generate video.")).toBeVisible();
 });
 
-test("after Generate asks for an idea, the box stays open while you type it", async ({ page }) => {
+test("with no idea and no script, Generate points back to New Video", async ({ page }) => {
   await page.goto("/dashboard/videos/new");
   await page.getByRole("button", { name: "Generate video" }).last().click();
-  await expect(page.getByText("Say what the video is about in a sentence or two.")).toBeVisible();
-  const box = page.getByPlaceholder(/promo for our new serum/iu);
-  await box.pressSequentially("A cake promo");
-  await expect(box).toHaveValue("A cake promo");
-  await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await expect(page.getByText("Start from New Video and say what the video is about, or write the script below.")).toBeVisible();
+  await expect(page.getByLabel("Your idea")).toHaveCount(0);
 });
 
 /** A small real PNG, so the upload and the server's type check both pass. */
@@ -111,8 +102,7 @@ test("a photo added with + is read by our AI and opens the video", async ({ page
   await page.getByRole("button", { name: "Continue" }).click();
 
   await page.waitForURL(/\/dashboard\/videos\/new/u);
-  await expect(page.getByText("1 file")).toBeVisible({ timeout: 90_000 });
-  expect((await providerCalls()).gemini ?? 0, "our AI looked at the photo").toBeGreaterThan(before);
+  await expect.poll(async () => (await providerCalls()).gemini ?? 0, { timeout: 90_000, message: "the AI looked at the photo" }).toBeGreaterThan(before);
 
   await page.getByRole("button", { name: "Generate video" }).last().click();
   await expect(page.getByRole("dialog").getByText("Your photo opens the video")).toBeVisible({ timeout: 60_000 });

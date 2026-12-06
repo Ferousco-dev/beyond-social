@@ -70,3 +70,13 @@ export function extrasState(typed: string, applied: string): ExtrasState {
   if (now === "") return "empty";
   return now === applied ? "added" : "waiting";
 }
+
+/**
+ * What the video is about. The idea comes from New Video; with none (an old
+ * draft, a reference that gave no summary), the script itself says it.
+ */
+export function ideaOf(values: Pick<GenerateFormValues, "idea" | "title" | "objective" | "hook" | "scenes" | "dialogue">): string {
+  const given = values.idea.trim() || [values.title, values.objective].filter(Boolean).join(". ").trim();
+  if (given !== "") return given;
+  return [values.hook, values.scenes, values.dialogue].map((part) => part.trim()).filter(Boolean).join("\n");
+}

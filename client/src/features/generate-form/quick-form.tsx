@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Lightbulb, Paperclip, Pencil } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, Lightbulb } from "lucide-react";
+import { type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";
 
@@ -11,8 +11,6 @@ import { spokenText, toVideoLength } from "./pacing";
 import { FormatPicker } from "./format-picker";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
-import { type IdeaAttachment } from "./attachments.ts";
-import { IdeaComposer } from "./idea-composer";
 import { type GenerateFormValues } from "./types";
 import { StylePicker } from "./style-picker";
 
@@ -31,76 +29,14 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-/**
- * The idea, shown as one line with Edit once it is there (from New Video, a
- * draft, or the AI), so it does not take room it does not need. With no idea
- * yet, or when Generate says one is missing, the full box is open to type in.
- */
-function IdeaField({
-  idea,
-  attachments,
-  error,
-  onChange,
-  onUploadingChange,
-}: {
-  idea: string;
-  attachments: readonly IdeaAttachment[];
-  error: string | null;
-  onChange: (patch: Partial<GenerateFormValues>) => void;
-  onUploadingChange: (uploading: boolean) => void;
-}): ReactNode {
-  const [editing, setEditing] = useState(false);
-  if (idea.trim() !== "" && !editing && error === null) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-hairline bg-paper py-1.5 pl-3 pr-1.5">
-        <p className="min-w-0 flex-1 truncate text-sm text-ink" title={idea}>
-          {idea}
-        </p>
-        {attachments.length > 0 ? (
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-soft" title={attachments.map((item) => item.name).join(", ")}>
-            <Paperclip className="size-3.5" aria-hidden />
-            {attachments.length === 1 ? "1 file" : `${attachments.length} files`}
-          </span>
-        ) : null}
-        <button type="button" onClick={() => setEditing(true)} className="btn btn-ghost btn-sm shrink-0">
-          <Pencil aria-hidden />
-          Edit
-        </button>
-      </div>
-    );
-  }
-  return (
-    <IdeaComposer
-      id="field-idea"
-      value={idea}
-      onChange={(next) => {
-        setEditing(true);
-        onChange({ idea: next });
-      }}
-      attachments={attachments}
-      onAttachmentsChange={(next) => {
-        setEditing(true);
-        onChange({ attachments: next });
-      }}
-      onUploadingChange={onUploadingChange}
-      rows={2}
-      maxLength={1000}
-      autoFocus={editing}
-      placeholder="A 15-second promo for our new serum, showing a morning skincare routine. You can paste your product page link too."
-      label="Your idea"
-      invalid={error !== null}
-    />
-  );
-}
-
 /** Whether the AI has used what is in Extras: nothing typed, typed but not used yet, or already in the script. */
 export type ExtrasState = "empty" | "waiting" | "added";
 
 /**
- * Configure video on one screen: the idea, three quick picks, who is in it,
+ * Configure video on one screen: three quick picks, who is in it,
  * the script folded away, and one box for anything else. Every other detail
  * (audience, country, tone, language, call to action) is filled in by the AI
- * from the idea, and the Extras box is folded in when the person generates.
+ * from the idea given on New Video, and the Extras box is folded in when the person generates.
  */
 
 export function QuickForm({
@@ -108,24 +44,19 @@ export function QuickForm({
   onChange,
   ideaError,
   extras,
-  onUploadingChange,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
-  onUploadingChange: (uploading: boolean) => void;
   ideaError: string | null;
   extras: ExtrasState;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Your idea">
-        <IdeaField idea={values.idea} attachments={values.attachments} error={ideaError} onChange={onChange} onUploadingChange={onUploadingChange} />
-        {ideaError ? (
-          <span role="alert" className="text-xs text-destructive">
-            {ideaError}
-          </span>
-        ) : null}
-      </Section>
+      {ideaError ? (
+        <p role="alert" className="rounded-xl border border-destructive/40 bg-paper px-3 py-2.5 text-sm text-destructive">
+          {ideaError}
+        </p>
+      ) : null}
 
       <div data-tour="video-basics" className="flex flex-col gap-6">
         <Section title="Length">

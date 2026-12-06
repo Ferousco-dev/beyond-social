@@ -17,7 +17,7 @@ import { autofillVideo } from "./autofill-actions";
 import { valuesFromBrief } from "./autofill";
 import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
-import { valuesFromAnalysis } from "./analysis-values";
+import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { QuickForm } from "./quick-form";
 import { useSceneQuotes } from "./scene-quotes";
@@ -27,7 +27,7 @@ import { spokenText, toVideoLength } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
 import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
 
-import { extrasState, IDEA_KEY, QUICK_KEY, readJSON, REFIT_DELAY_MS, refinePrompt, removeKey, scriptSource, scriptStore, type AvatarPack } from "./form-shell-support";
+import { extrasState, ideaOf, IDEA_KEY, QUICK_KEY, readJSON, REFIT_DELAY_MS, refinePrompt, removeKey, scriptSource, scriptStore, type AvatarPack } from "./form-shell-support";
 
 /** Configure video on one screen, with the final review in a popup. Prefills from the New Video flow, autosaves. */
 export function GenerateFormShell({ balance, proPrice }: { balance: number | null; proPrice: string | null }) {
@@ -38,7 +38,6 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   const [ideaError, setIdeaError] = useState<string | null>(null);
   // The idea and extras the AI last wrote the form from, so Generate only asks again when they changed.
-  const [uploading, setUploading] = useState(false);
   const appliedPrompt = useRef<{ idea: string; extras: string; files: string } | null>(null);
   const [refining, setRefining] = useState<"idle" | "working" | "failed">("idle");
 
@@ -201,10 +200,9 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
    * review opens with the price, so nothing is spent before the person confirms.
    */
   async function generate(): Promise<void> {
-    const idea = values.idea.trim() || [values.title, values.objective].filter(Boolean).join(". ").trim();
+    const idea = ideaOf(values);
     if (idea === "") {
-      setIdeaError("Say what the video is about in a sentence or two.");
-      document.getElementById("field-idea")?.focus();
+      setIdeaError("Start from New Video and say what the video is about, or write the script below.");
       return;
     }
     const extras = values.extras.trim();
@@ -248,7 +246,15 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   }
 
   // A reference video chosen on New Video: its script is written here in the background, and lands in the form.
-  const script = useReferenceScript((analysis) => setValues((current) => ({ ...current, ...valuesFromAnalysis(current, analysis) })));
+  const script = useReferenceScript((analysis) => {
+    const next = { ...values, ...valuesFromAnalysis(values, analysis) };
+    setValues((current) => ({ ...current, ...valuesFromAnalysis(current, analysis) }));
+    const wordsCameFromReference = values.dialogue.trim() === "";
+    if (wordsCameFromReference && needsRewrite(next)) {
+      filledFor.current = null;
+      setRefitFor(next.seconds);
+    }
+  });
   const writing = script.state.phase === "working";
 
   return (
@@ -286,10 +292,23 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
         </div>
       ) : refitFailed ? (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">
-          The script could not be rewritten for this length. Check it under Script.
-          <button type="button" onClick={() => setRefitFailed(false)} className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink">
-            OK
-          </button>
+          The script could not be rewritten for this length.
+          <span className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setRefitFailed(false);
+                filledFor.current = null;
+                setRefitFor(values.seconds);
+              }}
+              className="cursor-pointer font-medium text-primary underline underline-offset-2"
+            >
+              Try again
+            </button>
+            <button type="button" onClick={() => setRefitFailed(false)} className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink">
+              OK
+            </button>
+          </span>
         </div>
       ) : null}
       {filling === "working" ? (
@@ -305,7 +324,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           </button>
         </div>
       ) : null}
-      <QuickForm values={values} onChange={patch} onUploadingChange={setUploading} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
+      <QuickForm values={values} onChange={patch} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
 
       {refining === "failed" ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
@@ -340,7 +359,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           type="button"
           onClick={() => void generate()}
           data-tour="video-generate"
-          disabled={writing || uploading || refining === "working" || filling === "working"}
+          disabled={writing || refining === "working" || filling === "working"}
           className="btn btn-primary btn-md"
         >
           {refining === "working" ? (
@@ -348,8 +367,6 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
               <Spinner className="size-4" />
               {values.attachments.length > 0 ? "Reading your files…" : "Adding your extras…"}
             </>
-          ) : uploading ? (
-            "Adding your files…"
           ) : writing ? (
             "Writing your script…"
           ) : (

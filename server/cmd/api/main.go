@@ -255,7 +255,7 @@ func run() error {
 	analysisService := analysis.NewService(jobService).WithLinks(linkResolver)
 	analysisProcessor := &analysis.Processor{
 		Jobs: jobService, Watcher: geminiClient, Resolver: transformProcessor.Resolver,
-		Fetcher: transformProcessor.Fetcher, Uploads: mediaService, Stored: mediaService, Alerts: alertService,
+		Fetcher: transformProcessor.Fetcher, Uploads: mediaService, Stored: mediaService, Alerts: alertService, Crashes: alertService,
 	}
 
 	workflowPlanner := chat.NewWorkflowPlanner(orchestratorService, registry)
