@@ -63,7 +63,7 @@ export function LandingHero(): ReactNode {
         </div>
       </div>
       <p className="sr-only">
-        Built with Supabase, Next.js and Vercel.
+        Videos made here go to TikTok, Instagram and YouTube.
       </p>
     </section>
   );

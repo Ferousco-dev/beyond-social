@@ -1,10 +1,7 @@
 import { type ReactNode } from "react";
 
-import {
-  NextJsIcon,
-  SupabaseIcon,
-  VercelIcon,
-} from "@/components/brand/tech-icons";
+import { Logo } from "@/components/brand/logo";
+import { PlatformLogo } from "@/components/brand/platform-logo";
 
 /**
  * The horizon, and the stack orbiting it.
@@ -51,11 +48,12 @@ const SPHERE = {
   top: "88%",
 } as const;
 
-/** The platform the product runs on. AI vendors are not named: the product presents its AI as its own. */
+/** Where the videos go, and the product that sends them there. */
 const LOGOS = [
-  { node: <SupabaseIcon />, title: "Supabase" },
-  { node: <NextJsIcon />, title: "Next.js" },
-  { node: <VercelIcon />, title: "Vercel" },
+  { node: <Logo showWordmark={false} />, title: "Beyond Social" },
+  { node: <PlatformLogo platform="tiktok" />, title: "TikTok" },
+  { node: <PlatformLogo platform="instagram" />, title: "Instagram" },
+  { node: <PlatformLogo platform="youtube" />, title: "YouTube" },
 ] as const;
 
 /**
