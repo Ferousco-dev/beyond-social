@@ -58,6 +58,13 @@ export const RULES = [
     line: (text) => /(?<!["'])\b(Sparkles|Sparkle|WandSparkles|Wand2)\b(?!["'])/u.test(text),
   },
   {
+    id: "no-our-ai-copy",
+    fix: "4 Dec 2026: the owner was tired of every message saying \"our AI\"; it reads as filler.",
+    message: "Say what happens in plain words (\"We write the script\", \"Writing your caption\"), never \"our AI\". Legal pages may name the AI.",
+    files: /^(?!.*lib\/legal\/).*\.tsx?$/u,
+    line: (text) => /\bour AI\b/iu.test(text),
+  },
+  {
     id: "no-letter-platform-logo",
     fix: "27 Nov 2026: the landing post panel showed TikTok as a T in a black circle.",
     message: "Platforms always show their real logo. Use <PlatformLogo platform=\"tiktok\" />, never a letter in a circle.",

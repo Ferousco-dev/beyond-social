@@ -58,7 +58,7 @@ test("a conversation gets two empty turns to fill", () => {
   assert.equal(patch.turns?.length, 2);
 });
 
-test("an attached photo our AI chose to open on becomes the clip's first frame", () => {
+test("an attached photo the AI chose to open on becomes the clip's first frame", () => {
   const current = { ...EMPTY_FORM, firstFrameId: "library-face" };
   assert.equal(valuesFromBrief(current, { ...brief, first_frame_media_id: "photo-1" }).firstFrameId, "photo-1");
   assert.equal(valuesFromBrief(current, brief).firstFrameId, undefined, "no choice leaves the person's own picture alone");

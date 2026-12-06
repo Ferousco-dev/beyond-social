@@ -69,7 +69,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, autofill.ErrAttachment):
 		writeError(w, http.StatusBadRequest, "invalid_attachment", "one of your files could not be read; remove it or add it again. You were not charged")
 	case errors.Is(err, autofill.ErrUnavailable):
-		writeError(w, http.StatusBadGateway, "provider_unavailable", "our AI could not fill it in right now; you were not charged")
+		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not fill it in right now; you were not charged")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -101,7 +101,7 @@ func (a *App) composeCaption(w http.ResponseWriter, r *http.Request) {
 	}
 	if allowed, wait := a.autofills.allow(identity.UserID); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have asked our AI many times this hour; write the caption yourself or try again later")
+		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have asked for this many times this hour; write the caption yourself or try again later")
 		return
 	}
 	charge, ok := a.reserveFor(w, r, identity.UserID, a.deps.CaptionWriteBiller)
@@ -114,7 +114,7 @@ func (a *App) composeCaption(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, autofill.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", "say what the video is about and choose a platform")
 	case errors.Is(err, autofill.ErrUnavailable):
-		writeError(w, http.StatusBadGateway, "provider_unavailable", "our AI could not write a caption right now; you were not charged")
+		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not write a caption right now; you were not charged")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

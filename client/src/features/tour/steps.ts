@@ -41,7 +41,7 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
       target: "idea-continue",
       page: "/dashboard/new",
       title: "Tap Continue",
-      body: "Our AI writes the script and fills in the details for you.",
+      body: "We write the script and fill in the details for you.",
       side: "top",
       clickToContinue: true,
     },

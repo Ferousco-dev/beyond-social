@@ -19,10 +19,10 @@ export async function currentWeekPlan(): Promise<WeekPlan | null> {
 
 export type PlanWeekResult = { readonly ok: true; readonly plan: WeekPlan } | { readonly ok: false; readonly message: string };
 
-/** Has our AI write this week's ideas. Asking again in the same week is free. */
+/** Has the AI write this week's ideas. Asking again in the same week is free. */
 export async function planWeek(): Promise<PlanWeekResult> {
   if (!isGoApiConfigured()) return { ok: false, message: "Planning is not available right now." };
   const result = await goApi("/api/v1/week-plan", planResponse, { method: "POST", body: {}, timeoutMs: 60_000 });
   if (!result.ok) return { ok: false, message: result.message };
-  return result.data.data ? { ok: true, plan: result.data.data } : { ok: false, message: "Our AI could not plan your week. Try again." };
+  return result.data.data ? { ok: true, plan: result.data.data } : { ok: false, message: "Your week could not be planned. Try again." };
 }

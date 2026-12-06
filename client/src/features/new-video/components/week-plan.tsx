@@ -12,7 +12,7 @@ import { planWeek, type WeekPlan } from "../week-plan-actions";
 import { OWN_IDEA_KEY, type OwnIdea } from "./own-idea-panel";
 
 /**
- * Five ideas for this week, written by our AI from what the person told us
+ * Five ideas for this week, written by the AI from what the person told us
  * about their business. "Make this" opens the idea the same way "Start with
  * my own idea" does, so the next step is the usual form.
  */
@@ -30,7 +30,7 @@ export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null })
       if (result.ok) setPlan(result.plan);
       else setProblem(result.message);
     } catch {
-      setProblem("Our AI could not plan your week. Try again.");
+      setProblem("Your week could not be planned. Try again.");
     } finally {
       setWorking(false);
       creditsChanged();
@@ -80,7 +80,7 @@ export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null })
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-ink-soft">Our AI writes five video ideas for this week from what you told us about your business. Pick one and make it. Planning costs as much as filling the form with our AI, once a week.</p>
+        <p className="mt-2 text-sm text-ink-soft">Five video ideas for this week, from what you told us about your business. Pick one and make it. Planning costs the same as filling in a video, once a week.</p>
       )}
       {problem ? (
         <p role="alert" className="mt-2 text-xs text-destructive">

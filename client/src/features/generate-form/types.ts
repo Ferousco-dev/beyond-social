@@ -23,7 +23,7 @@ export function newTurn(): ConversationTurn {
 export interface GenerateFormValues {
   /** Optional project name shown in the sidebar and editor header. */
   title: string;
-  /** The idea our AI filled the form from, kept so the script can be rewritten for a new length. */
+  /** The idea the AI filled the form from, kept so the script can be rewritten for a new length. */
   idea: string;
   purpose: string;
   /** What the person typed when the purpose is Other. */
@@ -42,7 +42,7 @@ export interface GenerateFormValues {
   hook: string;
   scenes: string;
   dialogue: string;
-  /** The cuts our AI planned for a clip of 15 seconds or less; null when there is no plan. */
+  /** The cuts the AI planned for a clip of 15 seconds or less; null when there is no plan. */
   shots: readonly PlannedShot[] | null;
   /** What stays the same in every cut: the person, the clothes, the place, the light. */
   continuity: string;
@@ -50,7 +50,7 @@ export interface GenerateFormValues {
   openings: readonly Opening[];
   tone: string;
   cta: string;
-  /** Photos and videos the person attached to the idea, for our AI to look at. */
+  /** Photos and videos the person attached to the idea, for the AI to look at. */
   attachments: IdeaAttachment[];
   /** The media the clip starts from: an attached photo, or the chosen face, product or environment picture. */
   firstFrameId: string;
@@ -68,7 +68,7 @@ export interface GenerateFormValues {
   voiceover: Voiceover | null;
   /** The voice that reads a long video's voiceover. */
   voice: string;
-  /** Anything else the person wants, in their words. Folded into the brief by our AI on Generate. */
+  /** Anything else the person wants, in their words. Folded into the brief by the AI on Generate. */
   extras: string;
 }
 

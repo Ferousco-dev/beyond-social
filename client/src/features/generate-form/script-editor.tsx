@@ -129,7 +129,7 @@ export function ScriptEditor({ values, onChange }: { values: GenerateFormValues;
 }
 
 /**
- * Other ways our AI would open the same video. Choosing one swaps the opening
+ * Other ways the AI would open the same video. Choosing one swaps the opening
  * line and the first shot, so a second version can be made to see which one
  * people keep watching. Hidden once the person rewrites the scenes themselves.
  */

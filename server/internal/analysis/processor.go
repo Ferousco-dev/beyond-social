@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"regexp"
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/alerts"
@@ -22,9 +23,10 @@ const (
 	maxJobAge     = 20 * time.Minute
 	maxAttempts   = 3
 
-	// MaxInlineBytes is the most that travels in one Gemini request (the API
-	// allows 20 MB in total, and the prompt takes a little). Short social clips
-	// are well under it.
+	// MaxInlineBytes is the largest video sent in one Gemini request. The API
+	// takes 100 MB since January 2026, but the SDK copies the request twice in
+	// memory and three analyses run at once on a 512 MB server, so it stays
+	// at 18 MB until large files go through the Files API.
 	MaxInlineBytes = 18 << 20
 
 	stageFetching = "fetching"
@@ -66,7 +68,15 @@ type Processor struct {
 	// Stored keeps previewed videos. Optional: without it, fetch jobs fail.
 	Stored Stored
 	Alerts alerts.Reporter
-	Now    func() time.Time
+	// Crashes records failures on our side with their real cause, so they show
+	// on the admin Alerts page instead of only in the server log. Optional.
+	Crashes CrashReporter
+	Now     func() time.Time
+}
+
+// CrashReporter records a failure in our own pipeline (alerts.Service).
+type CrashReporter interface {
+	Crash(ctx context.Context, c alerts.Crash)
 }
 
 func (p *Processor) now() time.Time {
@@ -111,7 +121,7 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	data, _, err := p.Watcher.GenerateJSONFromMedia(gemini.TagJob(ctx, "video_analysis", job.UserID, job.ID), system, prompt(job), []gemini.Media{media}, schema())
 	slog.Info("analysis watched", "job_id", job.ID, "watch_ms", p.now().Sub(watchStart).Milliseconds())
 	if err != nil {
-		p.failed(ctx, job, err)
+		p.watchFailed(ctx, job, err, media.URI != "")
 		return
 	}
 	result, err := Decode(data)
@@ -163,16 +173,54 @@ func (p *Processor) failed(ctx context.Context, job jobs.Job, err error) {
 	switch {
 	case errors.Is(err, safenet.ErrTooLarge), errors.Is(err, media.ErrTooLarge):
 		p.fail(ctx, job, msgTooLarge)
-	case errors.Is(err, safenet.ErrBadMediaType), errors.Is(err, safenet.ErrBlockedURL), errors.Is(err, video.ErrNoVideoFile), errors.Is(err, media.ErrNotFound), errors.Is(err, media.ErrNotUploaded):
+	case errors.Is(err, media.ErrNotFound), errors.Is(err, media.ErrNotUploaded):
+		p.fail(ctx, job, msgUnusable)
+	case errors.Is(err, safenet.ErrBadMediaType), errors.Is(err, safenet.ErrBlockedURL), errors.Is(err, video.ErrNoVideoFile):
+		// Usually the post itself, but a scraper that changed its output looks
+		// the same, so the cause is kept where an admin can see it.
+		p.crashed(ctx, job, err)
 		p.fail(ctx, job, msgUnusable)
 	case errors.As(err, &pe) && provider.Classify(err) == provider.ClassRejected:
+		p.crashed(ctx, job, err)
 		p.fail(ctx, job, msgUnusable)
 	case provider.IsTransient(err):
 		p.retry(ctx, job)
 	default:
+		p.crashed(ctx, job, err)
 		p.fail(ctx, job, msgUnavailable)
 	}
 }
+
+// watchFailed handles the model refusing to watch. When it opens the link
+// itself (YouTube), a refusal means the video is private or gone. When we sent
+// it the file, the file was fine, so a refusal is our problem: the person is
+// told to try later, and the cause goes to the admin Alerts page.
+func (p *Processor) watchFailed(ctx context.Context, job jobs.Job, err error, openedByLink bool) {
+	if ctx.Err() != nil {
+		return
+	}
+	if openedByLink || provider.Classify(err) != provider.ClassRejected {
+		p.failed(ctx, job, err)
+		return
+	}
+	slog.Warn("video analysis refused by the model", "job_id", job.ID, "error", err)
+	p.crashed(ctx, job, err)
+	p.fail(ctx, job, msgUnavailable)
+}
+
+// crashed records the real cause of a failure on our side.
+func (p *Processor) crashed(ctx context.Context, job jobs.Job, err error) {
+	if p.Crashes == nil {
+		return
+	}
+	p.Crashes.Crash(ctx, alerts.Crash{Kind: alerts.KindServerError, Where: "video analysis", Message: withoutLinks(err.Error()), UserID: job.UserID})
+}
+
+// links in an error can be signed download addresses that carry an access
+// token, so they are left out of anything an admin is sent.
+var links = regexp.MustCompile(`https?://\S+`)
+
+func withoutLinks(s string) string { return links.ReplaceAllString(s, "<link>") }
 
 func (p *Processor) retry(ctx context.Context, job jobs.Job) {
 	if job.RetryCount+1 >= maxAttempts {

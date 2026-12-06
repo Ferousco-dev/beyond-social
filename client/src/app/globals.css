@@ -1,13 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Dark mode is driven by a `.dark` class on <html> (set by next-themes). */
-@custom-variant dark (&:is(.dark *));
+/* Dark mode is driven by a `.dark` class on <html> (set by next-themes).
+   A `.light-surface` subtree, such as the landing page, is drawn only in the
+   light palette, so dark styles never apply inside it. */
+@custom-variant dark (&:is(.dark *):not(.light-surface, .light-surface *));
 
 /* Design tokens follow docs/color.md. Defined once here; components reference
    the semantic Tailwind tokens (bg-background, text-primary, ...), never raw
-   hex values. */
-:root {
+   hex values. The light palette is also re-declared on `.light-surface`, so a
+   page designed only in light keeps it when the app theme is dark. */
+:root,
+.light-surface {
   --radius: 0.625rem; /* 10px: buttons and inputs */
 
   --background: #f8fafc;
@@ -304,7 +308,7 @@
    * Matching the document to the subtree fixes the bounce without giving up
    * the scoping, which is what lets marketing and workspace share one app.
    */
-  html:has(.dark) {
+  html:has(.dark):not(:has(.light-surface)) {
     background-color: var(--canvas);
   }
 

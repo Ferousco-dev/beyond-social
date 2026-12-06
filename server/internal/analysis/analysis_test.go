@@ -280,3 +280,42 @@ func TestStartRefusesTooManyAtOnce(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+type crashes struct{ got []alerts.Crash }
+
+func (c *crashes) Crash(_ context.Context, crash alerts.Crash) { c.got = append(c.got, crash) }
+
+func TestAModelRefusingAFileWeSentIsOurProblemNotABadVideo(t *testing.T) {
+	refused := &provider.Error{Provider: "gemini", Status: 400, Message: "Request contains an invalid argument."}
+	r := newRig(&fakeWatcher{err: refused}, fakeResolver{url: "https://x/v.mp4"}, fakeFetcher{data: mp4})
+	seen := &crashes{}
+	r.p.Crashes = seen
+	j := r.job(t, "https://www.tiktok.com/@a/video/1")
+	r.p.Handle(context.Background(), j)
+	got := r.after(j)
+	if got.Status != jobs.StatusFailed || got.Error != msgUnavailable {
+		t.Fatalf("a TikTok we fetched fine is not \"could not open\": %q", got.Error)
+	}
+	if len(seen.got) != 1 || !strings.Contains(seen.got[0].Message, "invalid argument") || seen.got[0].Where != "video analysis" {
+		t.Fatalf("the real cause reaches the admin Alerts page: %+v", seen.got)
+	}
+}
+
+func TestAPrivateYouTubeLinkStillSaysItCouldNotBeOpened(t *testing.T) {
+	refused := &provider.Error{Provider: "gemini", Status: 400, Message: "video is private"}
+	r := newRig(&fakeWatcher{err: refused}, fakeResolver{}, fakeFetcher{})
+	seen := &crashes{}
+	r.p.Crashes = seen
+	j := r.job(t, "https://youtu.be/dQw4w9WgXcQ")
+	r.p.Handle(context.Background(), j)
+	if got := r.after(j); got.Error != msgUnusable || len(seen.got) != 1 {
+		t.Fatalf("the model opens YouTube itself, so the person hears it could not be opened, and the cause is kept for an admin: %q %+v", got.Error, seen.got)
+	}
+}
+
+func TestAnAdminAlertNeverCarriesASignedDownloadLink(t *testing.T) {
+	got := withoutLinks(`fetch https://v16.tiktokcdn.com/abc.mp4?token=SECRET&x=1: status 403`)
+	if strings.Contains(got, "SECRET") || !strings.Contains(got, "<link>") {
+		t.Fatalf("links are removed: %q", got)
+	}
+}

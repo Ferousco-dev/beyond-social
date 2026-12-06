@@ -20,7 +20,7 @@ const STAGE_LABELS: Readonly<Record<string, string>> = {
   uploading: "Uploading to the generator",
   submitting: "Sending to the generator",
   generating: "Generating",
-  remaking: "Our AI spotted a fault, so it is making the video again for free",
+  remaking: "We spotted a fault, so we are making the video again for free",
 };
 
 function estimateSeconds(script: string): number {

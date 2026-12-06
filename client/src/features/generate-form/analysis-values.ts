@@ -2,13 +2,31 @@ import type { AnalysisContent } from "../new-video/actions";
 
 import { fromSuggestion } from "./audience.ts";
 import { CTA_OPTIONS } from "./options.ts";
-import { recommendedLength, spokenText } from "./pacing.ts";
+import { fits, recommendedLength, spokenText } from "./pacing.ts";
 import { EMPTY_FORM, MAX_TURNS, newTurn, type GenerateFormValues } from "./types.ts";
 
 /** The first sentence of the reference's summary, kept short enough to read as a one-line goal. */
 function objectiveFrom(analysis: AnalysisContent): string {
   const sentence = analysis.summary.trim().split(/(?<=[.!?])\s/u)[0] ?? "";
   return sentence.length > 120 ? `${sentence.slice(0, 117).trimEnd()}...` : sentence;
+}
+
+/** The idea a reference stands for, so the script can be rewritten from it at any length. */
+function ideaFrom(analysis: AnalysisContent): string {
+  const parts = [
+    `My own version of a trending video. It is about: ${analysis.summary.trim()}`,
+    analysis.hook.trim() !== "" ? `It opens with: ${analysis.hook.trim()}` : "",
+  ].filter(Boolean);
+  const idea = parts.join(" ");
+  return idea.length > 500 ? `${idea.slice(0, 497).trimEnd()}...` : idea;
+}
+
+/**
+ * Whether the words no longer fit the length, so they must be rewritten to it.
+ * A reference's voiceover is often far longer than the clip being made.
+ */
+export function needsRewrite(values: Pick<GenerateFormValues, "dialogue" | "cta" | "seconds">): boolean {
+  return !fits(spokenText(values), values.seconds);
 }
 
 /**
@@ -20,6 +38,7 @@ export function valuesFromAnalysis(current: GenerateFormValues, analysis: Analys
   const cta = current.cta !== "" ? current.cta : (CTA_OPTIONS[0]?.value ?? "");
   const spoken = spokenText({ dialogue: analysis.voiceover, cta });
   return {
+    idea: current.idea.trim() !== "" ? current.idea : ideaFrom(analysis),
     objective: current.objective.trim() !== "" ? current.objective : objectiveFrom(analysis),
     hook: current.hook !== "" ? current.hook : analysis.hook,
     scenes: current.scenes !== "" ? current.scenes : main,

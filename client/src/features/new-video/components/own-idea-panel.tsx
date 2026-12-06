@@ -92,7 +92,7 @@ export function OwnIdeaPanel() {
       </div>
       <div className="sm:col-span-2">
         {submitError ? <p role="alert" className="mb-2 text-sm text-destructive">{submitError}</p> : null}
-        {/* One way forward: our AI fills in every step from the idea, and the person checks it before anything is charged. */}
+        {/* One way forward: the AI fills in every step from the idea, and the person checks it before anything is charged. */}
         <button
           type="submit"
           data-tour="idea-continue"

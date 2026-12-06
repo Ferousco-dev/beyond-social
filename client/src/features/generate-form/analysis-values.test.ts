@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { valuesFromAnalysis } from "./analysis-values.ts";
+import { needsRewrite, valuesFromAnalysis } from "./analysis-values.ts";
 import { EMPTY_FORM } from "./types.ts";
 
 const analysis = {
@@ -50,4 +50,23 @@ test("a long first sentence is cut to a one-line goal", () => {
   const patch = valuesFromAnalysis(EMPTY_FORM, { ...analysis, summary: `${"word ".repeat(60)}end.` });
   assert.ok((patch.objective ?? "").length <= 120);
   assert.match(patch.objective ?? "", /\.\.\.$/);
+});
+
+test("a long trending video becomes a short idea, not its whole two-minute script", () => {
+  const talky = { ...analysis, voiceover: Array.from({ length: 282 }, (_, i) => `word${i}`).join(" ") };
+  const patch = valuesFromAnalysis(EMPTY_FORM, talky);
+  assert.ok((patch.idea ?? "").startsWith("My own version of a trending video."), "the idea is filled, so the script can be rewritten from it");
+  assert.ok((patch.idea ?? "").includes("It opens with: Stop wasting money on skincare."), "the idea carries the reference's opening");
+  assert.ok((patch.seconds ?? 0) <= 15, `a reference makes a short clip, not ${patch.seconds}s`);
+  assert.equal(needsRewrite({ ...EMPTY_FORM, ...patch }), true, "words that do not fit the length are rewritten to fit");
+});
+
+test("a short reference keeps its words and needs no rewrite", () => {
+  const patch = valuesFromAnalysis(EMPTY_FORM, analysis);
+  assert.equal(needsRewrite({ ...EMPTY_FORM, ...patch }), false);
+});
+
+test("an idea the person typed is kept", () => {
+  const patch = valuesFromAnalysis({ ...EMPTY_FORM, idea: "My own serum idea" }, analysis);
+  assert.equal(patch.idea, "My own serum idea");
 });

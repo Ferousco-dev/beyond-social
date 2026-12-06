@@ -12,6 +12,7 @@ import type { Metadata, Viewport } from "next";
 import { CookieConsent } from "@/components/cookie-consent";
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { env } from "@/lib/env";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -19,10 +20,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
   title: {
-    default: "Beyond Social",
+    default: SITE_TITLE,
     template: "%s · Beyond Social",
   },
-  description: "AI-powered social media video platform, from idea to published short-form video.",
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
   applicationName: "Beyond Social",
   appleWebApp: {
     // iOS has no manifest support worth relying on, so standalone mode and the
@@ -41,15 +44,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Beyond Social",
-    title: "Beyond Social",
-    description: "AI-powered social media video platform, from idea to published short-form video.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     url: env.NEXT_PUBLIC_APP_URL,
     locale: "en_GB",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Beyond Social",
-    description: "AI-powered social media video platform, from idea to published short-form video.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 

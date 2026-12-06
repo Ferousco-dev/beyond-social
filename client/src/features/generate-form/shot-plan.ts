@@ -1,4 +1,4 @@
-/** One planned cut of a short clip, as our AI planned it and the server made sound (server/internal/scenes). */
+/** One planned cut of a short clip, as the AI planned it and the server made sound (server/internal/scenes). */
 export interface PlannedShot {
   readonly seconds: number;
   readonly beat: string;

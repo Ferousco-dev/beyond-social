@@ -6,7 +6,7 @@ function Layer({ background, className = "" }: { background: string; className?:
   return <span aria-hidden className={`absolute block ${className || "inset-0"}`} style={{ background }} />;
 }
 
-/** The name on the chip; `value` is what our AI is told. */
+/** The name on the chip; `value` is what the AI is told. */
 const SHORT: Readonly<Record<string, string>> = {
   "Bright and clean": "Bright",
   "Cinematic": "Cinematic",

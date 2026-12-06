@@ -46,7 +46,7 @@ func (a *App) makeWeekPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	if allowed, wait := a.autofills.allow(identity.UserID); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have asked our AI many times this hour; try again later")
+		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have asked for this many times this hour; try again later")
 		return
 	}
 	profile, _ := r.Context().Value(activeProfileKey{}).(accounts.Profile)
@@ -58,7 +58,7 @@ func (a *App) makeWeekPlan(w http.ResponseWriter, r *http.Request) {
 	a.settleFor(r, identity.UserID, a.deps.WeekPlanBiller, charge, made && err == nil)
 	switch {
 	case errors.Is(err, weekplan.ErrUnavailable):
-		writeError(w, http.StatusBadGateway, "provider_unavailable", "our AI could not plan your week right now; you were not charged")
+		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not plan your week right now; you were not charged")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

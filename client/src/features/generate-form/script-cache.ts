@@ -16,7 +16,7 @@ interface Entry extends CachedScript {
   readonly at: number;
 }
 
-/** How long a script written for one length is reused before our AI writes it again. */
+/** How long a script written for one length is reused before the AI writes it again. */
 export const SCRIPT_TTL_MS = 30 * 60 * 1000;
 const MAX_ENTRIES = 12;
 const STORAGE_KEY = "bs:script-cache";

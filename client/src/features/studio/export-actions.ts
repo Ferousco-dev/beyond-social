@@ -38,7 +38,7 @@ export async function postExport(input: z.input<typeof postSchema>): Promise<Pos
   return { ok: true };
 }
 
-/** The words for one platform, as our AI wrote them; every one stays editable. */
+/** The words for one platform, as the AI wrote them; every one stays editable. */
 export interface PlatformWords {
   readonly title: string;
   readonly caption: string;
@@ -50,7 +50,7 @@ const postsSchema = z.object({
   data: z.object({ posts: z.record(z.string(), z.object({ title: z.string(), caption: z.string() })) }),
 });
 
-/** Asks our AI for each platform's caption and hashtags. Free, capped per hour by the server. */
+/** Asks the AI for each platform's caption and hashtags. Free, capped per hour by the server. */
 export async function writeCaption(about: string, platforms: readonly string[]): Promise<CaptionResult> {
   const text = about.trim().slice(0, 4000);
   if (text === "") return { ok: false, message: "Give the video a title first, so the caption has something to say." };
