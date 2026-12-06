@@ -205,3 +205,64 @@ func TestServiceListPagination(t *testing.T) {
 }
 
 func (r *memRepo) CountSince(context.Context, string, string, time.Time) (int, error) { return 0, nil }
+
+// hangupBiller behaves like the real ledger: it cannot take credits on a
+// context the caller has already abandoned.
+type hangupBiller struct {
+	reserved []string
+	refuse   error
+}
+
+func (b *hangupBiller) Reserve(ctx context.Context, job Job) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if b.refuse != nil {
+		return b.refuse
+	}
+	b.reserved = append(b.reserved, job.ID)
+	return nil
+}
+
+func (b *hangupBiller) Finish(context.Context, Job) error { return nil }
+
+// hangupRepo refuses writes on an abandoned context, as the SQL store does.
+type hangupRepo struct{ memRepo }
+
+func (m *hangupRepo) Advance(ctx context.Context, id string, u Update) (Job, error) {
+	if err := ctx.Err(); err != nil {
+		return Job{}, err
+	}
+	return m.memRepo.Advance(ctx, id, u)
+}
+
+func TestAQueuedJobIsChargedEvenWhenTheCallerHangsUp(t *testing.T) {
+	biller := &hangupBiller{}
+	repo := &hangupRepo{}
+	svc := NewService(repo, nil).WithBiller(biller)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	job, isNew, err := svc.Create(ctx, "alice", "video_generate", nil, "key-1")
+	if err != nil || !isNew {
+		t.Fatalf("create: %v new=%v", err, isNew)
+	}
+	if len(biller.reserved) != 1 || biller.reserved[0] != job.ID {
+		t.Fatalf("the queued job was not charged: %v", biller.reserved)
+	}
+}
+
+func TestAJobThatCannotBeChargedIsClosedEvenWhenTheCallerHangsUp(t *testing.T) {
+	biller := &hangupBiller{refuse: errors.New("not enough credits")}
+	repo := &hangupRepo{}
+	svc := NewService(repo, nil).WithBiller(biller)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, _, err := svc.Create(ctx, "alice", "video_generate", nil, "key-1"); err == nil {
+		t.Fatal("an unpaid job was reported as created")
+	}
+	if len(repo.rows) != 1 || repo.rows[0].Status != StatusFailed {
+		t.Fatalf("the unpaid job was left for a worker: %+v", repo.rows)
+	}
+}

@@ -18,7 +18,7 @@ const requestSchema = z.object({
 export type LiveAvatarResult =
   | { readonly status: "ok"; readonly job: GoJob }
   | { readonly status: "unconfigured" }
-  | { readonly status: "error"; readonly message: string };
+  | { readonly status: "error"; readonly message: string; readonly code?: string };
 
 export async function createLiveAvatar(input: z.input<typeof requestSchema>): Promise<LiveAvatarResult> {
   const parsed = requestSchema.safeParse(input);
@@ -33,7 +33,7 @@ export async function createLiveAvatar(input: z.input<typeof requestSchema>): Pr
       prompt: parsed.data.prompt,
     },
   });
-  return result.ok ? { status: "ok", job: result.data.data } : { status: "error", message: result.message };
+  return result.ok ? { status: "ok", job: result.data.data } : { status: "error", message: result.message, code: result.code };
 }
 
 const quoteResponse = z.object({ data: z.object({ credits: z.number(), seconds: z.number() }) });
@@ -68,7 +68,7 @@ const conversationResponse = z.object({ data: z.object({ jobs: z.array(jobSchema
 export type ConversationResult =
   | { readonly status: "ok"; readonly jobs: readonly GoJob[]; readonly warning: string | null }
   | { readonly status: "unconfigured" }
-  | { readonly status: "error"; readonly message: string };
+  | { readonly status: "error"; readonly message: string; readonly code?: string };
 
 /** Starts one lip-synced video per turn; the server checks every turn before any starts. */
 export async function createConversation(input: z.input<typeof conversationSchema>): Promise<ConversationResult> {
@@ -85,5 +85,5 @@ export async function createConversation(input: z.input<typeof conversationSchem
   });
   return result.ok
     ? { status: "ok", jobs: result.data.data.jobs, warning: result.data.data.error ?? null }
-    : { status: "error", message: result.message };
+    : { status: "error", message: result.message, code: result.code };
 }

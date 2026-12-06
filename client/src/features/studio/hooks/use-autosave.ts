@@ -5,6 +5,7 @@ import { useRef } from "react";
 
 import { saveProject } from "../actions";
 import { STUDIO_SAVE } from "../config";
+import { shouldScheduleSave, type SaveLook } from "../core/save-trigger.ts";
 import { useStudio } from "../store/editor-store";
 import { clearBackup, saveBackup } from "./draft-backup";
 
@@ -80,9 +81,9 @@ export function useAutosave(): void {
       }
     };
 
+    const look = (s: ReturnType<typeof useStudio.getState>): SaveLook => ({ present: s.history.present, saved: s.saved, title: s.title, dragging: s.gestureBase !== null });
     const unsubscribe = useStudio.subscribe((s, p) => {
-      if (s.gestureBase) return;
-      if (s.history.present !== p.history.present || s.title !== p.title) {
+      if (shouldScheduleSave(look(s), look(p))) {
         failures.current = 0;
         schedule();
       }

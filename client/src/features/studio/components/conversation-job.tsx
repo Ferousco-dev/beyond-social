@@ -1,8 +1,9 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
+import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { createLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { type JobView } from "@/lib/go-api/jobs";
 import { useJobSocket } from "@/lib/hooks/use-job-socket";
@@ -12,6 +13,7 @@ import { usePolling } from "@/lib/hooks/use-timers";
 import { adoptVideo, sceneStatus } from "../assist-actions";
 import { type ConversationTurnJob, type ProjectGeneration } from "../core/types.ts";
 import { placeGeneratedVideo } from "../lib/place-generated";
+import { retryKey } from "../lib/retry-key.ts";
 import { GenerationProgress } from "./generation-progress";
 import { useStudio } from "../store/editor-store";
 
@@ -97,19 +99,24 @@ function TurnStatus({ turn, index, direction }: { turn: ConversationTurnJob; ind
   const check = useCallback(async (): Promise<void> => {
     if (adopting.current) return;
     adopting.current = true;
-    const status = await sceneStatus(turn.jobId);
-    if (status.state === "failed") {
-      saveTurns((turns) => turns.map((t) => (t.jobId === turn.jobId ? { ...t, state: "failed" } : t)));
-    } else if (status.state === "done") {
-      const copied = await adoptVideo(turn.jobId);
-      saveTurns((turns) =>
-        turns.map((t) =>
-          t.jobId !== turn.jobId ? t : copied.ok ? { ...t, state: "completed", mediaId: copied.mediaId, seconds: status.seconds ?? undefined } : { ...t, state: "failed" },
-        ),
-      );
-      placeTurnsWhenAllReady();
+    try {
+      const status = await sceneStatus(turn.jobId);
+      if (status.state === "failed") {
+        saveTurns((turns) => turns.map((t) => (t.jobId === turn.jobId ? { ...t, state: "failed" } : t)));
+      } else if (status.state === "done") {
+        const copied = await adoptVideo(turn.jobId);
+        saveTurns((turns) =>
+          turns.map((t) =>
+            t.jobId !== turn.jobId ? t : copied.ok ? { ...t, state: "completed", mediaId: copied.mediaId, seconds: status.seconds ?? undefined } : { ...t, state: "failed" },
+          ),
+        );
+        placeTurnsWhenAllReady();
+      }
+    } catch {
+      return;
+    } finally {
+      adopting.current = false;
     }
-    adopting.current = false;
   }, [turn.jobId]);
 
   const onUpdate = useCallback((job: JobView) => {
@@ -120,16 +127,33 @@ function TurnStatus({ turn, index, direction }: { turn: ConversationTurnJob; ind
 
   usePolling(() => void check(), active ? 5_000 : null, check);
 
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const refusals = useRef(0);
+
   async function retry(): Promise<void> {
-    const result = await createLiveAvatar({
-      faceAssetId: turn.faceAssetId,
-      voiceAssetId: turn.voiceAssetId,
-      script: turn.words,
-      prompt: direction,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    if (result.status !== "ok") return;
-    saveTurns((turns) => turns.map((t) => (t.jobId === turn.jobId ? { ...t, jobId: result.job.id, state: "running" } : t)));
+    if (retrying) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const result = await createLiveAvatar({
+        faceAssetId: turn.faceAssetId,
+        voiceAssetId: turn.voiceAssetId,
+        script: turn.words,
+        prompt: direction,
+        idempotencyKey: retryKey(turn.jobId, refusals.current),
+      });
+      if (result.status !== "ok") {
+        if (result.status === "error" && !outcomeUnknown(result.code)) refusals.current += 1;
+        setRetryError(result.status === "unconfigured" ? "Talking videos are not available right now." : result.message);
+        return;
+      }
+      saveTurns((turns) => turns.map((t) => (t.jobId === turn.jobId ? { ...t, jobId: result.job.id, state: "running" } : t)));
+    } catch {
+      setRetryError("That did not go through. Try again.");
+    } finally {
+      setRetrying(false);
+    }
   }
 
   const label = turn.mediaId !== undefined ? "ready" : turn.state === "failed" ? "failed" : "generating";
@@ -138,10 +162,11 @@ function TurnStatus({ turn, index, direction }: { turn: ConversationTurnJob; ind
       <span className="font-medium">Turn {index + 1}</span>
       <span className={turn.state === "failed" ? "text-destructive" : "text-ink-soft"}>{label}</span>
       {turn.state === "failed" ? (
-        <button type="button" onClick={() => void retry()} className="cursor-pointer font-medium text-primary underline-offset-2 hover:underline">
-          Retry
+        <button type="button" onClick={() => void retry()} disabled={retrying} className="cursor-pointer font-medium text-primary underline-offset-2 hover:underline disabled:cursor-default disabled:opacity-60">
+          {retrying ? "Retrying…" : "Retry"}
         </button>
       ) : null}
+      {retryError ? <span role="alert" className="text-destructive">{retryError}</span> : null}
     </li>
   );
 }

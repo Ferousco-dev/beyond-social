@@ -102,6 +102,14 @@ func (o subscriptionObject) periodEnd() *time.Time {
 	return &t
 }
 
+// ended reports whether a message is about a membership already recorded as over.
+// Stripe never reopens a cancelled subscription (joining again makes a new one),
+// and it retries messages it could not deliver, so anything later about the same
+// subscription is an old message arriving late. Acting on it would hand Pro back.
+func ended(recorded Subscription, subscriptionID string) bool {
+	return recorded.Status == "canceled" && recorded.StripeSubscription != "" && recorded.StripeSubscription == subscriptionID
+}
+
 // subscriptionChanged records what Stripe says about a membership.
 func (s *Service) subscriptionChanged(ctx context.Context, o subscriptionObject) error {
 	userID := o.Metadata.UserID
@@ -121,6 +129,9 @@ func (s *Service) subscriptionChanged(ctx context.Context, o subscriptionObject)
 	// cancel the new one that replaced it.
 	if status == "canceled" && previous.StripeSubscription != "" && o.ID != previous.StripeSubscription &&
 		(previous.Status == "active" || previous.Status == "trialing" || previous.Status == "past_due") {
+		return nil
+	}
+	if ended(previous, o.ID) {
 		return nil
 	}
 	if err := s.store.SaveSubscription(ctx, Subscription{
@@ -146,6 +157,9 @@ func (s *Service) subscriptionStarted(ctx context.Context, userID, customer, sub
 		return fmt.Errorf("%w: a subscription checkout with no owner", ErrNotFound)
 	}
 	previous, _ := s.store.SubscriptionOf(ctx, userID)
+	if ended(previous, subscriptionID) {
+		return nil
+	}
 	if err := s.store.SaveSubscription(ctx, Subscription{UserID: userID, Status: "active", StripeCustomer: customer, StripeSubscription: subscriptionID}); err != nil {
 		return err
 	}

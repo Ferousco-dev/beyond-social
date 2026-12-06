@@ -4,6 +4,7 @@
 package accounts
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -56,7 +57,7 @@ type Store interface {
 
 // Granter gives a new account its starting credits. It must be idempotent.
 type Granter interface {
-	SignupGrant(ctx context.Context, userID string) error
+	SignupGrant(ctx context.Context, userID, email string) error
 }
 
 type Service struct {
@@ -92,7 +93,7 @@ func (s *Service) Active(ctx context.Context, id, email, displayName string) (Pr
 	}
 	if s.granter != nil && p.GrantedAt == nil {
 		// Idempotent, so a failure here is retried by the next request.
-		if err := s.granter.SignupGrant(ctx, p.ID); err != nil {
+		if err := s.granter.SignupGrant(ctx, p.ID, cmp.Or(p.Email, email)); err != nil {
 			return Profile{}, err
 		}
 		if err := s.store.MarkGranted(ctx, p.ID); err != nil {

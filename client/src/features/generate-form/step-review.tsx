@@ -1,7 +1,7 @@
 "use client";
 
 import { type Route } from "next";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useOnline } from "@/hooks/use-online";
@@ -9,9 +9,11 @@ import { creditsChanged } from "@/features/billing/live-balance";
 import { useLoad } from "@/lib/hooks/use-load";
 import { createEditorProject } from "@/features/studio/actions";
 import { fitGeneration } from "@/features/studio/core/fit-generation.ts";
+import type { ProjectGeneration } from "@/features/studio/core/types";
 
 import { emailWhenReady } from "@/features/settings/preferences";
 
+import { attemptFor, type Attempt } from "./attempt";
 import { buildAvatarScript } from "./brief";
 import { clearDraft } from "./draft";
 import { CreditShortfallDialog } from "./credit-shortfall-dialog";
@@ -40,6 +42,9 @@ export function StepReview({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
+  const attempt = useRef<Attempt | null>(null);
+  /** A video that has started and been paid for, whose project has not saved yet. */
+  const [unsaved, setUnsaved] = useState<ProjectGeneration | null>(null);
   const kind = videoKind(values);
   const prompt = scriptOf(values);
   const avatarScript = buildAvatarScript(values);
@@ -65,31 +70,40 @@ export function StepReview({
   // Said at the value moment, before a click that could only fail: the cost is known and so is the balance.
   const short = balance !== null && credits !== null && credits > balance;
 
+  async function saveAndOpen(generation: ProjectGeneration) {
+    setUnsaved(generation);
+    const title = (values.title.trim() || values.objective.trim() || (kind === "conversation" ? "Conversation" : kind === "talking" ? "Talking video" : "New video")).slice(0, 120).trim();
+    const project = await createEditorProject({ title, generation });
+    if (!project.ok) {
+      setError(`Your video has started and is paid for, but its project did not save. ${project.message}`);
+      return;
+    }
+    setUnsaved(null);
+    attempt.current = null;
+    clearDraft();
+    router.push(`/editor/${project.value}?job=${generation.jobId}&script=${encodeURIComponent(generation.script)}` as Route);
+  }
+
   async function generate() {
     setConfirming(false);
     setError(null);
     setStarting(true);
     try {
-      // Whether to email is a global choice in Settings, not a question asked each time.
-      const started = await startGeneration({ ...values, notifyEmail: emailWhenReady() });
+      if (unsaved) {
+        await saveAndOpen(unsaved);
+        return;
+      }
+      attempt.current = attemptFor(attempt.current, values, () => crypto.randomUUID());
+      const started = await startGeneration({ ...values, notifyEmail: emailWhenReady() }, attempt.current.key);
       creditsChanged();
       if (!started.ok) {
+        if (!started.unsure) attempt.current = null;
         setError(started.message);
         return;
       }
-      // The video has started and been paid for, so the project must save: the record is cut to its
-      // limits and the title to its length rather than refused.
-      const generation = fitGeneration(started.generation);
-      const title = (values.title.trim() || values.objective.trim() || (kind === "conversation" ? "Conversation" : kind === "talking" ? "Talking video" : "New video")).slice(0, 120).trim();
-      const project = await createEditorProject({ title, generation });
-      if (!project.ok) {
-        setError(project.message);
-        return;
-      }
-      clearDraft();
-      router.push(`/editor/${project.value}?job=${generation.jobId}&script=${encodeURIComponent(generation.script)}` as Route);
+      await saveAndOpen(fitGeneration(started.generation));
     } catch {
-      setError("Generation did not start. Your project is saved. Try again.");
+      setError("We could not confirm that worked. Try again: you are never charged twice for the same video.");
     } finally {
       setStarting(false);
     }
@@ -108,7 +122,11 @@ export function StepReview({
 
       {rushed ? <PacingNote spoken={spokenText(values)} seconds={values.seconds} onPick={(seconds) => onChange({ seconds })} /> : null}
 
-      {confirming ? (
+      {unsaved ? (
+        <button type="button" onClick={() => void generate()} disabled={starting || !online} className="btn btn-primary btn-md">
+          {starting ? "Opening editor…" : "Save project and open editor"}
+        </button>
+      ) : confirming ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-primary bg-paper p-4" role="alertdialog" aria-label="Confirm generation">
           <p className="text-sm text-ink">
             Start generation for <span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?

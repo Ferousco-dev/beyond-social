@@ -18,6 +18,7 @@ type memStore struct {
 	keys     map[string]Entry
 	prices   map[string]Price
 	settings map[string]int
+	signups  map[string]string
 }
 
 func newMem() *memStore {
@@ -52,6 +53,17 @@ func (m *memStore) DailyUsage(context.Context, string, string, time.Time) (int, 
 	return 0, 0, false, nil
 }
 func (m *memStore) SpentSince(context.Context, string, time.Time) (int, error) { return 0, nil }
+func (m *memStore) SignupOwner(_ context.Context, key, userID string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.signups == nil {
+		m.signups = map[string]string{}
+	}
+	if _, taken := m.signups[key]; !taken {
+		m.signups[key] = userID
+	}
+	return m.signups[key], nil
+}
 func (m *memStore) Setting(_ context.Context, key string) (int, bool, error) {
 	v, ok := m.settings[key]
 	return v, ok, nil

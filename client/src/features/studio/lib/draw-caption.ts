@@ -1,3 +1,4 @@
+import { spokenWords } from "../core/captions.ts";
 import { type Item, type Project } from "../core/types.ts";
 
 type Caption = Extract<Item, { kind: "caption" | "text" }>;
@@ -50,12 +51,15 @@ export function drawCaption(ctx: CanvasRenderingContext2D, item: Caption, projec
   const px = style.size * motion.scale * (height / project.height);
   const highlight = style.highlight ?? "#ffd400";
   const local = time - item.start;
-  const words = item.kind === "caption" ? item.words : undefined;
-  const spoken = words?.map((w) => w.text) ?? [item.text];
+  const words = spokenWords(item);
+  const spoken = words.map((w) => w.text);
+  const timed = item.kind === "caption" && (item.words?.length ?? 0) > 0;
   let active = -1;
-  words?.forEach((w, i) => {
-    if (local >= w.start) active = i;
-  });
+  if (timed) {
+    words.forEach((w, i) => {
+      if (local >= w.start) active = i;
+    });
+  }
 
   ctx.font = `${preset === "minimal" ? 600 : 800} ${px}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "left";

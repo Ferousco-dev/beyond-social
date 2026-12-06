@@ -61,6 +61,7 @@ The end-to-end test stack (`e2e/stack.sh`) never reaches any of these services: 
 | Everything above, after account deletion | Erased, usually within 10 minutes | `purge.Purger.Run` every 10 min. `TestEveryTableWithAUserIsErasedOrDeliberatelyKept` fails if a new table with a `user_id` is not listed |
 | Usage and spend logs (`ai_usage`, `usage_events`, `provider_spend`) | 13 months | `purge.LogRetention`, pruned daily by `PurgeStore.PruneLogs` |
 | Payments, invoices, credit ledger, subscriptions, admin audit log | As long as accounting law requires | Listed in `KeptTables`. The profile is anonymised so they no longer name the person |
+| A SHA-256 of the sign-up email (`signup_grants`), never the address itself | Indefinitely | Listed in `KeptTables`. It only stops welcome credits being given again when the same email signs up after deleting an account |
 | Signed file links | 30 min for viewing, 6 h for providers | `media.viewTTL`, `media.providerLinkTTL` |
 | Provider copies (KIE, Gemini) | Under each provider's own terms | Outside our control. See open item 4 |
 

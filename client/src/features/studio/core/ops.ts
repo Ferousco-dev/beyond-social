@@ -1,3 +1,4 @@
+import { fitWords } from "./captions.ts";
 import { acceptsItem, endOf, fail, locate, ok, replaceTrack, speedOf, withItem } from "./find.ts";
 import { itemSchema, MIN_DURATION, type Asset, type Item, type Keyframe, type Transition, type Project, type Result } from "./types.ts";
 
@@ -81,17 +82,24 @@ export function trimItem(project: Project, itemId: string, edge: "start" | "end"
     const duration = at - item.start;
     if (duration < MIN_DURATION) return fail("The clip cannot be shorter than a tenth of a second.");
     if (hasSource && item.trimIn + duration * speedOf(item) > item.sourceDuration + 1e-9) return fail("There is no more footage to extend into.");
-    trimmed = { ...item, duration };
+    trimmed = captionWords({ ...item, duration }, 0);
   } else {
     const shift = at - item.start;
     const duration = item.duration - shift;
     if (at < 0 || duration < MIN_DURATION) return fail("That would make the clip too short or start before zero.");
     if (hasSource && item.trimIn + shift * speedOf(item) < -1e-9) return fail("There is no earlier footage to extend into.");
     const moved = { ...shiftKeyframes(item, -shift) };
-    trimmed = hasSource ? { ...item, ...moved, start: at, duration, trimIn: item.trimIn + shift * speedOf(item) } : { ...item, ...moved, start: at, duration };
+    trimmed = hasSource
+      ? { ...item, ...moved, start: at, duration, trimIn: item.trimIn + shift * speedOf(item) }
+      : captionWords({ ...item, ...moved, start: at, duration }, shift);
   }
   const next = withItem(found.track, trimmed);
   return next.ok ? ok(replaceTrack(project, next.value)) : next;
+}
+
+/** A caption's word timings after a trim, so the highlight stays with the voice. Other items are unchanged. */
+function captionWords(item: Item, shift: number): Item {
+  return item.kind === "caption" && item.words ? { ...item, words: fitWords(item.words, shift, item.duration) } : item;
 }
 
 /** Fields an edit may not change: identity and kind, and timing, which have their own operations. */

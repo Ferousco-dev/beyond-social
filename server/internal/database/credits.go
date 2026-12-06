@@ -111,6 +111,24 @@ func (s *CreditStore) SpentSince(ctx context.Context, userID string, since time.
 	return spent, err
 }
 
+// SignupOwner claims an email's welcome credits for an account, or returns the
+// account that already holds them. One statement, so two sign-ups racing on one
+// address cannot both win.
+func (s *CreditStore) SignupOwner(ctx context.Context, emailKey, userID string) (string, error) {
+	var owner string
+	err := s.pool.QueryRow(ctx, `
+		with claimed as (
+			insert into public.signup_grants (email_key, user_id) values ($1, $2)
+			on conflict (email_key) do nothing
+			returning user_id
+		)
+		select user_id::text from claimed
+		union all
+		select user_id::text from public.signup_grants where email_key = $1
+		limit 1`, emailKey, userID).Scan(&owner)
+	return owner, err
+}
+
 func (s *CreditStore) Setting(ctx context.Context, key string) (int, bool, error) {
 	values, err := s.settings.get(ctx, s.allSettings)
 	if err != nil {

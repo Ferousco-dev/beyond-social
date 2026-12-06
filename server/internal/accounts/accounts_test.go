@@ -22,7 +22,10 @@ func (fakeStore) MarkDeleted(context.Context, string) error { return nil }
 
 type countingGranter struct{ calls int }
 
-func (g *countingGranter) SignupGrant(context.Context, string) error { g.calls++; return nil }
+func (g *countingGranter) SignupGrant(context.Context, string, string) error {
+	g.calls++
+	return nil
+}
 
 func TestActiveGrantsOnlyUntilMarked(t *testing.T) {
 	g := &countingGranter{}

@@ -579,3 +579,34 @@ func TestTheEndOfAnOldMembershipDoesNotCancelTheNewOne(t *testing.T) {
 		t.Fatalf("status = %s", got.Status)
 	}
 }
+
+func TestALateStripeMessageDoesNotBringBackAnEndedMembership(t *testing.T) {
+	svc, store, _, _ := setup()
+	ctx := context.Background()
+	store.subs["u1"] = Subscription{UserID: "u1", Status: "canceled", StripeCustomer: "cus_1", StripeSubscription: "sub_1"}
+
+	// Stripe retries messages it could not deliver, and they can land after the end of the membership.
+	lateUpdate := []byte(`{"type":"customer.subscription.updated","data":{"object":{"id":"sub_1","customer":"cus_1","status":"active","metadata":{"user_id":"u1"}}}}`)
+	if err := svc.Handle(ctx, lateUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.subs["u1"]; got.Status != "canceled" {
+		t.Fatalf("a late update restored Pro: %+v", got)
+	}
+	lateCheckout := []byte(`{"type":"checkout.session.completed","data":{"object":{"id":"cs_9","mode":"subscription","payment_status":"paid","customer":"cus_1","subscription":"sub_1","client_reference_id":"u1"}}}`)
+	if err := svc.Handle(ctx, lateCheckout); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.subs["u1"]; got.Status != "canceled" {
+		t.Fatalf("a late checkout message restored Pro: %+v", got)
+	}
+
+	// Joining again is a new Stripe subscription, and that still starts Pro.
+	again := []byte(`{"type":"checkout.session.completed","data":{"object":{"id":"cs_10","mode":"subscription","payment_status":"paid","customer":"cus_1","subscription":"sub_2","client_reference_id":"u1"}}}`)
+	if err := svc.Handle(ctx, again); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.subs["u1"]; got.Status != "active" || got.StripeSubscription != "sub_2" {
+		t.Fatalf("joining again did not start Pro: %+v", got)
+	}
+}

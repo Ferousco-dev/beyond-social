@@ -2,19 +2,22 @@
 
 import { useWindowEvent } from "@/lib/hooks/use-event";
 
+import { keyBelongsToPage } from "../core/shortcut-target.ts";
 import { useStudio } from "../store/editor-store";
 import { useTimelineActions } from "./use-timeline-actions";
 
-const isTyping = (target: EventTarget | null): boolean =>
+const belongsToPage = (target: EventTarget | null, key: string): boolean =>
   target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  keyBelongsToPage(
+    { tag: target.tagName, editable: target.isContentEditable, inDialog: target.closest("[role=dialog], [role=alertdialog], dialog") !== null },
+    key,
+  );
 
 export function useShortcuts(): void {
   const { split, remove } = useTimelineActions();
 
   useWindowEvent("keydown", (event) => {
-    if (isTyping(event.target)) return;
+    if (belongsToPage(event.target, event.key)) return;
     const state = useStudio.getState();
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "z") {

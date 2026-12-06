@@ -73,3 +73,16 @@ test("client-values-into-server catches a constant but allows a component", () =
   assert.deepEqual(clientValueImports('import type { Window } from "./spend-view";', fromClient), []);
   assert.deepEqual(clientValueImports('"use client";\nimport { WINDOWS } from "./spend-view";', fromClient), []);
 });
+
+test("no-provider-names-in-copy catches a model name in copy and leaves admin and legal alone", () => {
+  const names = rule("no-provider-names-in-copy");
+  assert.equal(names.line('  video_generate_k4_second: { name: "Generate a video with Kling 4.0", per: "each second" },'), true);
+  assert.equal(names.line("<p>Made with Gemini</p>"), true);
+  assert.equal(names.line('  video_generate_k4_second: { name: "Generate a video, best quality", per: "each second" },'), false);
+  assert.equal(names.line('generator: "kie",'), false);
+  assert.equal(names.line("   * The search runs on the Go API, which calls Apify."), false);
+  assert.equal(names.files.test("src/features/settings/price-names.ts"), true);
+  assert.equal(names.files.test("src/features/admin-console/action-names.ts"), false);
+  assert.equal(names.files.test("src/app/dashboard/admin/alerts/page.tsx"), false);
+  assert.equal(names.files.test("src/lib/legal/privacy.ts"), false);
+});

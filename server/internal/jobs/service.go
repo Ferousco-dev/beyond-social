@@ -90,17 +90,33 @@ func (s *Service) Create(ctx context.Context, userID, jobType string, input map[
 	if !isNew {
 		return created, false, nil
 	}
-	if s.biller != nil {
-		if err := s.biller.Reserve(ctx, created); err != nil {
-			// Not charged, so close the job rather than leave it for a worker.
-			if _, failErr := s.repo.Advance(ctx, created.ID, Update{Status: StatusFailed, Error: "not charged: " + err.Error()}); failErr != nil {
-				slog.Error("close unfunded job", "job_id", created.ID, "error", failErr)
-			}
-			return Job{}, false, err
-		}
+	if err := s.fund(ctx, created); err != nil {
+		return Job{}, false, err
 	}
 	s.Publish(EventCreated, created)
 	return created, true, nil
+}
+
+// fundTimeout bounds charging for a job that is already queued.
+const fundTimeout = 30 * time.Second
+
+// fund takes the credits for a queued job, or closes the job when it cannot.
+// The row is already there for a worker to claim, so neither step may die with
+// a caller who hung up: that would leave a job that runs without being paid for.
+func (s *Service) fund(ctx context.Context, job Job) error {
+	if s.biller == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fundTimeout)
+	defer cancel()
+	err := s.biller.Reserve(ctx, job)
+	if err == nil {
+		return nil
+	}
+	if _, failErr := s.repo.Advance(ctx, job.ID, Update{Status: StatusFailed, Error: "not charged: " + err.Error()}); failErr != nil {
+		slog.Error("close unfunded job", "job_id", job.ID, "error", failErr)
+	}
+	return err
 }
 
 // Advance applies a worker update and tells the owner about it.
