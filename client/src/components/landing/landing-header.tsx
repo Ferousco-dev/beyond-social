@@ -19,37 +19,29 @@ function onScroll(changed: () => void): () => void {
 }
 
 /**
- * Floating pill navigation. It sits wide and transparent over the hero, then
- * contracts into a compact frosted pill once the reader scrolls past it, so the
- * chrome shrinks out of the way as the content takes over.
+ * The site navigation. It sits transparent over the hero, then becomes a
+ * full-width frosted bar along the top once the reader scrolls past it.
  */
 export function LandingHeader() {
-  const shrunk = useClientValue(pastHero, false, onScroll);
+  const scrolled = useClientValue(pastHero, false, onScroll);
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4 sm:pt-5">
-      <div
-        className={cn(
-          "w-full rounded-full border transition-all duration-500 ease-out motion-reduce:transition-none",
-          shrunk
-            ? "max-w-3xl border-hairline bg-paper/70 shadow-lg backdrop-blur-xl"
-            : "max-w-6xl border-transparent bg-transparent",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center justify-between transition-all duration-500 ease-out motion-reduce:transition-none",
-            shrunk ? "h-12 pl-4 pr-1.5" : "h-14 px-2",
-          )}
-        >
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ease-out motion-reduce:transition-none",
+        scrolled ? "border-hairline bg-paper/85 backdrop-blur-xl" : "border-transparent bg-transparent",
+      )}
+    >
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <div className="flex h-16 items-center justify-between">
           <Link
             href="/"
             aria-label="Beyond Social home"
             className="inline-flex shrink-0 items-center pointer-coarse:min-h-11"
           >
-            <Logo showWordmark={!shrunk} />
+            <Logo showWordmark />
           </Link>
 
           <nav
@@ -71,7 +63,7 @@ export function LandingHeader() {
             {/* Signed in, this is one link to the dashboard. Inviting someone to
                 "Start free" when they already have an account reads as a site
                 that does not know who is looking at it. */}
-            <HeaderAuthActions compact={shrunk} />
+            <HeaderAuthActions compact={false} />
           </div>
 
           <button
@@ -87,7 +79,7 @@ export function LandingHeader() {
       </div>
 
       {open ? (
-        <div className="fixed inset-x-4 top-20 z-50 rounded-3xl border border-hairline bg-paper/95 p-3 shadow-2xl backdrop-blur-xl md:hidden">
+        <div className="fixed inset-x-0 top-16 z-50 border-b border-hairline bg-paper p-3 shadow-lg md:hidden">
           <nav aria-label="Mobile" className="flex flex-col">
             {NAV_LINKS.map((link) => (
               <a
