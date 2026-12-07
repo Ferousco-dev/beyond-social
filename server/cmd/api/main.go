@@ -128,7 +128,7 @@ func run() error {
 		apifyClient = apifyClient.WithBaseURL(fake + "/apify")
 		kieClient = kieClient.WithBaseURLs(fake+"/kie", fake+"/kie-upload")
 		geminiBase = fake + "/gemini"
-		fetcher = fetcher.WithTestMedia(fake)
+		fetcher = fetcher.WithTestMedia(fake).WithTestStorage(cfg.SupabaseURL)
 	}
 	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor}
 	discoveryProcessor := discovery.NewProcessor(discoveryStore, apifyClient, actors, hub).WithAlerts(alertService).WithBiller(searchBiller)
