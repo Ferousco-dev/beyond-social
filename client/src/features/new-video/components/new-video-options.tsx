@@ -11,6 +11,7 @@ import { OptionSheet } from "./option-sheet";
 import { AvatarPackPanel } from "./avatar-pack-panel";
 import { LinkPanel } from "./link-panel";
 import { OwnIdeaPanel } from "./own-idea-panel";
+import { optionAfter } from "../panel-state";
 import { TrendingPanel } from "./trending-panel";
 
 /**
@@ -38,6 +39,11 @@ export function NewVideoOptions({
   // Saved people are read now, so Use a saved person opens with them already there.
   useOnMount(preloadLibrary);
   const [active, setActive] = useState<NewVideoOptionId | null>(initialOption);
+  const [seen, setSeen] = useState<NewVideoOptionId | null>(initialOption);
+  if (initialOption !== seen) {
+    setSeen(initialOption);
+    setActive(optionAfter(seen, initialOption, active));
+  }
 
   function choose(id: NewVideoOptionId): void {
     try {

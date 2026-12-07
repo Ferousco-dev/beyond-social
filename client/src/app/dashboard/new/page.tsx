@@ -6,6 +6,7 @@ import { NewVideoOptions } from "@/features/new-video/components/new-video-optio
 import { WeekPlanCard } from "@/features/new-video/components/week-plan";
 import { currentWeekPlan } from "@/features/new-video/week-plan-actions";
 import { NEW_VIDEO_OPTIONS, type NewVideoOptionId } from "@/features/new-video/options";
+import { panelsKey } from "@/features/new-video/panel-state";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 
 export const metadata: Metadata = { title: "New Video" };
@@ -30,7 +31,7 @@ export default async function NewVideoPage({
       <div>
         <NewVideoOptions
           // A real navigation here (a sidebar draft, a shared link) starts the panel afresh.
-          key={`${option ?? ""}|${link ?? ""}|${job ?? ""}|${stage ?? ""}`}
+          key={panelsKey({ link, job, stage })}
           initialOption={isOption(option) ? option : null}
           signupIndustry={user.industry}
           plan={user.plan}

@@ -103,3 +103,27 @@ func TestTestMediaReachesTheFakeProvidersOnlyWhenAsked(t *testing.T) {
 		t.Fatal("other private addresses must stay blocked")
 	}
 }
+
+func TestTestStorageReachesOnlyTheStacksOwnStorage(t *testing.T) {
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("photo"))
+	}))
+	defer storage.Close()
+
+	plain := NewFetcher(5 * time.Second)
+	if _, err := plain.Fetch(context.Background(), storage.URL+"/storage/v1/object/sign/user-media/a.png?token=x", 1<<20); err == nil {
+		t.Fatal("a normal fetcher reached a private address")
+	}
+
+	forStack := plain.WithTestStorage(storage.URL)
+	got, err := forStack.Fetch(context.Background(), storage.URL+"/storage/v1/object/sign/user-media/a.png?token=x", 1<<20)
+	if err != nil || string(got) != "photo" {
+		t.Fatalf("an uploaded file in the test stack's storage = %q, %v", got, err)
+	}
+	if _, err := forStack.Fetch(context.Background(), "http://127.0.0.1:1/secret", 1<<20); err == nil {
+		t.Fatal("other private addresses must stay blocked")
+	}
+	if _, err := forStack.Fetch(context.Background(), storage.URL+"/admin", 1<<20); err == nil {
+		t.Fatal("only the storage paths are allowed, not the rest of that server")
+	}
+}

@@ -48,7 +48,14 @@ export async function updatePassword(input: z.input<typeof passwordSchema>): Pro
   }
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  // Supabase's own message is useful here (too short, previously used), so it is passed through.
-  if (error) return { status: "error", message: error.message };
+  if (error) return { status: "error", message: passwordProblem(error.code) };
   return { status: "ok", message: "Password changed." };
+}
+
+/** Our own words for why a new password was refused; the sign-in service's text never reaches the person. */
+function passwordProblem(code: string | undefined): string {
+  if (code === "same_password") return "Choose a password you have not used here before.";
+  if (code === "weak_password") return "That password is too easy to guess. Use a longer one with a mix of words, numbers or symbols.";
+  if (code === "reauthentication_needed") return "Sign in again, then change your password.";
+  return "Your password could not be changed. Try again in a moment.";
 }

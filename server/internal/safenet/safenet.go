@@ -128,6 +128,9 @@ type Fetcher struct {
 	// testOrigin is where https://media.e2e.test is served in the test stack. Empty everywhere else.
 	testOrigin string
 	testClient *http.Client
+	// testStorage is the test stack's own Supabase, whose files sit on a private
+	// address. Empty everywhere else; production refuses to start in that mode.
+	testStorage string
 }
 
 func NewFetcher(timeout time.Duration) Fetcher { return Fetcher{client: NewClient(timeout)} }
@@ -142,7 +145,21 @@ func (f Fetcher) WithTestMedia(origin string) Fetcher {
 	return f
 }
 
+// WithTestStorage lets the end-to-end stack read files back from its local
+// Supabase storage. Only its storage paths are reached; every other private
+// address stays blocked.
+func (f Fetcher) WithTestStorage(origin string) Fetcher {
+	f.testStorage = strings.TrimRight(origin, "/")
+	if f.testClient == nil {
+		f.testClient = &http.Client{Timeout: f.client.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	return f
+}
+
 func (f Fetcher) Fetch(ctx context.Context, rawURL string, maxBytes int64) ([]byte, error) {
+	if f.testStorage != "" && strings.HasPrefix(rawURL, f.testStorage+"/storage/v1/") {
+		return download(ctx, f.testClient, rawURL, maxBytes)
+	}
 	if f.testOrigin != "" {
 		if u, err := url.Parse(rawURL); err == nil && u.Scheme == "https" && u.Host == TestMediaHost {
 			return download(ctx, f.testClient, f.testOrigin+u.RequestURI(), maxBytes)

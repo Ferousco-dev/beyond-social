@@ -16,7 +16,7 @@ export async function uploadGroupFile(
   const { error } = await supabase.storage
     .from("user-media")
     .uploadToSignedUrl(slot.path, slot.token, withStandardType(file), { contentType: type });
-  if (error) return { status: "error", message: error.message };
+  if (error) return { status: "error", message: "The upload did not finish. Check your connection and try again." };
   const confirmed = await confirmAttachment(slot.id);
   if (confirmed.status !== "ok") return { status: "error", message: confirmed.message };
   return { status: "ok", mediaId: slot.id };
