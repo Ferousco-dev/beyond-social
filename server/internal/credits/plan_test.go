@@ -221,3 +221,29 @@ func TestPriceForMatchesWhatReserveTakes(t *testing.T) {
 		t.Fatalf("pro price = %d", got)
 	}
 }
+
+func TestAProUserCanFinishALongVideoInOneSitting(t *testing.T) {
+	const longVideoSeconds, creditsPerSecond = 90, 6
+	info, err := NewService(newMem()).Info(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	need := longVideoSeconds * creditsPerSecond
+	if info.ProFiveHourLimit < need {
+		t.Fatalf("five hour limit %d cannot fit one 1:30 video (%d points)", info.ProFiveHourLimit, need)
+	}
+	if info.ProWeekLimit < 2*need {
+		t.Fatalf("weekly limit %d cannot fit two 1:30 videos (%d points)", info.ProWeekLimit, 2*need)
+	}
+}
+
+func TestExtraUsageStartsAtACapThatFitsALongVideo(t *testing.T) {
+	svc, _, _ := planService(PlanPro)
+	snap, err := svc.Usage(context.Background(), "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.OverageCap < 90*6 {
+		t.Fatalf("a user who has not chosen a cap is offered %d credits a month, less than one 1:30 video", snap.OverageCap)
+	}
+}

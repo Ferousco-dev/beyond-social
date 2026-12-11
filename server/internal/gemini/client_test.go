@@ -232,3 +232,60 @@ func TestInlineBytesCountsOnlyMediaSentAsBytes(t *testing.T) {
 		t.Fatalf("inlineBytes = %d, want 15", got)
 	}
 }
+
+func TestALargeClipIsUploadedWatchedByLinkAndDeletedAfter(t *testing.T) {
+	var calls int32
+	var generateBody string
+	var deleted bool
+	const fileURI = "https://generativelanguage.googleapis.com/v1beta/files/clip1"
+	client, err := NewClient(Config{
+		APIKey: "k",
+		HTTPClient: &http.Client{Transport: stubTransport{
+			calls: &calls,
+			handler: func(_ int32, req *http.Request) *http.Response {
+				command := req.Header.Get("X-Goog-Upload-Command")
+				switch {
+				case command == "start":
+					r := jsonResponse(http.StatusOK, `{}`)
+					r.Header.Set("X-Goog-Upload-Url", "https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=u1")
+					return r
+				case strings.Contains(command, "finalize"):
+					r := jsonResponse(http.StatusOK, `{"file":{"name":"files/clip1","uri":"`+fileURI+`","mimeType":"video/mp4","state":"ACTIVE"}}`)
+					r.Header.Set("X-Goog-Upload-Status", "final")
+					return r
+				case command == "upload":
+					r := jsonResponse(http.StatusOK, `{}`)
+					r.Header.Set("X-Goog-Upload-Status", "active")
+					return r
+				case req.Method == http.MethodDelete && strings.HasSuffix(req.URL.Path, "/files/clip1"):
+					deleted = true
+					return jsonResponse(http.StatusOK, `{}`)
+				case req.Method == http.MethodGet && strings.HasSuffix(req.URL.Path, "/files/clip1"):
+					return jsonResponse(http.StatusOK, `{"name":"files/clip1","uri":"`+fileURI+`","mimeType":"video/mp4","state":"ACTIVE"}`)
+				case strings.Contains(req.URL.Path, ":generateContent"):
+					raw, _ := io.ReadAll(req.Body)
+					generateBody = string(raw)
+					return jsonResponse(http.StatusOK, planBody)
+				}
+				t.Errorf("unexpected request %s %s", req.Method, req.URL.Path)
+				return jsonResponse(http.StatusNotFound, `{}`)
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip := make([]byte, maxInlineBytes+1)
+	if _, _, err := client.GenerateJSONFromMedia(context.Background(), "sys", "check it", []Media{{Data: clip, MIME: "video/mp4"}}, testSchema()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(generateBody, fileURI) {
+		t.Fatalf("the request should point at the uploaded file: %.300s", generateBody)
+	}
+	if len(generateBody) > 1<<20 {
+		t.Fatalf("the clip was sent inline as well (%d bytes)", len(generateBody))
+	}
+	if !deleted {
+		t.Fatal("the uploaded clip must be deleted once watched")
+	}
+}

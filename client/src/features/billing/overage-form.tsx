@@ -10,7 +10,7 @@ import { saveOverage } from "./actions";
 /** Extra usage: keep going on credits when a limit is full, up to a monthly cap. */
 export function OverageForm({ enabled, cap, used, balance }: { readonly enabled: boolean; readonly cap: number; readonly used: number; readonly balance: number }): ReactNode {
   const [on, setOn] = useState(enabled);
-  const [limit, setLimit] = useState(String(cap || 100));
+  const [limit, setLimit] = useState(String(cap));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
