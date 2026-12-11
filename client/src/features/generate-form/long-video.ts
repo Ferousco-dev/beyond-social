@@ -86,6 +86,27 @@ export function planLongVideo({ setting, story, totalSeconds }: { setting: strin
   });
 }
 
+/** A part planned with its words: what it shows, the words said in it, and whether they are said to the camera. */
+export interface PlannedLongPart extends LongPart {
+  readonly says: string;
+  readonly talk: boolean;
+}
+
+/**
+ * Turns a planned long video into its parts. The words are kept apart from
+ * the prompt: a silent clip must not try to speak them, and a talking part
+ * speaks them from a recording.
+ */
+export function partsFromPlan(setting: string, planned: readonly { shows: string; says: string; talk: boolean }[], seconds: readonly number[]): PlannedLongPart[] {
+  const count = seconds.length;
+  return seconds.map((length, index) => {
+    const part = planned[index];
+    const place = `Part ${index + 1} of ${count} of one continuous video: ${beat(index, count)}. Keep the same person, clothes, place and light as the other parts.`;
+    const lines = [place, setting.trim(), part?.shows.trim() ?? ""].filter((line) => line !== "");
+    return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length, says: part?.says.trim() ?? "", talk: part?.talk === true };
+  });
+}
+
 /** The most words a clip of this length can say without rushing. */
 export function wordsFor(seconds: number): number {
   return Math.floor(seconds * WORDS_PER_SECOND);

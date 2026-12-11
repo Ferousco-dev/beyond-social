@@ -34,6 +34,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
@@ -148,7 +149,15 @@ func run() error {
 	mediaService := media.NewService(database.NewMediaStore(pool), footage, transformProcessor.Fetcher)
 	settingsStore := database.NewSettingsStore(pool)
 	generateService := generate.NewService(jobService).WithEngine(httpserver.VideoEngine(settingsStore))
-	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads}.Builders()
+	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore)}
+	faces := kietools.FaceFunc(func(ctx context.Context, userID, look, aspectRatio string) (string, error) {
+		url, err := heroPhotos.Face(ctx, userID, look, aspectRatio)
+		if errors.Is(err, generate.ErrHeroDrawing) {
+			return "", kietools.ErrFaceDrawing
+		}
+		return url, err
+	})
+	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, Faces: faces}.Builders()
 	transformProcessor.Builders = mediaBuilders
 	transformProcessor.ResultKeys = kietools.ResultKeys
 	assetStore := database.NewAssetStore(pool)
@@ -169,7 +178,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore)}
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
 	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
@@ -342,6 +350,8 @@ func run() error {
 		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),
 		Scenes:              editorScenes{generate: generateService, credits: creditService},
+		LongPlans:           longplan.New(geminiClient),
+		TalkingScenes:       kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		Compose: composer{
 			rewriter: videoedit.Rewriter{Model: geminiClient, Pictures: mediaService},
 			edits:    editService,

@@ -91,6 +91,10 @@ type Deps struct {
 	WeekPlans      WeekPlans
 	WeekPlanBiller ResourceBiller
 	Scenes         SceneService
+	// LongPlans cuts long videos into parts with Gemini; nil turns the route off.
+	LongPlans LongPlanner
+	// TalkingScenes lip-syncs long video parts said to the camera; nil turns the route off.
+	TalkingScenes TalkingSceneSubmitter
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
@@ -127,13 +131,15 @@ type App struct {
 	drafts *rewriteGate
 	// autofills caps free form filling.
 	autofills *rewriteGate
+	// longPlans caps free long video plans.
+	longPlans *rewriteGate
 	// pageErrors caps page error reports per person, allPageErrors for everyone together.
 	pageErrors    *rewriteGate
 	allPageErrors *rewriteGate
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), longPlans: newHourlyGate(longPlansPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -163,6 +169,12 @@ func (a *App) Handler() http.Handler {
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
 	mux.Handle("GET /api/v1/me", protected(http.HandlerFunc(a.me)))
+	if a.deps.LongPlans != nil {
+		mux.Handle("POST /api/v1/editor/long-plan", protected(http.HandlerFunc(a.planLongVideo)))
+	}
+	if a.deps.TalkingScenes != nil {
+		mux.Handle("POST /api/v1/editor/talking-scenes", protected(http.HandlerFunc(a.createTalkingScene)))
+	}
 	if a.deps.WeekPlans != nil {
 		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))
 		mux.Handle("POST /api/v1/week-plan", protected(http.HandlerFunc(a.makeWeekPlan)))

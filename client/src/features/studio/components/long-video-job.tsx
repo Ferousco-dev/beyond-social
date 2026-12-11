@@ -8,9 +8,9 @@ import { useJobSocket } from "@/lib/hooks/use-job-socket";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { usePolling } from "@/lib/hooks/use-timers";
 
-import { adoptVideo, sceneStatus, startScene } from "../assist-actions";
+import { adoptVideo, adoptVoice, sceneStatus, startScene, startTalkingScene, startVoice, voiceStatus } from "../assist-actions";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
-import { allReady, partsToStart, stalled, whenStartRefused } from "../lib/long-schedule.ts";
+import { allReady, firstStep, partReady, partsToStart, stalled, watching, whenStartRefused } from "../lib/long-schedule.ts";
 import { placeGeneratedVideo, placeVoiceover } from "../lib/place-generated";
 import { useStudio } from "../store/editor-store";
 import { GenerationProgress } from "./generation-progress";
@@ -47,12 +47,27 @@ function placePartsWhenAllReady(): void {
   let error: string | null = null;
   parts.forEach((part, index) => {
     if (error || !part.mediaId) return;
-    error = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`, generation.voiceoverMediaId ? 0 : 1).error;
+    const placed = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`, generation.voiceoverMediaId ? 0 : 1);
+    error = placed.error;
+    if (!error && part.voiceMediaId) error = placeVoiceover(part.voiceMediaId, part.seconds, placed.start ?? 0, `Part ${index + 1} voice`).error;
   });
   if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
   const checked = parts.filter((part) => part.message).length;
   const note = checked === 0 ? "" : ` We spotted a fault in ${checked === 1 ? "one part" : `${checked} parts`} and made it again or returned the credits; point at a part to see which.`;
   saveParts((current) => current, error ? "failed" : "completed", error ?? `Every part is on your timeline, in order.${note}`);
+}
+
+type Refusal = { readonly message: string; readonly code?: string };
+
+/** What a refused start means: the part failed, or it waits, with the reason to show (empty for a busy slot). */
+type Stop = { readonly kind: "failed" } | { readonly kind: "wait"; readonly reason: string };
+
+function refused(key: string, result: Refusal): Stop {
+  if (whenStartRefused(result.code) === "fail") {
+    patchPart(key, { state: "failed", message: result.message.slice(0, 300) });
+    return { kind: "failed" };
+  }
+  return { kind: "wait", reason: result.code === "too_many_requests" ? "" : result.message };
 }
 
 /**
@@ -76,26 +91,33 @@ export function LongVideoJob() {
       const part = current.parts[index];
       if (!part || starting.current.has(part.key)) continue;
       starting.current.add(part.key);
-      const result = await startScene({
-        prompt: part.prompt,
-        seconds: part.seconds,
-        key: part.key,
-        sound: current.sound ?? false,
-        notifyEmail: false,
-        ...(current.aspectRatio ? { aspectRatio: current.aspectRatio } : {}),
-        ...(current.imageMediaId ? { imageMediaId: current.imageMediaId } : {}),
-        ...(current.look ? { look: current.look } : {}),
-      });
+      const step = firstStep(part);
+      let stop: Stop | null = null;
+      if (step !== "clip" && part.voiceJobId === undefined) {
+        const voice = await startVoice({ text: part.says ?? "", key: part.voiceKey ?? part.key, ...(current.voice ? { voice: current.voice } : {}) });
+        if (voice.ok) patchPart(part.key, step === "voice" ? { state: "running", voiceJobId: voice.jobId } : { voiceJobId: voice.jobId });
+        else stop = refused(part.key, voice);
+      }
+      if (step !== "voice" && stop === null) {
+        const result = await startScene({
+          prompt: part.prompt,
+          seconds: part.seconds,
+          key: part.key,
+          sound: part.says === undefined ? current.sound ?? false : false,
+          notifyEmail: false,
+          ...(current.aspectRatio ? { aspectRatio: current.aspectRatio } : {}),
+          ...(current.imageMediaId ? { imageMediaId: current.imageMediaId } : {}),
+          ...(current.look ? { look: current.look } : {}),
+        });
+        if (result.ok) patchPart(part.key, { state: "running", jobId: result.jobId });
+        else stop = refused(part.key, result);
+      }
       starting.current.delete(part.key);
-      if (result.ok) {
-        setPaused(null);
-        patchPart(part.key, { state: "running", jobId: result.jobId });
-      } else if (whenStartRefused(result.code) === "fail") {
-        patchPart(part.key, { state: "failed", message: result.message.slice(0, 300) });
-      } else {
-        setPaused(result.code === "too_many_requests" ? null : result.message);
+      if (stop?.kind === "wait") {
+        setPaused(stop.reason === "" ? null : stop.reason);
         return;
       }
+      if (stop === null) setPaused(null);
     }
   }, []);
 
@@ -103,7 +125,7 @@ export function LongVideoJob() {
   useOnMount(placePartsWhenAllReady);
 
   if (!generation || parts.length === 0) return null;
-  const done = parts.filter((part) => part.mediaId !== undefined).length;
+  const done = parts.filter(partReady).length;
   const total = parts.reduce((sum, part) => sum + part.seconds, 0);
   const needsYou = stalled(parts);
   const complete = generation.state === "completed";
@@ -139,39 +161,81 @@ export function LongVideoJob() {
 
 /** One part: watched over the socket with a slow poll behind it, copied in once done. */
 function PartStatus({ part, index }: { part: LongPart; index: number }) {
-  const active = part.state === "running" && part.mediaId === undefined && part.jobId !== undefined;
-  const adopting = useRef(false);
-  const jobId = part.jobId;
+  const watch = watching(part);
+  const active = watch.voice || watch.clip;
+  const busy = useRef(false);
+  const watchedJob = watch.voice ? part.voiceJobId : part.jobId;
+
+  const checkVoice = useCallback(async (): Promise<void> => {
+    if (!part.voiceJobId) return;
+    const status = await voiceStatus(part.voiceJobId);
+    if (status.state === "failed") {
+      patchPart(part.key, { state: "failed", message: status.message.slice(0, 300) });
+      return;
+    }
+    if (status.state !== "done") return;
+    if (part.talk === true) {
+      const generation = useStudio.getState().history.present.generation;
+      const result = await startTalkingScene({
+        voiceJobId: part.voiceJobId,
+        look: generation?.look ?? "",
+        aspectRatio: generation?.aspectRatio ?? "9:16",
+        prompt: part.prompt,
+        key: part.key,
+      });
+      if (result.ok) patchPart(part.key, { jobId: result.jobId });
+      else if (whenStartRefused(result.code) === "fail" && result.code !== "not_ready") patchPart(part.key, { state: "failed", message: result.message.slice(0, 300) });
+      return;
+    }
+    const copied = await adoptVoice(part.voiceJobId);
+    if (!copied.ok) {
+      patchPart(part.key, { state: "failed", message: copied.message.slice(0, 300) });
+      return;
+    }
+    const withVoice = { ...part, voiceMediaId: copied.mediaId };
+    patchPart(part.key, { voiceMediaId: copied.mediaId, ...(partReady(withVoice) ? { state: "completed" as const } : {}) });
+    placePartsWhenAllReady();
+  }, [part]);
+
+  const checkClip = useCallback(async (): Promise<void> => {
+    const jobId = part.jobId;
+    if (!jobId) return;
+    const status = await sceneStatus(jobId);
+    if (status.state === "failed") {
+      patchPart(part.key, { state: "failed", message: status.message.slice(0, 300) });
+    } else if (status.state === "done") {
+      const copied = await adoptVideo(jobId);
+      if (!copied.ok) {
+        patchPart(part.key, { state: "failed", message: copied.message.slice(0, 300) });
+        return;
+      }
+      const seconds = status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds;
+      const withClip = { ...part, mediaId: copied.mediaId };
+      patchPart(part.key, { mediaId: copied.mediaId, seconds, message: status.note?.slice(0, 300), ...(partReady(withClip) ? { state: "completed" as const } : {}) });
+      placePartsWhenAllReady();
+    }
+  }, [part]);
 
   const check = useCallback(async (): Promise<void> => {
-    if (adopting.current || !jobId) return;
-    adopting.current = true;
+    if (busy.current) return;
+    busy.current = true;
     try {
-      const status = await sceneStatus(jobId);
-      if (status.state === "failed") {
-        patchPart(part.key, { state: "failed", message: status.message.slice(0, 300) });
-      } else if (status.state === "done") {
-        const copied = await adoptVideo(jobId);
-        if (copied.ok) {
-          patchPart(part.key, { state: "completed", mediaId: copied.mediaId, seconds: status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds, message: status.note?.slice(0, 300) });
-          placePartsWhenAllReady();
-        }
-        else patchPart(part.key, { state: "failed", message: copied.message.slice(0, 300) });
-      }
+      if (watch.voice) await checkVoice();
+      if (watch.clip) await checkClip();
     } finally {
-      adopting.current = false;
+      busy.current = false;
     }
-  }, [jobId, part.key, part.seconds]);
+  }, [watch.voice, watch.clip, checkVoice, checkClip]);
 
   const onUpdate = useCallback((job: JobView) => {
     if (job.status === "completed" || job.status === "failed") void check();
   }, [check]);
 
-  useJobSocket({ jobId: jobId ?? "", active, onUpdate, onResync: () => void check(), onConnection: () => undefined });
+  useJobSocket({ jobId: watchedJob ?? "", active, onUpdate, onResync: () => void check(), onConnection: () => undefined });
 
   usePolling(() => void check(), active ? 5_000 : null, check);
 
-  const label = part.mediaId !== undefined ? "ready" : part.state === "failed" ? "failed" : part.state === "pending" ? "waiting" : "generating";
+  const label = partReady(part) ? "ready" : part.state === "failed" ? "failed" : part.state === "pending" ? "waiting" : watch.voice ? "recording voice" : "generating";
   return (
     <li className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-2.5 py-1 text-xs" title={part.message}>
       <span className="font-medium">Part {index + 1}</span>
@@ -179,7 +243,18 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
       {part.state === "failed" ? (
         <button
           type="button"
-          onClick={() => patchPart(part.key, { state: "pending", key: crypto.randomUUID(), jobId: undefined, message: undefined })}
+          onClick={() =>
+            patchPart(part.key, {
+              state: "pending",
+              key: crypto.randomUUID(),
+              ...(part.says ? { voiceKey: crypto.randomUUID() } : {}),
+              jobId: undefined,
+              voiceJobId: undefined,
+              mediaId: undefined,
+              voiceMediaId: undefined,
+              message: undefined,
+            })
+          }
           className="cursor-pointer font-medium text-primary underline-offset-2 hover:underline"
         >
           Retry

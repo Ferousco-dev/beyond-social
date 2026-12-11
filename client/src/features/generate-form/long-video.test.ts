@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partCount, partSeconds, planLongVideo, shareOut } from "./long-video.ts";
+import { partCount, partSeconds, partsFromPlan, planLongVideo, shareOut } from "./long-video.ts";
 
 test("a long video is cut into clips of at most 15 seconds that add up to the total", () => {
   for (const total of [16, 30, 45, 60, 90, 120, 179, 180]) {
@@ -39,4 +39,19 @@ test("every clip prompt stays inside the generator's limit", () => {
   const plan = planLongVideo({ setting: "x".repeat(600), story, totalSeconds: 180 });
   assert.equal(plan.length, 12);
   assert.ok(plan.every((part) => Array.from(part.prompt).length <= 2300));
+});
+
+test("planned parts keep their place in the video, the shared look, and what each one shows and says", () => {
+  const parts = partsFromPlan("Ada, 40, in her bakery", [
+    { shows: "Ada smiles at the camera", says: "Hi, I'm Ada.", talk: true },
+    { shows: "Dough being folded", says: "", talk: false },
+  ], [10, 10]);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0]?.prompt ?? "", /Part 1 of 2/);
+  assert.match(parts[0]?.prompt ?? "", /Ada, 40, in her bakery/);
+  assert.match(parts[0]?.prompt ?? "", /Ada smiles at the camera/);
+  assert.equal(parts[0]?.says, "Hi, I'm Ada.");
+  assert.equal(parts[0]?.talk, true);
+  assert.equal(parts[1]?.seconds, 10);
+  assert.doesNotMatch(parts[1]?.prompt ?? "", /says/i);
 });

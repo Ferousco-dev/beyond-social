@@ -70,7 +70,17 @@ var errHeroTimedOut = errors.New("hero photo took too long")
 // Hero returns the look's photo, starts drawing it, or says it is still being
 // drawn. It never waits, so a clip's preparation does not hold a worker.
 func (h *HeroPhotos) Hero(ctx context.Context, userID, look, aspectRatio string) (string, error) {
-	if h == nil || h.Enabled == nil || !h.Enabled(ctx) || look == "" {
+	if h == nil || h.Enabled == nil || !h.Enabled(ctx) {
+		return "", nil
+	}
+	return h.Face(ctx, userID, look, aspectRatio)
+}
+
+// Face is Hero without the admin switch. A talking part cannot be lip-synced
+// without a face, so it always draws one; it is the same photo Hero returns
+// for the same look, so scene clips and talking parts show the same person.
+func (h *HeroPhotos) Face(ctx context.Context, userID, look, aspectRatio string) (string, error) {
+	if h == nil || look == "" {
 		return "", nil
 	}
 	key := userID + "\x00" + aspectRatio + "\x00" + look

@@ -14,9 +14,39 @@ export function partsToStart(parts: readonly LongPart[], inFlightElsewhere = 0):
   return start;
 }
 
-/** Every clip has finished and been copied in, so the video can be joined. */
+/** Words heard over the pictures: their voice is laid under the clip rather than spoken in it. */
+function voicedOver(part: LongPart): boolean {
+  return (part.says ?? "") !== "" && part.talk !== true;
+}
+
+/**
+ * How a part starts. Said to the camera: the voice first, then the face is
+ * lip-synced to it. Heard over the pictures: the voice and a silent clip
+ * together. No words: just the clip.
+ */
+export function firstStep(part: LongPart): "voice" | "voice-and-clip" | "clip" {
+  if ((part.says ?? "") === "") return "clip";
+  return part.talk === true ? "voice" : "voice-and-clip";
+}
+
+/** What a running part is waiting on. */
+export function watching(part: LongPart): { voice: boolean; clip: boolean } {
+  const running = part.state === "running";
+  const voiceDone = part.talk === true ? part.jobId !== undefined : part.voiceMediaId !== undefined;
+  return {
+    voice: running && part.voiceJobId !== undefined && !voiceDone,
+    clip: running && part.jobId !== undefined && part.mediaId === undefined,
+  };
+}
+
+/** The part's clip is in, and so is its voice when that is laid under it. */
+export function partReady(part: LongPart): boolean {
+  return part.mediaId !== undefined && (!voicedOver(part) || part.voiceMediaId !== undefined);
+}
+
+/** Every part is in, so the video can be joined. */
 export function allReady(parts: readonly LongPart[]): boolean {
-  return parts.length > 0 && parts.every((part) => part.mediaId !== undefined);
+  return parts.length > 0 && parts.every(partReady);
 }
 
 /** Nothing is left to wait for or start, yet some clip failed: the person must act. */

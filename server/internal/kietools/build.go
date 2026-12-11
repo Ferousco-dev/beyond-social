@@ -34,7 +34,18 @@ type Builder struct {
 	Files    Files
 	Fetcher  Fetcher
 	Uploader Uploader
+	// Faces draws the face photo a talking part with a look but no picture uses.
+	Faces Faces
 }
+
+// Faces draws one photo of a look and returns where KIE keeps it, the same
+// photo every time for the same look. ErrFaceDrawing means ask again shortly.
+type Faces interface {
+	Face(ctx context.Context, userID, look, aspectRatio string) (string, error)
+}
+
+// ErrFaceDrawing means the face photo is still being drawn.
+var ErrFaceDrawing = errors.New("face photo is being drawn")
 
 func (b Builder) hosted(ctx context.Context, userID string, s source) (string, error) {
 	data, mimeType, err := b.load(ctx, userID, s)
@@ -93,7 +104,7 @@ func (b Builder) BuildTalk(ctx context.Context, job jobs.Job) (transform.Prepare
 	if err != nil {
 		return transform.Prepared{}, badRequest
 	}
-	image, err := b.hosted(ctx, job.UserID, req.Image)
+	image, err := b.face(ctx, job.UserID, req)
 	if err != nil {
 		return transform.Prepared{}, err
 	}
@@ -104,7 +115,7 @@ func (b Builder) BuildTalk(ctx context.Context, job jobs.Job) (transform.Prepare
 	if err != nil {
 		return transform.Prepared{}, err
 	}
-	if played := audioSeconds(data, mimeType); played > float64(req.Seconds)+1 {
+	if played := recordingSeconds(data, mimeType); played > float64(req.Seconds)+1 {
 		return transform.Prepared{}, &transform.UserError{Message: "That recording is longer than the length you were charged for, so nothing was made and your credits were returned. Try again to see the right price."}
 	}
 	audio, err := b.Uploader.Upload(ctx, "input"+extensionFor(mimeType), mimeType, data)
@@ -112,6 +123,25 @@ func (b Builder) BuildTalk(ctx context.Context, job jobs.Job) (transform.Prepare
 		return transform.Prepared{}, err
 	}
 	return transform.Prepared{Model: ModelTalk, Input: map[string]any{"image_url": image, "audio_url": audio, "prompt": talkPrompt(req.Prompt)}}, nil
+}
+
+// face is the picture a talk animates: the one attached, or the shared face
+// photo of its look, already hosted at KIE.
+func (b Builder) face(ctx context.Context, userID string, req Talk) (string, error) {
+	if !req.Image.empty() {
+		return b.hosted(ctx, userID, req.Image)
+	}
+	if b.Faces == nil {
+		return "", badRequest
+	}
+	url, err := b.Faces.Face(ctx, userID, req.Look, req.AspectRatio)
+	switch {
+	case errors.Is(err, ErrFaceDrawing):
+		return "", transform.ErrNotReady
+	case err != nil || url == "":
+		return "", &transform.UserError{Message: "The face for this part could not be made. Your credits were returned."}
+	}
+	return url, nil
 }
 
 // BuildSpeech implements transform.Builder for spoken text.
@@ -139,4 +169,11 @@ func audioSeconds(data []byte, mimeType string) float64 {
 		return seconds
 	}
 	return float64(len(data)) * 8 / assumedBitsPerSecond
+}
+
+// FaceFunc lets a function serve as Faces.
+type FaceFunc func(ctx context.Context, userID, look, aspectRatio string) (string, error)
+
+func (f FaceFunc) Face(ctx context.Context, userID, look, aspectRatio string) (string, error) {
+	return f(ctx, userID, look, aspectRatio)
 }
