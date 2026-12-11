@@ -76,3 +76,10 @@ func TestACheckThatCannotRunIsAnError(t *testing.T) {
 		t.Fatal("a model error is returned so the clip is delivered unchecked")
 	}
 }
+
+func TestAFifteenSecondBestQualityClipIsSmallEnoughToCheck(t *testing.T) {
+	const bestQualityFifteenSeconds = 30 << 20
+	if MaxClipBytes < bestQualityFifteenSeconds {
+		t.Fatalf("clips up to %d bytes are checked; a 15 s best quality clip runs to about %d, so it would go out unchecked", MaxClipBytes, bestQualityFifteenSeconds)
+	}
+}

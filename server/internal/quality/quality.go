@@ -20,9 +20,10 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
 
-// MaxClipBytes is the largest clip sent inline to the model. A longer clip is
-// passed through unchecked rather than held up.
-const MaxClipBytes = 18 << 20
+// MaxClipBytes is the largest clip checked. A 15 s clip in Kling's higher
+// quality tier is often over 20 MB; the Gemini client uploads those rather than
+// sending them inline. A bigger clip is passed through unchecked rather than held up.
+const MaxClipBytes = 64 << 20
 
 const (
 	maxProblems    = 4

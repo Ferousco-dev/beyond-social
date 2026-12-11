@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { type JobView } from "@/lib/go-api/jobs";
 import { useJobSocket } from "@/lib/hooks/use-job-socket";
@@ -10,7 +10,7 @@ import { usePolling } from "@/lib/hooks/use-timers";
 
 import { adoptVideo, sceneStatus, startScene } from "../assist-actions";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
-import { allReady, partsToStart, stalled } from "../lib/long-schedule.ts";
+import { allReady, partsToStart, stalled, whenStartRefused } from "../lib/long-schedule.ts";
 import { placeGeneratedVideo, placeVoiceover } from "../lib/place-generated";
 import { useStudio } from "../store/editor-store";
 import { GenerationProgress } from "./generation-progress";
@@ -66,6 +66,7 @@ export function LongVideoJob() {
   const generation = useStudio((state) => state.history.present.generation);
   const parts: Parts = generation?.parts ?? NO_PARTS;
   const starting = useRef(new Set<string>());
+  const [paused, setPaused] = useState<string | null>(null);
   const running = generation?.state === "running";
 
   const startNext = useCallback(async (): Promise<void> => {
@@ -86,9 +87,15 @@ export function LongVideoJob() {
         ...(current.look ? { look: current.look } : {}),
       });
       starting.current.delete(part.key);
-      if (result.ok) patchPart(part.key, { state: "running", jobId: result.jobId });
-      // The server's limit is shared with the person's other clips: wait for a slot, do not fail.
-      else if (result.code !== "too_many_requests") patchPart(part.key, { state: "failed", message: result.message.slice(0, 300) });
+      if (result.ok) {
+        setPaused(null);
+        patchPart(part.key, { state: "running", jobId: result.jobId });
+      } else if (whenStartRefused(result.code) === "fail") {
+        patchPart(part.key, { state: "failed", message: result.message.slice(0, 300) });
+      } else {
+        setPaused(result.code === "too_many_requests" ? null : result.message);
+        return;
+      }
     }
   }, []);
 
@@ -115,7 +122,9 @@ export function LongVideoJob() {
         <p className="mt-0.5 text-sm text-ink-soft">
           {complete
             ? generation.message ?? "Every part is on your timeline."
-            : `${done} of ${parts.length} parts ready. It keeps going while you edit, and carries on if you close this page and come back.`}
+            : paused
+              ? `${done} of ${parts.length} parts ready. Paused: ${paused} The rest start by themselves once it refills.`
+              : `${done} of ${parts.length} parts ready. It keeps going while you edit, and carries on if you close this page and come back.`}
         </p>
         <GenerationProgress reported={(done / parts.length) * 100} running={!complete && !needsYou} label="Long video generation" />
         <ol className="mt-2 flex flex-wrap gap-2">

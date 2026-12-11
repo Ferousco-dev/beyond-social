@@ -46,6 +46,16 @@ func (e *LimitError) Error() string {
 
 func (e *LimitError) Is(target error) bool { return target == ErrLimitReached }
 
+// The Pro limits when an admin has set none: one 1:30 video (about 540 points)
+// fits in five hours, and three or four of them in a week.
+const (
+	DefaultProFiveHourLimit = 600
+	DefaultProWeekLimit     = 1500
+	// DefaultOverageCap is the monthly extra usage cap offered to a user who has
+	// not chosen one: room for three or four long videos.
+	DefaultOverageCap = 2000
+)
+
 // Limits are the most points a Pro user may use in each window.
 type Limits struct{ FiveHour, Week int }
 
@@ -116,9 +126,13 @@ func (s *Service) WithUsage(u UsageStore) *Service {
 }
 
 func (s *Service) limits(ctx context.Context) Limits {
-	five, _, _ := s.store.Setting(ctx, SettingLimitFiveHour)
-	week, _, _ := s.store.Setting(ctx, SettingLimitWeek)
-	return Limits{FiveHour: five, Week: week}
+	read := func(key string, fallback int) int {
+		if v, ok, err := s.store.Setting(ctx, key); err == nil && ok {
+			return v
+		}
+		return fallback
+	}
+	return Limits{FiveHour: read(SettingLimitFiveHour, DefaultProFiveHourLimit), Week: read(SettingLimitWeek, DefaultProWeekLimit)}
 }
 
 func (s *Service) multiplierPct(ctx context.Context) int {
@@ -159,7 +173,17 @@ func (s *Service) Usage(ctx context.Context, userID string) (Snapshot, error) {
 	if s.usage == nil {
 		return Snapshot{Plan: PlanFree}, nil
 	}
-	return s.usage.Snapshot(ctx, userID, s.limits(ctx), time.Now())
+	snap, err := s.usage.Snapshot(ctx, userID, s.limits(ctx), time.Now())
+	if err != nil {
+		return snap, err
+	}
+	if !snap.OverageEnabled && snap.OverageCap == 0 {
+		snap.OverageCap = DefaultOverageCap
+		if v, ok, err := s.store.Setting(ctx, SettingOverageDefaultCap); err == nil && ok && v > 0 {
+			snap.OverageCap = v
+		}
+	}
+	return snap, nil
 }
 
 // SetOverage lets a Pro user keep going on credits once a limit is full.
@@ -236,7 +260,7 @@ func (s *Service) Info(ctx context.Context) (PlanInfo, error) {
 	return PlanInfo{
 		ProPriceCents: read(SettingProPriceCents, 2000), FreeCredits: read(SettingSignupGrant, 0), FreeMultiplierPct: read(SettingFreeMultiplier, 100),
 		FreeSearchesPerDay: read(SettingFreeSearchesDay, 3), FreeSearchResults: read(SettingFreeSearchResults, 10),
-		ProFiveHourLimit: read(SettingLimitFiveHour, 40), ProWeekLimit: read(SettingLimitWeek, 120),
+		ProFiveHourLimit: read(SettingLimitFiveHour, DefaultProFiveHourLimit), ProWeekLimit: read(SettingLimitWeek, DefaultProWeekLimit),
 	}, nil
 }
 

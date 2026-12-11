@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -27,6 +28,14 @@ const DefaultFallbackModel = "gemini-3.5-flash"
 const DefaultTimeout = 60 * time.Second
 
 const maxAttempts = 3
+
+// maxInlineBytes is the largest media sent inside the request. Gemini refuses
+// requests over about 20 MB, so anything bigger is uploaded first and the
+// request points at the upload.
+const maxInlineBytes = 15 << 20
+
+// uploadWait is how long an uploaded video may take to become ready to watch.
+const uploadWait = 2 * time.Minute
 
 // bigPayload is the size above which a request is not repeated on the same model.
 // Every try sends the whole video again from the API server, which Render meters,
@@ -179,6 +188,11 @@ func (c *Client) generate(ctx context.Context, system, user string, media []Medi
 		MaxOutputTokens:   maxOut,
 		ThinkingConfig:    &genai.ThinkingConfig{ThinkingLevel: thinkingLevel},
 	}
+	media, cleanup, err := c.uploadLarge(ctx, media)
+	if err != nil {
+		return nil, Usage{}, err
+	}
+	defer cleanup()
 	parts := make([]*genai.Part, 0, len(media)+1)
 	for _, m := range media {
 		if m.URI != "" {
@@ -324,4 +338,72 @@ func inlineBytes(media []Media) int {
 		}
 	}
 	return n
+}
+
+// uploadLarge uploads media too big to send inline and returns the list with
+// those items pointing at their uploads. cleanup deletes the uploads; Google
+// would keep them for two days otherwise.
+func (c *Client) uploadLarge(ctx context.Context, media []Media) ([]Media, func(), error) {
+	var uploaded []string
+	var client *genai.Client
+	cleanup := func() {
+		for _, name := range uploaded {
+			deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+			if _, err := client.Files.Delete(deleteCtx, name, nil); err != nil {
+				slog.Warn("gemini: could not delete an uploaded file", "error", err)
+			}
+			cancel()
+		}
+	}
+	out := make([]Media, len(media))
+	copy(out, media)
+	for i, m := range out {
+		if len(m.Data) <= maxInlineBytes {
+			continue
+		}
+		if client == nil {
+			sdk, err := c.sdk(ctx)
+			if err != nil {
+				return nil, cleanup, err
+			}
+			client = sdk
+		}
+		file, err := client.Files.Upload(ctx, bytes.NewReader(m.Data), &genai.UploadFileConfig{MIMEType: m.MIME})
+		if err != nil {
+			cleanup()
+			return nil, func() {}, fmt.Errorf("gemini: upload media: %w", err)
+		}
+		uploaded = append(uploaded, file.Name)
+		if file, err = waitActive(ctx, client, file); err != nil {
+			cleanup()
+			return nil, func() {}, err
+		}
+		out[i] = Media{URI: file.URI, MIME: m.MIME}
+	}
+	return out, cleanup, nil
+}
+
+// waitActive waits until an uploaded file can be watched: videos are processed
+// for a few seconds after the upload finishes.
+func waitActive(ctx context.Context, client *genai.Client, file *genai.File) (*genai.File, error) {
+	deadline := time.Now().Add(uploadWait)
+	for file.State != genai.FileStateActive {
+		if file.State == genai.FileStateFailed {
+			return nil, errors.New("gemini: the uploaded media could not be processed")
+		}
+		if time.Now().After(deadline) {
+			return nil, errors.New("gemini: the uploaded media took too long to process")
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+		next, err := client.Files.Get(ctx, file.Name, nil)
+		if err != nil {
+			return nil, fmt.Errorf("gemini: check upload: %w", err)
+		}
+		file = next
+	}
+	return file, nil
 }

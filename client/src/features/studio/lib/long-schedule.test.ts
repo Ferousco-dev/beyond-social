@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LongPart } from "../core/types.ts";
-import { allReady, partsToStart, stalled } from "./long-schedule.ts";
+import { allReady, partsToStart, stalled, whenStartRefused } from "./long-schedule.ts";
 
 const part = (state: LongPart["state"], extra: Partial<LongPart> = {}): LongPart => ({ key: "00000000-0000-4000-8000-000000000000", prompt: "x", seconds: 10, state, ...extra });
 
@@ -31,4 +31,12 @@ test("a failed clip with nothing else moving is a stall the person must fix", ()
   assert.equal(stalled([part("failed"), part("completed", { mediaId: "a" })]), true);
   assert.equal(stalled([part("failed"), part("pending")]), false);
   assert.equal(stalled([part("completed", { mediaId: "a" })]), false);
+});
+
+test("a part refused because a usage limit is full waits for it to refill instead of failing", () => {
+  assert.equal(whenStartRefused("usage_limit"), "wait");
+  assert.equal(whenStartRefused("daily_limit"), "wait");
+  assert.equal(whenStartRefused("too_many_requests"), "wait");
+  assert.equal(whenStartRefused("insufficient_credits"), "fail");
+  assert.equal(whenStartRefused(undefined), "fail");
 });
