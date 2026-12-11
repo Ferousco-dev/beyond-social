@@ -61,3 +61,13 @@ const WAIT_FOR = new Set(["too_many_requests", "usage_limit", "daily_limit"]);
 export function whenStartRefused(code: string | undefined): "wait" | "fail" {
   return code !== undefined && WAIT_FOR.has(code) ? "wait" : "fail";
 }
+
+/** Where each part starts on the timeline: after every part before it, in or not, from base. */
+export function slotStarts(seconds: readonly number[], base: number): number[] {
+  let at = base;
+  return seconds.map((length) => {
+    const start = at;
+    at += length;
+    return start;
+  });
+}

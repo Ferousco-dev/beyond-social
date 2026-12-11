@@ -10,8 +10,11 @@ import { usePolling } from "@/lib/hooks/use-timers";
 
 import { adoptVideo, adoptVoice, sceneStatus, startScene, startTalkingScene, startVoice, voiceStatus } from "../assist-actions";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
-import { allReady, firstStep, partReady, partsToStart, stalled, watching, whenStartRefused } from "../lib/long-schedule.ts";
-import { placeGeneratedVideo, placeVoiceover } from "../lib/place-generated";
+import { allReady, firstStep, partReady, partsToStart, slotStarts, stalled, watching, whenStartRefused } from "../lib/long-schedule.ts";
+import { endOf } from "../core/find.ts";
+import { arrangeParts, type PartPlacement } from "../core/long-layout.ts";
+import { makeId } from "../lib/format";
+import { mediaRef } from "../lib/media-ref";
 import { useStudio } from "../store/editor-store";
 import { GenerationProgress } from "./generation-progress";
 
@@ -35,26 +38,45 @@ function patchPart(key: string, change: Partial<LongPart>): void {
 }
 
 /**
- * Once every part is copied in, puts them on the timeline in order with the
- * one voiceover under them, once: the generation stops being "running" in the
- * same step. Runs when a part lands, and when the editor opens on a long video
- * that finished while it was closed.
+ * Puts every part that is in on the timeline in its own slot, in order, so
+ * the person can play and edit the first parts while the rest are made. A
+ * part that lands before an earlier one waits in its slot; a part that turns
+ * out shorter than planned pulls the later ones up. Once all are in, the
+ * generation stops being "running" in the same edit. Runs when a part or its
+ * voice lands, and when the editor opens on a long video.
  */
-function placePartsWhenAllReady(): void {
-  const generation = useStudio.getState().history.present.generation;
+function placeArrivedParts(): void {
+  const store = useStudio.getState();
+  const generation = store.history.present.generation;
   const parts = generation?.parts;
-  if (!parts || generation.state !== "running" || !allReady(parts)) return;
-  let error: string | null = null;
-  parts.forEach((part, index) => {
-    if (error || !part.mediaId) return;
-    const placed = placeGeneratedVideo(part.mediaId, part.seconds, `Part ${index + 1}`, generation.voiceoverMediaId ? 0 : 1);
-    error = placed.error;
-    if (!error && part.voiceMediaId) error = placeVoiceover(part.voiceMediaId, part.seconds, placed.start ?? 0, `Part ${index + 1} voice`).error;
+  if (!parts || generation.state !== "running" || !parts.some((part) => part.mediaId !== undefined)) return;
+  const videoTrack = store.history.present.tracks.find((track) => track.kind === "video");
+  const base = generation.timelineStart ?? videoTrack?.items.reduce((latest, item) => Math.max(latest, endOf(item)), 0) ?? 0;
+  const starts = slotStarts(parts.map((part) => part.seconds), base);
+  const muted = generation.voiceoverMediaId !== undefined;
+  const placements: PartPlacement[] = parts.flatMap((part, index) => {
+    const start = starts[index] ?? base;
+    const name = `Part ${index + 1}`;
+    return [
+      ...(part.mediaId ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1 }] : []),
+      ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: part.seconds, volume: 1 }] : []),
+    ];
   });
-  if (!error && generation.voiceoverMediaId) error = placeVoiceover(generation.voiceoverMediaId, generation.voiceoverSeconds ?? parts.reduce((sum, part) => sum + part.seconds, 0)).error;
+  const finished = allReady(parts);
+  const total = parts.reduce((sum, part) => sum + part.seconds, 0);
+  if (finished && generation.voiceoverMediaId) {
+    const length = Math.max(1, generation.voiceoverSeconds ?? total);
+    placements.push({ src: mediaRef(generation.voiceoverMediaId), name: "Voiceover", kind: "audio", start: base, duration: length, volume: 1 });
+  }
   const checked = parts.filter((part) => part.message).length;
   const note = checked === 0 ? "" : ` We spotted a fault in ${checked === 1 ? "one part" : `${checked} parts`} and made it again or returned the credits; point at a part to see which.`;
-  saveParts((current) => current, error ? "failed" : "completed", error ?? `Every part is on your timeline, in order.${note}`);
+  const error = store.edit((project) => {
+    const arranged = arrangeParts(project, placements, makeId);
+    if (!arranged.ok || !arranged.value.generation) return arranged;
+    const next = { ...arranged.value.generation, timelineStart: base, ...(finished ? { state: "completed" as const, message: `Every part is on your timeline, in order.${note}` } : {}) };
+    return { ok: true, value: { ...arranged.value, generation: next } };
+  });
+  if (error) saveParts((current) => current, "failed", error);
 }
 
 type Refusal = { readonly message: string; readonly code?: string };
@@ -122,7 +144,7 @@ export function LongVideoJob() {
   }, []);
 
   usePolling(() => void startNext(), running ? 10_000 : null, parts);
-  useOnMount(placePartsWhenAllReady);
+  useOnMount(placeArrivedParts);
 
   if (!generation || parts.length === 0) return null;
   const done = parts.filter(partReady).length;
@@ -146,7 +168,7 @@ export function LongVideoJob() {
             ? generation.message ?? "Every part is on your timeline."
             : paused
               ? `${done} of ${parts.length} parts ready. Paused: ${paused} The rest start by themselves once it refills.`
-              : `${done} of ${parts.length} parts ready. It keeps going while you edit, and carries on if you close this page and come back.`}
+              : `${done} of ${parts.length} parts ready and on your timeline, so you can play them now. The rest drop into place as they finish, even if you close this page and come back.`}
         </p>
         <GenerationProgress reported={(done / parts.length) * 100} running={!complete && !needsYou} label="Long video generation" />
         <ol className="mt-2 flex flex-wrap gap-2">
@@ -194,7 +216,7 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
     }
     const withVoice = { ...part, voiceMediaId: copied.mediaId };
     patchPart(part.key, { voiceMediaId: copied.mediaId, ...(partReady(withVoice) ? { state: "completed" as const } : {}) });
-    placePartsWhenAllReady();
+    placeArrivedParts();
   }, [part]);
 
   const checkClip = useCallback(async (): Promise<void> => {
@@ -212,7 +234,7 @@ function PartStatus({ part, index }: { part: LongPart; index: number }) {
       const seconds = status.seconds ? Math.min(15, Math.max(3, Math.round(status.seconds))) : part.seconds;
       const withClip = { ...part, mediaId: copied.mediaId };
       patchPart(part.key, { mediaId: copied.mediaId, seconds, message: status.note?.slice(0, 300), ...(partReady(withClip) ? { state: "completed" as const } : {}) });
-      placePartsWhenAllReady();
+      placeArrivedParts();
     }
   }, [part]);
 
