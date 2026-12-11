@@ -46,7 +46,7 @@
     "@beyond-social/eslint-config": "workspace:*",
     "@beyond-social/typescript-config": "workspace:*",
     "@eslint/eslintrc": "^3.2.0",
-    "@playwright/test": "1.57.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/node": "^22.10.5",
     "@types/qrcode": "^1.5.6",
