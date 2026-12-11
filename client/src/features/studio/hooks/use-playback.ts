@@ -7,6 +7,7 @@ import { useAttached } from "@/lib/hooks/use-attached";
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
 import { drawFrame, type FrameSources } from "../lib/compose";
+import { firstGap, stopsAt } from "../lib/long-schedule.ts";
 import { FrameDecoder } from "../lib/frame-decoder";
 import { retryWithoutCors } from "../lib/cors-retry";
 import { resolveSrc } from "../lib/media-ref";
@@ -220,7 +221,14 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
         dirty.current = true;
       } else if (state.playing) {
         const next = state.currentTime + (now - last) / 1000;
-        if (next >= projectDuration(project)) {
+        const generation = project.generation;
+        const gap = generation?.state === "running" && generation.parts ? firstGap(generation.parts, generation.timelineStart) : null;
+        const stop = stopsAt(gap, state.currentTime, next);
+        if (stop !== null && gap !== null) {
+          state.setPlaying(false);
+          state.setClock(stop);
+          state.setNotice(`Part ${gap.part} is still being made. It drops in here as soon as it is ready.`);
+        } else if (next >= projectDuration(project)) {
           state.setPlaying(false);
           state.setClock(projectDuration(project));
         } else state.setClock(next);

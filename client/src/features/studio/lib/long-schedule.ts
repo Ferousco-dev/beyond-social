@@ -71,3 +71,23 @@ export function slotStarts(seconds: readonly number[], base: number): number[] {
     return start;
   });
 }
+
+/** Where the first part with no clip yet sits: its number, counted from 1, and its slot's start. */
+export interface Gap {
+  readonly part: number;
+  readonly start: number;
+}
+
+/** The first empty slot of a long video being made, or null when nothing is placed yet or none is empty. */
+export function firstGap(parts: readonly LongPart[], base: number | undefined): Gap | null {
+  if (base === undefined) return null;
+  const starts = slotStarts(parts.map((part) => part.seconds), base);
+  const index = parts.findIndex((part) => part.mediaId === undefined);
+  const start = starts[index];
+  return index < 0 || start === undefined ? null : { part: index + 1, start };
+}
+
+/** Where playback moving from one time to the next must stop: on reaching the gap, never when it started inside or past it. */
+export function stopsAt(gap: Gap | null, from: number, to: number): number | null {
+  return gap !== null && from < gap.start && to >= gap.start ? gap.start : null;
+}
