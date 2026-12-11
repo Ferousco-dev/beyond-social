@@ -172,6 +172,8 @@ export const projectGenerationSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   /** Who is on camera and where, sent with every part of a long video so they stay the same. */
   look: z.string().max(300).optional(),
+  /** Where a long video's first part sits on the timeline, fixed when the first part lands. */
+  timelineStart: z.number().min(0).max(36_000).optional(),
   /** The one voice every part of a long video speaks in. */
   voice: z.string().max(40).optional(),
   /** The one voiceover laid over a long video's silent clips, placed once they are all in. */

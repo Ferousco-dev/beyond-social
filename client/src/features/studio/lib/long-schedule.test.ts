@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LongPart } from "../core/types.ts";
-import { allReady, firstStep, partReady, partsToStart, stalled, watching, whenStartRefused } from "./long-schedule.ts";
+import { allReady, firstStep, partReady, partsToStart, slotStarts, stalled, watching, whenStartRefused } from "./long-schedule.ts";
 
 const part = (state: LongPart["state"], extra: Partial<LongPart> = {}): LongPart => ({ key: "00000000-0000-4000-8000-000000000000", prompt: "x", seconds: 10, state, ...extra });
 
@@ -60,4 +60,8 @@ test("a part with words over pictures is ready only once its clip and its voice 
   assert.equal(allReady([over]), false);
   assert.equal(partReady({ ...over, voiceMediaId: "vm" }), true);
   assert.equal(partReady(part("completed", { says: "Hi", talk: true, mediaId: "m" })), true);
+});
+
+test("a part's slot starts after every part before it", () => {
+  assert.deepEqual(slotStarts([10, 15, 15], 4), [4, 14, 29]);
 });

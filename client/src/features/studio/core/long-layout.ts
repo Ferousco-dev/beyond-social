@@ -1,0 +1,49 @@
+import { ok } from "./find.ts";
+import { addAsset, addItem } from "./ops.ts";
+import { type Item, type Project, type Result } from "./types.ts";
+
+/** One file of a long video and where it belongs on the timeline. */
+export interface PartPlacement {
+  readonly src: string;
+  readonly name: string;
+  readonly kind: "video" | "audio";
+  readonly start: number;
+  readonly duration: number;
+  readonly volume: number;
+}
+
+/**
+ * Puts a long video's files where they belong, in one edit: each is lifted
+ * off its track and set back at its slot, so parts can arrive in any order
+ * and move up when an earlier part turns out shorter without ever being
+ * refused for overlapping each other on the way. A file already on the
+ * timeline keeps everything else the person changed about it.
+ */
+export function arrangeParts(project: Project, placements: readonly PartPlacement[], newId: () => string): Result<Project> {
+  const sources = new Set(placements.map((placement) => placement.src));
+  const lifted = new Map<string, { trackId: string; item: Item }>();
+  let next: Project = {
+    ...project,
+    tracks: project.tracks.map((track) => ({
+      ...track,
+      items: track.items.filter((item) => {
+        if (!("src" in item) || !sources.has(item.src)) return true;
+        lifted.set(item.src, { trackId: track.id, item });
+        return false;
+      }),
+    })),
+  };
+  for (const placement of placements) {
+    const previous = lifted.get(placement.src);
+    const trackId = previous?.trackId ?? next.tracks.find((track) => track.kind === placement.kind)?.id ?? placement.kind;
+    const withAsset = addAsset(next, { src: placement.src, name: placement.name, kind: placement.kind, duration: placement.duration });
+    if (!withAsset.ok) return withAsset;
+    const item: Item = previous
+      ? { ...previous.item, start: placement.start }
+      : { kind: placement.kind, id: newId(), start: placement.start, duration: placement.duration, src: placement.src, trimIn: 0, sourceDuration: placement.duration, volume: placement.volume };
+    const placed = addItem(withAsset.value, trackId, item);
+    if (!placed.ok) return placed;
+    next = placed.value;
+  }
+  return ok(next);
+}
