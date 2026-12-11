@@ -138,6 +138,15 @@ export const longPartSchema = z.object({
   /** The finished clip, kept so a reload does not copy it again. */
   mediaId: z.string().uuid().optional(),
   message: z.string().max(300).optional(),
+  /** The words said in this part, planned with the video; absent on parts planned before voices were made per part. */
+  says: z.string().max(400).optional(),
+  /** Said to the camera: the voice is made first and the face lip-synced to it. */
+  talk: z.boolean().optional(),
+  /** Names the voice purchase, apart from the clip's key. */
+  voiceKey: z.string().uuid().optional(),
+  voiceJobId: z.string().uuid().optional(),
+  /** The voice laid under a clip whose words are heard over the pictures. */
+  voiceMediaId: z.string().uuid().optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 
@@ -163,6 +172,8 @@ export const projectGenerationSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   /** Who is on camera and where, sent with every part of a long video so they stay the same. */
   look: z.string().max(300).optional(),
+  /** The one voice every part of a long video speaks in. */
+  voice: z.string().max(40).optional(),
   /** The one voiceover laid over a long video's silent clips, placed once they are all in. */
   voiceoverMediaId: z.string().uuid().optional(),
   voiceoverSeconds: z.number().min(0).max(600).optional(),

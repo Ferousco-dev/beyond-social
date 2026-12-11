@@ -1,10 +1,10 @@
 import { createConversation, createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
-import { startScene } from "@/features/studio/assist-actions";
+import { planLong, startScene, startVoice } from "@/features/studio/assist-actions";
 import type { ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { planLongVideo } from "./long-video";
+import { partSeconds, partsFromPlan, planLongVideo, type LongPart as PlanPart } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound, isLong, wordCount } from "./pacing";
 import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
@@ -78,6 +78,38 @@ export function longStory(values: GenerateFormValues): string {
   return [values.hook, values.scenes, values.dialogue, values.cta].map((part) => part.trim()).filter((part) => part !== "").join("\n");
 }
 
+type FirstPart = { readonly key: string; readonly prompt: string; readonly seconds: number; readonly says?: string; readonly talk?: boolean; readonly voiceKey?: string };
+
+type FirstStart =
+  | { readonly ok: true; readonly jobId: string; readonly change: { readonly state: "running" | "pending"; readonly jobId?: string; readonly voiceJobId?: string } }
+  | { readonly ok: false; readonly message: string; readonly code?: string };
+
+/**
+ * Starts the first part of a long video the way the editor starts the rest:
+ * a talking part with its voice, a part with words over pictures with its
+ * voice (the editor starts its clip), and a silent part with its clip.
+ */
+async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound: boolean, sharedLook: { look?: string }): Promise<FirstStart> {
+  const says = part.says ?? "";
+  if (says !== "") {
+    const started = await startVoice({ text: says, key: part.voiceKey ?? crypto.randomUUID(), voice: values.voice });
+    if (!started.ok) return started;
+    return { ok: true, jobId: started.jobId, change: part.talk === true ? { state: "running", voiceJobId: started.jobId } : { state: "pending", voiceJobId: started.jobId } };
+  }
+  const started = await startScene({
+    ...sharedLook,
+    prompt: part.prompt,
+    seconds: part.seconds,
+    key: part.key,
+    aspectRatio: values.aspectRatio,
+    sound: part.says === undefined ? sound : false,
+    notifyEmail: false,
+    ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
+  });
+  if (!started.ok) return started;
+  return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
+}
+
 export type Started =
   | { readonly ok: true; readonly generation: ProjectGeneration }
   | { readonly ok: false; readonly message: string; readonly unsure?: boolean };
@@ -119,25 +151,25 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
       const sound = clipSound(values);
       const voice = narration(values);
       if (isLong(values.seconds)) {
-        // A long video is split into clips from its script automatically; nobody has to plan the shots.
-        const plan = planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
-        const keys = plan.map((_, index) => (index === 0 ? key : crypto.randomUUID()));
-        const firstPart = plan[0];
-        const firstKey = keys[0];
-        if (!firstPart || !firstKey) return { ok: false, message: "That video could not be planned. Try again." };
         const look = values.continuity.trim().slice(0, 300);
         const sharedLook = look !== "" ? { look } : {};
-        // The first clip starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
-        const first = await startScene({
-          ...sharedLook,
-          prompt: firstPart.prompt,
-          seconds: firstPart.seconds,
-          key: firstKey,
-          aspectRatio: values.aspectRatio,
-          sound,
-          notifyEmail: false,
-          ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
-        });
+        const seconds = partSeconds(values.seconds);
+        const plannedWithWords = voice === null && look !== "";
+        const planned = plannedWithWords ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
+        const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
+          ? partsFromPlan(longSetting(values), planned, seconds)
+          : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
+        const parts = plan.map((part, index) => ({
+          key: index === 0 ? key : crypto.randomUUID(),
+          prompt: part.prompt,
+          seconds: part.seconds,
+          state: "pending" as const,
+          ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
+        }));
+        const firstPart = parts[0];
+        if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
+        // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
+        const first = await startFirstPart(firstPart, values, sound, sharedLook);
         if (!first.ok) return { ok: false, message: first.message, unsure: outcomeUnknown(first.code) };
         return {
           ok: true,
@@ -149,15 +181,10 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
             ...sharedLook,
             aspectRatio: values.aspectRatio,
             sound,
+            ...(planned ? { voice: values.voice } : {}),
             ...(voice ? { voiceoverMediaId: voice.mediaId, voiceoverSeconds: voice.seconds } : {}),
             ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
-            parts: plan.map((part, index) => ({
-              key: keys[index] ?? crypto.randomUUID(),
-              prompt: part.prompt,
-              seconds: part.seconds,
-              state: index === 0 ? ("running" as const) : ("pending" as const),
-              ...(index === 0 ? { jobId: first.jobId } : {}),
-            })),
+            parts: parts.map((part, index) => (index === 0 ? { ...part, ...first.change } : part)),
           },
         };
       }

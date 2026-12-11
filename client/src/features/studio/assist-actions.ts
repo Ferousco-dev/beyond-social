@@ -145,3 +145,66 @@ export async function adoptVideo(jobId: string): Promise<AdoptResult> {
   const result = await goApi(`/api/v1/library/${jobId}/adopt`, adoptResponse, { method: "POST", timeoutMs: 180_000 });
   return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
+
+const voiceSchema = z.object({ text: z.string().trim().min(1).max(400), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
+
+/** Reads one part's words aloud in the video's voice. Spends credits. */
+export async function startVoice(input: z.input<typeof voiceSchema>): Promise<SceneStart> {
+  const parsed = voiceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "That part has no words to say." };
+  const { key, text, voice } = parsed.data;
+  const result = await goApi("/api/v1/voiceover", jobResponse, { method: "POST", headers: { "Idempotency-Key": key }, body: { text, ...(voice ? { voice } : {}) } });
+  return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
+}
+
+export type VoiceStatus = { readonly state: "working" } | { readonly state: "done" } | { readonly state: "failed"; readonly message: string } | { readonly state: "error"; readonly message: string };
+
+export async function voiceStatus(jobId: string): Promise<VoiceStatus> {
+  if (!z.string().uuid().safeParse(jobId).success) return { state: "failed", message: "That voice could not be found." };
+  const result = await goApi(`/api/v1/jobs/${jobId}`, jobResponse);
+  if (!result.ok) return { state: "error", message: result.message };
+  const job = result.data.data;
+  if (job.status === "failed") return { state: "failed", message: job.error ?? "The voice could not be made. Your credits were returned." };
+  return job.status === "completed" ? { state: "done" } : { state: "working" };
+}
+
+const adoptedAudio = z.object({ data: z.object({ id: z.string().uuid() }) });
+
+/** Copies a finished voice into the person's files so the editor can play it. */
+export async function adoptVoice(jobId: string): Promise<{ readonly ok: true; readonly mediaId: string } | { readonly ok: false; readonly message: string }> {
+  if (!z.string().uuid().safeParse(jobId).success) return { ok: false, message: "That voice could not be found." };
+  const result = await goApi(`/api/v1/voiceover/${jobId}/adopt`, adoptedAudio, { method: "POST", timeoutMs: 60_000 });
+  return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message };
+}
+
+const talkingSchema = z.object({
+  voiceJobId: z.string().uuid(),
+  look: z.string().trim().min(1).max(300),
+  aspectRatio: z.enum(["9:16", "16:9", "1:1"]).default("9:16"),
+  prompt: z.string().trim().min(1).max(2000),
+  key: z.string().min(8).max(64),
+});
+
+/** Lip-syncs a part's finished voice to the face of the video's look. Spends credits. */
+export async function startTalkingScene(input: z.input<typeof talkingSchema>): Promise<SceneStart> {
+  const parsed = talkingSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "That talking part could not be started." };
+  const { key, voiceJobId, look, aspectRatio, prompt } = parsed.data;
+  const result = await goApi("/api/v1/editor/talking-scenes", jobResponse, {
+    method: "POST",
+    headers: { "Idempotency-Key": key },
+    body: { voice_job_id: voiceJobId, look, aspect_ratio: aspectRatio, prompt },
+  });
+  return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
+}
+
+const longPlanResponse = z.object({ data: z.array(z.object({ shows: z.string(), says: z.string(), talk: z.boolean() })) });
+
+export type PlannedPart = { readonly shows: string; readonly says: string; readonly talk: boolean };
+
+/** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
+export async function planLong(input: { setting: string; story: string; seconds: readonly number[] }): Promise<readonly PlannedPart[] | null> {
+  const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds }, timeoutMs: 60_000 });
+  if (!result.ok || result.data.data.length !== input.seconds.length) return null;
+  return result.data.data;
+}

@@ -1,0 +1,67 @@
+package longplan
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"google.golang.org/genai"
+)
+
+type stubModel struct {
+	reply string
+	user  string
+}
+
+func (s *stubModel) GenerateJSON(_ context.Context, _, user string, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+	s.user = user
+	return []byte(s.reply), gemini.Usage{}, nil
+}
+
+func TestEachPartSaysWhetherThePersonTalksToCamera(t *testing.T) {
+	model := &stubModel{reply: `{"parts":[
+		{"shows":"She smiles at the camera in her bakery","says":"Hi, I'm Ada and I bake bread every morning.","on_camera":true},
+		{"shows":"Close-up of dough being folded","says":"We use flour from a farm down the road.","on_camera":false},
+		{"shows":"Loaves coming out of the oven","says":"","on_camera":false}]}`}
+	parts, err := New(model).Plan(context.Background(), Input{Setting: "A small bakery", Story: "Ada shows how she bakes.", Seconds: []int{10, 10, 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parts) != 3 || !parts[0].Talk || parts[1].Talk || parts[2].Talk {
+		t.Fatalf("talking flags wrong: %+v", parts)
+	}
+	if parts[1].Says == "" || parts[2].Says != "" {
+		t.Fatalf("words wrong: %+v", parts)
+	}
+	if !strings.Contains(model.user, "A small bakery") || !strings.Contains(model.user, "10, 10, 10") {
+		t.Fatalf("the model was not told the setting and part lengths: %s", model.user)
+	}
+}
+
+func TestAPartWithNoWordsCannotBeATalkingPart(t *testing.T) {
+	model := &stubModel{reply: `{"parts":[{"shows":"A wide shot of the shop","says":"  ","on_camera":true}]}`}
+	parts, err := New(model).Plan(context.Background(), Input{Story: "x", Seconds: []int{10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parts[0].Talk {
+		t.Fatal("a silent part was sent to lip sync")
+	}
+}
+
+func TestTooManyWordsForAPartAreRefused(t *testing.T) {
+	long := strings.Repeat("word ", 60)
+	model := &stubModel{reply: `{"parts":[{"shows":"x","says":"` + long + `","on_camera":true}]}`}
+	if _, err := New(model).Plan(context.Background(), Input{Story: "x", Seconds: []int{10}}); !errors.Is(err, ErrBadPlan) {
+		t.Fatalf("err = %v, want ErrBadPlan: 60 words cannot be said in 10 seconds", err)
+	}
+}
+
+func TestAPlanWithTheWrongNumberOfPartsIsRefused(t *testing.T) {
+	model := &stubModel{reply: `{"parts":[{"shows":"x","says":"","on_camera":false}]}`}
+	if _, err := New(model).Plan(context.Background(), Input{Story: "x", Seconds: []int{10, 10}}); !errors.Is(err, ErrBadPlan) {
+		t.Fatalf("err = %v, want ErrBadPlan", err)
+	}
+}

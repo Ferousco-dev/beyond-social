@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LongPart } from "../core/types.ts";
-import { allReady, partsToStart, stalled, whenStartRefused } from "./long-schedule.ts";
+import { allReady, firstStep, partReady, partsToStart, stalled, watching, whenStartRefused } from "./long-schedule.ts";
 
 const part = (state: LongPart["state"], extra: Partial<LongPart> = {}): LongPart => ({ key: "00000000-0000-4000-8000-000000000000", prompt: "x", seconds: 10, state, ...extra });
 
@@ -39,4 +39,25 @@ test("a part refused because a usage limit is full waits for it to refill instea
   assert.equal(whenStartRefused("too_many_requests"), "wait");
   assert.equal(whenStartRefused("insufficient_credits"), "fail");
   assert.equal(whenStartRefused(undefined), "fail");
+});
+
+test("a part said to the camera starts with its voice; words over pictures start voice and clip together; a silent part starts its clip", () => {
+  assert.equal(firstStep(part("pending", { says: "Hi, I'm Ada.", talk: true })), "voice");
+  assert.equal(firstStep(part("pending", { says: "We use local flour.", talk: false })), "voice-and-clip");
+  assert.equal(firstStep(part("pending", { says: "" })), "clip");
+  assert.equal(firstStep(part("pending")), "clip");
+});
+
+test("a talking part waits on its voice, then on its lip-synced clip", () => {
+  const voicing = part("running", { says: "Hi", talk: true, voiceJobId: "v" });
+  assert.deepEqual(watching(voicing), { voice: true, clip: false });
+  assert.deepEqual(watching({ ...voicing, jobId: "j" }), { voice: false, clip: true });
+});
+
+test("a part with words over pictures is ready only once its clip and its voice are both in", () => {
+  const over = part("running", { says: "We use local flour.", talk: false, voiceJobId: "v", jobId: "j", mediaId: "m" });
+  assert.equal(partReady(over), false);
+  assert.equal(allReady([over]), false);
+  assert.equal(partReady({ ...over, voiceMediaId: "vm" }), true);
+  assert.equal(partReady(part("completed", { says: "Hi", talk: true, mediaId: "m" })), true);
 });
