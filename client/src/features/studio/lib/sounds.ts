@@ -179,7 +179,6 @@ export const SOUNDS: readonly BuiltInSound[] = [
   },
 ];
 
-export const soundRef = (id: string): string => `lib:${id}`;
 export const soundId = (src: string): string | null => (src.startsWith("lib:") ? src.slice(4) : null);
 export const soundFor = (id: string): BuiltInSound | undefined => SOUNDS.find((s) => s.id === id);
 

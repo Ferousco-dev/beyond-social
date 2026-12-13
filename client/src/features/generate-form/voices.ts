@@ -19,6 +19,3 @@ export const VOICES: readonly VoiceChoice[] = [
 ];
 
 export const DEFAULT_VOICE: string = VOICES[0]?.id ?? "";
-
-/** A short sample the provider hosts, so a voice can be heard before any credit is spent. */
-export const voicePreviewUrl = (id: string): string => `https://static.aiquickdraw.com/elevenlabs/voice/${id}.mp3`;

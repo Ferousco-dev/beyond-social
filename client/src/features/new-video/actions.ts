@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 
-import { attachmentUrl } from "@/features/conversation/media-actions";
 import type { SuggestedAudience } from "@/features/generate-form/audience";
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 import { jobResponse } from "@/lib/go-api/schemas";
@@ -114,50 +113,6 @@ export async function readAnalysis(jobId: string): Promise<AnalysisResult> {
       stage: job.stage ?? null,
       progress: job.progress,
       analysis: content,
-      error: job.error ?? null,
-    },
-  };
-}
-
-export type LinkPreviewResult =
-  | {
-      readonly status: "ok";
-      readonly job: {
-        readonly id: string;
-        readonly state: string;
-        readonly kind: string | null;
-        readonly url: string | null;
-        readonly videoUrl: string | null;
-        readonly mediaId: string | null;
-        readonly error: string | null;
-      };
-    }
-  | { readonly status: "unconfigured" }
-  | { readonly status: "error"; readonly message: string };
-
-const previewResultSchema = z.object({
-  kind: z.string().optional(),
-  url: z.string().optional(),
-  media_id: z.string().uuid().optional(),
-});
-
-export async function readLinkPreview(jobId: string): Promise<LinkPreviewResult> {
-  if (!z.string().uuid().safeParse(jobId).success) return { status: "error", message: "That preview could not be found." };
-  if (!isGoApiConfigured()) return { status: "unconfigured" };
-  const result = await goApi(`/api/v1/jobs/${jobId}`, jobResponse);
-  if (!result.ok) return { status: "error", message: result.message };
-  const job = result.data.data;
-  const parsed = previewResultSchema.safeParse(job.result ?? {});
-  const stored = parsed.success ? parsed.data : {};
-  return {
-    status: "ok",
-    job: {
-      id: job.id,
-      state: job.status,
-      kind: stored.kind ?? null,
-      url: stored.url ?? null,
-      mediaId: stored.media_id ?? null,
-      videoUrl: stored.media_id ? await attachmentUrl(stored.media_id) : null,
       error: job.error ?? null,
     },
   };

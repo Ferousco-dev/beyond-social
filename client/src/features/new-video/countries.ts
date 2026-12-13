@@ -30,10 +30,3 @@ export const TARGET_COUNTRIES = [
 ] as const;
 
 export const OTHER_COUNTRY = "Other";
-
-export function resolveCountry(choice: string, custom: string): string {
-  if (choice === OTHER_COUNTRY) {
-    return custom.trim() || "Worldwide";
-  }
-  return choice || "Worldwide";
-}

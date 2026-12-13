@@ -14,17 +14,6 @@ export const CTA_OPTIONS = same([
   "Send me a DM",
 ]);
 
-export const STYLE_OPTIONS = same([
-  "Bright and clean",
-  "Cinematic",
-  "Handheld, UGC feel",
-  "Minimal studio",
-  "Warm and natural",
-  "Bold and high energy",
-]);
-
-export const ENVIRONMENT_OPTIONS = same(["Home", "Studio", "Office", "Outdoors", "Cafe", "Gym", "Store front"]);
-
 export const GENDER_OPTIONS: readonly Option[] = [
   { value: "any", label: "Anyone" },
   { value: "female", label: "Women" },
@@ -39,5 +28,3 @@ export const AGE_RANGES = [
   { value: "45-54", min: 45, max: 54 },
   { value: "55+", min: 55, max: 120 },
 ] as const;
-
-export const INTEREST_SUGGESTIONS = ["Fitness", "Beauty", "Fashion", "Food", "Tech", "Travel", "Finance", "Parenting", "Gaming"] as const;

@@ -58,4 +58,8 @@ Beyond-Social-running-costs.pdf
 audit/
 # Local editor investigation notes
 editor-audit/
+performance-audit/
 skills-lock.json
+
+# Supabase CLI scratch files
+supabase/.temp/

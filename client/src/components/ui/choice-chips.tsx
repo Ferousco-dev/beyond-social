@@ -1,7 +1,5 @@
 "use client";
 
-import { useId, useState } from "react";
-
 import { cn } from "@/lib/utils";
 
 const chipClass =
@@ -38,82 +36,5 @@ export function Chip({
     >
       {children}
     </button>
-  );
-}
-
-/**
- * One choice from a set of presets, with an optional custom answer.
- *
- * A value outside the presets is a custom answer, so a saved draft reopens
- * with the custom field showing what was typed.
- */
-export function ChoiceChips({
-  label,
-  options,
-  value,
-  onChange,
-  customPlaceholder,
-  disabled,
-}: {
-  label: string;
-  options: readonly { readonly value: string; readonly label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-  /** Offer a Custom chip with a text field. Omit to allow presets only. */
-  customPlaceholder?: string;
-  disabled?: boolean;
-}) {
-  const inputId = useId();
-  const isPreset = options.some((option) => option.value === value);
-  const [customOpen, setCustomOpen] = useState(!isPreset && value !== "");
-  const custom = customPlaceholder !== undefined && (customOpen || (!isPreset && value !== ""));
-
-  return (
-    <div className="flex flex-col gap-2" role="group" aria-label={label}>
-      <span className="text-sm font-medium text-ink">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <Chip
-            key={option.value}
-            selected={!custom && value === option.value}
-            disabled={disabled}
-            onClick={() => {
-              setCustomOpen(false);
-              onChange(option.value);
-            }}
-          >
-            {option.label}
-          </Chip>
-        ))}
-        {customPlaceholder !== undefined ? (
-          <Chip
-            selected={custom}
-            disabled={disabled}
-            onClick={() => {
-              setCustomOpen(true);
-              if (isPreset) onChange("");
-            }}
-          >
-            Custom
-          </Chip>
-        ) : null}
-      </div>
-      {custom ? (
-        <>
-          <label htmlFor={inputId} className="sr-only">
-            {label}, custom
-          </label>
-          <input
-            id={inputId}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={customPlaceholder}
-            maxLength={200}
-            disabled={disabled}
-            className="h-11 w-full rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5 disabled:opacity-70"
-          />
-        </>
-      ) : null}
-    </div>
   );
 }

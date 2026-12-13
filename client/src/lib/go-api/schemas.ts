@@ -45,17 +45,6 @@ export const discoveryResponse = z.object({ data: discoverySchema });
 export const videosResponse = z.object({ data: z.array(videoSchema) });
 export const jobResponse = z.object({ data: jobSchema });
 
-/** A row from the job list, enough to show and resume an in-progress draft. */
-export const jobListItemSchema = z.object({
-  id: z.string(),
-  type: z.string(),
-  status: z.enum(["queued", "running", "completed", "failed", "ready"]),
-  input: z.record(z.string(), z.unknown()).nullable().optional(),
-  created_at: z.string(),
-  updated_at: z.string(),
-});
-export const jobsListResponse = z.object({ data: z.array(jobListItemSchema) });
-
 export const meResponse = z.object({
   data: z.object({
     user_id: z.string(),
@@ -107,19 +96,6 @@ export type Attachment = z.infer<typeof attachmentSchema>;
 
 export const uploadSlotResponse = z.object({ data: z.object({ id: z.string(), path: z.string(), token: z.string() }) });
 export const attachmentResponse = z.object({ data: attachmentSchema });
-export const viewUrlResponse = z.object({ data: z.object({ url: z.string() }) });
-
-export const chatMessageSchema = z.object({
-  id: z.string(),
-  role: z.enum(["user", "assistant"]),
-  content: z.string(),
-  workflow_id: z.string().optional(),
-  job_id: z.string().optional(),
-  attachments: z.array(attachmentSchema).optional(),
-  /** Present when the message proposed a script for the user to approve. */
-  script: z.object({ title: z.string(), scenes: z.array(z.object({ seconds: z.number(), visual: z.string() })) }).optional(),
-  created_at: z.string(),
-});
 
 export const creditsResponse = z.object({
   data: z.object({
@@ -190,7 +166,6 @@ export const slotSchema = z.object({
   score: z.number(),
   posts: z.number(),
 });
-export type InsightSlot = z.infer<typeof slotSchema>;
 export const slotsResponse = z.object({ data: z.object({ slots: z.array(slotSchema) }) });
 
 const editorProjectSchema = z.object({
@@ -263,27 +238,5 @@ const paymentSchema = z.object({
 export type Payment = z.infer<typeof paymentSchema>;
 export const paymentsResponse = z.object({ data: z.array(paymentSchema) });
 export const checkoutResponse = z.object({ data: z.object({ url: z.string().url() }) });
-
-const libraryItemSchema = z.object({
-  id: z.string(),
-  type: z.string(),
-  prompt: z.string().optional(),
-  // Empty on a picture-only list (light=1); a full address otherwise.
-  video_url: z.string(),
-  thumbnail_url: z.string().optional(),
-  duration_seconds: z.number().optional(),
-  project_id: z.string().optional(),
-  created_at: z.string(),
-});
-export type LibraryItem = z.infer<typeof libraryItemSchema>;
-export const libraryResponse = z.object({ data: z.array(libraryItemSchema) });
-
-export const memoryResponse = z.object({
-  data: z.object({
-    enabled: z.boolean(),
-    limit: z.number(),
-    facts: z.array(z.object({ id: z.string(), content: z.string() })),
-  }),
-});
 
 export const resetAcceptedResponse = z.object({ data: z.object({ accepted: z.boolean() }) });

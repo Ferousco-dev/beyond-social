@@ -6,7 +6,6 @@ import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 import {
   attachmentResponse,
   uploadSlotResponse,
-  viewUrlResponse,
   type Attachment,
 } from "@/lib/go-api/schemas";
 
@@ -44,11 +43,4 @@ export async function confirmAttachment(id: string): Promise<ConfirmResult> {
   return result.ok
     ? { status: "ok", attachment: result.data.data }
     : { status: "error", message: result.message };
-}
-
-/** A short-lived link for showing the user their own file. */
-export async function attachmentUrl(id: string): Promise<string | null> {
-  if (!z.string().uuid().safeParse(id).success) return null;
-  const result = await goApi(`/api/v1/media/${id}/url`, viewUrlResponse);
-  return result.ok ? result.data.data.url : null;
 }

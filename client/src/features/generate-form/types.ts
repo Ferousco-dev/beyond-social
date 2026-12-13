@@ -114,8 +114,6 @@ export const EMPTY_FORM: GenerateFormValues = {
 export const PLATFORMS = ["TikTok", "Instagram Reels"] as const;
 export const RATIOS = ["9:16", "16:9", "1:1"] as const;
 export const CONTENT_KINDS = ["Human-led", "Product-focused", "Mixed"] as const;
-export const TONES = ["Natural", "Energetic", "Calm", "Authoritative", "Playful"] as const;
-
 /** The purpose as it should read in the brief: the typed one when Other is chosen. */
 export function purposeLabel(values: Pick<GenerateFormValues, "purpose" | "purposeOther">): string {
   return values.purpose === "other" ? values.purposeOther.trim() : values.purpose;

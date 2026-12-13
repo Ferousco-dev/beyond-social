@@ -1,4 +1,4 @@
-import { MAX_LENGTH, MAX_VIDEO_SECONDS, WORDS_PER_SECOND } from "./pacing.ts";
+import { MAX_LENGTH, MAX_VIDEO_SECONDS } from "./pacing.ts";
 
 /** One clip of a long video: what it shows and how long it runs. */
 export interface LongPart {
@@ -85,7 +85,6 @@ export function planLongVideo({ setting, story, totalSeconds }: { setting: strin
     return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length };
   });
 }
-
 /** A part planned with its words: what it shows, the words said in it, and whether they are said to the camera. */
 export interface PlannedLongPart extends LongPart {
   readonly says: string;
@@ -105,9 +104,4 @@ export function partsFromPlan(setting: string, planned: readonly { shows: string
     const lines = [place, setting.trim(), part?.shows.trim() ?? ""].filter((line) => line !== "");
     return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length, says: part?.says.trim() ?? "", talk: part?.talk === true };
   });
-}
-
-/** The most words a clip of this length can say without rushing. */
-export function wordsFor(seconds: number): number {
-  return Math.floor(seconds * WORDS_PER_SECOND);
 }
