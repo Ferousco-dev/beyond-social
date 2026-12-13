@@ -58,7 +58,7 @@ func (a *App) makeWeekPlan(w http.ResponseWriter, r *http.Request) {
 	a.settleFor(r, identity.UserID, a.deps.WeekPlanBiller, charge, made && err == nil)
 	switch {
 	case errors.Is(err, weekplan.ErrUnavailable):
-		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not plan your week right now; you were not charged")
+		writeUnavailable(w, r, err, "we could not plan your week right now; you were not charged")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

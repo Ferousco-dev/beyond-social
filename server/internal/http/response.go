@@ -42,6 +42,14 @@ func writeInternal(w http.ResponseWriter, r *http.Request, err error) {
 	writeError(w, http.StatusInternalServerError, "internal_error", provider.UserMessage)
 }
 
+// writeUnavailable is for a provider that could not do the work: the person
+// gets message, and the real cause goes to the log and the admin alerts.
+func writeUnavailable(w http.ResponseWriter, r *http.Request, err error, message string) {
+	slog.Warn("provider could not do the work", "method", r.Method, "path", r.URL.Path, "error", err)
+	noteCrash(r, err.Error())
+	writeError(w, http.StatusBadGateway, "provider_unavailable", message)
+}
+
 func writeUnauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", `Bearer realm="beyond-social"`)
 	writeError(w, http.StatusUnauthorized, "unauthorized", "a valid access token is required")

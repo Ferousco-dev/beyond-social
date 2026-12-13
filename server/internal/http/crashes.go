@@ -49,8 +49,8 @@ func noteCrash(r *http.Request, message string) {
 	}
 }
 
-// withCrashReports raises an alert for every request that ends in a 500, one
-// alert per route, counted up on repeats.
+// withCrashReports raises an alert for every request that ends in a 500, or
+// whose handler noted a cause, one alert per route, counted up on repeats.
 func (a *App) withCrashReports(next http.Handler) http.Handler {
 	if a.deps.Alerts == nil {
 		return next
@@ -59,7 +59,10 @@ func (a *App) withCrashReports(next http.Handler) http.Handler {
 		note := &crashNote{}
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), crashNoteKey{}, note)))
-		if rec.status != http.StatusInternalServerError {
+		note.mu.Lock()
+		noted := note.message != ""
+		note.mu.Unlock()
+		if rec.status != http.StatusInternalServerError && !noted {
 			return
 		}
 		note.mu.Lock()

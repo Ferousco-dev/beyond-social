@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
-import { buildRequestConfig } from "./request-config";
+import { buildRequestConfig, timeoutFor } from "./request-config";
 
 /**
  * Calling the Go API from a server action.
@@ -15,10 +15,6 @@ import { buildRequestConfig } from "./request-config";
  * authenticates the real user and enforces ownership itself. This module never
  * decides who someone is, and the token never reaches the browser.
  */
-
-// Generous because the API may be reached over a slow link while developing; a real
-// outage still fails quickly through the connection error path.
-const TIMEOUT_MS = 45_000;
 
 export const isGoApiConfigured = (): boolean => env.NEXT_PUBLIC_API_URL !== "";
 
@@ -32,7 +28,7 @@ interface RequestOptions {
   readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly body?: unknown;
   readonly headers?: Readonly<Record<string, string>>;
-  /** For calls that wait on a model; the default suits ordinary requests. */
+  /** For calls that wait on a model; by default a read gives up after a few seconds and a change waits longer. */
   readonly timeoutMs?: number;
   /** For endpoints that need no sign-in, such as the public price list. */
   readonly anonymous?: boolean;
@@ -63,7 +59,7 @@ export async function goApi<T>(
         ...options.headers,
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutFor(options)),
     });
 
     const payload: unknown = await response.json().catch(() => null);

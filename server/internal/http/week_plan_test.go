@@ -2,10 +2,12 @@ package httpserver
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/Ferousco-dev/beyond-social/server/internal/alerts"
 	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 )
 
@@ -63,5 +65,24 @@ func TestAWeekThatCannotBePlannedIsRefunded(t *testing.T) {
 	res := h.post("/api/v1/week-plan", h.token(t, alice), `{}`)
 	if res.Code != http.StatusBadGateway || len(biller.closed) != 1 || biller.closed[0] {
 		t.Fatalf("status %d closed %v", res.Code, biller.closed)
+	}
+}
+
+func TestAWeekThatCannotBePlannedTellsTheAdminWhy(t *testing.T) {
+	store := newCrashStore()
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	cause := fmt.Errorf("%w: gemini: 400 schema field not supported", weekplan.ErrUnavailable)
+	h.deps.WeekPlans, h.deps.WeekPlanBiller = &fakeWeek{err: cause}, &fakeBiller{}
+	h.deps.Alerts = alerts.NewService(store, nil)
+	h.rebuild()
+
+	res := h.post("/api/v1/week-plan", h.token(t, alice), `{}`)
+	if res.Code != http.StatusBadGateway || strings.Contains(res.Body.String(), "gemini") {
+		t.Fatalf("the person gets the plain message only: %d %s", res.Code, res.Body)
+	}
+	store.wait(t)
+	got := store.alerts()[0]
+	if got.Kind != alerts.KindServerError || !strings.Contains(got.Message, "schema field not supported") || got.UserID != alice {
+		t.Fatalf("alert %+v: want the real cause in the admin alerts", got)
 	}
 }
