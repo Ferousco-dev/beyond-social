@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findWatchableLink, isYouTubeLink, parseShortLink, parseSocialUrl } from "./url.ts";
+import { isYouTubeLink, parseShortLink, parseSocialUrl } from "./url.ts";
 
 test("share-sheet links are recognised without being followed", () => {
   assert.deepEqual(parseShortLink("https://vm.tiktok.com/ZMabc123/"), { platform: "tiktok", url: "https://vm.tiktok.com/ZMabc123/" });
@@ -27,10 +27,6 @@ test("YouTube links of every common shape are recognised", () => {
   }
 });
 
-test("a message is checked for a link the chat can watch", () => {
-  assert.equal(findWatchableLink("remake this https://vm.tiktok.com/ZMabc123/ for my shop."), "https://vm.tiktok.com/ZMabc123/");
-  assert.equal(findWatchableLink("like https://youtu.be/dQw4w9WgXcQ!"), "https://youtu.be/dQw4w9WgXcQ");
-  assert.equal(findWatchableLink("see https://example.com/page"), null);
-  assert.equal(findWatchableLink("no link here"), null);
+test("TikTok post URLs are recognised", () => {
   assert.ok(parseSocialUrl("https://www.tiktok.com/@a/video/7300000000"));
 });

@@ -6,9 +6,8 @@ import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
 import { partSeconds, partsFromPlan, planLongVideo, type LongPart as PlanPart } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
-import { hasSound, isLong, wordCount } from "./pacing";
+import { hasSound, isLong } from "./pacing";
 import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
-import { voiceoverFit, voiceoverMatches, voiceoverOf, type Voiceover } from "./storyboard";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -30,19 +29,9 @@ export function scriptOf(values: GenerateFormValues): string {
   }
 }
 
-/**
- * The voiceover read over a long video, when there is one made from the words the
- * storyboard says now and it is not longer than the video (it would be cut off).
- */
-export function narration(values: GenerateFormValues): Voiceover | null {
-  const { storyboard, voiceover } = values;
-  if (!isLong(values.seconds) || !storyboard || !voiceover || !voiceoverMatches(storyboard, voiceover)) return null;
-  return voiceoverFit(voiceover.seconds, values.seconds, wordCount(voiceoverOf(storyboard))).kind === "long" ? null : voiceover;
-}
-
-/** Whether the clips are made with sound. With a voiceover they are silent, so the voice cannot change between parts. */
+/** Whether the clips are made with sound. */
 export function clipSound(values: GenerateFormValues): boolean {
-  return hasSound(values) && narration(values) === null;
+  return hasSound(values);
 }
 
 /** The credit cost: one clip, one talking video, or one talking video per turn. */
@@ -149,13 +138,11 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
     }
     case "clip": {
       const sound = clipSound(values);
-      const voice = narration(values);
       if (isLong(values.seconds)) {
         const look = values.continuity.trim().slice(0, 300);
         const sharedLook = look !== "" ? { look } : {};
         const seconds = partSeconds(values.seconds);
-        const plannedWithWords = voice === null && look !== "";
-        const planned = plannedWithWords ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
+        const planned = look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
         const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
           ? partsFromPlan(longSetting(values), planned, seconds)
           : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
@@ -182,7 +169,6 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
             aspectRatio: values.aspectRatio,
             sound,
             ...(planned ? { voice: values.voice } : {}),
-            ...(voice ? { voiceoverMediaId: voice.mediaId, voiceoverSeconds: voice.seconds } : {}),
             ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
             parts: parts.map((part, index) => (index === 0 ? { ...part, ...first.change } : part)),
           },

@@ -161,7 +161,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
       setValues((current) =>
         current.seconds !== seconds
           ? current
-          : { ...current, hook: result.brief.hook || current.hook, scenes: result.brief.scenes || current.scenes, dialogue: result.brief.dialogue || current.dialogue, shots, continuity: result.brief.continuity || current.continuity, openings: shots ? result.brief.openings : [], storyboard: null, voiceover: null },
+          : { ...current, hook: result.brief.hook || current.hook, scenes: result.brief.scenes || current.scenes, dialogue: result.brief.dialogue || current.dialogue, shots, continuity: result.brief.continuity || current.continuity, openings: shots ? result.brief.openings : [] },
       );
     });
   }
@@ -183,7 +183,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
       if (written) {
         filledFor.current = next.seconds;
         setRefitFor(null);
-        setValues((current) => ({ ...current, ...next, ...written, shots: written.shots ?? null, continuity: written.continuity ?? current.continuity, openings: written.openings ?? [], storyboard: null, voiceover: null }));
+        setValues((current) => ({ ...current, ...next, ...written, shots: written.shots ?? null, continuity: written.continuity ?? current.continuity, openings: written.openings ?? [] }));
         return;
       }
       setRefitFor(next.seconds);

@@ -46,6 +46,7 @@ coverage/
 
 # Local tooling
 .claude/
+CLAUDE.md
 *.local
 
 .dev-logs/

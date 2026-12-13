@@ -29,9 +29,6 @@ export function valuesFromBrief(current: GenerateFormValues, brief: Brief): Part
     tone: keep(brief.tone, current.tone),
     cta: keep(brief.cta, current.cta),
     speakerMode: conversation ? "conversation" : "single",
-    // A new plan is written for the new script, so an old one is dropped.
-    storyboard: null,
-    voiceover: null,
   };
   if (conversation && current.turns.length < MIN_TURNS) patch.turns = [newTurn(), newTurn()];
   if (brief.face_asset_id) patch.faceAssetId = brief.face_asset_id;

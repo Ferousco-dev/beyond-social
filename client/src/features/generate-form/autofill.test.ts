@@ -41,7 +41,6 @@ test("a brief fills every step of the form", () => {
   assert.equal(patch.faceAssetId, "face-1");
   assert.equal(patch.productAssetId, "serum-1");
   assert.deepEqual(patch.audience, { gender: "female", ages: ["25-34"], interests: ["Beauty"] });
-  assert.equal(patch.storyboard, null, "an old storyboard is dropped for the new script");
 });
 
 test("empty answers never wipe what the person already chose", () => {

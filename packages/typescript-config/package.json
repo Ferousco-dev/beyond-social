@@ -5,7 +5,6 @@
   "license": "UNLICENSED",
   "files": [
     "base.json",
-    "nextjs.json",
-    "node.json"
+    "nextjs.json"
   ]
 }

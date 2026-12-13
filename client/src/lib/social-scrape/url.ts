@@ -86,20 +86,6 @@ export function isYouTubeLink(input: string): boolean {
   return false;
 }
 
-/**
- * The first link in a message that the chat can watch (TikTok, Instagram or
- * YouTube, short links included), so the box can say so before it is sent.
- */
-export function findWatchableLink(text: string): string | null {
-  for (const match of text.matchAll(/https:\/\/[^\s<>"')\]]+/g)) {
-    const candidate = match[0].replace(/[.,;:!?]+$/, "");
-    if (parseSocialUrl(candidate) ?? parseShortLink(candidate) ?? (isYouTubeLink(candidate) ? candidate : null)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 /** True for anything that at least looks like a URL, short links included,
  * so the caller can tell "not a link" from "a link we cannot use". */
 export function looksLikeUrl(input: string): boolean {
