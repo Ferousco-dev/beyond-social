@@ -74,7 +74,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 ## DATA: Dependencies and data
 
 - **DATA-1** No new or upgraded dependency without the owner's approval. Anything not in `client/scripts/guards/approved-deps.json` fails.
-- **DATA-2** Database changes are new numbered files in `server/migrations/`; never edit an applied one. Production migrations only on purpose, with the owner's approval.
+- **DATA-2** Database changes are new numbered files in `server/migrations/`; never edit, rename or delete one that may be live (`server/scripts/migrations-unchanged.sh`, run by every check). They go live with the API: merging to `main` is the owner's approval, and the deploy takes a database copy first and stops if the copy fails (`.github/workflows/deploy.yml`, `backup.yml`).
 - **DATA-3** Validate every input from outside: requests, files, AI replies.
 
 ## SEC: Security
