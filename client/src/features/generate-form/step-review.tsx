@@ -20,6 +20,7 @@ import { CreditShortfallDialog } from "./credit-shortfall-dialog";
 import { PacingNote } from "./length-picker";
 import { fits, isLong, spokenText } from "./pacing";
 import { ReviewSummary } from "./review-summary";
+import { shotPictures } from "./asset-use";
 import { clipSound, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
 
@@ -55,7 +56,7 @@ export function StepReview({
     kind === "conversation" ? !turnsReady(values.turns) : kind === "talking" && avatarScript.trim() === "";
   // Re-quote only when something that changes the price changes.
   // Spoken words switch sound on, which is priced higher, so they belong in the key.
-  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}` : prompt;
+  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotPictures(values).length}` : prompt;
 
   const online = useOnline();
 

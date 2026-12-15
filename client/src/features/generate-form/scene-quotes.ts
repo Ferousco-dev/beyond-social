@@ -40,9 +40,10 @@ export function cachedSceneQuote(
 export async function cachedLongQuote(
   totalSeconds: number,
   sound = false,
+  pictures = 1,
 ): Promise<number | null> {
   const quotes = await Promise.all(
-    partSeconds(totalSeconds).map((seconds) =>
+    partSeconds(totalSeconds, pictures).map((seconds) =>
       cachedSceneQuote(seconds, sound),
     ),
   );
@@ -81,15 +82,20 @@ export function useSceneQuotes(
 }
 
 /** The cost of exactly this length, custom ones included; the preset prices show while it loads. */
-export function useLengthQuote(seconds: number, sound = false): number | null {
+export function useLengthQuote(
+  seconds: number,
+  sound = false,
+  pictures = 1,
+): number | null {
   const presets = useSceneQuotes(sound);
+  const split = seconds > 15 || pictures > 1;
   const exact = useLoad(
     () =>
-      seconds > 15
-        ? cachedLongQuote(seconds, sound)
+      split
+        ? cachedLongQuote(seconds, sound, pictures)
         : cachedSceneQuote(seconds, sound),
-    `${seconds}:${sound}`,
+    `${seconds}:${sound}:${pictures}`,
   );
   if (exact.status === "done") return exact.value;
-  return presets[seconds] ?? null;
+  return pictures > 1 ? null : (presets[seconds] ?? null);
 }

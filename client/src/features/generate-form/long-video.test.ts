@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partCount, partSeconds, partsFromPlan, planLongVideo, shareOut } from "./long-video.ts";
+import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, shareOut, shortestForPictures } from "./long-video.ts";
 
 test("a long video is cut into clips of at most 15 seconds that add up to the total", () => {
   for (const total of [16, 30, 45, 60, 90, 120, 179, 180]) {
@@ -62,4 +62,25 @@ test("a custom length splits into clips of at most 15 s that add up exactly", ()
     assert.equal(parts.reduce((sum, part) => sum + part, 0), total, String(total));
     assert.ok(parts.every((part) => part >= 5 && part <= 15), `${total}: ${parts.join(",")}`);
   }
+});
+
+test("several pictures get a clip each, never shorter than 5 seconds", () => {
+  assert.deepEqual(partSeconds(40, 8), [5, 5, 5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(partSeconds(10, 2), [5, 5]);
+  assert.deepEqual(partSeconds(12, 3), [6, 6], "12 s holds two clips of at least 5 s, not three");
+  assert.equal(partSeconds(60, 2).length, 4, "a long video keeps its 15-second limit per clip");
+  assert.equal(shortestForPictures(8), 40);
+
+  const photos = ["kitchen", "lounge", "garden"];
+  assert.deepEqual([0, 1, 2].map((index) => pictureFor(index, 3, photos)), photos);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((index) => pictureFor(index, 6, photos)), ["kitchen", "kitchen", "lounge", "lounge", "garden", "garden"]);
+  assert.equal(pictureFor(0, 3, []), undefined);
+});
+
+test("clips from their own pictures are not told to keep the same place", () => {
+  const own = planLongVideo({ setting: "", story: "A house tour", totalSeconds: 10, pictures: 2 });
+  assert.equal(own.length, 2);
+  assert.ok(own.every((part) => !part.prompt.includes("same person, clothes, place")));
+  const shared = planLongVideo({ setting: "", story: "A house tour", totalSeconds: 30 });
+  assert.ok(shared.every((part) => part.prompt.includes("same person, clothes, place")));
 });

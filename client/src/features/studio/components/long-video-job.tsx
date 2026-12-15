@@ -128,7 +128,7 @@ export function LongVideoJob() {
           sound: part.says === undefined ? current.sound ?? false : false,
           notifyEmail: false,
           ...(current.aspectRatio ? { aspectRatio: current.aspectRatio } : {}),
-          ...(current.imageMediaId ? { imageMediaId: current.imageMediaId } : {}),
+          ...((part.imageMediaId ?? current.imageMediaId) ? { imageMediaId: part.imageMediaId ?? current.imageMediaId } : {}),
           ...(current.look ? { look: current.look } : {}),
         });
         if (result.ok) patchPart(part.key, { state: "running", jobId: result.jobId });

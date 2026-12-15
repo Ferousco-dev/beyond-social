@@ -4,10 +4,11 @@ import type { ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { partSeconds, partsFromPlan, planLongVideo, type LongPart as PlanPart } from "./long-video";
+import { partSeconds, partsFromPlan, pictureFor, planLongVideo, type LongPart as PlanPart } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound, isLong } from "./pacing";
 import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
+import { shotPictures } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -42,7 +43,9 @@ export async function quoteGeneration(values: GenerateFormValues): Promise<numbe
     case "talking":
       return quoteLiveAvatar({ voiceAssetIds: [values.voiceAssetId] });
     case "clip":
-      return isLong(values.seconds) ? cachedLongQuote(values.seconds, clipSound(values)) : cachedSceneQuote(values.seconds, clipSound(values));
+      return isLong(values.seconds) || shotPictures(values).length > 1
+        ? cachedLongQuote(values.seconds, clipSound(values), shotPictures(values).length)
+        : cachedSceneQuote(values.seconds, clipSound(values));
   }
 }
 
@@ -67,7 +70,15 @@ export function longStory(values: GenerateFormValues): string {
   return [values.hook, values.scenes, values.dialogue, values.cta].map((part) => part.trim()).filter((part) => part !== "").join("\n");
 }
 
-type FirstPart = { readonly key: string; readonly prompt: string; readonly seconds: number; readonly says?: string; readonly talk?: boolean; readonly voiceKey?: string };
+type FirstPart = {
+  readonly key: string;
+  readonly prompt: string;
+  readonly seconds: number;
+  readonly says?: string;
+  readonly talk?: boolean;
+  readonly voiceKey?: string;
+  readonly imageMediaId?: string;
+};
 
 type FirstStart =
   | { readonly ok: true; readonly jobId: string; readonly change: { readonly state: "running" | "pending"; readonly jobId?: string; readonly voiceJobId?: string } }
@@ -93,7 +104,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     aspectRatio: values.aspectRatio,
     sound: part.says === undefined ? sound : false,
     notifyEmail: false,
-    ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
+    ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -138,19 +149,22 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
     }
     case "clip": {
       const sound = clipSound(values);
-      if (isLong(values.seconds)) {
+      const pictures = shotPictures(values);
+      const ownPictures = pictures.length > 1;
+      if (isLong(values.seconds) || ownPictures) {
         const look = values.continuity.trim().slice(0, 300);
         const sharedLook = look !== "" ? { look } : {};
-        const seconds = partSeconds(values.seconds);
+        const seconds = partSeconds(values.seconds, pictures.length);
         const planned = look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
         const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
-          ? partsFromPlan(longSetting(values), planned, seconds)
-          : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
+          ? partsFromPlan(longSetting(values), planned, seconds, ownPictures)
+          : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds, pictures: pictures.length });
         const parts = plan.map((part, index) => ({
           key: index === 0 ? key : crypto.randomUUID(),
           prompt: part.prompt,
           seconds: part.seconds,
           state: "pending" as const,
+          ...(ownPictures ? { imageMediaId: pictureFor(index, plan.length, pictures) } : {}),
           ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
         }));
         const firstPart = parts[0];

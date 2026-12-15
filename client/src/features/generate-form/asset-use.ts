@@ -34,16 +34,15 @@ export function unusedAssetNotes(choices: AssetChoices, assets: readonly UsableA
     return notes;
   }
 
-  // A clip starts from one picture: the face, then the product, then the environment.
+  // Each picture starts its own clip, in order: the face, the product, the environment, then the rest.
   const picked = [face, product, environment].filter((asset): asset is UsableAsset => asset !== undefined);
-  const pictures = picked.filter((asset) => asset.file_kind === "image");
   for (const asset of picked) {
     if (asset.file_kind !== "image") notes.push(`"${asset.label}" is a ${asset.file_kind}, and only pictures can be used. It will not appear in the video.`);
   }
-  const [first, ...rest] = pictures;
-  if (first && rest.length > 0) {
-    const others = rest.map((asset) => `"${asset.label}"`).join(" and ");
-    notes.push(`Only one picture can start a clip. "${first.label}" will be used, and ${others} will not appear.`);
-  }
   return notes;
+}
+
+/** The pictures the clips start from, in order, without repeats: one clip each when there are several. */
+export function shotPictures(values: { readonly firstFrameId: string; readonly shotMediaIds: readonly string[] }): string[] {
+  return [...new Set([values.firstFrameId, ...values.shotMediaIds].filter((id) => id !== ""))];
 }

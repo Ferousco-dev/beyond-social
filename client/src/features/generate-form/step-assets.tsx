@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Select } from "@/components/ui/select";
 import { useLibrary } from "@/features/asset-library/use-library";
 
-import { unusedAssetNotes } from "./asset-use";
+import { shotPictures, unusedAssetNotes } from "./asset-use";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
+import { shortestForPictures } from "./long-video";
+import { MoreShots } from "./more-shots";
 import type { GenerateFormValues } from "./types";
 
 /**
@@ -50,13 +52,17 @@ export function StepAssets({
     // A recording only means something with a face to speak it, so taking the face away takes it too.
     if (patch.faceAssetId === "") patch = { ...patch, voiceAssetId: "" };
     const next = { ...values, ...patch };
-    const frame = [next.faceAssetId, next.productAssetId, next.environmentAssetId]
+    const pictures = [next.faceAssetId, next.productAssetId, next.environmentAssetId, ...next.moreShots.map((shot) => shot.assetId)]
       .map((id) => assets.find((asset) => asset.id === id))
-      .find((asset) => asset?.file_kind === "image");
-    onChange({ ...patch, firstFrameId: frame?.media_id ?? "" });
+      .filter((asset) => asset?.file_kind === "image")
+      .map((asset) => asset?.media_id ?? "");
+    const talking = next.faceAssetId !== "" && next.voiceAssetId !== "";
+    onChange({ ...patch, firstFrameId: pictures[0] ?? "", shotMediaIds: talking ? [] : pictures });
   }
 
   const notes = unusedAssetNotes(values, assets);
+  const pictureCount = shotPictures(values).length;
+  const needed = shortestForPictures(pictureCount);
   const groups = library.groups.filter((group) => assets.some((asset) => asset.group_id === group.id));
 
   // A group fills the person, product and place. Their recording is left for them to choose,
@@ -119,6 +125,22 @@ export function StepAssets({
         <LibraryPicker kind="product" title="Product" assets={assets} value={values.productAssetId} onChange={(asset) => pick({ productAssetId: asset?.id ?? "" })} />
         <LibraryPicker kind="environment" title="Place" assets={assets} value={values.environmentAssetId} onChange={(asset) => pick({ environmentAssetId: asset?.id ?? "" })} />
       </div>
+      {values.speakerMode === "conversation" || values.voiceAssetId !== "" ? null : (
+        <MoreShots
+          shots={values.moreShots}
+          assets={assets}
+          used={[values.faceAssetId, values.productAssetId, values.environmentAssetId].filter((id) => id !== "").length}
+          onChange={(moreShots) => pick({ moreShots })}
+        />
+      )}
+      {pictureCount > 1 && values.seconds < needed ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+          {pictureCount} pictures need at least {needed}s, 5 seconds each.
+          <button type="button" onClick={() => onChange({ seconds: needed })} className="cursor-pointer font-medium text-primary underline underline-offset-2">
+            Use {needed}s
+          </button>
+        </p>
+      ) : null}
       {missing.length > 0 ? (
         <p className="text-xs text-ink-soft">
           No saved {missing.join(" or ")} yet.{" "}

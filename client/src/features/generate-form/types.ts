@@ -19,6 +19,15 @@ export function newTurn(): ConversationTurn {
   return { id: crypto.randomUUID(), faceAssetId: "", voiceAssetId: "", words: "" };
 }
 
+/** One more person or place, picked in the form; an empty assetId is a row not filled in yet. */
+export interface MoreShot {
+  readonly kind: "face" | "environment";
+  readonly assetId: string;
+}
+
+/** The most pictures one video can start clips from. */
+export const MAX_SHOTS = 12;
+
 export interface GenerateFormValues {
   /** Optional project name shown in the sidebar and editor header. */
   title: string;
@@ -57,6 +66,10 @@ export interface GenerateFormValues {
   voiceAssetId: string;
   productAssetId: string;
   environmentAssetId: string;
+  /** More saved people and places, in order, each starting its own clip after the ones above. */
+  moreShots: MoreShot[];
+  /** Every picked picture in order (person, product, place, then the rest): one clip each. */
+  shotMediaIds: string[];
   /** One person, or several people taking turns. */
   speakerMode: "single" | "conversation";
   turns: ConversationTurn[];
@@ -97,6 +110,8 @@ export const EMPTY_FORM: GenerateFormValues = {
   voiceAssetId: "",
   productAssetId: "",
   environmentAssetId: "",
+  moreShots: [],
+  shotMediaIds: [],
   speakerMode: "single",
   turns: [],
   notifyEmail: false,

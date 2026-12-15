@@ -147,6 +147,8 @@ export const longPartSchema = z.object({
   voiceJobId: z.string().uuid().optional(),
   /** The voice laid under a clip whose words are heard over the pictures. */
   voiceMediaId: z.string().uuid().optional(),
+  /** The picture this part starts from, when each part has its own; otherwise the video's one picture. */
+  imageMediaId: z.string().uuid().optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 

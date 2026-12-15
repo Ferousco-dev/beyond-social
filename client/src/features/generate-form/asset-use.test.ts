@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { unusedAssetNotes, type AssetChoices, type UsableAsset } from "./asset-use.ts";
+import { shotPictures, unusedAssetNotes, type AssetChoices, type UsableAsset } from "./asset-use.ts";
 
 const assets: UsableAsset[] = [
   { id: "f", label: "Ada", file_kind: "image" },
@@ -15,10 +15,8 @@ test("nothing is said when every pick is used", () => {
   assert.deepEqual(unusedAssetNotes(none, assets), []);
 });
 
-test("a clip with two pictures says only the first starts it", () => {
-  const notes = unusedAssetNotes({ ...none, faceAssetId: "f", productAssetId: "p" }, assets);
-  assert.equal(notes.length, 1);
-  assert.match(notes[0] ?? "", /"Ada" will be used.*"Serum" will not appear/);
+test("two pictures each start their own clip, so nothing is left out", () => {
+  assert.deepEqual(unusedAssetNotes({ ...none, faceAssetId: "f", productAssetId: "p" }, assets), []);
 });
 
 test("a video asset cannot start a clip", () => {
@@ -35,4 +33,10 @@ test("a talking video ignores product and environment", () => {
 test("a conversation ignores product and environment", () => {
   const notes = unusedAssetNotes({ ...none, speakerMode: "conversation", productAssetId: "p" }, assets);
   assert.match(notes[0] ?? "", /conversation/);
+});
+
+test("every picked picture starts its own clip, in order, without repeats", () => {
+  assert.deepEqual(shotPictures({ firstFrameId: "kitchen", shotMediaIds: ["kitchen", "lounge", "garden"] }), ["kitchen", "lounge", "garden"]);
+  assert.deepEqual(shotPictures({ firstFrameId: "attached", shotMediaIds: ["kitchen"] }), ["attached", "kitchen"]);
+  assert.deepEqual(shotPictures({ firstFrameId: "", shotMediaIds: [] }), []);
 });
