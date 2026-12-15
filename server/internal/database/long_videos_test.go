@@ -74,4 +74,15 @@ func TestLongVideosAreOwnedLeasedOnceAndNeverReopened(t *testing.T) {
 	if claimed, _ := store.Claim(ctx, 10, time.Minute); len(claimed) != 0 {
 		t.Fatal("a finished video was claimed")
 	}
+
+	recent, err := store.Recent(ctx, alice, time.Now().Add(-time.Hour), 20)
+	if err != nil || len(recent) != 1 || recent[0].CompletedAt.IsZero() {
+		t.Fatalf("a video finished just now is not in the recent list: %d %v", len(recent), err)
+	}
+	if old, _ := store.Recent(ctx, alice, time.Now().Add(time.Hour), 20); len(old) != 0 {
+		t.Fatal("a video finished before the window is still listed")
+	}
+	if theirs, _ := store.Recent(ctx, bob, time.Now().Add(-time.Hour), 20); len(theirs) != 0 {
+		t.Fatal("someone else's video is in the list")
+	}
 }

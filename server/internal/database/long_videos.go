@@ -19,7 +19,7 @@ type LongVideoStore struct{ pool *pgxpool.Pool }
 func NewLongVideoStore(pool *pgxpool.Pool) *LongVideoStore { return &LongVideoStore{pool: pool} }
 
 const longVideoColumns = `id::text, user_id::text, project_id::text, state, aspect_ratio, sound, look, voice,
-	coalesce(image_media_id::text, ''), notify_email, message, parts, created_at, updated_at`
+	coalesce(image_media_id::text, ''), notify_email, message, parts, created_at, updated_at, completed_at`
 
 // Create saves a new video on one of the person's own projects. A repeat of
 // the same key returns the first video; someone else's project is not found.
@@ -100,6 +100,28 @@ func (s *LongVideoStore) Save(ctx context.Context, v longvideo.Video, next time.
 	return err
 }
 
+// Recent lists the person's videos still being made, or finished since a moment, newest first.
+func (s *LongVideoStore) Recent(ctx context.Context, userID string, since time.Time, limit int) ([]longvideo.Video, error) {
+	rows, err := s.pool.Query(ctx, `
+		select `+longVideoColumns+` from public.long_videos
+		where user_id = $1 and (state in ('running', 'paused') or completed_at >= $2)
+		order by created_at desc
+		limit $3`, userID, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var videos []longvideo.Video
+	for rows.Next() {
+		v, err := scanLongVideo(rows)
+		if err != nil {
+			return nil, err
+		}
+		videos = append(videos, v)
+	}
+	return videos, rows.Err()
+}
+
 func (s *LongVideoStore) Delete(ctx context.Context, userID, id string) error {
 	_, err := s.pool.Exec(ctx, `delete from public.long_videos where id = $1 and user_id = $2`, id, userID)
 	return err
@@ -109,8 +131,12 @@ func scanLongVideo(row pgx.Row) (longvideo.Video, error) {
 	var v longvideo.Video
 	var state string
 	var parts []byte
+	var completed *time.Time
 	err := row.Scan(&v.ID, &v.UserID, &v.ProjectID, &state, &v.AspectRatio, &v.Sound, &v.Look, &v.Voice,
-		&v.ImageMediaID, &v.NotifyEmail, &v.Message, &parts, &v.CreatedAt, &v.UpdatedAt)
+		&v.ImageMediaID, &v.NotifyEmail, &v.Message, &parts, &v.CreatedAt, &v.UpdatedAt, &completed)
+	if completed != nil {
+		v.CompletedAt = *completed
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return longvideo.Video{}, longvideo.ErrNotFound
 	}

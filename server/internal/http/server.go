@@ -181,6 +181,7 @@ func (a *App) Handler() http.Handler {
 	if a.deps.LongVideos != nil {
 		mux.Handle("POST /api/v1/editor/long-videos", protected(http.HandlerFunc(a.createLongVideo)))
 		mux.Handle("GET /api/v1/editor/long-videos/{id}", protected(http.HandlerFunc(a.getLongVideo)))
+		mux.Handle("GET /api/v1/editor/long-videos", protected(http.HandlerFunc(a.recentLongVideos)))
 	}
 	if a.deps.WeekPlans != nil {
 		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))

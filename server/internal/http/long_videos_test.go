@@ -28,6 +28,16 @@ func (f *fakeLongVideos) Create(_ context.Context, v longvideo.Video, key string
 	return v, true, nil
 }
 
+func (f *fakeLongVideos) Recent(_ context.Context, userID string) ([]longvideo.Video, error) {
+	var mine []longvideo.Video
+	for _, v := range f.saved {
+		if v.UserID == userID {
+			mine = append(mine, v)
+		}
+	}
+	return mine, nil
+}
+
 func (f *fakeLongVideos) Get(_ context.Context, userID, id string) (longvideo.Video, error) {
 	v, ok := f.saved[id]
 	if !ok || v.UserID != userID {
@@ -63,6 +73,13 @@ func TestALongVideoStartsOnTheServerAndShowsOnlyItsProgress(t *testing.T) {
 	}
 	if other := h.get("/api/v1/editor/long-videos/20000000-0000-4000-8000-000000000002", h.token(t, bob)); other.Code != http.StatusNotFound {
 		t.Fatalf("a stranger read it: %d", other.Code)
+	}
+	list := h.get("/api/v1/editor/long-videos", token)
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"project_id":"30000000-0000-4000-8000-000000000003"`) || strings.Contains(list.Body.String(), "secret") {
+		t.Fatalf("list: %d %s", list.Code, list.Body)
+	}
+	if theirs := h.get("/api/v1/editor/long-videos", h.token(t, bob)); !strings.Contains(theirs.Body.String(), `"data":[]`) {
+		t.Fatalf("a stranger's list showed it: %s", theirs.Body)
 	}
 }
 

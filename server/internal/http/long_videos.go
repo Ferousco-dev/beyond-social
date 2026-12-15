@@ -14,6 +14,32 @@ import (
 type LongVideoService interface {
 	Create(ctx context.Context, v longvideo.Video, key string) (longvideo.Video, bool, error)
 	Get(ctx context.Context, userID, id string) (longvideo.Video, error)
+	Recent(ctx context.Context, userID string) ([]longvideo.Video, error)
+}
+
+// recentLongVideo is one row of the person's work list: which project, and how far along.
+type recentLongVideo struct {
+	ProjectID string `json:"project_id"`
+	State     string `json:"state"`
+	Progress  int    `json:"progress"`
+}
+
+func (a *App) recentLongVideos(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	videos, err := a.deps.LongVideos.Recent(r.Context(), identity.UserID)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	rows := make([]recentLongVideo, 0, len(videos))
+	for _, v := range videos {
+		rows = append(rows, recentLongVideo{ProjectID: v.ProjectID, State: string(v.State), Progress: v.Progress()})
+	}
+	writeData(w, http.StatusOK, rows)
 }
 
 // longVideoView is what the browser sees: progress and the files that are in,

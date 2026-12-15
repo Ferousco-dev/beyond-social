@@ -73,6 +73,11 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Video, error) {
 	return s.Store.Get(ctx, userID, id)
 }
 
+// Recent lists the person's videos being made, and those finished in the last day.
+func (s *Service) Recent(ctx context.Context, userID string) ([]Video, error) {
+	return s.Store.Recent(ctx, userID, time.Now().Add(-RecentWindow), 20)
+}
+
 // Handle takes one step of a claimed video and saves it. A worker calls it.
 func (s *Service) Handle(ctx context.Context, v Video) {
 	stepped, next, _ := s.step(ctx, v)

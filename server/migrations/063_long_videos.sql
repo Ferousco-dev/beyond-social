@@ -22,4 +22,5 @@ create table public.long_videos (
 create unique index long_videos_idempotency_idx on public.long_videos (user_id, idempotency_key) where idempotency_key is not null;
 create index long_videos_due_idx on public.long_videos (next_run_at) where state in ('running', 'paused');
 create index long_videos_project_idx on public.long_videos (project_id, created_at desc);
+create index long_videos_user_idx on public.long_videos (user_id, created_at desc);
 alter table public.long_videos enable row level security;

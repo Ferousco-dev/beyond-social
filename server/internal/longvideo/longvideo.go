@@ -96,6 +96,7 @@ type Video struct {
 	Parts        []Part    `json:"parts"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	CompletedAt  time.Time `json:"completed_at,omitzero"`
 }
 
 // Store keeps long videos. Claim leases due videos to one runner at a time.
@@ -105,7 +106,12 @@ type Store interface {
 	Claim(ctx context.Context, n int, lease time.Duration) ([]Video, error)
 	Save(ctx context.Context, v Video, next time.Duration) error
 	Delete(ctx context.Context, userID, id string) error
+	// Recent lists the person's videos still being made or finished since a moment, newest first.
+	Recent(ctx context.Context, userID string, since time.Time, limit int) ([]Video, error)
 }
+
+// RecentWindow is how long a finished video keeps its tick in the person's list.
+const RecentWindow = 24 * time.Hour
 
 // Scenes starts an AI clip.
 type Scenes interface {

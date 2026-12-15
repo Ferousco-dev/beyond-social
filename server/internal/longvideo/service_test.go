@@ -37,6 +37,7 @@ func (f *fakeStore) Save(_ context.Context, v Video, _ time.Duration) error {
 	f.videos[v.ID] = v
 	return nil
 }
+func (f *fakeStore) Recent(context.Context, string, time.Time, int) ([]Video, error) { return nil, nil }
 func (f *fakeStore) Delete(_ context.Context, _, id string) error {
 	f.deleted = append(f.deleted, id)
 	delete(f.videos, id)
