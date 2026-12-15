@@ -4,5 +4,11 @@
 - [x] **Auto captions that work** (Existing video 7). "Generate captions" does nothing today. Make it work like CapCut: speech to text, word timing, styled captions burned or overlaid. Done 15 Dec: it listened to one clip only (the first, often a silent AI clip, while a long video's words sit in separate voice tracks) and its message flashed in the header. Now the browser mixes the whole video's sound, music left out, into one small file and the captions are made once, for one charge, over the whole video. "Getting the sound ready…", "Listening…" and the result ("Added 12 captions") or the reason it failed stay in the panel. Videos up to about 9 minutes. The mix was checked in the browser; a real caption run (10 credits) was not.
 - [ ] **Built-in music** (Existing video 8). A library of royalty-free tracks to pick from, not only upload.
 
+
+To check later (captions)
+- [ ] Open Render logs for beyond-social-eu, search "editor work", and find why the caption AI call failed on 15 Dec (the sound reached the server; the AI step failed and was refunded).
+- [ ] Fix that cause, then run one real caption test (10 credits) on a project with speech.
+- [ ] Confirm the captions line up with the words when played.
+
 Questions for the client
 - Music: OK to use a free licensed library (for example tracks we license once), or do they have a music provider in mind?
