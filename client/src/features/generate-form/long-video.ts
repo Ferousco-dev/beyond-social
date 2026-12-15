@@ -158,13 +158,14 @@ export interface ShotPart {
   readonly footage: boolean;
   /** The whole footage length, so the clip can be stretched in the editor. */
   readonly sourceSeconds?: number;
+  /** Where in the footage this piece starts, in seconds. */
+  readonly trimIn?: number;
 }
 
 /** Footage shorter than this cannot fill a part. */
 export const MIN_FOOTAGE_SECONDS = 3;
 
-/** The most footage one part plays, the same as an AI clip. */
-const MAX_FOOTAGE_SECONDS = 15;
+
 
 /** Whether a shot is a picture, which starts an AI clip. */
 function isPicture(shot: Shot): boolean {
@@ -176,9 +177,20 @@ export function isFootage(shot: Shot): boolean {
   return shot.footageSeconds !== undefined && shot.footageSeconds >= MIN_FOOTAGE_SECONDS;
 }
 
-/** How much of a piece of footage plays: all of it, up to one part. */
+/** How much of a piece of footage plays: all of it, up to the longest video. */
 export function footageSeconds(shot: Shot): number {
-  return Math.min(MAX_FOOTAGE_SECONDS, Math.floor(shot.footageSeconds ?? 0));
+  return Math.min(MAX_VIDEO_SECONDS, Math.floor(shot.footageSeconds ?? 0));
+}
+
+/** Footage cut into parts of at most 15 seconds, as even as whole seconds allow, each with where it starts. */
+export function footagePieces(seconds: number): { seconds: number; trimIn: number }[] {
+  const lengths = seconds <= 15 ? [seconds] : partSeconds(seconds);
+  let trimIn = 0;
+  return lengths.map((length) => {
+    const piece = { seconds: length, trimIn };
+    trimIn += length;
+    return piece;
+  });
 }
 
 /** The shortest video that plays every footage and gives every picture its own clip; with no pictures, one AI clip closes it. */
@@ -190,7 +202,7 @@ export function shortestForShots(shots: readonly Shot[]): number {
 
 /**
  * The parts of the video, in the order of the shots. Footage plays as it is,
- * up to 15 seconds, and footage under 3 seconds is left out; the rest of the length is shared by the pictures, a clip
+ * all of it, in pieces of up to 15 seconds; footage under 3 seconds is left out. The rest of the length is shared by the pictures, a clip
  * of at least 5 seconds each. Without pictures the AI time comes last.
  */
 export function planShots(totalSeconds: number, shots: readonly Shot[]): ShotPart[] {
@@ -206,7 +218,9 @@ export function planShots(totalSeconds: number, shots: readonly Shot[]): ShotPar
   const placed = new Set<number>();
   for (const shot of shots) {
     if (isFootage(shot)) {
-      parts.push({ seconds: footageSeconds(shot), mediaId: shot.mediaId, footage: true, sourceSeconds: shot.footageSeconds ?? 0 });
+      for (const piece of footagePieces(footageSeconds(shot))) {
+        parts.push({ seconds: piece.seconds, mediaId: shot.mediaId, footage: true, sourceSeconds: shot.footageSeconds ?? 0, trimIn: piece.trimIn });
+      }
       continue;
     }
     if (!isPicture(shot)) continue;

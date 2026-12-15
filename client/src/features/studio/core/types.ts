@@ -151,6 +151,8 @@ export const longPartSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
   sourceSeconds: z.number().positive().max(3600).optional(),
+  /** Where in that footage this part starts, when a long video is cut into several parts. */
+  trimIn: z.number().min(0).max(3600).optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 

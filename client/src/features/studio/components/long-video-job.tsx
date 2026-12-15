@@ -59,7 +59,7 @@ function placeArrivedParts(): void {
     const name = `Part ${index + 1}`;
     return [
       ...(part.mediaId
-        ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}) }]
+        ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}), ...(part.trimIn ? { trimIn: part.trimIn } : {}) }]
         : []),
       ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: part.seconds, volume: 1 }] : []),
     ];

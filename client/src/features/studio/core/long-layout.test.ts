@@ -51,3 +51,23 @@ test("the person's own footage plays its slot but keeps its whole length to stre
   assert.equal(item.duration, 15);
   assert.equal(item.sourceDuration, 92.5);
 });
+
+test("pieces of one long video each play their own stretch, and stay apart when the parts are placed again", () => {
+  const newId = ids();
+  const pieces = [
+    { src: "media:tour", name: "Part 1", kind: "video" as const, start: 0, duration: 14, volume: 1, sourceSeconds: 40, trimIn: 0 },
+    { src: "media:tour", name: "Part 2", kind: "video" as const, start: 14, duration: 13, volume: 1, sourceSeconds: 40, trimIn: 14 },
+  ];
+  const first = arrangeParts(emptyProject(), pieces, newId);
+  assert.ok(first.ok);
+  const again = arrangeParts(first.value, [...pieces, { src: "media:c", name: "Part 3", kind: "video", start: 27, duration: 5, volume: 1 }], newId);
+  assert.ok(again.ok);
+  const tour = again.value.tracks.find((t) => t.kind === "video")?.items.filter((i) => "src" in i && i.src === "media:tour") ?? [];
+  assert.deepEqual(
+    tour.map((item) => ("trimIn" in item ? [item.start, item.trimIn, item.duration] : [])),
+    [
+      [0, 0, 14],
+      [14, 14, 13],
+    ],
+  );
+});

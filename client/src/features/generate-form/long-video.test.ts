@@ -100,16 +100,19 @@ test("the person's own footage plays as it is, in its place, and pictures share 
   assert.equal(shortestForShots(shots), 22);
 });
 
-test("long footage plays its first 15 seconds and short footage is left out", () => {
-  const parts = planShots(20, [{ mediaId: "tour", footageSeconds: 90 }, { mediaId: "blink", footageSeconds: 2 }]);
+test("long footage plays all of it, in pieces of up to 15 seconds, and short footage is left out", () => {
+  const parts = planShots(20, [{ mediaId: "tour", footageSeconds: 40.4 }, { mediaId: "blink", footageSeconds: 2 }]);
   assert.deepEqual(
-    parts.map((part) => [part.mediaId, part.seconds, part.footage]),
+    parts.map((part) => [part.mediaId, part.seconds, part.trimIn, part.footage]),
     [
-      ["tour", 15, true],
-      [undefined, 5, false],
+      ["tour", 14, 0, true],
+      ["tour", 13, 14, true],
+      ["tour", 13, 27, true],
+      [undefined, 5, undefined, false],
     ],
-    "2 s of footage is too short to play and a video cannot start an AI clip, so it is left out",
+    "the whole 40 s tour plays in order; 2 s of footage is too short to play and a video cannot start an AI clip, so it is left out",
   );
+  assert.ok(parts.filter((part) => part.footage).every((part) => part.sourceSeconds === 40.4));
 });
 
 test("footage alone still gets one AI clip to close, so there is something to make", () => {

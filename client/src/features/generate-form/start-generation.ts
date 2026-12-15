@@ -175,7 +175,17 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
         let nextMade = 0;
         const parts: LongPart[] = layout.flatMap((slot): LongPart[] => {
           if (slot.footage && slot.mediaId !== undefined) {
-            return [{ key: crypto.randomUUID(), prompt: "Your own footage", seconds: slot.seconds, state: "completed" as const, mediaId: slot.mediaId, sourceSeconds: slot.sourceSeconds ?? slot.seconds }];
+            return [
+              {
+                key: crypto.randomUUID(),
+                prompt: "Your own footage",
+                seconds: slot.seconds,
+                state: "completed" as const,
+                mediaId: slot.mediaId,
+                sourceSeconds: slot.sourceSeconds ?? slot.seconds,
+                ...(slot.trimIn ? { trimIn: slot.trimIn } : {}),
+              },
+            ];
           }
           const part = made[nextMade];
           const picture = aiSlots[nextMade]?.mediaId;
