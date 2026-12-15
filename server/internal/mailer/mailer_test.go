@@ -112,6 +112,28 @@ func TestEmailsNameTheRightPlaceAndNeverFailTheCaller(t *testing.T) {
 	}
 }
 
+func TestALongVideoEmailLinksStraightToItsProject(t *testing.T) {
+	mail := &sentMail{}
+	n := NewNotifier(mail, fixedEmail{"u1": "a@example.com"}, "https://app.example").Inline()
+	n.ProjectReady("u1", "30000000-0000-4000-8000-000000000003")
+	n.ProjectFailed("u1", "30000000-0000-4000-8000-000000000003")
+	n.ProjectReady("u1", "../admin")
+	if len(mail.sent) != 3 {
+		t.Fatalf("sent %d, want 3", len(mail.sent))
+	}
+	for _, m := range mail.sent[:2] {
+		if !strings.Contains(m.Text, "https://app.example/editor/30000000-0000-4000-8000-000000000003") || strings.Contains(m.Text+m.HTML, "\u2014") {
+			t.Errorf("bad message: %s", m.Text)
+		}
+	}
+	if !strings.Contains(mail.sent[1].Text, "back in your balance") {
+		t.Errorf("the failed email does not say the credits are back: %s", mail.sent[1].Text)
+	}
+	if strings.Contains(mail.sent[2].Text, "admin") || !strings.Contains(mail.sent[2].Text, "/dashboard/projects") {
+		t.Errorf("a bad project id made a link: %s", mail.sent[2].Text)
+	}
+}
+
 func TestPasswordResetEmailsTheLinkWithTheTokenEscaped(t *testing.T) {
 	mail := &sentMail{}
 	n := NewNotifier(mail, fixedEmail{}, "https://app.example").Inline()

@@ -122,8 +122,8 @@ func (f fakeMedia) AdoptAudio(_ context.Context, _, jobID, _, name string) (medi
 
 type fakeNotifier struct{ w *world }
 
-func (f fakeNotifier) VideoReady(string)  { f.w.ready++ }
-func (f fakeNotifier) VideoFailed(string) { f.w.failed++ }
+func (f fakeNotifier) ProjectReady(string, string)  { f.w.ready++ }
+func (f fakeNotifier) ProjectFailed(string, string) { f.w.failed++ }
 
 func (w *world) finish(id string, status jobs.Status) {
 	job := w.jobs[id]
@@ -197,6 +197,10 @@ func TestALongVideoIsMadeOnTheServerThreePartsAtATimeAndEmailsOnceDone(t *testin
 	}
 	if len(w.scenes) != 5 || !w.scenes[0].Sound {
 		t.Fatalf("%d clips made, first with sound %v", len(w.scenes), w.scenes[0].Sound)
+	}
+	s.Handle(context.Background(), done)
+	if w.ready != 1 {
+		t.Fatalf("a finished video emailed again when looked at again: %d emails", w.ready)
 	}
 	if done.Parts[0].Seconds != 8 {
 		t.Fatalf("part length %d, want the real clip length rounded to 8", done.Parts[0].Seconds)

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const signoff = "\n\nBeyond Social"
@@ -67,6 +69,36 @@ func (n *Notifier) VideoReady(userID string) {
 		button:  "Watch it",
 		path:    "/dashboard/projects",
 	})
+}
+
+// ProjectReady tells someone a long video is finished, with a link straight to its project.
+func (n *Notifier) ProjectReady(userID, projectID string) {
+	n.send(userID, letter{
+		subject: "Your video is ready",
+		heading: "Your video is ready",
+		body:    []string{"Every part of your video is made and on its timeline."},
+		button:  "Open it",
+		path:    projectPath(projectID),
+	})
+}
+
+// ProjectFailed tells someone a long video could not be finished: what was made is kept, the rest is refunded.
+func (n *Notifier) ProjectFailed(userID, projectID string) {
+	n.send(userID, letter{
+		subject: "Part of your video could not be made",
+		heading: "Part of your video could not be made",
+		body:    []string{"We tried a few times, but some parts would not come out. The parts that were made are in your project, and the credits for the rest are back in your balance."},
+		button:  "Open it",
+		path:    projectPath(projectID),
+	})
+}
+
+// projectPath links to a project in the editor, or to the projects list when the id is not one.
+func projectPath(projectID string) string {
+	if _, err := uuid.Parse(projectID); err != nil {
+		return "/dashboard/projects"
+	}
+	return "/editor/" + projectID
 }
 
 // VideoFailed tells someone their video could not be made and that the credits it held are back.

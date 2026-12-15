@@ -11,12 +11,12 @@ import { useCallback, useSyncExternalStore } from "react";
 const EMAIL_WHEN_READY = "bs:pref:email-when-ready";
 const CHANGED = "bs:pref-changed";
 
-/** Whether to email the person when a video finishes. Off until they turn it on. */
+/** Whether to email the person when a video finishes. On until they turn it off, since videos finish after they leave. */
 export function emailWhenReady(): boolean {
   try {
-    return window.localStorage.getItem(EMAIL_WHEN_READY) === "1";
+    return window.localStorage.getItem(EMAIL_WHEN_READY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -39,7 +39,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function useEmailWhenReady(): readonly [boolean, (on: boolean) => void] {
-  const value = useSyncExternalStore(subscribe, emailWhenReady, () => false);
+  const value = useSyncExternalStore(subscribe, emailWhenReady, () => true);
   const set = useCallback((on: boolean) => setEmailWhenReady(on), []);
   return [value, set] as const;
 }

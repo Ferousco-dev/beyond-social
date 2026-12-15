@@ -172,12 +172,12 @@ func (s *Service) settle(v Video) Video {
 	case allDone:
 		v.State, v.Message = StateCompleted, msgDone
 		if v.NotifyEmail && s.Notifier != nil {
-			s.Notifier.VideoReady(v.UserID)
+			s.Notifier.ProjectReady(v.UserID, v.ProjectID)
 		}
 	case anyFailed && !anyLeft:
 		v.State, v.Message = StateFailed, msgVideoFailed
 		if v.NotifyEmail && s.Notifier != nil {
-			s.Notifier.VideoFailed(v.UserID)
+			s.Notifier.ProjectFailed(v.UserID, v.ProjectID)
 		}
 	}
 	return v

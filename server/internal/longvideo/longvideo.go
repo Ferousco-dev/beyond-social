@@ -139,10 +139,10 @@ type Media interface {
 	AdoptAudio(ctx context.Context, userID, jobID, sourceURL, name string) (media.Descriptor, error)
 }
 
-// Notifier emails the person about the finished video.
+// Notifier emails the person about the finished video, with a link to its project.
 type Notifier interface {
-	VideoReady(userID string)
-	VideoFailed(userID string)
+	ProjectReady(userID, projectID string)
+	ProjectFailed(userID, projectID string)
 }
 
 // Done reports whether every part is in: its clip, and its voice when that is laid under it.
