@@ -220,3 +220,63 @@ func TestTimeoutAndCancellationAreTransient(t *testing.T) {
 		t.Fatalf("expected transient error on timeout, got %v", err)
 	}
 }
+
+func TestInstagramSearchesUseATagPeopleActuallyUse(t *testing.T) {
+	cases := map[string]string{
+		"home baking tips":           "homebaking",
+		"Best wedding cake ideas!":   "weddingcake",
+		"skincare":                   "skincare",
+		"tips":                       "tips",
+		"before & after":             "beforeafter",
+		"Nail art for short nails 💅": "nailart",
+	}
+	for query, want := range cases {
+		if got := Hashtag(query); got != want {
+			t.Errorf("%q: got #%s, want #%s", query, got, want)
+		}
+	}
+}
+
+func TestYouTubeSearchesAskForShortsOnly(t *testing.T) {
+	in := BuildInput(Criteria{Platform: video.YouTube, Query: "#homebaking", Limit: 20})
+	if in["maxResultsShorts"] != 20 || in["maxResults"] != 0 || in["maxResultStreams"] != 0 || in["searchQueries"].([]string)[0] != "homebaking" {
+		t.Fatalf("%v", in)
+	}
+	if (Actors{}).For(video.YouTube) != DefaultYouTubeActor || (Actors{YouTube: "me/yt"}).For(video.YouTube) != "me/yt" {
+		t.Fatal("youtube actor")
+	}
+}
+
+func TestYouTubeShortsAreReadAndLongVideosSkipped(t *testing.T) {
+	rows := []json.RawMessage{
+		json.RawMessage(`{"id":"s1","type":"shorts","url":"https://www.youtube.com/shorts/s1","title":"Sourdough in 30s","text":"Easy loaf","channelName":"Bake Co","channelUsername":"@bakeco","thumbnailUrl":"https://i.ytimg.com/vi/s1/hq.jpg","duration":"00:00:42","viewCount":120000,"likes":5000,"commentsCount":80,"date":"2026-12-01T10:00:00.000Z","hashtags":["#baking","#bread"]}`),
+		json.RawMessage(`{"id":"v1","type":"video","url":"https://www.youtube.com/watch?v=v1","title":"One hour bake"}`),
+		json.RawMessage(`{"id":"x1","type":"shorts","url":"https://evil.example/shorts/x1"}`),
+	}
+	got, err := Normalize(video.YouTube, rows, time.Now())
+	if err != nil || len(got) != 1 {
+		t.Fatalf("only the short from youtube.com is kept: %+v %v", got, err)
+	}
+	v := got[0]
+	if v.Platform != video.YouTube || v.CreatorHandle != "bakeco" || *v.DurationSeconds != 42 || *v.ViewCount != 120000 || *v.LikeCount != 5000 ||
+		v.Caption != "Sourdough in 30s\nEasy loaf" || len(v.Hashtags) != 2 || v.Hashtags[0] != "baking" || v.VideoURL != "" || v.PublishedAt == nil {
+		t.Fatalf("%+v", v)
+	}
+	if clockSeconds("1:05") == nil || *clockSeconds("1:05") != 65 || clockSeconds("abc") != nil {
+		t.Fatal("clock")
+	}
+}
+
+func TestOnlyTikTokSearchesFromACountry(t *testing.T) {
+	if in := BuildInput(Criteria{Platform: video.TikTok, Query: "cake", Limit: 5, Country: "NG"}); in["proxyCountryCode"] != "NG" {
+		t.Fatalf("tiktok: %v", in)
+	}
+	if in := BuildInput(Criteria{Platform: video.TikTok, Query: "cake", Limit: 5}); in["proxyCountryCode"] != nil {
+		t.Fatalf("no country, no proxy: %v", in)
+	}
+	for _, p := range []video.Platform{video.Instagram, video.YouTube} {
+		if in := BuildInput(Criteria{Platform: p, Query: "cake", Limit: 5, Country: "NG"}); in["proxyCountryCode"] != nil {
+			t.Fatalf("%s has no country option: %v", p, in)
+		}
+	}
+}

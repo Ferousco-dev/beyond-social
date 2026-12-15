@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 
 import { ErrorHelp } from "@/components/billing/error-help";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Captions, Film, Image as ImageIcon, Type, type LucideIcon } from "lucide-react";
+import { AudioLines, Captions, Film, Image as ImageIcon, Type, type IconComponent } from "@/components/icons";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 
 import { endOf, locate, speedOf } from "../../core/find.ts";
@@ -20,7 +20,7 @@ import { TransitionJoints } from "./transition-joints";
 import { VideoFilmstrip } from "./video-filmstrip";
 import { cn } from "@/lib/utils";
 
-const TRACK_LOOK: Record<TrackKind, { label: string; Icon: LucideIcon; colour: string }> = {
+const TRACK_LOOK: Record<TrackKind, { label: string; Icon: IconComponent; colour: string }> = {
   text: { label: "Text", Icon: Type, colour: "bg-clip-text" },
   caption: { label: "Captions", Icon: Captions, colour: "bg-clip-caption" },
   overlay: { label: "Images", Icon: ImageIcon, colour: "bg-clip-image" },

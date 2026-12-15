@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Play } from "lucide-react";
+import { Eye, Play } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 

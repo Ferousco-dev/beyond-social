@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";

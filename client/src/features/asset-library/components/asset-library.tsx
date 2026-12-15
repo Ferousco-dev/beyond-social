@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState, type ReactNode } from "react";
-import { FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
 import { EmptyScreen } from "@/components/ui/empty-art";
 
 import { cn } from "@/lib/utils";
@@ -209,7 +209,7 @@ function GroupSection({
             <button
               type="button"
               onClick={onAdd}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
             >
               <Plus className="size-4" aria-hidden />
               Add
@@ -217,7 +217,7 @@ function GroupSection({
             <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger
                 aria-label={`Options for ${group.name}`}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <MoreHorizontal className="size-4" aria-hidden />
               </DropdownMenu.Trigger>
@@ -295,7 +295,7 @@ function GroupNameForm({
       >
         {submitLabel}
       </button>
-      <button type="button" onClick={onCancel} className="inline-flex h-9 cursor-pointer items-center rounded-[10px] px-3 text-sm text-ink-soft hover:bg-cloud hover:text-ink">
+      <button type="button" onClick={onCancel} className="inline-flex h-9 cursor-pointer items-center rounded-full px-3 text-sm text-ink-soft hover:bg-cloud hover:text-ink">
         Cancel
       </button>
     </form>

@@ -4,6 +4,7 @@ import { type Route } from "next";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { ArrowRight } from "@/components/icons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -63,20 +64,19 @@ export function HeaderAuthActions({
 }) {
   const state = useSyncExternalStore(watchSession, readSession, () => FIRST_STATE);
 
-  const primary = stacked
-    ? "btn btn-primary btn-lg w-full"
-    : "btn btn-primary btn-md";
+  const primary = stacked ? "header-cta stacked" : "header-cta";
+  const arrow = <ArrowRight className="size-4" strokeWidth={2.2} />;
 
   if (state === "unknown") {
     // Holds the space the resolved links will occupy, so nothing shifts when
     // they arrive.
-    return <span aria-hidden className={stacked ? "h-[5.75rem]" : "h-9 w-[8.5rem]"} />;
+    return <span aria-hidden className={stacked ? "h-[6.5rem]" : "h-10 w-[11rem]"} />;
   }
 
   if (state === "signed-in") {
     return (
       <Link href={"/dashboard/new" as Route} onClick={onNavigate} className={primary}>
-        Open dashboard
+        Open dashboard {arrow}
       </Link>
     );
   }
@@ -96,7 +96,7 @@ export function HeaderAuthActions({
         Sign in
       </Link>
       <Link href="/signup" onClick={onNavigate} className={primary}>
-        Start free
+        Start free {arrow}
       </Link>
     </>
   );

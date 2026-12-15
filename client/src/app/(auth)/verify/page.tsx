@@ -14,9 +14,9 @@ export default function VerifyPage() {
         subtitle="Enter the 6-digit code we sent to confirm your email address."
       />
       <OtpForm />
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="bs-auth-switch">
         Wrong email?{" "}
-        <Link href="/signup" className="font-medium text-primary hover:underline">
+        <Link href="/signup">
           Start over
         </Link>
       </p>

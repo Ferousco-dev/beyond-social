@@ -7,7 +7,7 @@ interface Props {
 }
 
 const button =
-  "min-h-9 cursor-pointer rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-9 cursor-pointer rounded-full px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Offers to keep a fact in memory. Saving is always the user's choice. */
 export function RememberCard({ proposal, onSave, onDismiss }: Props) {

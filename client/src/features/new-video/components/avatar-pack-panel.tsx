@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, UserRound } from "lucide-react";
+import { Check, UserRound } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";

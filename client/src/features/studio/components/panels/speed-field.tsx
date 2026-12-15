@@ -1,6 +1,6 @@
 "use client";
 
-import { Gauge } from "lucide-react";
+import { Gauge } from "@/components/icons";
 
 import { speedOf } from "../../core/find.ts";
 import { setSpeed } from "../../core/ops.ts";

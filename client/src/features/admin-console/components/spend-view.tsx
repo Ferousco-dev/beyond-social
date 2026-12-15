@@ -56,7 +56,7 @@ export function SpendView({ windows, initial }: { windows: Readonly<Record<Windo
           <h1 className="text-xl font-semibold tracking-tight text-ink">AI spend</h1>
           <p className="mt-1 text-sm text-ink-soft">Estimated from the price table.</p>
         </div>
-        <div role="tablist" aria-label="Period" className="flex rounded-lg border border-hairline bg-paper p-0.5">
+        <div role="tablist" aria-label="Period" className="flex rounded-full border border-hairline bg-paper p-0.5">
           {WINDOWS.map((window) => (
             <button
               key={window}
@@ -64,7 +64,7 @@ export function SpendView({ windows, initial }: { windows: Readonly<Record<Windo
               role="tab"
               aria-selected={window === days}
               onClick={() => pick(window)}
-              className={cn("cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors", window === days ? "bg-primary/10 text-primary" : "text-ink-soft hover:text-ink")}
+              className={cn("cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors", window === days ? "bg-primary/10 text-primary" : "text-ink-soft hover:text-ink")}
             >
               {window} days
             </button>

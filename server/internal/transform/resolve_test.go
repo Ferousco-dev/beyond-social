@@ -67,3 +67,10 @@ func TestApifyResolverErrors(t *testing.T) {
 		t.Fatal("expected start error to propagate")
 	}
 }
+
+func TestYouTubeIsNeverSentToApifyForAFile(t *testing.T) {
+	_, err := ApifyResolver{}.Resolve(context.Background(), video.YouTube, "https://www.youtube.com/shorts/s1")
+	if !errors.Is(err, ErrNoVideoFile) {
+		t.Fatalf("got %v", err)
+	}
+}

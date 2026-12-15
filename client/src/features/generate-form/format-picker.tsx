@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useState } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";

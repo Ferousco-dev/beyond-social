@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Music2, Upload, X } from "lucide-react";
+import { Music2, Upload, X } from "@/components/icons";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { createLibraryAsset } from "@/features/asset-library/actions";
@@ -147,7 +147,7 @@ export function MusicPanel() {
               <Music2 className="size-4 shrink-0 text-primary" aria-hidden />
               <span className="truncate">{name}</span>
             </p>
-            <button type="button" aria-label="Remove the music" onClick={() => apply(null)} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink">
+            <button type="button" aria-label="Remove the music" onClick={() => apply(null)} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
               <X className="size-4" aria-hidden />
             </button>
           </div>

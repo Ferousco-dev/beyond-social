@@ -28,7 +28,7 @@ export function CountryPicker({
         />
       </label>
       {choice === OTHER_COUNTRY ? (
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-ink sm:col-span-2">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
           Your country
           <input
             value={custom}

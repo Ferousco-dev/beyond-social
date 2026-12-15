@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Film, Layers, SlidersHorizontal } from "lucide-react";
+import { Film, Layers, SlidersHorizontal } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type MobileStudioTab = "timeline" | "tools" | "inspector";
@@ -38,7 +38,7 @@ export function MobileStudioLayout({ tools, preview, inspector, timeline }: Pane
           onClick={() => setTab("timeline")}
           aria-pressed={tab === "timeline"}
           className={cn(
-            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors",
+            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors",
             tab === "timeline" ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink",
           )}
         >
@@ -50,7 +50,7 @@ export function MobileStudioLayout({ tools, preview, inspector, timeline }: Pane
           onClick={() => setTab("tools")}
           aria-pressed={tab === "tools"}
           className={cn(
-            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors",
+            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors",
             tab === "tools" ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink",
           )}
         >
@@ -62,7 +62,7 @@ export function MobileStudioLayout({ tools, preview, inspector, timeline }: Pane
           onClick={() => setTab("inspector")}
           aria-pressed={tab === "inspector"}
           className={cn(
-            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors",
+            "inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors",
             tab === "inspector" ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink",
           )}
         >

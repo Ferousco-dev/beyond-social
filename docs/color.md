@@ -143,11 +143,9 @@ Never introduce unnecessary colors.
 
 Primary Font
 
-Geist
+Satoshi (one variable file, client/src/app/fonts/). Numbers and code: Geist Mono.
 
-Fallback
-
-Inter
+Never Inter. The guards `satoshi-only` and `no-inter-font` enforce this.
 
 System
 
@@ -304,7 +302,7 @@ Clean.
 
 Typography-led.
 
-Lucide icons only.
+Hugeicons only, through `@/components/icons`. Never Lucide (guard `icons-are-hugeicons`).
 
 Sidebar width
 

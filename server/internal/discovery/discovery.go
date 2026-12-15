@@ -41,6 +41,8 @@ type Discovery struct {
 	Platform       video.Platform `json:"platform"`
 	Kind           Kind           `json:"kind"`
 	Query          string         `json:"query"`
+	Country        string         `json:"country,omitempty"`
+	Industry       string         `json:"industry,omitempty"`
 	RequestedLimit int            `json:"requested_limit"`
 	Status         Status         `json:"status"`
 	ResultCount    int            `json:"result_count"`

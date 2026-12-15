@@ -29,14 +29,14 @@ function niceMax(value: number): number {
 
 function Segmented<T extends string | number>({ value, options, onChange, label, format }: { value: T; options: readonly T[]; onChange: (next: T) => void; label: string; format: (option: T) => string }): ReactNode {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-cloud p-0.5">
+    <div role="group" aria-label={label} className="inline-flex rounded-full bg-cloud p-0.5">
       {options.map((option) => (
         <button
           key={String(option)}
           type="button"
           aria-pressed={option === value}
           onClick={() => onChange(option)}
-          className={cn("h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors", option === value ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink")}
+          className={cn("h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium transition-colors", option === value ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink")}
         >
           {format(option)}
         </button>

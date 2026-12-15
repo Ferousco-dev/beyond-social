@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/components/icons";
 import { useState, type InputHTMLAttributes } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -54,7 +54,7 @@ export function PasswordField({
           // The eye is the only way back from a mistyped password on a phone, so
           // it gets a finger-sized target there. Focus is visible: the field it
           // sits inside is the one place a keyboard user is most likely to be.
-          className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:size-11"
+          className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:size-11"
         >
           {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </button>

@@ -27,7 +27,7 @@ export default function Error({
       <p className="mt-3 max-w-md text-pretty text-muted-foreground">
         Your saved work is not affected. Try again, and if it keeps failing, wait a few minutes.
       </p>
-      <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+      <div className="mt-8 flex w-full max-w-xs flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row">
         <Button size="lg" onClick={reset}>
           Try again
         </Button>

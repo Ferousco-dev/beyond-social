@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Lightbulb, Undo2 } from "lucide-react";
+import { ArrowUp, Lightbulb, Undo2 } from "@/components/icons";
 import { useState, type FormEvent } from "react";
 
 import { ErrorHelp } from "@/components/billing/error-help";
@@ -118,7 +118,7 @@ export function AiPanel() {
             type="submit"
             disabled={busy || draft.trim() === ""}
             aria-label="Send"
-            className="absolute bottom-2 right-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+            className="absolute bottom-2 right-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>

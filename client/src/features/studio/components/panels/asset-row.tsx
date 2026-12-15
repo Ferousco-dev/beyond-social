@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical, Pause, Play, Plus } from "lucide-react";
+import { GripVertical, Pause, Play, Plus } from "@/components/icons";
 import { useState } from "react";
 
 import { type Asset } from "../../core/types.ts";
@@ -10,7 +10,7 @@ import { resolveSrc } from "../../lib/media-ref";
 import { useStudio } from "../../store/editor-store";
 
 const ICON_BUTTON =
-  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4";
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4";
 
 /**
  * One file in a panel. It can be played before it is added, dragged onto the

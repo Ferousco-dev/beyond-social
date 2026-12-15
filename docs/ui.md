@@ -162,11 +162,7 @@ Typography is the main visual system.
 
 Use a professional font.
 
-Examples:
-
-- Inter
-- Geist
-- SF Pro (where appropriate)
+The font is Satoshi, as in Lumo. Never Inter.
 
 Clear hierarchy.
 
@@ -184,9 +180,7 @@ Icons
 
 Use one icon library consistently.
 
-Prefer:
-
-- Lucide
+Hugeicons, through `@/components/icons`. Never Lucide.
 
 Icons should support text.
 

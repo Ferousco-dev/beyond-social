@@ -1,3 +1,3 @@
-/** The platforms a pasted link can come from. */
-export const SCRAPE_PLATFORMS = ["tiktok", "instagram"] as const;
+/** The platforms trending search covers. A pasted link can only be TikTok or Instagram. */
+export const SCRAPE_PLATFORMS = ["tiktok", "instagram", "youtube"] as const;
 export type ScrapePlatform = (typeof SCRAPE_PLATFORMS)[number];

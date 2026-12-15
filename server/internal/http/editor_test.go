@@ -267,3 +267,47 @@ func TestAPlannedClipIsSentAsItsCuts(t *testing.T) {
 		t.Fatalf("a single prompt must still work: %d %+v", res.Code, scenes.last.Scenes)
 	}
 }
+
+type fakePosters struct{ saved map[string][]byte }
+
+func (f *fakePosters) SetPoster(_ context.Context, user, id string, jpeg []byte) error {
+	if user != alice {
+		return editor.ErrNotFound
+	}
+	f.saved[id] = jpeg
+	return nil
+}
+func (f *fakePosters) Poster(_ context.Context, user, id string) ([]byte, error) {
+	data, ok := f.saved[id]
+	if user != alice || !ok {
+		return nil, editor.ErrNotFound
+	}
+	return data, nil
+}
+
+func TestAProjectPictureIsAJPEGOnlyItsOwnerSees(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	posters := &fakePosters{saved: map[string][]byte{}}
+	h.deps.EditorPosters = posters
+	h.rebuild()
+	a, b := h.token(t, alice), h.token(t, bob)
+	path := "/api/v1/editor/projects/" + postID + "/poster"
+	jpeg := `{"jpeg":"/9j/4AAQ"}`
+
+	if res := send(h, http.MethodPut, path, a, `{"jpeg":"PHN2Zz4="}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("an svg must be refused: %d", res.Code)
+	}
+	if res := send(h, http.MethodPut, path, b, jpeg); res.Code != http.StatusNotFound {
+		t.Fatalf("someone else's project: %d", res.Code)
+	}
+	if res := send(h, http.MethodPut, path, a, jpeg); res.Code != http.StatusNoContent {
+		t.Fatalf("save: %d %s", res.Code, res.Body)
+	}
+	res := send(h, http.MethodGet, path, a, "")
+	if res.Code != http.StatusOK || res.Header().Get("Content-Type") != "image/jpeg" || res.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("read: %d %v", res.Code, res.Header())
+	}
+	if res := send(h, http.MethodGet, path, b, ""); res.Code != http.StatusNotFound {
+		t.Fatalf("someone else reads it: %d", res.Code)
+	}
+}

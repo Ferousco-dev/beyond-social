@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -140,14 +140,14 @@ function Segmented({ label, options, value, onPick }: { label: string; options: 
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-ink-soft">{label}</span>
-      <div role="group" aria-label={label} className="flex rounded-lg border border-hairline p-0.5">
+      <div role="group" aria-label={label} className="flex rounded-full border border-hairline p-0.5">
         {options.map((option) => (
           <button
             key={option.label}
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onPick(option.value)}
-            className={cn("h-6 cursor-pointer rounded-md px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary", value === option.value ? "bg-primary/10 font-medium text-primary" : "text-ink-soft hover:text-ink")}
+            className={cn("h-6 cursor-pointer rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary", value === option.value ? "bg-primary/10 font-medium text-primary" : "text-ink-soft hover:text-ink")}
           >
             {option.label}
           </button>

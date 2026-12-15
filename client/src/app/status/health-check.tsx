@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle } from "@/components/icons";
 import { z } from "zod";
 
 /**
@@ -107,7 +107,7 @@ export function HealthCheck(): ReactNode {
           type="button"
           onClick={() => void run()}
           disabled={state.kind === "checking"}
-          className="min-h-11 rounded-lg border border-hairline px-4 text-sm font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+          className="min-h-11 rounded-full border border-hairline px-4 text-sm font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
         >
           {state.kind === "idle" ? "Run the check" : "Check again"}
         </button>

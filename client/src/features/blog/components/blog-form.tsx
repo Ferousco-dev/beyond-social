@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Eye } from "lucide-react";
+import { Eye } from "@/components/icons";
 import { useState } from "react";
 
 import type { GoBlogPost } from "@/lib/go-api/schemas";

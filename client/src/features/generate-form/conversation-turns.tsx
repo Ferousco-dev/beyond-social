@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "@/components/icons";
 
 import { Select } from "@/components/ui/select";
 import type { LibraryAsset } from "@/features/asset-library/types";
@@ -8,7 +8,7 @@ import type { LibraryAsset } from "@/features/asset-library/types";
 import { MAX_TURNS, MIN_TURNS, newTurn, type ConversationTurn } from "./types";
 
 const iconButton =
-  "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30";
+  "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30";
 
 /**
  * The people in a conversation, one turn each, in the order they speak.

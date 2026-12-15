@@ -2,8 +2,9 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "@/components/icons";
 import { type Route } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -17,6 +18,7 @@ export interface ProjectCardItem {
   readonly id: string;
   readonly title: string;
   readonly updatedAt: string;
+  readonly hasPoster?: boolean;
 }
 
 function formatDate(iso: string): string {
@@ -26,6 +28,7 @@ function formatDate(iso: string): string {
 }
 
 function ProjectCard({ project }: { project: ProjectCardItem }): ReactNode {
+  const [posterFailed, setPosterFailed] = useState(false);
   const router = useRouter();
   const [renameOpen, setRenameOpen] = useState(false);
   const [draft, setDraft] = useState(project.title);
@@ -75,9 +78,23 @@ function ProjectCard({ project }: { project: ProjectCardItem }): ReactNode {
         href={`/editor/${project.id}` as Route}
         className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <div className="flex aspect-video w-full items-center justify-center bg-cloud/60 px-10 transition-colors group-hover:bg-cloud">
-          <EmptyArt name="video" className="max-w-[140px] transition-transform duration-300 group-hover:scale-[1.04]" />
-        </div>
+        {project.hasPoster && !posterFailed ? (
+          <div className="relative aspect-video w-full overflow-hidden bg-black">
+            <Image
+              src={`/dashboard/projects/${project.id}/poster?v=${encodeURIComponent(project.updatedAt)}`}
+              alt=""
+              fill
+              unoptimized
+              onError={() => setPosterFailed(true)}
+              sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+              className="object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          </div>
+        ) : (
+          <div className="flex aspect-video w-full items-center justify-center bg-cloud/60 px-10 transition-colors group-hover:bg-cloud">
+            <EmptyArt name="video" className="max-w-[140px] transition-transform duration-300 group-hover:scale-[1.04]" />
+          </div>
+        )}
         <div className="px-3.5 py-3 pr-10">
           <p className="truncate text-sm font-medium text-ink">{shownTitle}</p>
           {updated ? <p className="mt-0.5 text-xs text-ink-soft">Updated {updated}</p> : null}
@@ -90,7 +107,7 @@ function ProjectCard({ project }: { project: ProjectCardItem }): ReactNode {
             <button
               type="button"
               aria-label={`Actions for ${shownTitle}`}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </button>

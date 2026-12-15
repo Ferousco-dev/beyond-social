@@ -1,7 +1,7 @@
 "use client";
 
 import * as RadixSelect from "@radix-ui/react-select";
-import { AudioLines, Check, ChevronDown, MapPin, Package, UserRound, type LucideIcon } from "lucide-react";
+import { AudioLines, Check, ChevronDown, MapPin, Package, UserRound, type IconComponent } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { needsConsent, type AssetKind, type LibraryAsset } from "@/features/asset-library/types";
@@ -10,7 +10,7 @@ import { needsConsent, type AssetKind, type LibraryAsset } from "@/features/asse
 const NONE = "__none__";
 
 /** What stands in for a picture when nothing is chosen, or a saved item has no preview. */
-const PLACEHOLDER: Readonly<Partial<Record<AssetKind, LucideIcon>>> = {
+const PLACEHOLDER: Readonly<Partial<Record<AssetKind, IconComponent>>> = {
   face: UserRound,
   voice: AudioLines,
   product: Package,

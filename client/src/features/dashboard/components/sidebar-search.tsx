@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";

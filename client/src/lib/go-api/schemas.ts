@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const videoSchema = z.object({
   id: z.string(),
-  platform: z.enum(["tiktok", "instagram"]),
+  platform: z.enum(["tiktok", "instagram", "youtube"]),
   source_video_id: z.string(),
   url: z.string(),
   caption: z.string().optional(),
@@ -25,7 +25,7 @@ export type GoVideo = z.infer<typeof videoSchema>;
 
 const discoverySchema = z.object({
   id: z.string(),
-  platform: z.enum(["tiktok", "instagram"]),
+  platform: z.enum(["tiktok", "instagram", "youtube"]),
   status: z.enum(["queued", "running", "completed", "failed"]),
   result_count: z.number(),
   error: z.string().optional(),

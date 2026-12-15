@@ -28,6 +28,26 @@ export const RULES = [
     line: (text) => /\bfocus:outline-primary\b/u.test(text),
   },
   {
+    id: "no-double-field-focus",
+    fix: "14 Dec 2026: auth fields showed a blue border plus a glow ring on focus, two outlines at once.",
+    message: "A focused field gets one quiet border (see globals.css), never a ring stacked on a border.",
+    files: /\.css$/u,
+    line: (text) => /input[^{]*:focus[^{]*\{[^}]*box-shadow:[^;}]*,/u.test(text),
+  },
+  {
+    id: "pill-buttons",
+    fix: "14 Dec 2026: the owner chose pill buttons everywhere; app buttons had square corners.",
+    message: "Buttons are pills (rounded-full), like the .btn classes. Cards, menu rows and fields keep their corners.",
+    files: /\.tsx$/u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        const pressable = parts.includes("cursor-pointer") || parts.some((part) => part.startsWith("hover:"));
+        const button = pressable && parts.includes("inline-flex") && parts.some((part) => /^(h|size)-(6|7|8|9|10|11)$/u.test(part));
+        return button && parts.some((part) => /^rounded-(sm|md|lg|xl|2xl|\[\d+px\])$/u.test(part));
+      }),
+  },
+  {
     id: "no-black-action-buttons",
     fix: "26 Nov 2026: action buttons were black; the brand colour is blue.",
     message: "Buttons use the .btn classes (blue primary), not bg-ink with light text.",
@@ -55,7 +75,32 @@ export const RULES = [
     fix: "26 Nov 2026: the owner hates the sparkle icon used for AI in the editor.",
     message: "AI is shown with the clean Lightbulb icon, never Sparkles, Sparkle or WandSparkles.",
     files: /\.tsx?$/u,
-    line: (text) => /(?<!["'])\b(Sparkles|Sparkle|WandSparkles|Wand2)\b(?!["'])/u.test(text),
+    line: (text) => /(?<!["'])\b(Sparkles|Sparkle|WandSparkles|Wand2|SparklesIcon|MagicWand\d*Icon|AiMagicIcon)\b(?!["'])/u.test(text),
+  },
+  {
+    id: "icons-are-hugeicons",
+    fix: "14 Dec 2026: the owner banned Lucide; every icon comes from Hugeicons, as in Lumo.",
+    message: "Icons come from Hugeicons through @/components/icons. Never lucide-react, react-icons, Heroicons or Phosphor.",
+    files: /\.(tsx?|mjs)$/u,
+    line: (text) => /from\s+["'](lucide-react|lucide|react-icons(\/[\w-]+)?|@heroicons\/[\w/-]+|@phosphor-icons\/[\w-]+)["']/u.test(text),
+  },
+  {
+    id: "no-inter-font",
+    fix: "14 Dec 2026: the owner banned Inter; text is Satoshi, as in Lumo.",
+    message: "Text is set in Satoshi (--font-sans). Never Inter, in CSS, next/font or a font link.",
+    files: /\.(tsx?|mjs|css)$/u,
+    line: (text) =>
+      /font-family:[^;]*\bInter\b/u.test(text) ||
+      /--font-[\w-]+:[^;]*["']Inter["']/u.test(text) ||
+      /import\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*["']next\/font/u.test(text) ||
+      /family=Inter\b/u.test(text),
+  },
+  {
+    id: "satoshi-only",
+    fix: "14 Dec 2026: the site mixed Geist, Archivo, Familjen Grotesk and Instrument Serif; the owner wants one font, Satoshi.",
+    message: "Satoshi is the only text font, loaded once in app/fonts.ts. Do not add Google fonts or Geist Sans.",
+    files: /\.(tsx?|mjs)$/u,
+    line: (text) => /from\s+["'](next\/font\/google|geist\/font\/sans)["']/u.test(text),
   },
   {
     id: "no-our-ai-copy",

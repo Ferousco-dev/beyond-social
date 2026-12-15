@@ -1,4 +1,4 @@
-import { Bell, Coins, CreditCard, Share2, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Coins, CreditCard, Share2, UserRound, type IconComponent } from "@/components/icons";
 
 /**
  * The settings sections. One list, used by both the hub cards and the section
@@ -18,7 +18,7 @@ export interface SettingsSection {
   readonly href: string;
   readonly label: string;
   readonly description: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [

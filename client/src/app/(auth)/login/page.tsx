@@ -14,9 +14,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <AuthHeader title="Welcome back" subtitle="Sign in to your Beyond Social workspace." />
       {reset === "done" ? <FormStatus status="success" message="Password updated. Sign in with your new password." /> : null}
       <LoginForm />
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="bs-auth-switch">
         New to Beyond Social?{" "}
-        <Link href="/signup" className="font-medium text-primary hover:underline">
+        <Link href="/signup">
           Create an account
         </Link>
       </p>

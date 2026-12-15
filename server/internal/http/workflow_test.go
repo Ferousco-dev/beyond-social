@@ -152,7 +152,7 @@ func TestCreateDiscovery(t *testing.T) {
 	}
 	for name, payload := range map[string]string{
 		"empty":        `{}`,
-		"bad platform": `{"platform":"youtube","query":"cats"}`,
+		"bad platform": `{"platform":"snapchat","query":"cats"}`,
 		"bad url":      `{"url":"https://evil.example/x"}`,
 		"not json":     `nope`,
 		"trailing":     `{"platform":"tiktok","query":"cats"} {}`,

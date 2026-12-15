@@ -4,41 +4,36 @@ import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Brand mark plus wordmark. The mark ships as two raster assets with baked
- * backgrounds (light and dark), so we render both and swap with the theme
- * class rather than recoloring the official logo.
+ * The Beyond Social "B" mark, plus the wordmark. The only place the logo is
+ * drawn, so a new logo is one change here.
+ *
+ * `tone="auto"` is navy on light surfaces and white in dark mode. `tone="white"`
+ * is for dark backgrounds that sit inside a light page, such as the homepage sky.
  */
 export function Logo({
   className,
   showWordmark = true,
+  tone = "auto",
 }: {
   className?: string;
   showWordmark?: boolean;
+  tone?: "auto" | "white";
 }): ReactNode {
+  const alt = showWordmark ? "" : "Beyond Social";
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      {/* The mark sits directly on the surface: no tile, no border. */}
-      <span className="relative inline-flex size-8 shrink-0">
-        <Image
-          src="/brand/logo-mark-light.png"
-          alt={showWordmark ? "" : "Beyond Social"}
-          width={64}
-          height={64}
-          className="size-full object-contain dark:hidden"
-          priority
-        />
-        <Image
-          src="/brand/logo-mark-dark.png"
-          alt=""
-          aria-hidden
-          width={64}
-          height={64}
-          className="hidden size-full object-contain dark:block"
-          priority
-        />
+    <span className={cn("inline-flex items-center gap-2", className)}>
+      <span className="relative inline-flex h-7 w-6 shrink-0">
+        {tone === "white" ? (
+          <Image src="/brand/logo-b-white.png" alt={alt} width={338} height={404} className="size-full object-contain" priority />
+        ) : (
+          <>
+            <Image src="/brand/logo-b-navy.png" alt={alt} width={338} height={404} className="size-full object-contain dark:hidden" priority />
+            <Image src="/brand/logo-b-white.png" alt="" aria-hidden width={338} height={404} className="hidden size-full object-contain dark:block" priority />
+          </>
+        )}
       </span>
       {showWordmark ? (
-        <span className="text-[15px] font-semibold tracking-tight">Beyond Social</span>
+        <span className="text-[17px] font-bold tracking-[-0.02em]">Beyond Social</span>
       ) : null}
     </span>
   );

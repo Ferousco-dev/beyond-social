@@ -223,3 +223,59 @@ func (a *App) conversationEditor(w http.ResponseWriter, r *http.Request) {
 	}
 	writeData(w, http.StatusOK, project)
 }
+
+// saveEditorPoster keeps the still the editor took of a project's video.
+func (a *App) saveEditorPoster(w http.ResponseWriter, r *http.Request) {
+	userID, ok := a.editorIdentity(w, r)
+	if !ok {
+		return
+	}
+	id, ok := a.editorID(w, r)
+	if !ok {
+		return
+	}
+	if a.deps.EditorPosters == nil {
+		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		return
+	}
+	var req struct {
+		JPEG []byte `json:"jpeg"`
+	}
+	if !decodeJSONLimit(w, r, &req, editor.MaxPosterBytes*2) {
+		return
+	}
+	if err := editor.ValidatePoster(req.JPEG); err != nil {
+		a.editorError(w, r, err)
+		return
+	}
+	if err := a.deps.EditorPosters.SetPoster(r.Context(), userID, id, req.JPEG); err != nil {
+		a.editorError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// getEditorPoster serves a project's still to its owner only.
+func (a *App) getEditorPoster(w http.ResponseWriter, r *http.Request) {
+	userID, ok := a.editorIdentity(w, r)
+	if !ok {
+		return
+	}
+	id, ok := a.editorID(w, r)
+	if !ok {
+		return
+	}
+	if a.deps.EditorPosters == nil {
+		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		return
+	}
+	data, err := a.deps.EditorPosters.Poster(r.Context(), userID, id)
+	if err != nil {
+		a.editorError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	_, _ = w.Write(data)
+}

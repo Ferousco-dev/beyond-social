@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 
 import { adoptVideo, quoteScene, sceneStatus, startScene } from "../assist-actions";
@@ -274,7 +274,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
                 <button type="button" disabled={retrying} onClick={() => void retryGeneration()} className="btn btn-primary btn-md">
                   {retrying ? "Retrying…" : "Confirm retry"}
                 </button>
-                <button type="button" disabled={retrying} onClick={() => setConfirmRetry(false)} className="min-h-9 rounded-md border border-hairline px-3 text-ink disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={retrying} onClick={() => setConfirmRetry(false)} className="min-h-9 rounded-full border border-hairline px-3 text-ink disabled:opacity-50">Cancel</button>
               </div>
             ) : (
               <button type="button" disabled={retrying} onClick={() => void prepareRetry()} className="btn btn-secondary btn-md">

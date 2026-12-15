@@ -1,9 +1,11 @@
 "use client";
 
-import { ExternalLink, Lightbulb } from "lucide-react";
+import { ExternalLink, Lightbulb } from "@/components/icons";
 
 import { instagramEmbedUrl } from "@/lib/instagram/url";
 import { tikTokEmbedUrl } from "@/lib/tiktok/url";
+import { youTubeEmbedUrl } from "@/lib/youtube/url";
+import { TransformPanel } from "@/features/transform/components/transform-panel";
 
 import { PostPlayer } from "@/features/discover/components/post-player";
 import { type DiscoverPost } from "@/features/discover/types";
@@ -12,14 +14,19 @@ import { PLATFORM_NAME, formatViews } from "@/features/discover/lib/platforms";
 export function ReferencePreview({
   post,
   onUse,
+  withTransform = false,
 }: {
   post: DiscoverPost;
   onUse: (url: string) => void;
+  withTransform?: boolean;
 }) {
   const platformName = PLATFORM_NAME[post.platform];
-  const embedUrl = post.platform === "instagram"
-    ? instagramEmbedUrl(post.videoId)
-    : tikTokEmbedUrl(post.videoId);
+  const embedUrl =
+    post.platform === "instagram"
+      ? instagramEmbedUrl(post.videoId)
+      : post.platform === "youtube"
+        ? youTubeEmbedUrl(post.videoId)
+        : tikTokEmbedUrl(post.videoId);
 
   return (
     <div className="flex flex-col gap-3">
@@ -47,6 +54,9 @@ export function ReferencePreview({
         Open on {platformName}
         <ExternalLink className="size-3" aria-hidden />
       </a>
+      {withTransform && post.discoveryVideoId && post.platform !== "youtube" ? (
+        <TransformPanel key={post.discoveryVideoId} videoId={post.discoveryVideoId} />
+      ) : null}
     </div>
   );
 }

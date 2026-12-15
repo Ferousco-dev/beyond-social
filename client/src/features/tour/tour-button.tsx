@@ -1,6 +1,6 @@
 "use client";
 
-import { HelpCircle } from "lucide-react";
+import { HelpCircle } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { type TourId } from "./steps";
@@ -14,7 +14,7 @@ export function TourButton({ tour }: { tour: TourId }): ReactNode {
       onClick={() => replayTour(tour)}
       title="Show me around"
       aria-label="Show me around"
-      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors pointer-coarse:size-11 hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
     >
       <HelpCircle className="size-4" aria-hidden />
     </button>

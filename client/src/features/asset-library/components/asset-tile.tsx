@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
-import { AudioLines, Check, FolderInput, MoreHorizontal, ShieldCheck, Trash2 } from "lucide-react";
+import { AudioLines, Check, FolderInput, MoreHorizontal, ShieldCheck, Trash2 } from "@/components/icons";
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -148,7 +148,7 @@ function TileMenu({
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Options for ${asset.label}`}
-        className="absolute right-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg bg-paper/90 text-ink-soft opacity-0 shadow-sm transition-opacity hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+        className="absolute right-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-paper/90 text-ink-soft opacity-0 shadow-sm transition-opacity hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </DropdownMenu.Trigger>

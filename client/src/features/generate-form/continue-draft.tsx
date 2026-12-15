@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Undo2 } from "lucide-react";
+import { ArrowRight, Undo2 } from "@/components/icons";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 

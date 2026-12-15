@@ -56,6 +56,7 @@ type Deps struct {
 	Posts               PostService
 	Library             library.Store
 	Editor              editor.Store
+	EditorPosters       editor.Posters
 	Assistant           editor.Assistant
 	Memory              MemoryService
 	AssistBiller        ResourceBiller
@@ -236,6 +237,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.getEditorProject)))
 	mux.Handle("PUT /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.saveEditorProject)))
 	mux.Handle("DELETE /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.deleteEditorProject)))
+	mux.Handle("PUT /api/v1/editor/projects/{id}/poster", protected(http.HandlerFunc(a.saveEditorPoster)))
+	mux.Handle("GET /api/v1/editor/projects/{id}/poster", protected(http.HandlerFunc(a.getEditorPoster)))
 	mux.Handle("GET /api/v1/library", protected(revalidated(http.HandlerFunc(a.listLibrary))))
 	mux.Handle("POST /api/v1/library/{id}/adopt", protected(http.HandlerFunc(a.adoptLibraryVideo)))
 	mux.Handle("DELETE /api/v1/library/{id}", protected(http.HandlerFunc(a.deleteLibraryVideo)))

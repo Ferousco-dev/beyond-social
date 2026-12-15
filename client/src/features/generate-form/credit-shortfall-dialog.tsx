@@ -1,7 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { Coins, RefreshCw, Search, X } from "lucide-react";
+import { Coins, RefreshCw, Search, X } from "@/components/icons";
 import Link from "next/link";
 import { type ReactNode } from "react";
 
@@ -113,7 +113,7 @@ export function CreditShortfallDialog({
               </>
             )}
 
-            <button type="button" onClick={onClose} className="mt-1.5 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-[10px] text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+            <button type="button" onClick={onClose} className="mt-1.5 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-full text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
               Shorten the video instead
             </button>
             {pro ? null : <p className="mt-1 text-center text-xs text-ink-soft">Cancel any time from your billing page.</p>}

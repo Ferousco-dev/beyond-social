@@ -11,7 +11,8 @@ import (
 
 const (
 	discoveryColumns = `id::text, user_id::text, platform, kind, query, requested_limit, status, result_count,
-		error, created_at, updated_at, completed_at, coalesce(apify_run_id, ''), retry_count`
+		error, created_at, updated_at, completed_at, coalesce(apify_run_id, ''), retry_count,
+		coalesce(country, ''), coalesce(industry, '')`
 
 	videoColumns = `id::text, platform, source_video_id, page_url, coalesce(caption, ''), coalesce(creator_handle, ''),
 		coalesce(creator_name, ''), coalesce(thumbnail_url, ''), coalesce(video_url, ''), duration_seconds,
@@ -27,9 +28,9 @@ func NewDiscoveryStore(pool *pgxpool.Pool) *DiscoveryStore { return &DiscoverySt
 
 func (s *DiscoveryStore) Create(ctx context.Context, d discovery.Discovery) (discovery.Discovery, error) {
 	return scanDiscovery(s.pool.QueryRow(ctx, `
-		insert into public.discoveries (user_id, platform, kind, query, requested_limit, status, next_run_at)
-		values ($1, $2, $3, $4, $5, 'queued', now())
-		returning `+discoveryColumns, d.UserID, string(d.Platform), string(d.Kind), d.Query, d.RequestedLimit))
+		insert into public.discoveries (user_id, platform, kind, query, requested_limit, status, next_run_at, country, industry)
+		values ($1, $2, $3, $4, $5, 'queued', now(), nullif($6, ''), nullif($7, ''))
+		returning `+discoveryColumns, d.UserID, string(d.Platform), string(d.Kind), d.Query, d.RequestedLimit, d.Country, d.Industry))
 }
 
 func (s *DiscoveryStore) Get(ctx context.Context, userID, id string) (discovery.Discovery, error) {
@@ -75,7 +76,7 @@ func scanDiscovery(row pgx.Row) (discovery.Discovery, error) {
 	var platform, kind, status string
 	var errMsg *string
 	err := row.Scan(&d.ID, &d.UserID, &platform, &kind, &d.Query, &d.RequestedLimit, &status, &d.ResultCount,
-		&errMsg, &d.CreatedAt, &d.UpdatedAt, &d.CompletedAt, &d.ApifyRunID, &d.RetryCount)
+		&errMsg, &d.CreatedAt, &d.UpdatedAt, &d.CompletedAt, &d.ApifyRunID, &d.RetryCount, &d.Country, &d.Industry)
 	if err != nil {
 		return discovery.Discovery{}, mapDiscoveryError(err)
 	}

@@ -21,6 +21,19 @@ test("no-blue-field-focus catches the old blue ring", () => {
   assert.equal(rule("no-blue-field-focus").line('className="h-11 focus:border-ink/30"'), false);
 });
 
+test("no-double-field-focus catches a ring stacked on a border", () => {
+  assert.equal(rule("no-double-field-focus").line('.bs-auth input:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgb(0 102 255 / 0.22), inset 0 0 0 1.5px #0066ff; }'), true);
+  assert.equal(rule("no-double-field-focus").line('.bs-auth input:focus { outline: 0; box-shadow: inset 0 0 0 1.5px rgb(10 26 56 / 0.3); }'), false);
+});
+
+test("pill-buttons catches a square button and passes a pill or a card", () => {
+  assert.equal(rule("pill-buttons").line('className="inline-flex size-8 items-center justify-center rounded-md text-ink-soft"'), true);
+  assert.equal(rule("pill-buttons").line('className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm"'), true);
+  assert.equal(rule("pill-buttons").line('className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft"'), false);
+  assert.equal(rule("pill-buttons").line('className="group flex h-full flex-col rounded-2xl border bg-paper"'), false);
+  assert.equal(rule("pill-buttons").line('<span className="inline-flex size-10 items-center justify-center rounded-xl bg-cloud">'), false);
+});
+
 test("no-black-action-buttons catches a black button and passes the blue one", () => {
   assert.equal(rule("no-black-action-buttons").line('className="inline-flex h-9 rounded-full bg-ink px-4 text-xs text-canvas"'), true);
   assert.equal(rule("no-black-action-buttons").line('className="btn btn-primary btn-sm"'), false);
@@ -85,4 +98,32 @@ test("no-provider-names-in-copy catches a model name in copy and leaves admin an
   assert.equal(names.files.test("src/features/admin-console/action-names.ts"), false);
   assert.equal(names.files.test("src/app/dashboard/admin/alerts/page.tsx"), false);
   assert.equal(names.files.test("src/lib/legal/privacy.ts"), false);
+});
+
+test("icons-are-hugeicons catches Lucide and other icon sets", () => {
+  assert.equal(rule("icons-are-hugeicons").line('import { Play, X } from "lucide-react";'), true);
+  assert.equal(rule("icons-are-hugeicons").line('import { FaPlay } from "react-icons/fa";'), true);
+  assert.equal(rule("icons-are-hugeicons").line('import { PlayIcon } from "@heroicons/react/24/solid";'), true);
+  assert.equal(rule("icons-are-hugeicons").line('import { Play, X } from "@/components/icons";'), false);
+});
+
+test("no-inter-font catches Inter in CSS, next/font and links", () => {
+  assert.equal(rule("no-inter-font").line('  --font-sans: var(--font-geist-sans), "Inter", ui-sans-serif;'), true);
+  assert.equal(rule("no-inter-font").line("body { font-family: Inter, sans-serif; }"), true);
+  assert.equal(rule("no-inter-font").line('import { Inter } from "next/font/google";'), true);
+  assert.equal(rule("no-inter-font").line('<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400" />'), true);
+  assert.equal(rule("no-inter-font").line('  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui;'), false);
+  assert.equal(rule("no-inter-font").line("const interval = setInterval(tick, 1000);"), false);
+});
+
+test("satoshi-only catches Google fonts and Geist Sans", () => {
+  assert.equal(rule("satoshi-only").line('import { Archivo, Familjen_Grotesk } from "next/font/google";'), true);
+  assert.equal(rule("satoshi-only").line('import { GeistSans } from "geist/font/sans";'), true);
+  assert.equal(rule("satoshi-only").line('import localFont from "next/font/local";'), false);
+});
+
+test("no-sparkle-ai-icon also catches the Hugeicons sparkle and wand", () => {
+  assert.equal(rule("no-sparkle-ai-icon").line("<Icon icon={SparklesIcon} />"), true);
+  assert.equal(rule("no-sparkle-ai-icon").line("<Icon icon={MagicWand01Icon} />"), true);
+  assert.equal(rule("no-sparkle-ai-icon").line("<Icon icon={Idea01Icon} />"), false);
 });

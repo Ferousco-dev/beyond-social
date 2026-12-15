@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronsUpDown, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChevronsUpDown, HelpCircle, LogOut, Settings, ShieldCheck } from "@/components/icons";
 import Link from "next/link";
 import { type Route } from "next";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,9 @@ import { useState, useTransition } from "react";
 
 import { useConfirm } from "@/components/ui/use-confirm";
 import { signOutAction } from "@/features/auth/actions";
-import { ThemeToggle } from "@/features/settings/components/theme-toggle";
+import { replayTour } from "@/features/tour/tour-runner";
+import { PlatformLogo } from "@/components/brand/platform-logo";
+import { WHATSAPP_URL } from "@/components/landing/whatsapp-button";
 import { type DashboardUser } from "@/lib/dashboard/data";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -145,11 +147,17 @@ export function UserButton({ user, compact = false, bare = false }: { user: Dash
 
             <DropdownMenu.Separator className="h-px bg-hairline" />
 
-            {/* Changed in place: leaving the menu to switch theme is the kind of
-                trip that makes people stop bothering. */}
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-ink">
-              Theme
-              <ThemeToggle />
+            <div className="p-1.5">
+              <DropdownMenu.Item onSelect={() => replayTour("first-video")} className={ROW}>
+                Show me around
+                <HelpCircle className={ICON} aria-hidden />
+              </DropdownMenu.Item>
+              <DropdownMenu.Item asChild>
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={ROW}>
+                  Chat with us on WhatsApp
+                  <PlatformLogo platform="whatsapp" className="size-4" />
+                </a>
+              </DropdownMenu.Item>
             </div>
 
             <DropdownMenu.Separator className="h-px bg-hairline" />

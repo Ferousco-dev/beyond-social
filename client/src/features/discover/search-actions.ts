@@ -25,6 +25,8 @@ import { type DiscoverResult } from "./types";
 const schema = z.object({
   query: z.string().trim().min(2, "Search for something a little longer").max(80),
   platform: z.enum(SCRAPE_PLATFORMS).default("tiktok"),
+  country: z.string().regex(/^[A-Z]{2}$/u).optional(),
+  industry: z.string().trim().max(60).optional(),
 });
 
 export async function searchSocial(input: z.input<typeof schema>): Promise<DiscoverResult> {

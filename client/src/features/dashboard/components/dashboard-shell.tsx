@@ -1,11 +1,11 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { Menu, Search } from "lucide-react";
+import { Menu, Search } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 
 import { UndoToaster } from "@/components/ui/undo-toast";
-import { TourButton } from "@/features/tour/tour-button";
+import { ThemeSwitch } from "@/features/settings/components/theme-switch";
 import { TourRunner } from "@/features/tour/tour-runner";
 import { type Credits, type DashboardUser, type SidebarProject } from "@/lib/dashboard/data";
 
@@ -65,7 +65,7 @@ export function DashboardShell({
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink transition-colors pointer-coarse:size-11 hover:bg-cloud lg:hidden"
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-ink transition-colors pointer-coarse:size-11 hover:bg-cloud lg:hidden"
           >
             <Menu className="size-5" />
           </button>
@@ -75,8 +75,8 @@ export function DashboardShell({
               so the top bar keeps one job. */}
           <WorkspaceMenu />
 
-          <div className="ml-auto flex items-center gap-2">
-            <TourButton tour="first-video" />
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeSwitch />
             {/* On desktop, search lives in the sidebar. Below that width the
                 sidebar is a drawer, so a search icon stays in the top bar. */}
             <div className="lg:hidden">
@@ -84,7 +84,7 @@ export function DashboardShell({
                 <button
                   type="button"
                   aria-label="Search or run a command"
-                  className="inline-flex size-9 items-center justify-center rounded-lg text-ink-soft transition-colors pointer-coarse:size-11 hover:bg-cloud hover:text-ink"
+                  className="inline-flex size-9 items-center justify-center rounded-full text-ink-soft transition-colors pointer-coarse:size-11 hover:bg-cloud hover:text-ink"
                 >
                   <Search className="size-5" />
                 </button>

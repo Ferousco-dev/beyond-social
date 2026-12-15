@@ -3,7 +3,11 @@
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { useRef } from "react";
 
-import { saveProject } from "../actions";
+import { saveProject, saveProjectPoster } from "../actions";
+import { posterSource } from "../core/poster.ts";
+import { type Project } from "../core/types.ts";
+import { capturePoster } from "../lib/video-thumbnails";
+import { resolveSrc } from "../lib/media-ref";
 import { STUDIO_SAVE } from "../config";
 import { shouldScheduleSave, type SaveLook } from "../core/save-trigger.ts";
 import { useStudio } from "../store/editor-store";
@@ -31,6 +35,7 @@ export function useAutosave(): void {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
   const failures = useRef(0);
+  const posterTaken = useRef("");
 
   useOnMount(() => {
     const clear = (): void => {
@@ -63,6 +68,7 @@ export function useAutosave(): void {
       if (result.ok) {
         failures.current = 0;
         now.markSaved(snapshot, result.version);
+        void takePoster(projectId, snapshot);
         if (now.history.present === snapshot && (now.title.trim() || FALLBACK_TITLE) === title) clearBackup(projectId);
         // Something changed while the save was in the air, the project or only its name.
         if (now.history.present !== snapshot || (now.title.trim() || FALLBACK_TITLE) !== title) {
@@ -79,6 +85,18 @@ export function useAutosave(): void {
           schedule(wait);
         }
       }
+    };
+
+    const takePoster = async (projectId: string, project: Project): Promise<void> => {
+      const source = posterSource(project);
+      if (!source) return;
+      const key = `${projectId}|${source.src}|${source.at}`;
+      if (posterTaken.current === key) return;
+      const url = resolveSrc(source.src, useStudio.getState().mediaUrls);
+      if (!url) return;
+      posterTaken.current = key;
+      const jpeg = await capturePoster(url, source.at);
+      if (!jpeg || !(await saveProjectPoster({ id: projectId, jpeg }).catch(() => false))) posterTaken.current = "";
     };
 
     const look = (s: ReturnType<typeof useStudio.getState>): SaveLook => ({ present: s.history.present, saved: s.saved, title: s.title, dragging: s.gestureBase !== null });

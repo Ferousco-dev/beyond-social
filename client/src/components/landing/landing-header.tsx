@@ -1,17 +1,17 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { Logo } from "@/components/brand/logo";
+import { Menu, X } from "@/components/icons";
 import { HeaderAuthActions } from "@/features/auth/components/header-auth-actions-lazy";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { useBodyScrollLock } from "@/lib/hooks/use-page-effects";
 import { NAV_LINKS } from "@/lib/marketing/site";
 import { cn } from "@/lib/utils";
 
-const pastHero = (): boolean => window.scrollY > 120;
+const scrolledDown = (): boolean => window.scrollY > 24;
 
 function onScroll(changed: () => void): () => void {
   window.addEventListener("scroll", changed, { passive: true });
@@ -19,74 +19,76 @@ function onScroll(changed: () => void): () => void {
 }
 
 /**
- * The site navigation. It sits transparent over the hero, then becomes a
- * full-width frosted bar along the top once the reader scrolls past it.
+ * The site navigation. At the top of the page it is a full-width bar; once the
+ * reader scrolls it shrinks into a floating bar, narrower and shorter, so it
+ * stays in reach without covering the page.
+ *
+ * `over="sky"` is for the homepage, where the bar starts over the dark hero and
+ * so starts with white text.
  */
-export function LandingHeader() {
-  const scrolled = useClientValue(pastHero, false, onScroll);
+export function LandingHeader({ over = "page" }: { over?: "page" | "sky" }) {
+  const scrolled = useClientValue(scrolledDown, false, onScroll);
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
+  const onSky = over === "sky" && !scrolled && !open;
 
   return (
-    <header
-      className={cn(
-        "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ease-out motion-reduce:transition-none",
-        scrolled ? "border-hairline bg-paper/85 backdrop-blur-xl" : "border-transparent bg-transparent",
-      )}
-    >
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-        <div className="flex h-16 items-center justify-between">
-          <Link
-            href="/"
-            aria-label="Beyond Social home"
-            className="inline-flex shrink-0 items-center pointer-coarse:min-h-11"
-          >
-            <Logo showWordmark />
-          </Link>
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-0 sm:px-4">
+      <div
+        data-scrolled={scrolled}
+        className={cn(
+          "mx-auto flex items-center justify-between transition-[max-width,height,margin,padding,background-color,box-shadow,border-color] duration-300 ease-out motion-reduce:transition-none",
+          scrolled
+            ? "mt-3 h-14 max-w-4xl rounded-full border border-hairline bg-paper/90 pl-5 pr-2 shadow-[0_10px_30px_-12px_rgb(1_26_87/0.25)] backdrop-blur-xl"
+            : "mt-0 h-[4.5rem] max-w-6xl border border-transparent px-2 sm:px-3",
+        )}
+      >
+        <Link href="/" aria-label="Beyond Social home" className="inline-flex shrink-0 items-center pointer-coarse:min-h-11">
+          <Logo tone={onSky ? "white" : "auto"} className={onSky ? "text-white" : "text-ink"} />
+        </Link>
 
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-0.5 md:flex"
-          >
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-full px-3.5 py-2 text-sm text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+        <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex">
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className={cn(
+                "rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+                onSky ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-ink-soft hover:bg-cloud hover:text-ink",
+              )}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
 
-          <div className="hidden items-center gap-1.5 md:flex">
-            {/* Signed in, this is one link to the dashboard. Inviting someone to
-                "Start free" when they already have an account reads as a site
-                that does not know who is looking at it. */}
-            <HeaderAuthActions compact={false} />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-label={open ? "Close menu" : "Open menu"}
-            aria-expanded={open}
-            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-ink transition-colors pointer-coarse:size-11 hover:bg-cloud md:hidden"
-          >
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
+        <div className={cn("hidden items-center gap-1.5 md:flex", onSky && "header-on-sky")}>
+          <HeaderAuthActions compact={false} />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          className={cn(
+            "inline-flex size-11 cursor-pointer items-center justify-center rounded-full border transition-colors md:hidden",
+            onSky ? "border-white/25 bg-white/10 text-white hover:bg-white/20" : "border-[#e3e9f5] bg-white text-[#0a1a38] hover:bg-[#f5f8fd]",
+          )}
+        >
+          {open ? <X className="size-5" strokeWidth={2} /> : <Menu className="size-5" strokeWidth={2} />}
+        </button>
       </div>
 
       {open ? (
-        <div className="fixed inset-x-0 top-16 z-50 border-b border-hairline bg-paper p-3 shadow-lg md:hidden">
+        <div className="mx-auto mt-2 max-w-4xl rounded-3xl border border-hairline bg-paper p-3 shadow-xl md:hidden">
           <nav aria-label="Mobile" className="flex flex-col">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-2xl px-4 py-3 text-base text-ink transition-colors hover:bg-cloud"
+                className="rounded-2xl px-4 py-3 text-base font-medium text-ink transition-colors hover:bg-cloud"
               >
                 {link.label}
               </a>

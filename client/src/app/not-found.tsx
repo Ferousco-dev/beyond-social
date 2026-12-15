@@ -18,7 +18,7 @@ export default function NotFound(): ReactNode {
       <p className="mt-3 max-w-md text-pretty text-muted-foreground">
         The link may be out of date, or the page may have moved.
       </p>
-      <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+      <div className="mt-8 flex w-full max-w-xs flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row">
         <Button asChild size="lg">
           <Link href="/">Back to home</Link>
         </Button>

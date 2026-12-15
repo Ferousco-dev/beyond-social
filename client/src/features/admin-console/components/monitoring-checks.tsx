@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { RotateCw } from "@/components/icons";
 import { useCallback, useState, type ReactNode } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { z } from "zod";

@@ -4,8 +4,22 @@ import { z } from "zod";
 
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 
-const ideaSchema = z.object({ title: z.string(), idea: z.string(), why: z.string(), day: z.string() });
-const planSchema = z.object({ week: z.string(), ideas: z.array(ideaSchema) });
+const ideaSchema = z.object({
+  title: z.string(),
+  idea: z.string(),
+  why: z.string(),
+  day: z.string(),
+  format: z.string().optional(),
+  seconds: z.number().int().nonnegative().optional(),
+  platform: z.string().optional(),
+});
+const basisSchema = z.object({
+  videos: z.number().int().nonnegative(),
+  posts: z.number().int().nonnegative(),
+  unlock: z.number().int().positive().default(3),
+  locked: z.boolean().default(false),
+});
+const planSchema = z.object({ week: z.string(), ideas: z.array(ideaSchema), basis: basisSchema.default({ videos: 0, posts: 0, unlock: 3, locked: false }) });
 export type WeekPlan = z.infer<typeof planSchema>;
 
 const planResponse = z.object({ data: planSchema.nullable() });

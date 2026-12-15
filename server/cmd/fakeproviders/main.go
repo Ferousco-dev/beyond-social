@@ -115,14 +115,31 @@ func (f *fakes) kieRecord(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
+// apifyRun names the run after the scraper, so a YouTube search reads YouTube rows.
 func (f *fakes) apifyRun(w http.ResponseWriter, r *http.Request) {
 	f.count("apify.run")
-	writeJSON(w, map[string]any{"data": map[string]any{"id": "run-1", "status": "SUCCEEDED", "defaultDatasetId": "dataset-1"}})
+	run, dataset := "run-1", "dataset-1"
+	if strings.Contains(r.PathValue("actor")+r.PathValue("run"), "youtube") {
+		run, dataset = "run-youtube", "dataset-youtube"
+	}
+	writeJSON(w, map[string]any{"data": map[string]any{"id": run, "status": "SUCCEEDED", "defaultDatasetId": dataset}})
 }
 
 // apifyItems returns posts that read as both a TikTok and an Instagram row, so either search works.
-func (f *fakes) apifyItems(w http.ResponseWriter, _ *http.Request) {
+func (f *fakes) apifyItems(w http.ResponseWriter, r *http.Request) {
 	rows := make([]map[string]any, 0, 6)
+	if r.PathValue("dataset") == "dataset-youtube" {
+		for i := 1; i <= 6; i++ {
+			rows = append(rows, map[string]any{
+				"id": fmt.Sprintf("short%d", i), "type": "shorts", "url": fmt.Sprintf("https://www.youtube.com/shorts/short%d", i),
+				"title": fmt.Sprintf("Test short %d about baking", i), "text": "#cake", "channelName": "Test Baker", "channelUsername": "@baker",
+				"thumbnailUrl": mediaBase + "sample.jpg", "duration": "00:00:15", "viewCount": int64(10000 * i), "likes": int64(900 * i),
+				"commentsCount": int64(40 * i), "date": time.Now().Add(-time.Duration(i) * time.Hour).UTC().Format(time.RFC3339), "hashtags": []string{"#cake"},
+			})
+		}
+		writeJSON(w, rows)
+		return
+	}
 	for i := 1; i <= 6; i++ {
 		views, likes := int64(10000*i), int64(900*i)
 		seconds := 15.0

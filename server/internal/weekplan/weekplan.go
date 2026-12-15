@@ -25,21 +25,64 @@ var Days = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Sat
 var (
 	// ErrUnavailable means the model could not write the plan; nothing was saved.
 	ErrUnavailable = errors.New("week plan unavailable")
+	// ErrLocked means the person has not made enough videos for ideas that fit them.
+	ErrLocked = errors.New("week plan locked")
 )
 
 // Idea is one video to make this week. Idea is written as the person would
 // type it into "Start with my own idea".
 type Idea struct {
-	Title string `json:"title"`
-	Idea  string `json:"idea"`
-	Why   string `json:"why"`
-	Day   string `json:"day"`
+	Title    string `json:"title"`
+	Idea     string `json:"idea"`
+	Why      string `json:"why"`
+	Day      string `json:"day"`
+	Format   string `json:"format,omitempty"`
+	Seconds  int    `json:"seconds,omitempty"`
+	Platform string `json:"platform,omitempty"`
 }
+
+// Formats are the kinds of video an idea can be, shown as its label.
+var Formats = []string{"Tip", "Behind the scenes", "Question answered", "Product in use", "Offer", "Story", "Trend"}
+
+// Platforms an idea can be made for first.
+var Platforms = []string{"tiktok", "instagram", "youtube"}
+
+// Lengths an idea can run, in seconds.
+var Lengths = []int{15, 30, 45, 60}
+
+// Posted is one of the person's published posts and how it did.
+type Posted struct {
+	Title    string
+	Platform string
+	Views    int64
+	Likes    int64
+}
+
+// History is what the person has made and posted, so ideas follow what
+// worked for them. Made is their latest finished video prompts, newest first;
+// Posted is their best published posts, most viewed first.
+type History interface {
+	Recent(ctx context.Context, userID string) (made []string, posted []Posted, err error)
+}
+
+// Basis says what a plan could learn from, so a new person can be told the
+// ideas get better as they make and post more.
+type Basis struct {
+	Videos int  `json:"videos"`
+	Posts  int  `json:"posts"`
+	Unlock int  `json:"unlock"`
+	Locked bool `json:"locked"`
+}
+
+// UnlockAfter is how many finished videos a person needs before the week is
+// planned for them: with fewer there is too little to learn what suits them.
+const UnlockAfter = 3
 
 // Plan is one person's ideas for one week.
 type Plan struct {
 	Week      string    `json:"week"`
 	Ideas     []Idea    `json:"ideas"`
+	Basis     Basis     `json:"basis"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -58,10 +101,30 @@ type Model interface {
 }
 
 type Service struct {
-	model  Model
-	store  Store
-	memory func(ctx context.Context, userID string) string
-	now    func() time.Time
+	model   Model
+	store   Store
+	memory  func(ctx context.Context, userID string) string
+	history History
+	now     func() time.Time
+}
+
+// WithHistory lets plans learn from what the person made and posted.
+func (s *Service) WithHistory(h History) *Service {
+	s.history = h
+	return s
+}
+
+// recent is the person's history, or nothing when it cannot be read: a plan
+// without it is still a good plan.
+func (s *Service) recent(ctx context.Context, userID string) ([]string, []Posted, Basis) {
+	if s.history == nil {
+		return nil, nil, Basis{Unlock: UnlockAfter}
+	}
+	made, posted, err := s.history.Recent(ctx, userID)
+	if err != nil {
+		return nil, nil, Basis{Unlock: UnlockAfter}
+	}
+	return made, posted, Basis{Videos: len(made), Posts: len(posted), Unlock: UnlockAfter, Locked: len(made) < UnlockAfter}
 }
 
 // NewService takes what the person saved about themselves from memory, which
@@ -78,7 +141,17 @@ func WeekOf(t time.Time) string {
 
 // Current is this week's plan, if one was made.
 func (s *Service) Current(ctx context.Context, userID string) (Plan, bool, error) {
-	return s.store.Get(ctx, userID, WeekOf(s.now()))
+	week := WeekOf(s.now())
+	plan, ok, err := s.store.Get(ctx, userID, week)
+	if err != nil {
+		return plan, ok, err
+	}
+	_, _, basis := s.recent(ctx, userID)
+	if !ok {
+		return Plan{Week: week, Ideas: []Idea{}, Basis: basis}, false, nil
+	}
+	plan.Basis = basis
+	return plan, true, nil
 }
 
 // Make writes this week's plan, or returns it when it is already there. made
@@ -86,10 +159,15 @@ func (s *Service) Current(ctx context.Context, userID string) (Plan, bool, error
 // a failed attempt also reports made, so its charge is refunded.
 func (s *Service) Make(ctx context.Context, userID, industry string) (plan Plan, made bool, err error) {
 	week := WeekOf(s.now())
+	prompts, posted, basis := s.recent(ctx, userID)
 	if existing, ok, err := s.store.Get(ctx, userID, week); err != nil || ok {
+		existing.Basis = basis
 		return existing, false, err
 	}
-	raw, _, err := s.model.GenerateJSON(gemini.Tag(ctx, "week_plan"), system, s.brief(ctx, userID, industry), schema())
+	if basis.Locked {
+		return Plan{}, false, ErrLocked
+	}
+	raw, _, err := s.model.GenerateJSON(gemini.Tag(ctx, "week_plan"), system, s.brief(ctx, userID, industry, prompts, posted), schema())
 	if err != nil {
 		return Plan{}, true, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
@@ -98,6 +176,7 @@ func (s *Service) Make(ctx context.Context, userID, industry string) (plan Plan,
 		return Plan{}, true, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	saved, kept, err := s.store.Save(ctx, userID, Plan{Week: week, Ideas: ideas, CreatedAt: s.now().UTC()})
+	saved.Basis = basis
 	return saved, kept, err
 }
 
@@ -107,9 +186,12 @@ Write five ideas they could film or have made this week, each different: for exa
 - "title": 2 to 5 words.
 - "why": one short sentence on why it suits this week or this business.
 - "day": the best day to post it, from today to the end of the week, spread out. Never a day that has passed.
-Use what they saved about their business. Never invent prices, discounts, names or facts they did not give; when an idea needs one, say "your offer" or similar.`
+- "format": the kind of video, one of the allowed values. Use at least four different formats.
+- "seconds": how long it should run.
+- "platform": where it should go out first. Spread them across the platforms.
+Use what they saved about their business. When they list videos they made, do not repeat them; build on their subjects. When they list their best posts, make more like the most viewed ones and say so in "why". Never invent prices, discounts, names or facts they did not give; when an idea needs one, say "your offer" or similar.`
 
-func (s *Service) brief(ctx context.Context, userID, industry string) string {
+func (s *Service) brief(ctx context.Context, userID, industry string, made []string, posted []Posted) string {
 	var b strings.Builder
 	today := s.now().UTC()
 	fmt.Fprintf(&b, "This week started on %s. Today is %s.\n", s.weekStart().Format("Monday 2 January 2006"), today.Format("Monday 2 January 2006"))
@@ -119,6 +201,18 @@ func (s *Service) brief(ctx context.Context, userID, industry string) string {
 	if s.memory != nil {
 		if saved := s.memory(ctx, userID); saved != "" {
 			b.WriteString(saved + "\n")
+		}
+	}
+	if len(made) > 0 {
+		b.WriteString("Videos they made recently, newest first:\n")
+		for _, prompt := range made {
+			fmt.Fprintf(&b, "- %s\n", clip(prompt, 160))
+		}
+	}
+	if len(posted) > 0 {
+		b.WriteString("Their best posts, most viewed first:\n")
+		for _, post := range posted {
+			fmt.Fprintf(&b, "- %q on %s: %d views, %d likes\n", clip(post.Title, 100), post.Platform, post.Views, post.Likes)
 		}
 	}
 	return b.String()
@@ -141,12 +235,15 @@ func schema() *genai.Schema {
 				Items: &genai.Schema{
 					Type: genai.TypeObject,
 					Properties: map[string]*genai.Schema{
-						"title": str(60),
-						"idea":  str(300),
-						"why":   str(160),
-						"day":   {Type: genai.TypeString, Enum: Days},
+						"title":    str(60),
+						"idea":     str(300),
+						"why":      str(160),
+						"day":      {Type: genai.TypeString, Enum: Days},
+						"format":   {Type: genai.TypeString, Enum: Formats},
+						"seconds":  {Type: genai.TypeInteger},
+						"platform": {Type: genai.TypeString, Enum: Platforms},
 					},
-					Required: []string{"title", "idea", "why", "day"},
+					Required: []string{"title", "idea", "why", "day", "format", "seconds", "platform"},
 				},
 			},
 		},
@@ -165,7 +262,10 @@ func Decode(raw []byte) ([]Idea, error) {
 	}
 	ideas := []Idea{}
 	for _, idea := range answer.Ideas {
-		idea = Idea{Title: clip(idea.Title, 60), Idea: clip(idea.Idea, 300), Why: clip(idea.Why, 160), Day: strings.TrimSpace(idea.Day)}
+		idea = Idea{
+			Title: clip(idea.Title, 60), Idea: clip(idea.Idea, 300), Why: clip(idea.Why, 160), Day: strings.TrimSpace(idea.Day),
+			Format: oneOf(strings.TrimSpace(idea.Format), Formats), Seconds: nearestLength(idea.Seconds), Platform: oneOf(strings.TrimSpace(idea.Platform), Platforms),
+		}
 		if idea.Idea == "" || !known(idea.Day) {
 			continue
 		}
@@ -181,6 +281,37 @@ func Decode(raw []byte) ([]Idea, error) {
 		return nil, fmt.Errorf("only %d usable ideas", len(ideas))
 	}
 	return ideas, nil
+}
+
+// oneOf keeps value when it is allowed, else drops it.
+func oneOf(value string, allowed []string) string {
+	for _, a := range allowed {
+		if a == value {
+			return a
+		}
+	}
+	return ""
+}
+
+// nearestLength snaps a length to the closest allowed one; zero stays zero.
+func nearestLength(seconds int) int {
+	if seconds <= 0 {
+		return 0
+	}
+	best := Lengths[0]
+	for _, l := range Lengths {
+		if abs(l-seconds) < abs(best-seconds) {
+			best = l
+		}
+	}
+	return best
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 func known(day string) bool {

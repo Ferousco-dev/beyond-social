@@ -6,8 +6,8 @@ import {
   PenSquare,
   Search,
   TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { type Route } from "next";
 import { useRouter } from "next/navigation";
 import {
@@ -26,7 +26,7 @@ interface Item {
   id: string;
   label: string;
   group: Group;
-  icon: LucideIcon;
+  icon: IconComponent;
   href: Route;
   hint?: string;
 }

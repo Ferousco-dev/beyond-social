@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, Film, Image as ImageIcon, Music, Type, type LucideIcon } from "lucide-react";
+import { Captions, Film, Image as ImageIcon, Music, Type, type IconComponent } from "@/components/icons";
 import dynamic from "next/dynamic";
 import { type ReactNode } from "react";
 
@@ -15,7 +15,7 @@ const CaptionsPanel = dynamic(() => import("./panels/captions-panel").then((m) =
 const MusicPanel = dynamic(() => import("./panels/music-panel").then((m) => m.MusicPanel), { loading: Fallback });
 const TextPanel = dynamic(() => import("./panels/text-panel").then((m) => m.TextPanel), { loading: Fallback });
 
-const TOOLS: ReadonlyArray<{ id: ToolTab; label: string; Icon: LucideIcon }> = [
+const TOOLS: ReadonlyArray<{ id: ToolTab; label: string; Icon: IconComponent }> = [
   { id: "media", label: "Media", Icon: Film },
   { id: "captions", label: "Captions", Icon: Captions },
   { id: "text", label: "Text", Icon: Type },
@@ -40,7 +40,7 @@ export function ToolPanel(): ReactNode {
             aria-label={label}
             aria-pressed={tool === id}
             onClick={() => setTool(id)}
-            className={cn("inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tool === id && "bg-cloud text-ink")}
+            className={cn("inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tool === id && "bg-cloud text-ink")}
           >
             <Icon aria-hidden />
           </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2 } from "@/components/icons";
 import Link from "next/link";
 import { type Route } from "next";
 import dynamic from "next/dynamic";
@@ -56,7 +56,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
           if (window.history.length > 1) router.back();
           else router.push(backHref as Route);
         }}
-        className="inline-flex size-8 items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
       >
         {leaving ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowLeft className="size-4" aria-hidden />}
       </Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Upload, X } from "lucide-react";
+import { Upload, X } from "@/components/icons";
 
 import { Chip } from "@/components/ui/choice-chips";
 import { Select } from "@/components/ui/select";
@@ -70,7 +70,7 @@ export function AddAssetPanel({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
         >
           <X className="size-4" aria-hidden />
         </button>

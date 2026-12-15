@@ -1,0 +1,451 @@
+/*
+ * Homepage look, after Lumo's landing page: a sky at the top that fades into
+ * the page, real product screens in windows, and cards with small working
+ * screens. Lumo's sky is clouds; ours is a film studio: the navy of the logo,
+ * stage light falling from above, and a soft floor where the light lands.
+ * Classes are prefixed home- so nothing here touches another page.
+ */
+
+:root {
+  --navy: #011a57;
+  --navy-2: #0a2a7a;
+  --brand: #0066ff;
+  --brand-soft: #e8f0ff;
+  --home-card-shadow: 0 1px 2px rgb(1 26 87 / 0.06), 0 12px 32px -16px rgb(1 26 87 / 0.22);
+}
+
+.home-sky {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    #010f36 0%,
+    var(--navy) 16%,
+    #0b3196 32%,
+    #1b5be6 46%,
+    #4f8cf5 58%,
+    #9cc0fa 70%,
+    #dbe8fd 82%,
+    var(--canvas) 92%
+  );
+}
+
+/* Stage lights: two soft cones from above, and a faint floor glow below the window. */
+.home-beam {
+  position: absolute;
+  top: -10%;
+  width: 46%;
+  height: 78%;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0.06) 55%, transparent 100%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  filter: blur(18px);
+  mix-blend-mode: soft-light;
+}
+.home-beam.left { left: 4%; transform: rotate(18deg); transform-origin: top center; }
+.home-beam.right { right: 4%; transform: rotate(-18deg); transform-origin: top center; }
+
+.home-stars {
+  position: absolute;
+  inset: 0 0 55% 0;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 28% 8%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 72% 14%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 86% 30%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(1px 1px at 55% 5%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 92% 6%, rgb(255 255 255 / 0.4), transparent),
+    radial-gradient(1px 1px at 5% 40%, rgb(255 255 255 / 0.35), transparent);
+  opacity: 0.8;
+}
+
+/* Buttons on the dark sky: white with navy text, and a quiet glass outline. */
+.home-btn-white {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 10px 24px -10px rgb(1 15 54 / 0.6);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.home-btn-white:hover { box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 14px 30px -10px rgb(1 15 54 / 0.7); }
+.home-btn-white:active { transform: translateY(1px); }
+
+.home-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  background: rgb(255 255 255 / 0.08);
+  transition: background 0.15s ease;
+}
+.home-btn-glass:hover { background: rgb(255 255 255 / 0.16); }
+
+/* Primary call to action on light sections. */
+.home-btn-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  background: linear-gradient(180deg, #1f78ff 0%, var(--brand) 100%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 24px -12px rgb(0 102 255 / 0.8);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.home-btn-brand:hover { filter: brightness(1.06); }
+.home-btn-brand:active { transform: translateY(1px); }
+
+.home-btn-white:focus-visible,
+.home-btn-glass:focus-visible,
+.home-btn-brand:focus-visible {
+  outline: 2px solid #8fb8ff;
+  outline-offset: 3px;
+}
+
+/* The header's sign-in and start buttons while it sits on the sky. */
+.header-on-sky a:not(.header-cta) { color: rgb(255 255 255 / 0.85); }
+.header-on-sky a:not(.header-cta):hover { color: #fff; }
+
+/* The header's main button: the same round pill as the page's own buttons. */
+.header-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px 0 18px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #1f78ff 0%, var(--brand, #0066ff) 100%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 8px 20px -10px rgb(0 102 255 / 0.8);
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+.header-cta:hover { filter: brightness(1.06); }
+.header-cta:active { transform: translateY(1px); }
+.header-cta:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 3px; }
+.header-cta.stacked { height: 48px; width: 100%; font-size: 15px; }
+.header-on-sky .header-cta {
+  color: var(--navy, #011a57);
+  background: #fff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 8px 20px -10px rgb(1 15 54 / 0.6);
+}
+
+/* The "how it works" row: starts in line with the page, runs off the right edge. */
+.home-step-row {
+  --edge: max(1rem, calc((100vw - 1180px) / 2 + 24px));
+  padding-inline: var(--edge);
+  scroll-padding-inline: var(--edge);
+}
+.home-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #06143d;
+  background: #fff;
+  border: 1px solid #e3e9f5;
+  box-shadow: 0 6px 16px -10px rgb(1 26 87 / 0.35);
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+.home-arrow:hover:not(:disabled) { background: #06143d; color: #fff; }
+.home-arrow:disabled { opacity: 0.35; cursor: default; }
+.home-arrow:focus-visible { outline: 2px solid #0066ff; outline-offset: 3px; }
+
+/* Small labels above section titles. */
+.home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--brand);
+}
+
+.home-title {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  color: #06143d;
+  text-wrap: balance;
+}
+
+.home-card {
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid rgb(1 26 87 / 0.07);
+  box-shadow: var(--home-card-shadow);
+}
+
+/* The blue "screen" area at the top of a feature card, where a small working screen sits. */
+.home-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / 0.28), transparent 60%),
+    linear-gradient(180deg, #2a6ff2 0%, #0b47c9 100%);
+}
+.home-stage.soft {
+  background:
+    radial-gradient(120% 80% at 50% 0%, #ffffff, transparent 70%),
+    linear-gradient(180deg, #eef4ff 0%, #dde9ff 100%);
+}
+
+.home-mini {
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(1 26 87 / 0.08), 0 16px 32px -18px rgb(1 15 54 / 0.55);
+  color: #0d1b3e;
+}
+
+/* Captions that light up word by word, like a phone editor's auto captions. */
+@keyframes home-word {
+  0%, 100% { color: #fff; background: transparent; }
+  8%, 30% { color: #061633; background: #ffd23f; }
+}
+.home-caption span {
+  padding: 0 0.18em;
+  border-radius: 0.2em;
+  animation: home-word 4s infinite;
+}
+
+/* A slow rise for the chart line, and a pulse for "generating". */
+@keyframes home-draw { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+.home-draw { stroke-dasharray: 600; animation: home-draw 2.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes home-fill { from { width: 8%; } to { width: 86%; } }
+.home-progress { animation: home-fill 5s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+
+@keyframes home-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.home-float { animation: home-float 6s ease-in-out infinite; }
+.home-float.late { animation-delay: -3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-caption span,
+  .home-draw,
+  .home-progress,
+  .home-float { animation: none !important; }
+  .home-draw { stroke-dashoffset: 0; }
+  .home-progress { width: 72%; }
+}
+
+/* ======================================================================
+ * Lumo layout, ported: the same sizes, cards and sky tiles as Lumo's landing.
+ * ====================================================================== */
+:root {
+  --bs-ink: #0a1a38;
+  --bs-ink-soft: #2c4066;
+  --bs-ink-mute: #516283;
+  --bs-line: rgb(10 26 56 / 0.09);
+  --bs-blue: #0066ff;
+  --bs-blue-deep: #0052cc;
+  --bs-blue-50: #f2f7ff;
+  --bs-blue-100: #e6f0ff;
+}
+
+.bs-section { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; padding: 96px 24px 0; scroll-margin-top: 80px; }
+.bs-split-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; }
+.bs-center-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bs-tag { color: var(--bs-blue-deep); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.bs-title { margin: 18px 0 0; font-weight: 700; font-size: clamp(32px, 4.4vw, 50px); line-height: 1.04; letter-spacing: -0.042em; color: #061633; }
+.bs-center-head .bs-title { margin-top: 14px; }
+.bs-sub { margin: 0 0 6px; max-width: 300px; font-size: 15px; line-height: 1.5; color: var(--bs-ink-mute); }
+
+/* Problem and solution */
+.bs-ps { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.bs-ps-card { display: flex; flex-direction: column; padding: 18px; border-radius: 28px; background: #fff; box-shadow: 0 0 0 1px var(--bs-line), 0 18px 40px -30px rgb(10 30 80 / 0.35); }
+.bs-ps-problem { grid-column: 1 / -1; }
+.bs-pill { align-self: flex-start; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: #f1f5fb; font-size: 12.5px; font-weight: 500; color: var(--bs-ink); }
+.bs-quote { margin: 0 auto; padding: 36px 24px 52px; max-width: 700px; }
+.bs-quote blockquote { position: relative; margin: 0; padding-left: 34px; font-size: clamp(20px, 2.3vw, 27px); line-height: 1.35; font-weight: 500; letter-spacing: -0.02em; color: var(--bs-ink); }
+.bs-quote blockquote::before { content: "\201C"; position: absolute; left: 0; top: -6px; font-size: 52px; line-height: 1; color: var(--bs-blue); font-weight: 700; }
+.bs-quote figcaption { display: flex; align-items: center; gap: 10px; margin: 22px 0 0 34px; font-size: 13.5px; color: var(--bs-ink); }
+.bs-quote figcaption small { display: block; font-size: 12.5px; color: var(--bs-ink-mute); }
+.bs-mark { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #f1f5fb; flex: none; }
+.bs-ps-text { margin: 22px 4px 0; font-size: 17px; line-height: 1.45; font-weight: 500; color: var(--bs-ink); letter-spacing: -0.01em; }
+.bs-ps-text em { font-style: normal; color: var(--bs-blue-deep); }
+.bs-hash { margin: 18px 4px 4px; font-size: 13px; color: var(--bs-ink-soft); }
+
+/* The pixel-cloud sky every picture sits on */
+.bs-sky { background: #3f83ee url("/brand/pixel-clouds.png") center 70% / cover no-repeat; image-rendering: pixelated; }
+.bs-sky > * { image-rendering: auto; }
+.bs-patch { position: relative; overflow: hidden; margin-top: 14px; border-radius: 18px; height: 300px; }
+.bs-patch.right { background-position: right 60%; }
+
+/* A small business's profile picture: initials on its brand colour */
+.bs-mono { display: grid; place-items: center; flex: none; border-radius: 999px; background: #f6dcc8; color: #7a3412; font-weight: 700; letter-spacing: -0.01em; }
+.bs-mono.green { background: #d9f0e3; color: #14532d; }
+.bs-mono.ink { background: #1f2937; color: #fff; }
+
+/*
+ * Safari at desktop size. --dw and --dh are the window's real size in px and
+ * --ds the scale it is shown at; the window is cropped by the tile it sits in.
+ */
+.bs-desk { --dw: 1000; --dh: 700; --ds: 0.6; position: absolute; left: 26px; top: 56px; width: calc(var(--dw) * var(--ds) * 1px); height: calc(var(--dh) * var(--ds) * 1px); border-radius: calc(12px * var(--ds)); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.22), 0 30px 60px -22px rgb(0 25 70 / 0.55); }
+.bs-desk-real { position: absolute; left: 0; top: 0; width: calc(var(--dw) * 1px); height: calc(var(--dh) * 1px); transform: scale(var(--ds)); transform-origin: 0 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: #fff; color: #18181b; font-size: 14px; line-height: 1.4; }
+.bs-safari { position: relative; flex: none; height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: #f6f6f7; border-bottom: 1px solid #e2e2e5; color: #6e6e73; }
+.bs-lights { display: flex; gap: 8px; }
+.bs-lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+.bs-lights i:nth-child(2) { background: #febc2e; }
+.bs-lights i:nth-child(3) { background: #28c840; }
+.bs-safari-nav { display: flex; gap: 10px; }
+.bs-safari-url { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; width: min(46%, 520px); height: 30px; border-radius: 8px; background: #e8e8eb; font-size: 13px; color: #3c3c43; white-space: nowrap; }
+.bs-desk-body { flex: 1; min-height: 0; display: flex; }
+.bs-desk.why { --dw: 900; --dh: 640; --ds: 0.58; left: 28px; top: 30px; }
+.bs-ft-art .bs-desk { --dw: 1180; --dh: 760; --ds: 0.56; left: 32px; top: 32px; }
+.bs-ft-art .bs-desk.narrow { --dw: 860; --ds: 0.6; }
+
+/* The app's sidebar, collapsed to icons */
+.bs-rail { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0 16px; border-right: 1px solid #efeff1; background: #fbfbfc; color: #71717a; }
+.bs-rail-logo { width: 36px; height: 36px; margin-bottom: 10px; display: grid; place-items: center; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px #ececef; }
+.bs-rail-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; }
+.bs-rail-btn.on { background: #e8f0ff; color: #0066ff; }
+
+/* Step tiles: a real phone or window, cropped by the tile edge */
+.bs-tile { position: relative; height: 360px; border-radius: 26px; overflow: hidden; }
+.bs-step-n { display: block; margin: 20px 0 0 4px; font-size: 13px; font-weight: 700; color: var(--bs-blue-deep); font-variant-numeric: tabular-nums; }
+.bs-step > h3 { margin: 6px 0 0 4px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--bs-ink); }
+.bs-step > p { margin: 6px 4px 0; font-size: 14.5px; line-height: 1.5; color: var(--bs-ink-mute); max-width: 34ch; }
+
+.bs-iphone { --w: 262; position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: calc(var(--w) * 1px); aspect-ratio: 978 / 2000; filter: drop-shadow(0 26px 34px rgb(0 25 70 / 0.35)); }
+.bs-iphone.mid { top: -92px; }
+.bs-iphone-frame { position: relative; z-index: 2; display: block; width: 100%; height: 100%; pointer-events: none; }
+.bs-iphone-screen { position: absolute; z-index: 1; inset: 2.3% 5.1%; overflow: hidden; border-radius: 16.4% / 7.55%; background: #f4f5f8; }
+.bs-ios { position: relative; width: 390px; height: 844px; transform-origin: top left; transform: scale(calc(var(--w) * 0.898 / 390)); padding: 0 20px; color: #111114; display: flex; flex-direction: column; font-size: 15px; line-height: 1.35; }
+.bs-ios.full { padding: 0; color: #fff; }
+.bs-iphone-screen:has(.bs-ios.full) { background: #000; }
+.bs-ios-bar { position: relative; z-index: 2; flex: none; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 0 18px; fill: currentColor; }
+.bs-ios.full .bs-ios-bar { padding: 6px 34px 0 38px; }
+.bs-ios-time { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.bs-ios-right { display: inline-flex; align-items: center; gap: 6px; }
+.bs-ios-home { position: absolute; z-index: 3; left: 50%; bottom: 8px; transform: translateX(-50%); width: 140px; height: 5px; border-radius: 3px; background: #111; }
+.bs-ios.full .bs-ios-home { background: #fff; }
+
+.bs-toast { position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 16px; background: #fff; color: var(--bs-ink); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 24px 44px -16px rgb(0 25 70 / 0.55); }
+.bs-toast.top { top: 18px; bottom: auto; }
+.bs-toast-icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #18b866; color: #fff; flex: none; }
+.bs-toast-text { display: flex; flex-direction: column; font-size: 14px; line-height: 1.25; }
+.bs-toast-text small { font-size: 12px; color: var(--bs-ink-mute); }
+.bs-toast-stats { margin-left: auto; display: flex; gap: 6px; }
+.bs-ts { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--bs-blue-50); color: var(--bs-blue-deep); }
+.bs-ts.green { background: #e7f7ee; color: #15803d; }
+
+/* An iPhone lock screen on the sky: the clock and a real notification */
+.bs-lock { --ls: 1; position: absolute; left: 50%; top: 0; width: 390px; transform: translateX(-50%) scale(var(--ls)); transform-origin: top center; display: flex; flex-direction: column; align-items: center; padding-top: 22px; color: #fff; text-shadow: 0 1px 12px rgb(0 30 90 / 0.25); }
+.bs-lock-date { font-size: 17px; font-weight: 600; }
+.bs-lock-time { margin-top: -4px; font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.bs-ios-note { width: 366px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 22px; background: #f4f4f6; color: #111114; text-shadow: none; box-shadow: 0 18px 36px -18px rgb(0 30 90 / 0.5); }
+.bs-ios-note-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1); }
+
+/* Feature grid */
+.bs-ft-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.bs-span-7 { grid-column: span 7; }
+.bs-span-5 { grid-column: span 5; }
+.bs-span-4 { grid-column: span 4; }
+.bs-span-12 { grid-column: span 12; }
+.bs-ft-card { display: flex; flex-direction: column; border-radius: 26px; overflow: hidden; background: #edf2f9; }
+.bs-ft-art { position: relative; height: 300px; overflow: hidden; }
+.bs-ft-art .bs-iphone { --w: 214; top: 26px; }
+.bs-ft-copy { padding: 20px 26px 24px; }
+.bs-ft-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--bs-ink); }
+.bs-ft-line { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--bs-ink-mute); }
+
+/* A real-size app panel, scaled down and cropped by the bottom of its card */
+.bs-float { --fs: 0.78; position: absolute; left: 50%; top: 26px; width: 420px; transform: translateX(-50%) scale(var(--fs)); transform-origin: top center; border-radius: 16px; background: #fff; color: #18181b; font-size: 14px; line-height: 1.4; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 28px 50px -24px rgb(0 25 70 / 0.5); }
+.bs-pop { position: absolute; z-index: 3; border-radius: 14px; background: #fff; color: #18181b; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 20px 40px -16px rgb(0 25 70 / 0.5); }
+
+/* Pricing */
+.bs-pr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 1080px; margin: 48px auto 0; }
+.bs-pr-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; }
+.bs-pr-card { display: flex; flex-direction: column; background: #fff; border-radius: 26px; padding: 26px; box-shadow: 0 0 0 1px var(--bs-line), 0 18px 40px -30px rgb(10 30 80 / 0.35); }
+.bs-pr-card.main { box-shadow: 0 0 0 2px var(--bs-blue), 0 18px 40px -30px rgb(10 30 80 / 0.35); }
+.bs-pr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bs-pr-name { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--bs-ink); }
+.bs-pr-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: #f1f5fb; color: var(--bs-ink-soft); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bs-pr-pill.live { background: var(--bs-blue-100); color: var(--bs-blue-deep); }
+.bs-pr-price { display: flex; align-items: baseline; gap: 6px; margin-top: 20px; }
+.bs-pr-amount { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: var(--bs-ink); font-variant-numeric: tabular-nums; }
+.bs-pr-period { font-size: 14.5px; font-weight: 500; color: var(--bs-ink-mute); }
+.bs-pr-line { margin: 14px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--bs-ink-soft); }
+.bs-pr-list { list-style: none; margin: 22px 0 26px; padding: 20px 0 0; border-top: 1px solid var(--bs-line); display: flex; flex-direction: column; gap: 12px; }
+.bs-pr-item { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; line-height: 1.45; color: var(--bs-ink); }
+.bs-pr-check { width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: #18b866; color: #fff; display: grid; place-items: center; flex: none; }
+.bs-pr-btn { margin-top: auto; width: 100%; }
+.bs-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 999px; background: #fff; color: var(--bs-ink); font-weight: 700; font-size: 15px; box-shadow: 0 0 0 1px var(--bs-line) inset, 0 8px 20px -12px rgb(0 54 130 / 0.25); transition: background 0.15s ease; }
+.bs-btn-outline:hover { background: #f5f8fd; }
+.bs-btn-outline:focus-visible { outline: 2px solid var(--bs-blue); outline-offset: 3px; }
+.bs-pr-note { margin: 24px 0 0; text-align: center; font-size: 14px; color: var(--bs-ink-mute); }
+
+@media (max-width: 900px) {
+  .bs-split-head { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .bs-ps { grid-template-columns: 1fr; }
+  .bs-ft-grid { grid-template-columns: 1fr; }
+  .bs-span-7, .bs-span-5, .bs-span-4, .bs-span-12 { grid-column: auto; }
+  .bs-pr-grid, .bs-pr-grid.two { grid-template-columns: 1fr; max-width: 440px; }
+}
+@media (max-width: 560px) {
+  .bs-section { padding: 72px 16px 0; }
+  .bs-ps { margin-top: 32px; gap: 12px; }
+  .bs-quote { padding: 32px 10px 40px; }
+  .bs-quote blockquote { padding-left: 26px; }
+  .bs-quote figcaption { margin-left: 26px; }
+  .bs-ps-card { padding: 14px; border-radius: 22px; }
+  .bs-patch { height: 270px; }
+  .bs-ps-text { font-size: 16px; }
+  .bs-tile { height: 340px; border-radius: 22px; }
+  .bs-desk { --ds: 0.56; left: 18px; top: 44px; }
+  .bs-desk.why { --ds: 0.52; left: 16px; top: 22px; }
+  .bs-ft-art .bs-desk { --ds: 0.5; left: 18px; top: 24px; }
+  .bs-ft-art .bs-desk.narrow { --ds: 0.54; }
+  .bs-iphone { --w: 240; top: 44px; }
+  .bs-iphone.mid { top: -84px; }
+  .bs-lock { --ls: 0.8; }
+  .bs-pr-card { border-radius: 22px; padding: 22px; }
+}
+
+/* Closing card and footer: soft photo clouds, no streaks or divider lines. */
+.bs-cta-clouds {
+  background: url("/brand/clouds.jpg") center 60% / cover no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 70%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 70%);
+}
+.bs-footer { background: linear-gradient(180deg, #1f5fd6 0%, #3f83ee 100%); }
+.bs-footer-clouds {
+  background: url("/brand/clouds.jpg") center 35% / cover no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 45%);
+}

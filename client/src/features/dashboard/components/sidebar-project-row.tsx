@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Clock, FileVideo, MoreHorizontal } from "lucide-react";
+import { Clock, FileVideo, MoreHorizontal } from "@/components/icons";
 import { type Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -89,7 +89,7 @@ export function SidebarProjectRow({
       {item.kind !== "draft" ? (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button type="button" aria-label={`Actions for ${shownTitle}`} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:size-11">
+            <button type="button" aria-label={`Actions for ${shownTitle}`} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:size-11">
               <MoreHorizontal className="size-4" aria-hidden />
             </button>
           </DropdownMenu.Trigger>

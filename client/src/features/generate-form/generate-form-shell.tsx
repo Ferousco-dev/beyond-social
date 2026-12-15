@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins } from "lucide-react";
+import { Coins } from "@/components/icons";
 import { useRef, useState } from "react";
 
 import { preloadLibrary, useLibrary } from "@/features/asset-library/use-library";

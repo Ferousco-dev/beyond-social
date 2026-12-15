@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lightbulb } from "lucide-react";
+import { Check, Lightbulb } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";

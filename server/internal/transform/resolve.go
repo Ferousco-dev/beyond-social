@@ -33,6 +33,9 @@ type ApifyResolver struct {
 }
 
 func (r ApifyResolver) Resolve(ctx context.Context, p video.Platform, pageURL string) (string, error) {
+	if p == video.YouTube {
+		return "", ErrNoVideoFile
+	}
 	ctx, cancel := context.WithTimeout(ctx, resolveDeadline)
 	defer cancel()
 

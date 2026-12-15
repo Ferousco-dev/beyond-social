@@ -131,7 +131,7 @@ func run() error {
 		geminiBase = fake + "/gemini"
 		fetcher = fetcher.WithTestMedia(fake).WithTestStorage(cfg.SupabaseURL)
 	}
-	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor}
+	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor, YouTube: cfg.APIFYYouTubeActor}
 	discoveryProcessor := discovery.NewProcessor(discoveryStore, apifyClient, actors, hub).WithAlerts(alertService).WithBiller(searchBiller)
 	// Hosting a file at KIE sends it out of this server, which Render meters. The same
 	// picture or recording is sent once a day, not once per clip.
@@ -292,6 +292,7 @@ func run() error {
 	spendStore := database.NewSpendStore(pool)
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
+	editorStore := database.NewEditorStore(pool)
 	app := httpserver.NewApp(httpserver.Deps{
 		SoundMixer:          mixer.Available(),
 		Chat:                chatService,
@@ -320,7 +321,8 @@ func run() error {
 		Vault:               vault,
 		PublicBaseURL:       cfg.PublicBaseURL,
 		Library:             database.NewLibraryStore(pool),
-		Editor:              database.NewEditorStore(pool),
+		Editor:              editorStore,
+		EditorPosters:       editorStore,
 		Assistant:           editor.NewModelAssistant(geminiClient),
 		Memory:              memoryService,
 		AssistBiller:        credits.NewActionBiller(creditService, credits.ActionEditorAssist),
@@ -345,7 +347,7 @@ func run() error {
 		Watcher:             editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
 		WatchBiller:         credits.NewActionBiller(creditService, credits.ActionEditorWatch),
 		AutofillBiller:      credits.NewActionBiller(creditService, credits.ActionAutofill),
-		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block),
+		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)),
 		WeekPlanBiller:      credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),

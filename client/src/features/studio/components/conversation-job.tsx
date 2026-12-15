@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 
 import { outcomeUnknown } from "@/features/generate-form/attempt";

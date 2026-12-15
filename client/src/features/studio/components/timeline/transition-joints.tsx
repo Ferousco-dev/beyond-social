@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, Plus, Lightbulb } from "lucide-react";
+import { Check, Plus, Lightbulb } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 

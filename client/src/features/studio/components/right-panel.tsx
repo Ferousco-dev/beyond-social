@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Lightbulb, SlidersHorizontal, type IconComponent } from "@/components/icons";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
@@ -13,7 +13,7 @@ const InspectorPanel = dynamic(() => import("./panels/inspector-panel").then((m)
 
 type Tab = "inspector" | "ai";
 
-const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: LucideIcon }> = [
+const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
   { id: "ai", label: "Chat", Icon: Lightbulb },
   { id: "inspector", label: "Editor", Icon: SlidersHorizontal },
 ];
@@ -30,7 +30,7 @@ export function RightPanel() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tab === id ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink")}
+            className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tab === id ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink")}
           >
             <Icon aria-hidden />
             {label}

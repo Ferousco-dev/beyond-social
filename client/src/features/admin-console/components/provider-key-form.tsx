@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { MoreHorizontal, RefreshCw, Trash2 } from "@/components/icons";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { type CredentialStatus } from "@/lib/go-api/admin-schemas";
@@ -60,7 +60,7 @@ export function ProviderKeyForm({ credential, writable }: { readonly credential:
           set ? (
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
-                <button type="button" aria-label={`Options for ${label}`} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink">
+                <button type="button" aria-label={`Options for ${label}`} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
                   <MoreHorizontal className="size-4" aria-hidden />
                 </button>
               </DropdownMenu.Trigger>

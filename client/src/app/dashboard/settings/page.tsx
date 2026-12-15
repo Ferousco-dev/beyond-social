@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { type Metadata, type Route } from "next";
 import Link from "next/link";
 

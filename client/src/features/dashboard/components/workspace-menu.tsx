@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Gauge, PenSquare } from "lucide-react";
+import { ChevronDown, Gauge, PenSquare } from "@/components/icons";
 import Link from "next/link";
 
 const MENU_ITEM =
@@ -13,7 +13,7 @@ export function WorkspaceMenu() {
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          className="group inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors pointer-coarse:min-h-11 hover:bg-cloud"
+          className="group inline-flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-sm font-medium text-ink transition-colors pointer-coarse:min-h-11 hover:bg-cloud"
         >
           {/* Held on one line: at 320px the name wrapped and doubled the
               height of the header it sits in. */}

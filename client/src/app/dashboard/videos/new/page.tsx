@@ -1,6 +1,6 @@
 import { type Metadata } from "next";
 import { type Route } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import Link from "next/link";
 import { type ReactNode } from "react";
 

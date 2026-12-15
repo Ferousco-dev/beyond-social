@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, RotateCcw } from "lucide-react";
+import { Ban, RotateCcw } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";

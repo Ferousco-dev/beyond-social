@@ -1,4 +1,4 @@
-import { HardDrive } from "lucide-react";
+import { HardDrive } from "@/components/icons";
 import { type Metadata, type Route } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
