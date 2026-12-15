@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { FALLBACK_TITLE, RETRY_SAVE_EVENT } from "../hooks/use-autosave";
 import { useStudio, type SaveStatus } from "../store/editor-store";
 // Only needed once someone exports, so it loads then.
+import { CreditsLeft } from "./credits-left";
+
 const ExportDialog = dynamic(() => import("./export-dialog").then((m) => m.ExportDialog));
 
 const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
@@ -92,6 +94,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
         </p>
       ) : null}
       <div className={cn("flex items-center gap-1.5", !notice && "ml-auto")}>
+        <CreditsLeft />
         <TourButton tour="editor" />
         <div data-tour="studio-export">
           <ExportDialog />

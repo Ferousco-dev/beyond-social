@@ -22,10 +22,15 @@ export const RULES = [
   },
   {
     id: "no-blue-field-focus",
-    fix: "26 Nov 2026: text fields showed a thick blue ring on focus.",
-    message: "Fields focus with the neutral border in globals.css, not focus:outline-primary.",
+    fix: "26 Nov 2026: text fields showed a thick blue ring on focus. 15 Dec 2026: the editor's music field came back with focus-visible:outline-primary.",
+    message: "Fields focus with the neutral border (use the Input component), not a blue outline.",
     files: /\.tsx$/u,
-    line: (text) => /\bfocus:outline-primary\b/u.test(text),
+    line: (text) =>
+      /\bfocus:outline-primary\b/u.test(text) ||
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        return parts.some((part) => part.startsWith("placeholder:")) && parts.some((part) => /^focus(-visible)?:outline-primary$/u.test(part));
+      }),
   },
   {
     id: "no-double-field-focus",

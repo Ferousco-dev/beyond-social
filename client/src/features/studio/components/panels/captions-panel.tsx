@@ -6,6 +6,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
+import { creditsChanged } from "@/features/billing/live-balance";
 
 import { transcribeVideo } from "../../assist-actions";
 import { captionsFromWords, DEFAULT_CAPTION_STYLE } from "../../core/captions.ts";
@@ -71,6 +72,8 @@ export function CaptionsPanel() {
       setStep(await captionWholeVideo(useStudio.getState().history.present, setStep));
     } catch {
       setStep({ kind: "failed", message: "The captions could not be made. Try again; you are not charged for a try that fails." });
+    } finally {
+      creditsChanged();
     }
   };
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DEFAULT_MUSIC_SECONDS, MAX_MUSIC_SECONDS, MIN_MUSIC_SECONDS, MUSIC_MOODS, musicLabel, musicSeconds, musicStyle } from "./ai-music.ts";
+import { DEFAULT_MUSIC_SECONDS, MAX_MUSIC_SECONDS, MIN_MUSIC_SECONDS, musicLabel, musicSeconds, musicStyle } from "./ai-music.ts";
 
 test("music is as long as the video, within what kie.ai can make", () => {
   assert.equal(musicSeconds(41.2), 42);
@@ -11,14 +11,15 @@ test("music is as long as the video, within what kie.ai can make", () => {
   assert.equal(musicSeconds(Number.NaN), DEFAULT_MUSIC_SECONDS);
 });
 
-test("the person's own words win over the mood, and are trimmed to the limit", () => {
-  assert.equal(musicStyle("calm", "  sad   violin  "), "sad violin");
-  assert.equal(musicStyle("calm", ""), MUSIC_MOODS.find((m) => m.id === "calm")?.style);
-  assert.equal(musicStyle("upbeat", "a".repeat(500)).length, 400);
+test("the description is one line within the limit, and blank means nothing to make", () => {
+  assert.equal(musicStyle("  sad \n  violin  "), "sad violin");
+  assert.equal(musicStyle("   "), "");
+  assert.equal(musicStyle("a".repeat(500)).length, 400);
 });
 
-test("each track gets its own name within the 60-character limit", () => {
-  assert.equal(musicLabel("upbeat", "", 0), "AI music: Upbeat 1");
-  assert.equal(musicLabel("upbeat", "", 1), "AI music: Upbeat 2");
-  assert.ok(musicLabel("calm", "x".repeat(100), 1).length <= 60);
+test("each track gets its own name, and the number is never cut off", () => {
+  assert.equal(musicLabel("soft guitar", 0), "AI music: soft guitar 1");
+  assert.equal(musicLabel("soft guitar", 1), "AI music: soft guitar 2");
+  const long = musicLabel("x".repeat(100), 1);
+  assert.ok(long.length <= 60 && long.endsWith(" 2"), long);
 });

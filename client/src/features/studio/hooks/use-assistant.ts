@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { saveMemory } from "@/features/memory/actions";
+import { creditsChanged } from "@/features/billing/live-balance";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { notify } from "@/components/ui/undo-toast";
 
@@ -148,6 +149,7 @@ export function useAssistant(): Assistant {
       add({ role: "user", content: message });
       const { history: h, currentTime, clipNotes } = useStudio.getState();
       const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined });
+      creditsChanged();
       if (!result.ok) {
         setBusy(false);
         setErrorCode(result.code);
@@ -182,6 +184,7 @@ export function useAssistant(): Assistant {
         key: `scene-${id}`,
         ...look,
       });
+      creditsChanged();
       if (!started.ok) return patchScene(id, { state: "failed", message: started.message, code: started.code });
 
       const status = await waitForJob({
@@ -195,7 +198,10 @@ export function useAssistant(): Assistant {
         if (alive.current) patchScene(id, { state: "failed", message: "This is taking longer than usual. It will appear in Projects when it finishes." });
         return;
       }
-      if (status.state === "failed" || status.state === "error") return patchScene(id, { state: "failed", message: status.message });
+      if (status.state === "failed" || status.state === "error") {
+        creditsChanged();
+        return patchScene(id, { state: "failed", message: status.message });
+      }
       if (status.state !== "done") return;
       // The provider's link expires and cannot be exported from, so the clip is copied first.
       const copied = await adoptVideo(started.jobId);

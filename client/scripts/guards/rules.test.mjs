@@ -19,6 +19,8 @@ test("no-em-dash catches an em dash and passes a hyphen", () => {
 test("no-blue-field-focus catches the old blue ring", () => {
   assert.equal(rule("no-blue-field-focus").line('className="h-11 focus:outline-2 focus:outline-primary"'), true);
   assert.equal(rule("no-blue-field-focus").line('className="h-11 focus:border-ink/30"'), false);
+  assert.equal(rule("no-blue-field-focus").line('className="h-9 rounded-full border px-3.5 placeholder:text-ink-soft focus-visible:outline-2 focus-visible:outline-primary"'), true);
+  assert.equal(rule("no-blue-field-focus").line('className="btn focus-visible:outline-2 focus-visible:outline-primary"'), false);
 });
 
 test("no-double-field-focus catches a ring stacked on a border", () => {

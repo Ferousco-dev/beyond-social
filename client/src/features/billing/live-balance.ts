@@ -35,6 +35,11 @@ const useBalanceStore = create<{ balance: number | null; set: (balance: number |
  * credits change.
  */
 export function useLiveBalance(initial: number): number {
+  return useBalance() ?? initial;
+}
+
+/** The balance once it has been read, or null before then; for screens that load without one, such as the editor. */
+export function useBalance(): number | null {
   const pathname = usePathname();
   const [tick, setTick] = useState(0);
   const refresh = (): void => setTick((n) => n + 1);
@@ -44,5 +49,5 @@ export function useLiveBalance(initial: number): number {
   const live = useBalanceStore((s) => s.balance);
   const setLive = useBalanceStore((s) => s.set);
   if (read.status === "done" && read.value !== null && read.value !== live) setLive(read.value);
-  return live ?? initial;
+  return live;
 }
