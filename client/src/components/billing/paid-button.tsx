@@ -12,6 +12,7 @@ import { usePrice } from "@/features/billing/use-price";
  */
 export function PaidButton({
   action,
+  units = 1,
   label,
   busy,
   busyLabel,
@@ -21,6 +22,8 @@ export function PaidButton({
   icon,
 }: {
   readonly action: string;
+  /** How many of the action's units this press buys, e.g. 2 for a voiceover of 1,500 characters. */
+  readonly units?: number;
   readonly label: string;
   readonly busy?: boolean;
   readonly busyLabel?: string;
@@ -47,7 +50,7 @@ export function PaidButton({
   }
   return (
     <button type="button" disabled={disabled || price.state === "loading"} onClick={onClick} className={className}>
-      {price.state === "ready" ? priceLabel(label, price.credits) : label}
+      {price.state === "ready" ? priceLabel(label, price.credits * units) : label}
     </button>
   );
 }

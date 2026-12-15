@@ -8,7 +8,7 @@ import { type Project, type Result } from "../core/types.ts";
 import { STUDIO_ZOOM } from "../config";
 import { clamp, makeId } from "../lib/format";
 
-export type ToolTab = "media" | "captions" | "text" | "images" | "music";
+export type ToolTab = "media" | "captions" | "text" | "images" | "music" | "voice";
 export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
 type Edit = (project: Project) => Result<Project>;
 

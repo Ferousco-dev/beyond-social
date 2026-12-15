@@ -82,7 +82,11 @@ Chat-first creation is retired; structured forms are the interface.
 - Not yet seen live: the watch card (needs a paid chat message), the "up to"
   price on the review step, and the music price (shows "Price unavailable"
   until migration 064 is deployed).
-- Next: no sound/voiceover tab.
+- Done (voice tab): a "Voice and sound" tab in the editor. Type words, pick
+  one of the five tested voices, and the voiceover is saved and placed at the
+  playhead; the price grows per 1,000 characters, as the server charges.
+  Recordings and sound effects can be uploaded there too.
+- Not yet seen live: a real voiceover being made (it spends credits).
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

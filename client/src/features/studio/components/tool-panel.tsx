@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, Film, Image as ImageIcon, Music, Type, type IconComponent } from "@/components/icons";
+import { Captions, Film, Image as ImageIcon, Mic, Music, Type, type IconComponent } from "@/components/icons";
 import dynamic from "next/dynamic";
 import { type ReactNode } from "react";
 
@@ -15,6 +15,7 @@ import { AssetsPanel } from "./panels/assets-panel";
 const Fallback = (): ReactNode => <div className="m-3 h-24 animate-pulse rounded-lg bg-cloud" aria-hidden />;
 const CaptionsPanel = dynamic(() => import("./panels/captions-panel").then((m) => m.CaptionsPanel), { loading: Fallback });
 const MusicPanel = dynamic(() => import("./panels/music-panel").then((m) => m.MusicPanel), { loading: Fallback });
+const VoicePanel = dynamic(() => import("./panels/voice-panel").then((m) => m.VoicePanel), { loading: Fallback });
 const TextPanel = dynamic(() => import("./panels/text-panel").then((m) => m.TextPanel), { loading: Fallback });
 
 const TOOLS: ReadonlyArray<{ id: ToolTab; label: string; Icon: IconComponent }> = [
@@ -23,6 +24,7 @@ const TOOLS: ReadonlyArray<{ id: ToolTab; label: string; Icon: IconComponent }> 
   { id: "text", label: "Text", Icon: Type },
   { id: "images", label: "Images", Icon: ImageIcon },
   { id: "music", label: "Music", Icon: Music },
+  { id: "voice", label: "Voice and sound", Icon: Mic },
 ];
 
 /** The icon rail and the panel it opens, side by side. */
@@ -75,5 +77,7 @@ function panel(tool: ToolTab): ReactNode {
       return <AssetsPanel kind="image" />;
     case "music":
       return <MusicPanel />;
+    case "voice":
+      return <VoicePanel />;
   }
 }

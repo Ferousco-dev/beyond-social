@@ -7,12 +7,14 @@ import { saveProject, saveProjectPoster } from "@/features/studio/actions";
 import {
   adoptMusicTrack,
   adoptVideo,
+  adoptVoice,
   askAssistant,
   longVideoStatus,
   musicStatus,
   quoteScene,
   sceneStatus,
   transcribeVideo,
+  voiceStatus,
   watchClip,
 } from "@/features/studio/assist-actions";
 import { resolveMediaUrls } from "@/features/studio/media-actions";
@@ -32,6 +34,8 @@ export const PARALLEL_CALLS = {
   resolveMediaUrls,
   sceneStatus,
   musicStatus,
+  voiceStatus,
+  adoptVoice,
   longVideoStatus,
   adoptVideo,
   adoptMusicTrack,

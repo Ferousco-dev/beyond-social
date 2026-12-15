@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_VOICE_CHARS } from "./core/voiceover.ts";
 import { z } from "zod";
 
 import { goApi } from "@/lib/go-api/client";
@@ -148,9 +149,9 @@ export async function adoptVideo(jobId: string): Promise<AdoptResult> {
   return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 
-const voiceSchema = z.object({ text: z.string().trim().min(1).max(400), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
+const voiceSchema = z.object({ text: z.string().trim().min(1).max(MAX_VOICE_CHARS), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
 
-/** Reads one part's words aloud in the video's voice. Spends credits. */
+/** Reads words aloud in one of the ready-made voices. Spends credits. */
 export async function startVoice(input: z.input<typeof voiceSchema>): Promise<SceneStart> {
   const parsed = voiceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "That part has no words to say." };
