@@ -27,8 +27,8 @@ test("no-double-field-focus catches a ring stacked on a border", () => {
 });
 
 test("pill-buttons catches a square button and passes a pill or a card", () => {
-  assert.equal(rule("pill-buttons").line('className="inline-flex size-8 items-center justify-center rounded-md text-ink-soft"'), true);
-  assert.equal(rule("pill-buttons").line('className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm"'), true);
+  assert.equal(rule("pill-buttons").line('className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft"'), true);
+  assert.equal(rule("pill-buttons").line('className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm hover:bg-cloud"'), true);
   assert.equal(rule("pill-buttons").line('className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft"'), false);
   assert.equal(rule("pill-buttons").line('className="group flex h-full flex-col rounded-2xl border bg-paper"'), false);
   assert.equal(rule("pill-buttons").line('<span className="inline-flex size-10 items-center justify-center rounded-xl bg-cloud">'), false);
@@ -64,6 +64,11 @@ test("no-letter-platform-logo catches a letter standing in for a platform logo",
   assert.equal(rule("no-letter-platform-logo").line('<span className="grid size-5 rounded-full bg-black text-white">T</span>'), true);
   assert.equal(rule("no-letter-platform-logo").line('<PlatformLogo platform="tiktok" className="size-4" />'), false);
   assert.equal(rule("no-letter-platform-logo").line('<span className="rounded-full px-2">Today</span>'), false);
+});
+
+test("no-old-logo catches the old logo files", () => {
+  assert.equal(rule("no-old-logo").line('<img src="/brand/logo-mark-light.png" />'), true);
+  assert.equal(rule("no-old-logo").line('<Image src="/brand/logo-b-navy.png" />'), false);
 });
 
 test("links-to-real-pages finds app paths and checks them against routes", () => {

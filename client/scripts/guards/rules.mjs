@@ -127,6 +127,13 @@ export const RULES = [
     line: (text) => /rounded-full[^"]*"[^>]*>\s*(T|IG|I|Y|YT)\s*<\//u.test(text),
   },
   {
+    id: "no-old-logo",
+    fix: "15 Dec 2026: emails still showed the old blue S after the navy B replaced it.",
+    message: "The logo is the navy B, drawn by <Logo />. The old logo-mark files are gone.",
+    files: /\.(tsx?|mjs|css|html)$/u,
+    line: (text) => /\/brand\/logo-mark/u.test(text),
+  },
+  {
     id: "admin-compact",
     fix: "26 Nov 2026: admin inputs and rows were too tall.",
     message: "Admin controls are 28 to 36 px tall: use h-7 to h-9, never h-10 or taller.",

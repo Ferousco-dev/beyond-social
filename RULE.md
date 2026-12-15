@@ -36,7 +36,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **UI-2** Font is Satoshi only. Never Inter, never Fraunces (`no-inter-font`, `satoshi-only`).
 - **UI-3** Icons come only from Hugeicons through `@/components/icons`. Never Lucide, never emoji as icons (`icons-are-hugeicons`).
 - **UI-4** TikTok, Instagram, YouTube and WhatsApp always use `PlatformLogo`, never a letter or a drawn copy (`no-letter-platform-logo`).
-- **UI-5** Always the real logo (`/brand/logo-b-navy.png`, `/brand/logo-mark-light.png`), never a placeholder mark.
+- **UI-5** Always the real logo, the navy B (`/brand/logo-b-navy.png`, white version `logo-b-white.png`), drawn only by `components/brand/logo.tsx`; emails use `/brand/email-logo.png`. Never a placeholder mark.
 - **UI-6** Buttons, tabs, chips and icon buttons are pills (`rounded-full`). Cards, menu rows and input boxes keep their corners (`pill-buttons`).
 - **UI-7** Action buttons use the `.btn` classes and are blue. Never black buttons (`no-black-action-buttons`).
 - **UI-8** A focused field gets one quiet border, never a blue ring, never a ring stacked on a border (`no-blue-field-focus`, `no-double-field-focus`). No browser blue anywhere: no tap flash, no outline after a click, no blue text selection, no blue form controls. Keyboard focus keeps a brand-coloured ring.
