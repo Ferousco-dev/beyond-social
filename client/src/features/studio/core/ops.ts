@@ -158,6 +158,13 @@ export function addAsset(project: Project, asset: Asset): Result<Project> {
   return ok({ ...project, assets: [...known, asset] });
 }
 
+/** Takes a file off the project's list. Clips already on the timeline stay; undo brings the file back. */
+export function removeAsset(project: Project, src: string): Result<Project> {
+  const known = project.assets ?? [];
+  if (!known.some((a) => a.src === src)) return ok(project);
+  return ok({ ...project, assets: known.filter((a) => a.src !== src) });
+}
+
 /** Cuts every clip, sound, picture and text under a time at once, like "split all". Captions are left alone. */
 export function splitAll(project: Project, at: number, newId: () => string): Result<Project> {
   const targets = project.tracks.flatMap((t) => t.items).filter((i) => i.kind !== "caption" && at > i.start + MIN_DURATION && at < endOf(i) - MIN_DURATION);

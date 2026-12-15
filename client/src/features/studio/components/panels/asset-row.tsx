@@ -1,8 +1,9 @@
 "use client";
 
-import { GripVertical, Pause, Play, Plus } from "@/components/icons";
+import { GripVertical, Pause, Play, Plus, X } from "@/components/icons";
 import { useState } from "react";
 
+import { removeAsset } from "../../core/ops.ts";
 import { type Asset } from "../../core/types.ts";
 import { audition, stopAudition, usePlaying } from "../../hooks/use-audition";
 import { ASSET_DRAG_TYPE, placeAsset } from "../../lib/place-asset";
@@ -56,6 +57,15 @@ export function AssetRow({ asset }: { asset: Asset }) {
       ) : null}
       <button type="button" aria-label={`Add ${asset.name} to the timeline`} title="Add to timeline" onClick={() => placeAsset(asset)} className={ICON_BUTTON}>
         <Plus aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={`Remove ${asset.name} from this list`}
+        title="Remove from list"
+        onClick={() => useStudio.getState().edit((p) => removeAsset(p, asset.src))}
+        className={ICON_BUTTON}
+      >
+        <X aria-hidden />
       </button>
     </li>
   );

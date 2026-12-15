@@ -67,10 +67,15 @@ Chat-first creation is retired; structured forms are the interface.
   on "Working…" when the connection drops.
 - Now: the rest of the editor's slow calls (start scene, voiceover, long
   video, export) still use server actions.
-- Next: from the 15 Dec editor recheck: music volume slider stutters playback;
-  save conflict reload drops edits; music does not follow video length; export
-  allowed while long-video parts run; captions show no price and charge when
-  no speech is found; no remove button on media rows; no sound/voiceover tab.
+- Done (recheck bugs): music volume no longer restarts playing music; music
+  refits itself when the video gets longer or shorter; export waits until
+  every long-video part is made; after a save conflict, edits on this device
+  are kept and offered ("Use my edits" / "Discard") instead of deleted; media
+  rows have a remove button, and a refused 101st file is no longer placed;
+  the AI music error no longer claims nothing was charged.
+- Next: captions show no price and charge when no speech is found; chat
+  spending is invisible (1 credit a message, 5 to watch a clip); long-video
+  price leaves out voice and lip-sync; no sound/voiceover tab.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

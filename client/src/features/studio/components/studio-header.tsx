@@ -18,6 +18,7 @@ import { useStudio, type SaveStatus } from "../store/editor-store";
 // Only needed once someone exports, so it loads then.
 import { CreditsLeft } from "./credits-left";
 
+import { StrandedDraft } from "./stranded-draft";
 const ExportDialog = dynamic(() => import("./export-dialog").then((m) => m.ExportDialog));
 
 const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
@@ -25,7 +26,7 @@ const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
   pending: { label: "Unsaved changes", tone: "text-ink-soft" },
   saving: { label: "Saving", tone: "text-ink-soft" },
   error: { label: "Could not save. Your changes are kept on this device.", tone: "text-destructive" },
-  conflict: { label: "Changed in another tab. Reload to continue.", tone: "text-destructive" },
+  conflict: { label: "Changed in another tab. Reload to continue; your edits are kept.", tone: "text-destructive" },
 };
 
 const NOTICE_MS = 4000;
@@ -87,6 +88,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
           </button>
         ) : null}
       </span>
+      <StrandedDraft />
       {notice ? (
         <p role="alert" className="ml-auto flex items-center gap-2 truncate rounded-md bg-cloud px-3 py-1 text-xs text-ink">
           <span className="truncate">{notice}</span>

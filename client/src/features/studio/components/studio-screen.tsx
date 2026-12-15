@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
+import { backupChoice } from "../core/backup-choice.ts";
 import { repairProject } from "../core/repair.ts";
 import { parseProject } from "../core/validate.ts";
 import { useAutosave } from "../hooks/use-autosave";
@@ -42,19 +43,22 @@ interface StudioScreenProps {
  * Puts this project in the editor's store. The screen is keyed by project, so
  * this runs once when it opens, and the screen shows nothing until the store
  * holds the project, so no panel ever reads a stale one. Edits kept on this
- * device that never reached the server come back, but only when nobody has
- * saved since (same version), so another tab's work is never overwritten.
+ * device that never reached the server come back on their own when nobody has
+ * saved since. When someone has, both copies are kept and the person chooses.
  */
 function openInStore(id: string, title: string, version: number, project: Project): void {
   useStudio.getState().load(id, title, version, project);
   const backup = readBackup(id);
-  if (backup && backup.version === version) {
-    const kept = parseProject(backup.document);
-    if (kept.ok && JSON.stringify(kept.value) !== JSON.stringify(project)) {
-      useStudio.getState().restoreDraft(kept.value, backup.title.trim() || title);
-      useStudio.getState().setNotice("Restored your unsaved changes from this device.");
-    } else clearBackup(id);
-  } else if (backup) clearBackup(id);
+  if (!backup) return;
+  const kept = parseProject(backup.document);
+  if (!kept.ok) return clearBackup(id);
+  const choice = backupChoice(backup.version, version, JSON.stringify(kept.value), JSON.stringify(project));
+  const keptTitle = backup.title.trim() || title;
+  if (choice === "restore") {
+    useStudio.getState().restoreDraft(kept.value, keptTitle);
+    useStudio.getState().setNotice("Restored your unsaved changes from this device.");
+  } else if (choice === "offer") useStudio.getState().setStranded({ project: kept.value, title: keptTitle });
+  else clearBackup(id);
 }
 
 export function StudioScreen({ id, title, version, document, backHref, generation, mediaLinks }: StudioScreenProps) {
