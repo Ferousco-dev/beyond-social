@@ -53,3 +53,25 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b voices switched HeyGen to ElevenLabs; full Go suite green.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
+
+## Speed: nothing waits in line (15 Dec 2026)
+
+- Done: the editor's saves, status checks, clip copies, chat, captions and
+  credit reads go through `/api/calls` (`client/src/lib/parallel-calls`)
+  instead of Next.js server actions, which run one at a time per tab. Two
+  calls now start together (about 0.4 s each from Nigeria). The route takes
+  only this site's own pages (403 otherwise) and only the listed calls (404).
+- Done: tool and chat tabs stay mounted once opened, so a paid scene, music or
+  caption job keeps going when the person switches tabs. A status check that
+  cannot be read no longer marks a paid job failed. The chat no longer sticks
+  on "Working…" when the connection drops.
+- Now: the rest of the editor's slow calls (start scene, voiceover, long
+  video, export) still use server actions.
+- Next: from the 15 Dec editor recheck: music volume slider stutters playback;
+  save conflict reload drops edits; music does not follow video length; export
+  allowed while long-video parts run; captions show no price and charge when
+  no speech is found; no remove button on media rows; no sound/voiceover tab.
+- Geography: users in Singapore and Nigeria are each about 0.16 s from the
+  Frankfurt API. Moving the API to Singapore would need the database moved
+  from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
+  plan is fewer trips and background work, not a move.
