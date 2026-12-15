@@ -6,8 +6,9 @@
 
 
 To check later (captions)
-- [ ] Open Render logs for beyond-social-eu, search "editor work", and find why the caption AI call failed on 15 Dec (the sound reached the server; the AI step failed and was refunded).
-- [ ] Fix that cause, then run one real caption test (10 credits) on a project with speech.
+- [x] Find why the caption AI call failed on 15 Dec. The Render log said Gemini refused the request: "schema produces a constraint that has too many states" (a word list limited to 3000 items, each limited to 40 letters). This is likely why captions never worked for the client.
+- [x] Fix: the limits are gone from the request and still enforced on the reply, with a test that keeps them out.
+- [ ] After this reaches production, run one real caption test (10 credits) on a project with speech.
 - [ ] Confirm the captions line up with the words when played.
 
 Questions for the client

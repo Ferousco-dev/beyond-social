@@ -82,3 +82,30 @@ func TestDecodeWordsRejectsBadShape(t *testing.T) {
 		t.Fatal("overlong word kept")
 	}
 }
+
+func TestTheCaptionRequestCarriesNoLimitsGeminiRefuses(t *testing.T) {
+	words := transcribeSchema().Properties["words"]
+	if words.MaxItems != nil || words.MinItems != nil {
+		t.Fatal("the word list is limited; Gemini refuses it as too many states")
+	}
+	for name, field := range words.Items.Properties {
+		if field.MaxLength != nil || field.MinLength != nil || field.Pattern != "" || len(field.Enum) > 0 {
+			t.Fatalf("%q is limited; Gemini refuses it as too many states", name)
+		}
+	}
+}
+
+func TestTooManyWordsAreStillRefusedAfterTheReply(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"words":[`)
+	for i := 0; i <= maxWords; i++ {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString(`{"text":"a","start":0,"end":1}`)
+	}
+	b.WriteString(`]}`)
+	if _, err := DecodeWords([]byte(b.String())); err == nil {
+		t.Fatal("accepted more than maxWords words")
+	}
+}
