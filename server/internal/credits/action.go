@@ -24,6 +24,8 @@ const (
 	ActionScriptWrite = "script_write"
 	// ActionVideoEditSecond prices a second of a person's own video changed by the editing model.
 	ActionVideoEditSecond = "video_edit_second"
+	// ActionAIMusic prices one request for background music, which makes two tracks.
+	ActionAIMusic = "ai_music"
 )
 
 // VideoAction is the priced action for a generated clip: speech and ambience cost the

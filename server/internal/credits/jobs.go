@@ -82,6 +82,11 @@ func (b *JobBiller) quantity(job jobs.Job) (action string, units int, err error)
 			return "", 0, err
 		}
 		return ActionVideoEditSecond, req.BilledSeconds(), nil
+	case kietools.JobMusic:
+		if _, err := kietools.ParseMusic(job.Input); err != nil {
+			return "", 0, err
+		}
+		return ActionAIMusic, 1, nil
 	case jobAnalysis:
 		return jobAnalysis, 1, nil
 	case kietools.JobLiveAvatar:

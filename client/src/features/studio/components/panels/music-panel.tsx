@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { contentLength, currentMusic, DEFAULT_MUSIC_VOLUME, setBackgroundMusic } from "../../core/music.ts";
 import { makeId } from "../../lib/format";
+import { MakeMusic } from "./make-music";
 import { mediaRef } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
 
@@ -169,6 +170,13 @@ export function MusicPanel() {
           </button>
         </section>
       ) : null}
+
+      <MakeMusic
+        videoSeconds={length}
+        onMade={(track) => {
+          if (contentLength(useStudio.getState().history.present) > 0) void choose(track);
+        }}
+      />
 
       <TrackList title="Your music" tracks={own} current={music?.src} busy={busy} onChoose={(track) => void choose(track)}>
         {library.status === "loading" ? <p className="text-xs text-ink-soft">Loading your music…</p> : null}

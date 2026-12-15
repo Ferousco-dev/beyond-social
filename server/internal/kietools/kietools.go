@@ -49,7 +49,7 @@ func talkPrompt(direction string) string {
 }
 
 // ResultKeys names where each job type's finished file is stored in its result.
-var ResultKeys = map[string]string{JobTalk: "video_url", JobSpeech: "audio_url"}
+var ResultKeys = map[string]string{JobTalk: "video_url", JobSpeech: "audio_url", JobMusic: "audio_url"}
 
 const (
 	MaxPictures      = 4

@@ -477,6 +477,13 @@ func run() error {
 				},
 				Handle: transformProcessor.Handle,
 			},
+			&worker.Pool[jobs.Job]{
+				Name: "music", Capacity: 3, Timeout: transform.HandleTimeout,
+				Claim: func(ctx context.Context, n int) ([]jobs.Job, error) {
+					return jobService.Claim(ctx, kietools.JobMusic, n, transform.Lease)
+				},
+				Handle: transformProcessor.Handle,
+			},
 			&worker.Pool[longvideo.Video]{
 				Name: "long_videos", Capacity: 4, Timeout: longvideo.StepTimeout,
 				Claim: func(ctx context.Context, n int) ([]longvideo.Video, error) {

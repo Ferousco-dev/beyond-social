@@ -13,6 +13,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "video_transform:10:1080p": "Remixing a video, 10 seconds, 1080p",
   editor_assist: "Editor assistant message",
   editor_captions: "Editor captions",
+  ai_music: "AI music",
   editor_watch: "Editor watches a clip",
   image_edit: "Editing a picture",
   talking_photo_second: "Talking photo",

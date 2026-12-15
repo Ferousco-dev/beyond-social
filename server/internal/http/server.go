@@ -235,6 +235,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/compose/edit", protected(http.HandlerFunc(a.composeEdit)))
 	mux.Handle("POST /api/v1/voiceover", protected(http.HandlerFunc(a.createVoiceover)))
 	mux.Handle("POST /api/v1/voiceover/{id}/adopt", protected(http.HandlerFunc(a.adoptVoiceover)))
+	mux.Handle("POST /api/v1/editor/music", protected(http.HandlerFunc(a.createMusic)))
+	mux.Handle("POST /api/v1/editor/music/{id}/adopt", protected(http.HandlerFunc(a.adoptMusic)))
 	mux.Handle("GET /api/v1/memory", protected(http.HandlerFunc(a.memorySettings)))
 	mux.Handle("POST /api/v1/memory", protected(http.HandlerFunc(a.addMemory)))
 	mux.Handle("DELETE /api/v1/memory/{id}", protected(http.HandlerFunc(a.deleteMemory)))

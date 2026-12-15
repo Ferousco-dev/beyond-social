@@ -234,3 +234,34 @@ export async function longVideoStatus(id: string): Promise<LongVideoResult> {
   const result = await goApi(`/api/v1/editor/long-videos/${id}`, longVideoResponse);
   return result.ok ? { ok: true, video: result.data.data } : { ok: false, message: result.message, code: result.code };
 }
+
+const musicSchema = z.object({
+  style: z.string().trim().min(1).max(400),
+  seconds: z.number().int().min(10).max(360),
+  key: z.string().min(8).max(64),
+});
+
+/** Starts two tracks of background music. Spends credits, so it only runs after the person presses the button. */
+export async function startMusic(input: z.input<typeof musicSchema>): Promise<SceneStart> {
+  const parsed = musicSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Describe the music in a few words." };
+  const { key, style, seconds } = parsed.data;
+  const result = await goApi("/api/v1/editor/music", jobResponse, { method: "POST", headers: { "Idempotency-Key": key }, body: { style, seconds } });
+  return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
+}
+
+export async function musicStatus(jobId: string): Promise<VoiceStatus> {
+  if (!z.string().uuid().safeParse(jobId).success) return { state: "failed", message: "That music could not be found." };
+  const result = await goApi(`/api/v1/jobs/${jobId}`, jobResponse);
+  if (!result.ok) return { state: "error", message: result.message };
+  const job = result.data.data;
+  if (job.status === "failed") return { state: "failed", message: job.error ?? "The music could not be made. Your credits were returned." };
+  return job.status === "completed" ? { state: "done" } : { state: "working" };
+}
+
+/** Copies one finished track into the person's files. Keeping it twice gives the same file. */
+export async function adoptMusicTrack(jobId: string, track: number): Promise<{ readonly ok: true; readonly mediaId: string } | { readonly ok: false; readonly message: string }> {
+  if (!z.string().uuid().safeParse(jobId).success || !Number.isInteger(track) || track < 0 || track > 3) return { ok: false, message: "That music could not be found." };
+  const result = await goApi(`/api/v1/editor/music/${jobId}/adopt?track=${track}`, adoptedAudio, { method: "POST", timeoutMs: 60_000 });
+  return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message };
+}

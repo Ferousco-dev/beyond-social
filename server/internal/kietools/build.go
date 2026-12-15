@@ -159,7 +159,7 @@ func (b Builder) BuildSpeech(_ context.Context, job jobs.Job) (transform.Prepare
 
 // Builders registers all three with the KIE processor.
 func (b Builder) Builders() map[string]transform.Builder {
-	return map[string]transform.Builder{JobTalk: b.BuildTalk, JobSpeech: b.BuildSpeech}
+	return map[string]transform.Builder{JobTalk: b.BuildTalk, JobSpeech: b.BuildSpeech, JobMusic: b.BuildMusic}
 }
 
 // audioSeconds reads how long a recording plays from its headers, or estimates
