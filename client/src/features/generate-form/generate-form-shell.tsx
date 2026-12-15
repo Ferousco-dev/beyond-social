@@ -1,10 +1,15 @@
 "use client";
 
-import { Coins } from "@/components/icons";
 import { useRef, useState } from "react";
 
-import { preloadLibrary, useLibrary } from "@/features/asset-library/use-library";
-import { AVATAR_PACK_KEY, type ChosenPerson } from "@/features/new-video/components/avatar-pack-panel";
+import {
+  preloadLibrary,
+  useLibrary,
+} from "@/features/asset-library/use-library";
+import {
+  AVATAR_PACK_KEY,
+  type ChosenPerson,
+} from "@/features/new-video/components/avatar-pack-panel";
 import { OptionSheet } from "@/features/new-video/components/option-sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { creditsChanged } from "@/features/billing/live-balance";
@@ -20,17 +25,35 @@ import { DRAFT_KEY, readDraft } from "./draft";
 import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { QuickForm } from "./quick-form";
-import { useSceneQuotes } from "./scene-quotes";
+import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
-import { spokenText, toVideoLength } from "./pacing";
+import { clampLength, spokenText } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
 import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
 
-import { extrasState, ideaOf, IDEA_KEY, QUICK_KEY, readJSON, REFIT_DELAY_MS, refinePrompt, removeKey, scriptSource, scriptStore, type AvatarPack } from "./form-shell-support";
+import {
+  extrasState,
+  ideaOf,
+  IDEA_KEY,
+  QUICK_KEY,
+  readJSON,
+  REFIT_DELAY_MS,
+  refinePrompt,
+  removeKey,
+  scriptSource,
+  scriptStore,
+  type AvatarPack,
+} from "./form-shell-support";
 
 /** Configure video on one screen, with the final review in a popup. Prefills from the New Video flow, autosaves. */
-export function GenerateFormShell({ balance, proPrice }: { balance: number | null; proPrice: string | null }) {
+export function GenerateFormShell({
+  balance,
+  proPrice,
+}: {
+  balance: number | null;
+  proPrice: string | null;
+}) {
   const [reviewing, setReviewing] = useState(false);
   const [values, setValues] = useState<GenerateFormValues>(EMPTY_FORM);
   // Nothing is saved until the earlier draft, idea or script has been read, or the empty form would overwrite them.
@@ -38,8 +61,14 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   const [ideaError, setIdeaError] = useState<string | null>(null);
   // The idea and extras the AI last wrote the form from, so Generate only asks again when they changed.
-  const appliedPrompt = useRef<{ idea: string; extras: string; files: string } | null>(null);
-  const [refining, setRefining] = useState<"idle" | "working" | "failed">("idle");
+  const appliedPrompt = useRef<{
+    idea: string;
+    extras: string;
+    files: string;
+  } | null>(null);
+  const [refining, setRefining] = useState<"idle" | "working" | "failed">(
+    "idle",
+  );
 
   const library = useLibrary();
   // Read by the idea autofill, which answers after the library may have loaded.
@@ -60,7 +89,11 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
 
   if (pack && library.status === "ready") {
     setPack(null);
-    const find = (slot: string | undefined): string => (slot ? (library.assets.find((a) => a.id === slot || a.media_id === slot)?.id ?? "") : "");
+    const find = (slot: string | undefined): string =>
+      slot
+        ? (library.assets.find((a) => a.id === slot || a.media_id === slot)
+            ?.id ?? "")
+        : "";
     const face = library.assets.find((a) => a.id === find(pack.face));
     setValues((current) => ({
       ...current,
@@ -87,15 +120,20 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   /** Fills the form once: an earlier draft, or the idea written on New Video. */
   function prefill(): void {
     setHydrated(true);
-    const saved = readDraft<GenerateFormValues>(DRAFT_KEY) ?? readJSON<GenerateFormValues>(DRAFT_KEY);
+    const saved =
+      readDraft<GenerateFormValues>(DRAFT_KEY) ??
+      readJSON<GenerateFormValues>(DRAFT_KEY);
     if (saved) {
       setValues({
         ...EMPTY_FORM,
         ...saved,
         purpose: saved.purpose || EMPTY_FORM.purpose,
         audience: toAudience(saved.audience),
-        seconds: toVideoLength(saved.seconds),
-        contentKind: CONTENT_KINDS.find((kind) => kind.toLowerCase() === saved.contentKind?.toLowerCase()) ?? EMPTY_FORM.contentKind,
+        seconds: clampLength(saved.seconds),
+        contentKind:
+          CONTENT_KINDS.find(
+            (kind) => kind.toLowerCase() === saved.contentKind?.toLowerCase(),
+          ) ?? EMPTY_FORM.contentKind,
       });
       return;
     }
@@ -104,12 +142,25 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     const quick = readJSON<boolean>(QUICK_KEY);
     removeKey(QUICK_KEY);
     const files = idea.attachments ?? [];
-    setValues((current) => ({ ...current, title: idea.title ?? "", objective: idea.objective, attachments: files }));
+    setValues((current) => ({
+      ...current,
+      title: idea.title ?? "",
+      objective: idea.objective,
+      attachments: files,
+    }));
     setFilling("working");
-    const who = person.current ? `The person in the video is ${person.current.name}.` : "";
-    const ideaText = [idea.title, idea.objective, who].filter(Boolean).join(". ");
+    const who = person.current
+      ? `The person in the video is ${person.current.name}.`
+      : "";
+    const ideaText = [idea.title, idea.objective, who]
+      .filter(Boolean)
+      .join(". ");
     setValues((current) => ({ ...current, idea: ideaText }));
-    appliedPrompt.current = { idea: ideaText.trim(), extras: "", files: attachmentKey(files) };
+    appliedPrompt.current = {
+      idea: ideaText.trim(),
+      extras: "",
+      files: attachmentKey(files),
+    };
     void autofillVideo(ideaText, 0, attachmentIds(files)).then((result) => {
       creditsChanged();
       if (result.ok) {
@@ -118,14 +169,32 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           const next = {
             ...current,
             ...valuesFromBrief(current, result.brief),
-            ...(chosen ? { speakerMode: "single" as const, faceAssetId: chosen.face, voiceAssetId: "" } : {}),
+            ...(chosen
+              ? {
+                  speakerMode: "single" as const,
+                  faceAssetId: chosen.face,
+                  voiceAssetId: "",
+                }
+              : {}),
           };
-          const assets = libraryRef.current.status === "ready" ? libraryRef.current.assets : [];
-          const frame = [next.faceAssetId, next.productAssetId, next.environmentAssetId]
+          const assets =
+            libraryRef.current.status === "ready"
+              ? libraryRef.current.assets
+              : [];
+          const frame = [
+            next.faceAssetId,
+            next.productAssetId,
+            next.environmentAssetId,
+          ]
             .map((id) => assets.find((asset) => asset.id === id))
             .find((asset) => asset?.file_kind === "image");
           filledFor.current = next.seconds;
-          return { ...next, firstFrameId: result.brief.first_frame_media_id || (frame?.media_id ?? next.firstFrameId) };
+          return {
+            ...next,
+            firstFrameId:
+              result.brief.first_frame_media_id ||
+              (frame?.media_id ?? next.firstFrameId),
+          };
         });
         setFilling("idle");
       } else {
@@ -143,29 +212,55 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   function refit(): void {
     const seconds = refitFor;
     setRefitFor(null);
-    if (seconds === null || filledFor.current === seconds || values.seconds !== seconds) return;
+    if (
+      seconds === null ||
+      filledFor.current === seconds ||
+      values.seconds !== seconds
+    )
+      return;
     const source = scriptSource(values);
     if (source === "") return;
     setRefitting(true);
     setRefitFailed(false);
-    void autofillVideo(source, seconds, attachmentIds(values.attachments)).then((result) => {
-      setRefitting(false);
-      creditsChanged();
-      if (!result.ok) {
-        setRefitFailed(true);
-        return;
-      }
-      filledFor.current = seconds;
-      const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
-      rememberScript(scriptStore(), source, seconds, { hook: result.brief.hook, scenes: result.brief.scenes, dialogue: result.brief.dialogue, shots, continuity: result.brief.continuity, openings: shots ? result.brief.openings : [] });
-      setValues((current) =>
-        current.seconds !== seconds
-          ? current
-          : { ...current, hook: result.brief.hook || current.hook, scenes: result.brief.scenes || current.scenes, dialogue: result.brief.dialogue || current.dialogue, shots, continuity: result.brief.continuity || current.continuity, openings: shots ? result.brief.openings : [] },
-      );
-    });
+    void autofillVideo(source, seconds, attachmentIds(values.attachments)).then(
+      (result) => {
+        setRefitting(false);
+        creditsChanged();
+        if (!result.ok) {
+          setRefitFailed(true);
+          return;
+        }
+        filledFor.current = seconds;
+        const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
+        rememberScript(scriptStore(), source, seconds, {
+          hook: result.brief.hook,
+          scenes: result.brief.scenes,
+          dialogue: result.brief.dialogue,
+          shots,
+          continuity: result.brief.continuity,
+          openings: shots ? result.brief.openings : [],
+        });
+        setValues((current) =>
+          current.seconds !== seconds
+            ? current
+            : {
+                ...current,
+                hook: result.brief.hook || current.hook,
+                scenes: result.brief.scenes || current.scenes,
+                dialogue: result.brief.dialogue || current.dialogue,
+                shots,
+                continuity: result.brief.continuity || current.continuity,
+                openings: shots ? result.brief.openings : [],
+              },
+        );
+      },
+    );
   }
-  useTimeout(refit, refitFor !== null && filling !== "working" ? REFIT_DELAY_MS : null, refitFor);
+  useTimeout(
+    refit,
+    refitFor !== null && filling !== "working" ? REFIT_DELAY_MS : null,
+    refitFor,
+  );
 
   useSavedValue(DRAFT_KEY, values, hydrated);
 
@@ -173,17 +268,36 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     if (change.idea !== undefined) setIdeaError(null);
     const removedFrame =
       change.attachments !== undefined &&
-      values.attachments.some((item) => item.mediaId === values.firstFrameId && !change.attachments?.some((kept) => kept.mediaId === item.mediaId));
+      values.attachments.some(
+        (item) =>
+          item.mediaId === values.firstFrameId &&
+          !change.attachments?.some((kept) => kept.mediaId === item.mediaId),
+      );
     const next = removedFrame ? { ...change, firstFrameId: "" } : change;
     if (next.seconds !== undefined && next.seconds !== values.seconds) {
       if (filledFor.current === null) filledFor.current = values.seconds;
       const source = scriptSource(values);
-      if (filledFor.current === values.seconds) rememberScript(scriptStore(), source, values.seconds, { hook: values.hook, scenes: values.scenes, dialogue: values.dialogue, shots: values.shots, continuity: values.continuity, openings: values.openings });
+      if (filledFor.current === values.seconds)
+        rememberScript(scriptStore(), source, values.seconds, {
+          hook: values.hook,
+          scenes: values.scenes,
+          dialogue: values.dialogue,
+          shots: values.shots,
+          continuity: values.continuity,
+          openings: values.openings,
+        });
       const written = recallScript(scriptStore(), source, next.seconds);
       if (written) {
         filledFor.current = next.seconds;
         setRefitFor(null);
-        setValues((current) => ({ ...current, ...next, ...written, shots: written.shots ?? null, continuity: written.continuity ?? current.continuity, openings: written.openings ?? [] }));
+        setValues((current) => ({
+          ...current,
+          ...next,
+          ...written,
+          shots: written.shots ?? null,
+          continuity: written.continuity ?? current.continuity,
+          openings: written.openings ?? [],
+        }));
         return;
       }
       setRefitFor(next.seconds);
@@ -191,8 +305,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     setValues((current) => ({ ...current, ...next }));
   }
 
-  const quotes = useSceneQuotes(spokenText(values).trim() !== "");
-  const cost = quotes[toVideoLength(values.seconds)];
+  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "");
 
   /**
    * Generate: when the idea changed or extras were added, the AI folds them in
@@ -202,21 +315,30 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   async function generate(): Promise<void> {
     const idea = ideaOf(values);
     if (idea === "") {
-      setIdeaError("Start from New Video and say what the video is about, or write the script below.");
+      setIdeaError(
+        "Start from New Video and say what the video is about, or write the script below.",
+      );
       return;
     }
     const extras = values.extras.trim();
     const last = appliedPrompt.current;
     const files = attachmentKey(values.attachments);
     const changed =
-      extras !== (last?.extras ?? "") || files !== (last?.files ?? "") || (values.idea.trim() !== "" && values.idea.trim() !== (last?.idea ?? values.idea.trim()));
+      extras !== (last?.extras ?? "") ||
+      files !== (last?.files ?? "") ||
+      (values.idea.trim() !== "" &&
+        values.idea.trim() !== (last?.idea ?? values.idea.trim()));
     if (!changed) {
       if (values.objective.trim() === "") patch({ objective: idea });
       setReviewing(true);
       return;
     }
     setRefining("working");
-    const result = await autofillVideo(refinePrompt({ ...values, idea }), values.seconds, attachmentIds(values.attachments));
+    const result = await autofillVideo(
+      refinePrompt({ ...values, idea }),
+      values.seconds,
+      attachmentIds(values.attachments),
+    );
     creditsChanged();
     if (!result.ok) {
       setRefining("failed");
@@ -248,7 +370,10 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
   // A reference video chosen on New Video: its script is written here in the background, and lands in the form.
   const script = useReferenceScript((analysis) => {
     const next = { ...values, ...valuesFromAnalysis(values, analysis) };
-    setValues((current) => ({ ...current, ...valuesFromAnalysis(current, analysis) }));
+    setValues((current) => ({
+      ...current,
+      ...valuesFromAnalysis(current, analysis),
+    }));
     const wordsCameFromReference = values.dialogue.trim() === "";
     if (wordsCameFromReference && needsRewrite(next)) {
       filledFor.current = null;
@@ -261,24 +386,50 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
     <div className="flex flex-col gap-5">
       {/* Once written, the script is simply under Script: no message needed. */}
       {script.state.phase === "working" || script.state.phase === "failed" ? (
-        <div role="status" aria-live="polite" className="flex flex-col gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink"
+        >
           {script.state.phase === "working" ? (
             <>
               <span className="flex items-center gap-2">
                 <Spinner className="size-4 text-primary" />
-                Writing your script from the video. Carry on, it will appear under Script.
+                Writing your script from the video. Carry on, it will appear
+                under Script.
               </span>
-              <span className="block h-1.5 w-full overflow-hidden rounded-full bg-cloud" role="progressbar" aria-label="Script progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={script.state.progress}>
-                <span className="block h-full bg-primary transition-[width]" style={{ width: `${script.state.progress}%` }} />
+              <span
+                className="block h-1.5 w-full overflow-hidden rounded-full bg-cloud"
+                role="progressbar"
+                aria-label="Script progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={script.state.progress}
+              >
+                <span
+                  className="block h-full bg-primary transition-[width]"
+                  style={{ width: `${script.state.progress}%` }}
+                />
               </span>
             </>
           ) : (
-            <span className="flex flex-wrap items-center gap-3 text-destructive" role="alert">
+            <span
+              className="flex flex-wrap items-center gap-3 text-destructive"
+              role="alert"
+            >
               {script.state.message}
-              <button type="button" onClick={script.retry} className="cursor-pointer font-medium text-primary underline underline-offset-2">
+              <button
+                type="button"
+                onClick={script.retry}
+                className="cursor-pointer font-medium text-primary underline underline-offset-2"
+              >
                 Try again
               </button>
-              <button type="button" onClick={script.dismiss} className="cursor-pointer text-ink-soft underline underline-offset-2">
+              <button
+                type="button"
+                onClick={script.dismiss}
+                className="cursor-pointer text-ink-soft underline underline-offset-2"
+              >
                 Write it myself
               </button>
             </span>
@@ -286,12 +437,23 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
         </div>
       ) : null}
       {refitting ? (
-        <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink"
+        >
           <Spinner className="size-4 text-primary" />
-          Rewriting the script for {values.seconds >= 60 ? `${values.seconds / 60} min` : `${values.seconds}s`}…
+          Rewriting the script for{" "}
+          {values.seconds >= 60
+            ? `${values.seconds / 60} min`
+            : `${values.seconds}s`}
+          …
         </div>
       ) : refitFailed ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft"
+        >
           The script could not be rewritten for this length.
           <span className="flex shrink-0 items-center gap-3">
             <button
@@ -305,31 +467,62 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
             >
               Try again
             </button>
-            <button type="button" onClick={() => setRefitFailed(false)} className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink">
+            <button
+              type="button"
+              onClick={() => setRefitFailed(false)}
+              className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink"
+            >
               OK
             </button>
           </span>
         </div>
       ) : null}
       {filling === "working" ? (
-        <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink"
+        >
           <Spinner className="size-4 text-primary" />
-          {values.attachments.length > 0 ? "Looking at your files and writing your video…" : "Filling in your video from your idea…"}
+          {values.attachments.length > 0
+            ? "Looking at your files and writing your video…"
+            : "Filling in your video from your idea…"}
         </div>
       ) : filling === "failed" ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft"
+        >
           It could not be filled in automatically. Fill in the parts below.
-          <button type="button" onClick={() => setFilling("idle")} className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink">
+          <button
+            type="button"
+            onClick={() => setFilling("idle")}
+            className="cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink"
+          >
             OK
           </button>
         </div>
       ) : null}
-      <QuickForm values={values} onChange={patch} ideaError={ideaError} extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")} />
+      <QuickForm
+        values={values}
+        onChange={patch}
+        ideaError={ideaError}
+        extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")}
+        cost={cost}
+        balance={balance}
+      />
 
       {refining === "failed" ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink"
+        >
           Your extras could not be added just now.
-          <button type="button" onClick={() => void generate()} className="cursor-pointer font-medium text-primary underline underline-offset-2">
+          <button
+            type="button"
+            onClick={() => void generate()}
+            className="cursor-pointer font-medium text-primary underline underline-offset-2"
+          >
             Try again
           </button>
           <button
@@ -346,15 +539,7 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
       ) : null}
 
       <div className="flex items-center gap-3 border-t border-hairline pt-4">
-        <span className="flex-1" role="status">
-          {typeof cost === "number" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-cloud px-2.5 py-1 text-sm font-medium tabular-nums text-ink" title={`About ${cost} credits`}>
-              <Coins className="size-3.5 text-ink-soft" aria-hidden />
-              {cost}
-              <span className="sr-only"> credits</span>
-            </span>
-          ) : null}
-        </span>
+        <span className="flex-1" />
         <button
           type="button"
           onClick={() => void generate()}
@@ -365,7 +550,9 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
           {refining === "working" ? (
             <>
               <Spinner className="size-4" />
-              {values.attachments.length > 0 ? "Reading your files…" : "Adding your extras…"}
+              {values.attachments.length > 0
+                ? "Reading your files…"
+                : "Adding your extras…"}
             </>
           ) : writing ? (
             "Writing your script…"
@@ -380,7 +567,12 @@ export function GenerateFormShell({ balance, proPrice }: { balance: number | nul
         title="Final review"
         onClose={() => setReviewing(false)}
       >
-        <StepReview values={values} balance={balance} proPrice={proPrice} onChange={patch} />
+        <StepReview
+          values={values}
+          balance={balance}
+          proPrice={proPrice}
+          onChange={patch}
+        />
       </OptionSheet>
     </div>
   );

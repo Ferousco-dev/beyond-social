@@ -109,8 +109,15 @@ func TestAChosenLengthIsKeptAndTheScriptIsAskedToFitIt(t *testing.T) {
 	if !strings.Contains(m.prompt, "exactly 60 seconds") || !strings.Contains(m.prompt, "150 spoken words") {
 		t.Fatalf("the model was not told the length: %s", m.prompt)
 	}
-	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 7, nil); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("a length the form does not offer must be refused: %v", err)
+	for _, custom := range []int{7, 12, 45, 180} {
+		if b, err := svc.Fill(context.Background(), "u1", "a coffee video", custom, nil); err != nil || b.Seconds != custom {
+			t.Fatalf("a custom %d s must stand: %d %v", custom, b.Seconds, err)
+		}
+	}
+	for _, wrong := range []int{-1, 4, 181, 600} {
+		if _, err := svc.Fill(context.Background(), "u1", "a coffee video", wrong, nil); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%d s is outside 5 s to 3 min and must be refused: %v", wrong, err)
+		}
 	}
 }
 

@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/select";
 
 import { COUNTRIES } from "./countries";
 import { LengthScroller } from "./length-scroller";
-import { spokenText, toVideoLength } from "./pacing";
+import { spokenText } from "./pacing";
 import { FormatPicker } from "./format-picker";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
@@ -17,7 +17,15 @@ import { StylePicker } from "./style-picker";
 const areaClass =
   "w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -44,28 +52,58 @@ export function QuickForm({
   onChange,
   ideaError,
   extras,
+  cost,
+  balance,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
   ideaError: string | null;
   extras: ExtrasState;
+  cost: number | null;
+  balance: number | null;
 }) {
   return (
     <div className="flex flex-col gap-6">
       {ideaError ? (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-paper px-3 py-2.5 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-paper px-3 py-2.5 text-sm text-destructive"
+        >
           {ideaError}
         </p>
       ) : null}
 
+      <Section title="Title">
+        <input
+          value={values.title}
+          onChange={(event) => onChange({ title: event.target.value })}
+          maxLength={120}
+          placeholder={
+            values.objective.trim().slice(0, 120) || "Untitled project"
+          }
+          aria-label="Project title"
+          className={areaClass}
+        />
+      </Section>
+
       <div data-tour="video-basics" className="flex flex-col gap-6">
         <Section title="Length">
-          <LengthScroller value={toVideoLength(values.seconds)} onChange={(seconds) => onChange({ seconds })} spoken={spokenText(values)} />
+          <LengthScroller
+            value={values.seconds}
+            onChange={(seconds) => onChange({ seconds })}
+            spoken={spokenText(values)}
+            cost={cost}
+            balance={balance}
+          />
         </Section>
 
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <Section title="Format">
-            <FormatPicker platform={values.platform} ratio={values.aspectRatio} onChange={onChange} />
+            <FormatPicker
+              platform={values.platform}
+              ratio={values.aspectRatio}
+              onChange={onChange}
+            />
           </Section>
           <div className="flex flex-col gap-2 sm:items-end">
             <h2 className="text-sm font-medium text-ink">Country</h2>
@@ -81,7 +119,10 @@ export function QuickForm({
       </div>
 
       <Section title="Look" hint="Optional">
-        <StylePicker value={values.visualStyle} onChange={(visualStyle) => onChange({ visualStyle })} />
+        <StylePicker
+          value={values.visualStyle}
+          onChange={(visualStyle) => onChange({ visualStyle })}
+        />
       </Section>
 
       <div data-tour="video-assets">
@@ -103,12 +144,18 @@ export function QuickForm({
           className={areaClass}
         />
         {extras === "waiting" ? (
-          <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">
+          <p
+            id="extras-state"
+            className="flex items-center gap-1.5 text-xs text-ink-soft"
+          >
             <Lightbulb className="size-3.5 text-primary" aria-hidden />
             We add this to your script when you press Generate video.
           </p>
         ) : extras === "added" ? (
-          <p id="extras-state" className="flex items-center gap-1.5 text-xs text-ink-soft">
+          <p
+            id="extras-state"
+            className="flex items-center gap-1.5 text-xs text-ink-soft"
+          >
             <Check className="size-3.5 text-success" aria-hidden />
             Added to your script.
           </p>

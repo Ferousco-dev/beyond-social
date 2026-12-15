@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -22,6 +21,13 @@ import (
 
 // MaxIdeaRunes bounds what the person types.
 const MaxIdeaRunes = 2000
+
+// A chosen length may be any whole number of seconds in this range; the model,
+// when it picks one itself, still picks from Lengths.
+const (
+	MinSeconds = 5
+	MaxSeconds = 180
+)
 
 // The files a person may attach to their idea. They travel to the model
 // inline in one request, so together they stay under what it accepts.
@@ -161,8 +167,8 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 	if idea == "" || utf8.RuneCountInString(idea) > MaxIdeaRunes {
 		return Brief{}, fmt.Errorf("%w: describe the video in up to %d characters", ErrInvalid, MaxIdeaRunes)
 	}
-	if seconds != 0 && !slices.Contains(Lengths, seconds) {
-		return Brief{}, fmt.Errorf("%w: choose one of the offered lengths", ErrInvalid)
+	if seconds != 0 && (seconds < MinSeconds || seconds > MaxSeconds) {
+		return Brief{}, fmt.Errorf("%w: a video runs %d seconds to %d minutes", ErrInvalid, MinSeconds, MaxSeconds/60)
 	}
 	files, err := s.attached(ctx, userID, attachments)
 	if err != nil {

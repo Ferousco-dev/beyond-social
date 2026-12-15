@@ -55,3 +55,11 @@ test("planned parts keep their place in the video, the shared look, and what eac
   assert.equal(parts[1]?.seconds, 10);
   assert.doesNotMatch(parts[1]?.prompt ?? "", /says/i);
 });
+
+test("a custom length splits into clips of at most 15 s that add up exactly", () => {
+  for (const total of [16, 22, 45, 77, 179]) {
+    const parts = partSeconds(total);
+    assert.equal(parts.reduce((sum, part) => sum + part, 0), total, String(total));
+    assert.ok(parts.every((part) => part >= 5 && part <= 15), `${total}: ${parts.join(",")}`);
+  }
+});

@@ -47,7 +47,9 @@ export function shortestFit(text: string): Length | null {
 
 /** The shortest length, clip or long, that fits the words, or null when even three minutes is too short. */
 export function shortestVideoFit(text: string): Length | LongLength | null {
-  return [...LENGTHS, ...LONG_LENGTHS].find((length) => fits(text, length)) ?? null;
+  return (
+    [...LENGTHS, ...LONG_LENGTHS].find((length) => fits(text, length)) ?? null
+  );
 }
 
 /** Snaps any stored length (older drafts allowed 3 to 15) to an offered one. */
@@ -66,7 +68,12 @@ export function toVideoLength(seconds: number): Length | LongLength {
  * land best short, people talking need room to breathe.
  */
 export function recommendedLength(text: string, contentKind: string): Length {
-  const floor: Length = contentKind === "Product-focused" ? 8 : contentKind === "Human-led" ? 10 : 8;
+  const floor: Length =
+    contentKind === "Product-focused"
+      ? 8
+      : contentKind === "Human-led"
+        ? 10
+        : 8;
   const needed = shortestFit(text) ?? MAX_LENGTH;
   return needed > floor ? needed : floor;
 }
@@ -81,5 +88,20 @@ export function hasSound(parts: { dialogue: string; cta: string }): boolean {
 }
 
 export function spokenText(parts: { dialogue: string; cta: string }): string {
-  return [parts.dialogue, parts.cta].map((part) => part.trim()).filter(Boolean).join("\n");
+  return [parts.dialogue, parts.cta]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The shortest length a person can type in; a shorter clip has no room for a script. */
+export const MIN_CUSTOM_SECONDS = 5;
+
+/** Any typed length, as whole seconds from 5 to the longest video. */
+export function clampLength(seconds: number): number {
+  if (!Number.isFinite(seconds)) return MIN_CUSTOM_SECONDS;
+  return Math.min(
+    Math.max(Math.round(seconds), MIN_CUSTOM_SECONDS),
+    MAX_VIDEO_SECONDS,
+  );
 }
