@@ -78,8 +78,20 @@ function beat(index: number, count: number): string {
  * order. Each clip is told its place and to keep the same person and place, so
  * the pieces read as one video when joined.
  */
-export function planLongVideo({ setting, story, totalSeconds, pictures = 1 }: { setting: string; story: string; totalSeconds: number; pictures?: number }): LongPart[] {
-  const seconds = partSeconds(totalSeconds, pictures);
+export function planLongVideo({
+  setting,
+  story,
+  totalSeconds,
+  pictures = 1,
+  parts,
+}: {
+  setting: string;
+  story: string;
+  totalSeconds: number;
+  pictures?: number;
+  parts?: readonly number[];
+}): LongPart[] {
+  const seconds = parts ?? partSeconds(totalSeconds, pictures);
   const count = seconds.length;
   const shares = shareOut(story, count);
   return seconds.map((length, index) => {
@@ -131,4 +143,82 @@ function partLine(index: number, count: number, ownPictures: boolean): string {
   return ownPictures
     ? `${where} Start from this part's own picture and move through what it shows. Keep the same light, colour and camera style as the other parts.`
     : `${where} Keep the same person, clothes, place and light as the other parts.`;
+}
+
+/** One shot of the video, in order: a picture that starts an AI clip, or the person's own footage with its length. */
+export interface Shot {
+  readonly mediaId: string;
+  readonly footageSeconds?: number;
+}
+
+/** A part of the planned video: its length, the picture it starts from, or the footage it plays. */
+export interface ShotPart {
+  readonly seconds: number;
+  readonly mediaId?: string;
+  readonly footage: boolean;
+  /** The whole footage length, so the clip can be stretched in the editor. */
+  readonly sourceSeconds?: number;
+}
+
+/** Footage shorter than this cannot fill a part. */
+export const MIN_FOOTAGE_SECONDS = 3;
+
+/** The most footage one part plays, the same as an AI clip. */
+const MAX_FOOTAGE_SECONDS = 15;
+
+/** Whether a shot is a picture, which starts an AI clip. */
+function isPicture(shot: Shot): boolean {
+  return shot.footageSeconds === undefined;
+}
+
+/** Whether a shot is the person's own footage, long enough to use. */
+export function isFootage(shot: Shot): boolean {
+  return shot.footageSeconds !== undefined && shot.footageSeconds >= MIN_FOOTAGE_SECONDS;
+}
+
+/** How much of a piece of footage plays: all of it, up to one part. */
+export function footageSeconds(shot: Shot): number {
+  return Math.min(MAX_FOOTAGE_SECONDS, Math.floor(shot.footageSeconds ?? 0));
+}
+
+/** The shortest video that plays every footage and gives every picture its own clip; with no pictures, one AI clip closes it. */
+export function shortestForShots(shots: readonly Shot[]): number {
+  const footage = shots.filter(isFootage).reduce((sum, shot) => sum + footageSeconds(shot), 0);
+  const pictures = shots.filter(isPicture).length;
+  return footage + Math.max(1, pictures) * MIN_PART_SECONDS;
+}
+
+/**
+ * The parts of the video, in the order of the shots. Footage plays as it is,
+ * up to 15 seconds, and footage under 3 seconds is left out; the rest of the length is shared by the pictures, a clip
+ * of at least 5 seconds each. Without pictures the AI time comes last.
+ */
+export function planShots(totalSeconds: number, shots: readonly Shot[]): ShotPart[] {
+  const footage = shots.filter(isFootage);
+  const pictures = shots.filter(isPicture).map((shot) => shot.mediaId);
+  const footageTotal = footage.reduce((sum, shot) => sum + footageSeconds(shot), 0);
+  const aiTotal = Math.max(Math.round(totalSeconds) - footageTotal, Math.max(1, pictures.length) * MIN_PART_SECONDS);
+  const ai = partSeconds(aiTotal, Math.max(1, pictures.length)).map((seconds, index, all) => {
+    const mediaId = pictureFor(index, all.length, pictures);
+    return mediaId === undefined ? { seconds, footage: false } : { seconds, mediaId, footage: false };
+  });
+  const parts: ShotPart[] = [];
+  const placed = new Set<number>();
+  for (const shot of shots) {
+    if (isFootage(shot)) {
+      parts.push({ seconds: footageSeconds(shot), mediaId: shot.mediaId, footage: true, sourceSeconds: shot.footageSeconds ?? 0 });
+      continue;
+    }
+    if (!isPicture(shot)) continue;
+    ai.forEach((part, index) => {
+      if (part.mediaId === shot.mediaId && !placed.has(index)) {
+        placed.add(index);
+        parts.push(part);
+      }
+    });
+  }
+  ai.forEach((part, index) => {
+    if (!placed.has(index)) parts.push(part);
+  });
+  return parts;
 }

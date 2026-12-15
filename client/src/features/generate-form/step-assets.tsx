@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 
 import { Select } from "@/components/ui/select";
+import type { LibraryAsset } from "@/features/asset-library/types";
 import { useLibrary } from "@/features/asset-library/use-library";
 
-import { shotPictures, unusedAssetNotes } from "./asset-use";
+import { footageNotes, unusedAssetNotes, videoShots } from "./asset-use";
+import { knownLength, readLength } from "./footage-length";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
-import { shortestForPictures } from "./long-video";
+import { shortestForShots, type Shot } from "./long-video";
+import { splitsIntoParts } from "./scene-quotes";
 import { MoreShots } from "./more-shots";
 import type { GenerateFormValues } from "./types";
 
@@ -25,6 +29,7 @@ export function StepAssets({
   onChange: (patch: Partial<GenerateFormValues>) => void;
 }) {
   const library = useLibrary();
+  const latestPick = useRef(0);
 
   if (library.status === "loading") {
     return (
@@ -52,17 +57,42 @@ export function StepAssets({
     // A recording only means something with a face to speak it, so taking the face away takes it too.
     if (patch.faceAssetId === "") patch = { ...patch, voiceAssetId: "" };
     const next = { ...values, ...patch };
-    const pictures = [next.faceAssetId, next.productAssetId, next.environmentAssetId, ...next.moreShots.map((shot) => shot.assetId)]
+    const usable = [next.faceAssetId, next.productAssetId, next.environmentAssetId, ...next.moreShots.map((shot) => shot.assetId)]
       .map((id) => assets.find((asset) => asset.id === id))
-      .filter((asset) => asset?.file_kind === "image")
-      .map((asset) => asset?.media_id ?? "");
+      .filter((asset): asset is LibraryAsset => asset !== undefined && (asset.file_kind === "image" || isPlaceVideo(asset)));
+    const shotsNow = (): Shot[] =>
+      usable.flatMap((asset) => {
+        if (asset.file_kind === "image") return [{ mediaId: asset.media_id }];
+        const seconds = knownLength(asset.media_id);
+        return typeof seconds === "number" ? [{ mediaId: asset.media_id, footageSeconds: seconds }] : [];
+      });
     const talking = next.faceAssetId !== "" && next.voiceAssetId !== "";
-    onChange({ ...patch, firstFrameId: pictures[0] ?? "", shotMediaIds: talking ? [] : pictures });
+    const firstFrameId = usable.find((asset) => asset.file_kind === "image")?.media_id ?? "";
+    onChange({ ...patch, firstFrameId, assetShots: talking ? [] : shotsNow() });
+    const unread = usable.filter((asset) => isPlaceVideo(asset) && knownLength(asset.media_id) === undefined);
+    if (talking || unread.length === 0) return;
+    const ticket = latestPick.current + 1;
+    latestPick.current = ticket;
+    void Promise.all(unread.map((asset) => readLength(asset.media_id, asset.url))).then(() => {
+      if (latestPick.current === ticket) onChange({ assetShots: shotsNow() });
+    });
   }
 
   const notes = unusedAssetNotes(values, assets);
-  const pictureCount = shotPictures(values).length;
-  const needed = shortestForPictures(pictureCount);
+  const shots = videoShots(values);
+  const needed = shortestForShots(shots);
+  const placeVideos = [values.environmentAssetId, ...values.moreShots.map((shot) => shot.assetId)]
+    .map((id) => assets.find((asset) => asset.id === id))
+    .filter((asset): asset is LibraryAsset => asset !== undefined && isPlaceVideo(asset));
+  const allNotes = [
+    ...notes,
+    ...footageNotes(
+      placeVideos.flatMap((asset) => {
+        const seconds = knownLength(asset.media_id);
+        return seconds === undefined ? [] : [{ label: asset.label, seconds }];
+      }),
+    ),
+  ];
   const groups = library.groups.filter((group) => assets.some((asset) => asset.group_id === group.id));
 
   // A group fills the person, product and place. Their recording is left for them to choose,
@@ -133,9 +163,9 @@ export function StepAssets({
           onChange={(moreShots) => pick({ moreShots })}
         />
       )}
-      {pictureCount > 1 && values.seconds < needed ? (
+      {splitsIntoParts(values.seconds, shots) && shots.length > 0 && values.seconds < needed ? (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
-          {pictureCount} pictures need at least {needed}s, 5 seconds each.
+          This needs at least {needed}s to fit everything.
           <button type="button" onClick={() => onChange({ seconds: needed })} className="cursor-pointer font-medium text-primary underline underline-offset-2">
             Use {needed}s
           </button>
@@ -150,13 +180,18 @@ export function StepAssets({
         </p>
       ) : null}
 
-      {notes.length > 0 ? (
+      {allNotes.length > 0 ? (
         <div role="status" className="flex flex-col gap-1 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink-soft">
-          {notes.map((note) => (
+          {allNotes.map((note) => (
             <p key={note}>{note}</p>
           ))}
         </div>
       ) : null}
     </div>
   );
+}
+
+/** A saved video of a place plays as it is in the video. */
+function isPlaceVideo(asset: LibraryAsset): boolean {
+  return asset.kind === "environment" && asset.file_kind === "video";
 }

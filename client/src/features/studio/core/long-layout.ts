@@ -10,6 +10,8 @@ export interface PartPlacement {
   readonly start: number;
   readonly duration: number;
   readonly volume: number;
+  /** The whole source length, when the file runs longer than its slot. */
+  readonly sourceSeconds?: number;
 }
 
 /**
@@ -40,7 +42,7 @@ export function arrangeParts(project: Project, placements: readonly PartPlacemen
     if (!withAsset.ok) return withAsset;
     const item: Item = previous
       ? { ...previous.item, start: placement.start }
-      : { kind: placement.kind, id: newId(), start: placement.start, duration: placement.duration, src: placement.src, trimIn: 0, sourceDuration: placement.duration, volume: placement.volume };
+      : { kind: placement.kind, id: newId(), start: placement.start, duration: placement.duration, src: placement.src, trimIn: 0, sourceDuration: Math.max(placement.duration, placement.sourceSeconds ?? 0), volume: placement.volume };
     const placed = addItem(withAsset.value, trackId, item);
     if (!placed.ok) return placed;
     next = placed.value;

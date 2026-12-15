@@ -25,7 +25,7 @@ import { DRAFT_KEY, readDraft } from "./draft";
 import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { QuickForm } from "./quick-form";
-import { shotPictures } from "./asset-use";
+import { videoShots } from "./asset-use";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
@@ -306,7 +306,7 @@ export function GenerateFormShell({
     setValues((current) => ({ ...current, ...next }));
   }
 
-  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", shotPictures(values).length);
+  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", videoShots(values));
 
   /**
    * Generate: when the idea changed or extras were added, the AI folds them in

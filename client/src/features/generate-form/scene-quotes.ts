@@ -6,7 +6,7 @@ import { useLoad } from "@/lib/hooks/use-load";
 
 import { quoteScene } from "@/features/studio/assist-actions";
 
-import { partSeconds } from "./long-video";
+import { isFootage, partSeconds, planShots, type Shot } from "./long-video";
 import { LENGTHS, LONG_LENGTHS } from "./pacing";
 
 /**
@@ -40,10 +40,9 @@ export function cachedSceneQuote(
 export async function cachedLongQuote(
   totalSeconds: number,
   sound = false,
-  pictures = 1,
 ): Promise<number | null> {
   const quotes = await Promise.all(
-    partSeconds(totalSeconds, pictures).map((seconds) =>
+    partSeconds(totalSeconds).map((seconds) =>
       cachedSceneQuote(seconds, sound),
     ),
   );
@@ -85,17 +84,34 @@ export function useSceneQuotes(
 export function useLengthQuote(
   seconds: number,
   sound = false,
-  pictures = 1,
+  shots: readonly Shot[] = [],
 ): number | null {
   const presets = useSceneQuotes(sound);
-  const split = seconds > 15 || pictures > 1;
   const exact = useLoad(
-    () =>
-      split
-        ? cachedLongQuote(seconds, sound, pictures)
-        : cachedSceneQuote(seconds, sound),
-    `${seconds}:${sound}:${pictures}`,
+    () => clipQuote(seconds, sound, shots),
+    `${seconds}:${sound}:${shotsKey(shots)}`,
   );
   if (exact.status === "done") return exact.value;
-  return pictures > 1 ? null : (presets[seconds] ?? null);
+  return splitsIntoParts(seconds, shots) ? null : (presets[seconds] ?? null);
+}
+
+/** Whether the video is made as several parts: long, several shots, or the person's own footage. */
+export function splitsIntoParts(seconds: number, shots: readonly Shot[]): boolean {
+  return seconds > 15 || shots.length > 1 || shots.some(isFootage);
+}
+
+/** Names the shots for a cache key: the same pictures and footage give the same price. */
+export function shotsKey(shots: readonly Shot[]): string {
+  return shots.map((shot) => `${shot.mediaId}/${shot.footageSeconds ?? ""}`).join(",");
+}
+
+/** What a clip video costs: only the AI clips are paid for, never the person's own footage. */
+export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[]): Promise<number | null> {
+  if (!splitsIntoParts(seconds, shots)) return cachedSceneQuote(seconds, sound);
+  const quotes = await Promise.all(
+    planShots(seconds, shots)
+      .filter((part) => !part.footage)
+      .map((part) => cachedSceneQuote(part.seconds, sound)),
+  );
+  return quotes.some((quote) => quote === null) ? null : quotes.reduce<number>((sum, quote) => sum + (quote ?? 0), 0);
 }

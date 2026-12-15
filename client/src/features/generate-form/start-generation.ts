@@ -1,14 +1,14 @@
 import { createConversation, createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { planLong, startScene, startVoice } from "@/features/studio/assist-actions";
-import type { ProjectGeneration } from "@/features/studio/core/types";
+import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { partSeconds, partsFromPlan, pictureFor, planLongVideo, type LongPart as PlanPart } from "./long-video";
+import { partsFromPlan, planLongVideo, planShots, type LongPart as PlanPart } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
-import { hasSound, isLong } from "./pacing";
-import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
-import { shotPictures } from "./asset-use";
+import { hasSound } from "./pacing";
+import { clipQuote, splitsIntoParts } from "./scene-quotes";
+import { videoShots } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -43,9 +43,7 @@ export async function quoteGeneration(values: GenerateFormValues): Promise<numbe
     case "talking":
       return quoteLiveAvatar({ voiceAssetIds: [values.voiceAssetId] });
     case "clip":
-      return isLong(values.seconds) || shotPictures(values).length > 1
-        ? cachedLongQuote(values.seconds, clipSound(values), shotPictures(values).length)
-        : cachedSceneQuote(values.seconds, clipSound(values));
+      return clipQuote(values.seconds, clipSound(values), videoShots(values));
   }
 }
 
@@ -149,25 +147,42 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
     }
     case "clip": {
       const sound = clipSound(values);
-      const pictures = shotPictures(values);
-      const ownPictures = pictures.length > 1;
-      if (isLong(values.seconds) || ownPictures) {
+      const shots = videoShots(values);
+      if (splitsIntoParts(values.seconds, shots)) {
         const look = values.continuity.trim().slice(0, 300);
         const sharedLook = look !== "" ? { look } : {};
-        const seconds = partSeconds(values.seconds, pictures.length);
+        const layout = planShots(values.seconds, shots);
+        const ownPictures = shots.filter((shot) => shot.footageSeconds === undefined).length > 1;
+        const seconds = layout.filter((slot) => !slot.footage).map((slot) => slot.seconds);
         const planned = look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
         const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
           ? partsFromPlan(longSetting(values), planned, seconds, ownPictures)
-          : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds, pictures: pictures.length });
-        const parts = plan.map((part, index) => ({
+          : planLongVideo({
+              setting: longSetting(values),
+              story: longStory(values),
+              totalSeconds: values.seconds,
+              pictures: ownPictures ? seconds.length : 1,
+              parts: seconds,
+            });
+        const made = plan.map((part, index) => ({
           key: index === 0 ? key : crypto.randomUUID(),
           prompt: part.prompt,
           seconds: part.seconds,
           state: "pending" as const,
-          ...(ownPictures ? { imageMediaId: pictureFor(index, plan.length, pictures) } : {}),
           ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
         }));
-        const firstPart = parts[0];
+        const aiSlots = layout.filter((slot) => !slot.footage);
+        let nextMade = 0;
+        const parts: LongPart[] = layout.flatMap((slot): LongPart[] => {
+          if (slot.footage && slot.mediaId !== undefined) {
+            return [{ key: crypto.randomUUID(), prompt: "Your own footage", seconds: slot.seconds, state: "completed" as const, mediaId: slot.mediaId, sourceSeconds: slot.sourceSeconds ?? slot.seconds }];
+          }
+          const part = made[nextMade];
+          const picture = aiSlots[nextMade]?.mediaId;
+          nextMade += 1;
+          return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}) }] : [];
+        });
+        const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
         // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
         const first = await startFirstPart(firstPart, values, sound, sharedLook);
@@ -184,7 +199,7 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
             sound,
             ...(planned ? { voice: values.voice } : {}),
             ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
-            parts: parts.map((part, index) => (index === 0 ? { ...part, ...first.change } : part)),
+            parts: parts.map((part) => (part.key === firstPart.key ? { ...part, ...first.change } : part)),
           },
         };
       }

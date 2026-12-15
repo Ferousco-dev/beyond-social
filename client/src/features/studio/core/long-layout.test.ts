@@ -42,3 +42,12 @@ test("a voice heard over a part moves with its clip", () => {
   assert.ok(moved.ok);
   assert.equal(audioAt(moved.value, "media:bv")?.start, 7);
 });
+
+test("the person's own footage plays its slot but keeps its whole length to stretch", () => {
+  const placed = arrangeParts(emptyProject(), [{ src: "media:tour", name: "Part 2", kind: "video", start: 8, duration: 15, volume: 1, sourceSeconds: 92.5 }], ids());
+  assert.ok(placed.ok);
+  const item = videoAt(placed.value, "media:tour");
+  assert.ok(item && "sourceDuration" in item);
+  assert.equal(item.duration, 15);
+  assert.equal(item.sourceDuration, 92.5);
+});

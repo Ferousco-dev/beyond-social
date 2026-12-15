@@ -149,6 +149,8 @@ export const longPartSchema = z.object({
   voiceMediaId: z.string().uuid().optional(),
   /** The picture this part starts from, when each part has its own; otherwise the video's one picture. */
   imageMediaId: z.string().uuid().optional(),
+  /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
+  sourceSeconds: z.number().positive().max(3600).optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 

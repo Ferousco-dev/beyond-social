@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, shareOut, shortestForPictures } from "./long-video.ts";
+import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, planShots, shareOut, shortestForPictures, shortestForShots } from "./long-video.ts";
 
 test("a long video is cut into clips of at most 15 seconds that add up to the total", () => {
   for (const total of [16, 30, 45, 60, 90, 120, 179, 180]) {
@@ -83,4 +83,43 @@ test("clips from their own pictures are not told to keep the same place", () => 
   assert.ok(own.every((part) => !part.prompt.includes("same person, clothes, place")));
   const shared = planLongVideo({ setting: "", story: "A house tour", totalSeconds: 30 });
   assert.ok(shared.every((part) => part.prompt.includes("same person, clothes, place")));
+});
+
+test("the person's own footage plays as it is, in its place, and pictures share the rest", () => {
+  const shots = [{ mediaId: "front" }, { mediaId: "walk", footageSeconds: 12.6 }, { mediaId: "garden" }];
+  const parts = planShots(30, shots);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId, part.seconds, part.footage]),
+    [
+      ["front", 9, false],
+      ["walk", 12, true],
+      ["garden", 9, false],
+    ],
+  );
+  assert.equal(parts[1]?.sourceSeconds, 12.6, "the whole footage stays available to stretch in the editor");
+  assert.equal(shortestForShots(shots), 22);
+});
+
+test("long footage plays its first 15 seconds and short footage is left out", () => {
+  const parts = planShots(20, [{ mediaId: "tour", footageSeconds: 90 }, { mediaId: "blink", footageSeconds: 2 }]);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId, part.seconds, part.footage]),
+    [
+      ["tour", 15, true],
+      [undefined, 5, false],
+    ],
+    "2 s of footage is too short to play and a video cannot start an AI clip, so it is left out",
+  );
+});
+
+test("footage alone still gets one AI clip to close, so there is something to make", () => {
+  const parts = planShots(10, [{ mediaId: "tour", footageSeconds: 8 }]);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId ?? "", part.seconds, part.footage]),
+    [
+      ["tour", 8, true],
+      ["", 5, false],
+    ],
+  );
+  assert.equal(shortestForShots([{ mediaId: "tour", footageSeconds: 8 }]), 13);
 });

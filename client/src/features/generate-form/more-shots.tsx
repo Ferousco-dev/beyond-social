@@ -28,7 +28,7 @@ export function MoreShots({
   onChange: (shots: MoreShot[]) => void;
 }) {
   const kinds = (["environment", "face"] as const).filter((kind) =>
-    assets.some((asset) => asset.kind === kind && asset.file_kind === "image"),
+    assets.some((asset) => asset.kind === kind && usableFor(kind, asset)),
   );
   if (kinds.length === 0) return null;
   const full = used + shots.length >= MAX_SHOTS;
@@ -56,7 +56,7 @@ export function MoreShots({
             <LibraryPicker
               kind={shot.kind}
               title={`${NOUN[shot.kind]} ${counted(index, shot.kind)}`}
-              assets={assets.filter((asset) => asset.file_kind === "image")}
+              assets={assets.filter((asset) => usableFor(shot.kind, asset))}
               value={shot.assetId}
               onChange={(asset) => set(index, asset?.id ?? "")}
             />
@@ -97,4 +97,9 @@ export function MoreShots({
       )}
     </div>
   );
+}
+
+/** A person starts a clip from a picture; a place can also be a video, which plays as it is. */
+function usableFor(kind: MoreShot["kind"], asset: LibraryAsset): boolean {
+  return asset.file_kind === "image" || (kind === "environment" && asset.file_kind === "video");
 }

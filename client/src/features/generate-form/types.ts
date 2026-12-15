@@ -1,3 +1,4 @@
+import type { Shot } from "./long-video";
 import { type IdeaAttachment } from "./attachments.ts";
 import { type Opening } from "./openings.ts";
 import { type PlannedShot } from "./shot-plan.ts";
@@ -68,8 +69,8 @@ export interface GenerateFormValues {
   environmentAssetId: string;
   /** More saved people and places, in order, each starting its own clip after the ones above. */
   moreShots: MoreShot[];
-  /** Every picked picture in order (person, product, place, then the rest): one clip each. */
-  shotMediaIds: string[];
+  /** Every picked picture and place video in order (person, product, place, then the rest): one part each. */
+  assetShots: Shot[];
   /** One person, or several people taking turns. */
   speakerMode: "single" | "conversation";
   turns: ConversationTurn[];
@@ -111,7 +112,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   productAssetId: "",
   environmentAssetId: "",
   moreShots: [],
-  shotMediaIds: [],
+  assetShots: [],
   speakerMode: "single",
   turns: [],
   notifyEmail: false,
