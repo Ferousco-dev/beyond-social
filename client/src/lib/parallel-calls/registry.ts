@@ -1,6 +1,7 @@
 import "server-only";
 
 import { readBalance } from "@/features/billing/balance-actions";
+import { readPrices } from "@/features/billing/price-actions";
 import { createLibraryAsset } from "@/features/asset-library/actions";
 import { saveProject, saveProjectPoster } from "@/features/studio/actions";
 import {
@@ -27,6 +28,7 @@ export const PARALLEL_CALLS = {
   saveProject,
   saveProjectPoster,
   readBalance,
+  readPrices,
   resolveMediaUrls,
   sceneStatus,
   musicStatus,

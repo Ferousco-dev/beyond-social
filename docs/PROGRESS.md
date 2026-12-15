@@ -73,9 +73,16 @@ Chat-first creation is retired; structured forms are the interface.
   are kept and offered ("Use my edits" / "Discard") instead of deleted; media
   rows have a remove button, and a refused 101st file is no longer placed;
   the AI music error no longer claims nothing was charged.
-- Next: captions show no price and charge when no speech is found; chat
-  spending is invisible (1 credit a message, 5 to watch a clip); long-video
-  price leaves out voice and lip-sync; no sound/voiceover tab.
+- Done (prices): every paid editor button shows its price from the server at
+  the person's own rate (PaidButton), and stays off until the price is known.
+  Captions are free when no speech is heard (server refunds). The chat box
+  shows the price per message; watching a clip now asks first, with its price.
+  A long video whose parts may speak is priced "up to", including voice and
+  lip-sync. Guard `no-typed-price` bans prices typed into screens.
+- Not yet seen live: the watch card (needs a paid chat message), the "up to"
+  price on the review step, and the music price (shows "Price unavailable"
+  until migration 064 is deployed).
+- Next: no sound/voiceover tab.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

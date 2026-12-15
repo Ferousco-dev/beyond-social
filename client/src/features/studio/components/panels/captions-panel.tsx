@@ -1,5 +1,6 @@
 "use client";
 
+import { PaidButton } from "@/components/billing/paid-button";
 import { Loader2 } from "@/components/icons";
 import { useState } from "react";
 
@@ -53,7 +54,7 @@ async function captionWholeVideo(project: Project, show: (step: Step) => void): 
   const result = await transcribeVideo(url);
   if (!result.ok) return { kind: "failed", message: result.message };
   const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, currentStyle(useStudio.getState().history.present));
-  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video." };
+  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video. You were not charged." };
   const error = useStudio.getState().edit((p) => replaceCaptions(p, 0, seconds, captions));
   if (error) return { kind: "failed", message: error };
   return { kind: "done", message: `Added ${captions.length} ${captions.length === 1 ? "caption" : "captions"}. Play the video to check them.` };
@@ -79,10 +80,15 @@ export function CaptionsPanel() {
   return (
     <div className="space-y-4 p-3">
       <div className="space-y-1.5">
-        <button type="button" disabled={busy} onClick={() => void generate()} className="btn btn-primary btn-sm w-full">
-          {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-          {busy ? `${step.label}…` : "Generate captions"}
-        </button>
+        <PaidButton
+          action="editor_captions"
+          label="Generate captions"
+          busy={busy}
+          busyLabel={busy ? `${step.label}…` : undefined}
+          icon={<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
+          onClick={() => void generate()}
+          className="btn btn-primary btn-sm w-full"
+        />
         {step.kind === "done" ? <p role="status" className="text-xs text-success">{step.message}</p> : null}
         {step.kind === "failed" ? <p role="alert" className="text-xs text-destructive">{step.message}</p> : null}
       </div>

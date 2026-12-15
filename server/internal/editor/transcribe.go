@@ -27,6 +27,8 @@ const (
 var (
 	// ErrUnusable means the video could not be fetched or is not a video.
 	ErrUnusable = errors.New("editor: that video could not be opened")
+	// ErrNoSpeech means nobody was heard, so there is nothing to charge for.
+	ErrNoSpeech = errors.New("editor: no speech was heard")
 	ErrTooLarge = errors.New("editor: that video is too large to caption")
 )
 

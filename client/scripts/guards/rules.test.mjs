@@ -143,3 +143,11 @@ test("one-send-button catches a hand-made send button but not the shared one", (
   assert.equal(send.files.test("src/components/ui/send-button.tsx"), false);
   assert.equal(send.files.test("src/features/studio/components/panels/ai-panel.tsx"), true);
 });
+
+test("no-typed-price catches a price typed into a screen but not one read from the server", () => {
+  const price = rule("no-typed-price");
+  assert.equal(price.line('{busy ? `${step.label}…` : "Make music · 10 credits"}'), true);
+  assert.equal(price.line("Captions cost 1 credit each"), true);
+  assert.equal(price.line("{credits} credits"), false);
+  assert.equal(price.line('<PaidButton action="ai_music" label="Make music" />'), false);
+});

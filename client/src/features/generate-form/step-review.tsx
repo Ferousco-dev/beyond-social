@@ -22,7 +22,7 @@ import { fits, isLong, spokenText } from "./pacing";
 import { ReviewSummary } from "./review-summary";
 import { videoShots } from "./asset-use";
 import { shotsKey } from "./scene-quotes";
-import { clipSound, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
+import { clipSound, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
 
 /** Step E: review, credit estimate, confirm, progress, done. */
@@ -131,7 +131,7 @@ export function StepReview({
       ) : confirming ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-primary bg-paper p-4" role="alertdialog" aria-label="Confirm generation">
           <p className="text-sm text-ink">
-            Start generation for <span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?
+            Start generation for {mayTalk(values) ? "up to " : ""}<span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?
             {balance !== null ? ` You have ${balance}.` : ""}
           </p>
           <div className="flex gap-2">

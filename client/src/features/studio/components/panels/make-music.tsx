@@ -1,5 +1,6 @@
 "use client";
 
+import { PaidButton } from "@/components/billing/paid-button";
 import { useState } from "react";
 import { Loader2 } from "@/components/icons";
 
@@ -98,10 +99,16 @@ export function MakeMusic({ videoSeconds, onMade }: { readonly videoSeconds: num
         aria-label="Describe the music"
         className="h-10"
       />
-      <button type="button" disabled={busy || empty} onClick={() => void make()} className="btn btn-primary btn-sm w-full">
-        {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-        {busy ? `${step.label}…` : "Make music · 10 credits"}
-      </button>
+      <PaidButton
+        action="ai_music"
+        label="Make music"
+        busy={busy}
+        busyLabel={busy ? `${step.label}…` : undefined}
+        icon={<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
+        disabled={empty}
+        onClick={() => void make()}
+        className="btn btn-primary btn-sm w-full"
+      />
       {step.kind === "done" ? <p role="status" className="text-xs text-success">{step.message}</p> : null}
       {step.kind === "failed" ? (
         <p role="alert" className="text-xs text-destructive">

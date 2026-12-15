@@ -35,6 +35,11 @@ export function clipSound(values: GenerateFormValues): boolean {
   return hasSound(values);
 }
 
+/** Whether the planner may give the parts words, so the price is the most it can be rather than exact. */
+export function mayTalk(values: GenerateFormValues): boolean {
+  return videoKind(values) === "clip" && splitsIntoParts(values.seconds, videoShots(values)) && values.continuity.trim() !== "";
+}
+
 /** The credit cost: one clip, one talking video, or one talking video per turn. */
 export async function quoteGeneration(values: GenerateFormValues): Promise<number | null> {
   switch (videoKind(values)) {
@@ -43,7 +48,7 @@ export async function quoteGeneration(values: GenerateFormValues): Promise<numbe
     case "talking":
       return quoteLiveAvatar({ voiceAssetIds: [values.voiceAssetId] });
     case "clip":
-      return clipQuote(values.seconds, clipSound(values), videoShots(values));
+      return clipQuote(values.seconds, clipSound(values), videoShots(values), mayTalk(values));
   }
 }
 

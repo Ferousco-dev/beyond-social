@@ -311,3 +311,23 @@ func TestAProjectPictureIsAJPEGOnlyItsOwnerSees(t *testing.T) {
 		t.Fatalf("someone else reads it: %d", res.Code)
 	}
 }
+
+type silentTranscriber struct{}
+
+func (silentTranscriber) Transcribe(context.Context, string) ([]editor.Word, error) {
+	return nil, nil
+}
+
+func TestCaptionsAreFreeWhenNobodySpeaks(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	biller := &fakeBiller{}
+	h.deps.Transcriber, h.deps.CaptionBiller = silentTranscriber{}, biller
+	h.rebuild()
+	res := send(h, http.MethodPost, "/api/v1/editor/transcribe", h.token(t, alice), `{"url":"https://cdn.example/v.mp4"}`)
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"words":[]`) {
+		t.Fatalf("silence: %d %s", res.Code, res.Body)
+	}
+	if len(biller.closed) != 1 || biller.closed[0] {
+		t.Fatalf("a video with no speech was charged: %v", biller.closed)
+	}
+}

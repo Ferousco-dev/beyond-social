@@ -1,5 +1,5 @@
 import { audienceLabel } from "./audience";
-import { videoKind } from "./start-generation";
+import { mayTalk, videoKind } from "./start-generation";
 import { isTalking, purposeLabel, type GenerateFormValues } from "./types";
 
 /** What will be generated, and what it costs. */
@@ -89,6 +89,7 @@ export function ReviewSummary({
           ) : (
             <>
               <span className="font-semibold tabular-nums">
+                {mayTalk(values) ? "Up to " : ""}
                 {credits} credits
               </span>
               {balance !== null ? (

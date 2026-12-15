@@ -40,12 +40,19 @@ export interface RememberProposal {
   readonly message?: string;
 }
 
+/** The assistant asks to watch a clip. Watching costs credits, so it waits for the person to agree. */
+export interface WatchProposal {
+  readonly itemId: string;
+  readonly state: "ready" | "working" | "done" | "dismissed";
+}
+
 interface AssistantMessage {
   readonly id: string;
   readonly role: "user" | "assistant";
   readonly content: string;
   readonly scene?: SceneProposal;
   readonly remember?: RememberProposal;
+  readonly watch?: WatchProposal;
   /** The project right after this reply's edits, so they can be undone while nothing else has changed. */
   readonly edited?: Project;
 }
@@ -63,6 +70,8 @@ interface Assistant {
   dismissScene: (id: string) => void;
   confirmRemember: (id: string) => Promise<void>;
   dismissRemember: (id: string) => void;
+  confirmWatch: (id: string) => Promise<void>;
+  dismissWatch: (id: string) => void;
   /** Drops the reply on its way, so it never changes the video. */
   stop: () => void;
 }
@@ -92,6 +101,10 @@ export function useAssistant(): Assistant {
 
   const patchRemember = useCallback((id: string, patch: Partial<RememberProposal>): void => {
     setMessages((current) => current.map((m) => (m.id === id && m.remember ? { ...m, remember: { ...m.remember, ...patch } } : m)));
+  }, []);
+
+  const patchWatch = useCallback((id: string, patch: Partial<WatchProposal>): void => {
+    setMessages((current) => current.map((m) => (m.id === id && m.watch ? { ...m, watch: { ...m.watch, ...patch } } : m)));
   }, []);
 
   const confirmRemember = useCallback(
@@ -134,9 +147,29 @@ export function useAssistant(): Assistant {
     [add],
   );
 
+  const askToWatch = useCallback(
+    (itemId: string): void => void add({ role: "assistant", content: "", watch: { itemId, state: "ready" } }),
+    [add],
+  );
+
+  const confirmWatch = useCallback(
+    async (id: string): Promise<void> => {
+      const proposal = messages.find((m) => m.id === id)?.watch;
+      if (!proposal || proposal.state !== "ready") return;
+      patchWatch(id, { state: "working" });
+      try {
+        await watch(proposal.itemId);
+      } finally {
+        creditsChanged();
+        patchWatch(id, { state: "done" });
+      }
+    },
+    [messages, patchWatch, watch],
+  );
+
   const handle = useCallback(
-    async (request: Request): Promise<void> => (request.kind === "watch" ? watch(request.itemId) : propose(request.prompt, request.seconds)),
-    [watch, propose],
+    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request.prompt, request.seconds)),
+    [askToWatch, propose],
   );
 
   const send = useCallback(
@@ -190,7 +223,7 @@ export function useAssistant(): Assistant {
   const confirmScene = useCallback(
     async (id: string, look: SceneLook): Promise<void> => {
       const scene = messages.find((m) => m.id === id)?.scene;
-      if (!scene || scene.state !== "ready") return;
+      if (!scene || scene.state !== "ready" || scene.credits === null) return;
       patchScene(id, { state: "working", message: undefined });
       // The message id doubles as the idempotency key, so a double press makes one scene.
       const started = await startScene({
@@ -239,6 +272,8 @@ export function useAssistant(): Assistant {
     dismissScene: (id) => patchScene(id, { state: "dismissed" }),
     confirmRemember,
     dismissRemember: (id) => patchRemember(id, { state: "dismissed" }),
+    confirmWatch,
+    dismissWatch: (id) => patchWatch(id, { state: "dismissed" }),
     stop: () => {
       if (!busy) return;
       runs.stop();

@@ -1,5 +1,7 @@
 "use client";
 
+import { priceLabel } from "@/features/billing/price-label";
+import { usePrice } from "@/features/billing/use-price";
 import { Lightbulb, Undo2 } from "@/components/icons";
 import { SendButton } from "@/components/ui/send-button";
 import { useState, type FormEvent } from "react";
@@ -10,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAssistant } from "../../hooks/use-assistant";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { RememberCard } from "./remember-card";
+import { WatchCard } from "./watch-card";
 import { SceneCard } from "./scene-card";
 
 const SUGGESTIONS = [
@@ -24,8 +27,9 @@ const SUGGESTIONS = [
 const scrollIntoView = (node: HTMLLIElement | null): void => node?.scrollIntoView({ block: "end" });
 
 export function AiPanel() {
-  const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, stop } = useAssistant();
+  const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, confirmWatch, dismissWatch, stop } = useAssistant();
   const [draft, setDraft] = useState("");
+  const messagePrice = usePrice("editor_assist");
   // An AI change can be undone only while it is still the latest edit.
   const present = useStudio(selectProject);
 
@@ -64,6 +68,8 @@ export function AiPanel() {
               <li key={m.id} className={cn("flex", m.role === "user" && "justify-end")}>
                 {m.scene ? (
                   <SceneCard scene={m.scene} onConfirm={(look) => void confirmScene(m.id, look)} onDismiss={() => dismissScene(m.id)} />
+                ) : m.watch ? (
+                  <WatchCard proposal={m.watch} onWatch={() => void confirmWatch(m.id)} onDismiss={() => dismissWatch(m.id)} />
                 ) : m.remember ? (
                   <RememberCard proposal={m.remember} onSave={() => void confirmRemember(m.id)} onDismiss={() => dismissRemember(m.id)} />
                 ) : (
@@ -102,7 +108,7 @@ export function AiPanel() {
             value={draft}
             rows={1}
             maxLength={1000}
-            placeholder="Ask for an edit"
+            placeholder={messagePrice.state === "ready" ? priceLabel("Ask for an edit", messagePrice.credits) : "Ask for an edit"}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

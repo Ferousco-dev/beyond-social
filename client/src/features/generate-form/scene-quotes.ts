@@ -4,9 +4,10 @@ import { useRef } from "react";
 
 import { useLoad } from "@/lib/hooks/use-load";
 
-import { quoteScene } from "@/lib/parallel-calls/calls";
+import { quoteScene, readPrices } from "@/lib/parallel-calls/calls";
 
 import { isFootage, partSeconds, planShots, type Shot } from "./long-video";
+import { mostPartsCost } from "./part-cost";
 import { LENGTHS, LONG_LENGTHS } from "./pacing";
 
 /**
@@ -105,13 +106,23 @@ export function shotsKey(shots: readonly Shot[]): string {
   return shots.map((shot) => `${shot.mediaId}/${shot.footageSeconds ?? ""}`).join(",");
 }
 
-/** What a clip video costs: only the AI clips are paid for, never the person's own footage. */
-export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[]): Promise<number | null> {
+/**
+ * What a clip video costs: only the AI clips are paid for, never the person's
+ * own footage. When the planner may give parts words (`mayTalk`), each part is
+ * priced at the most it can cost: its voice, plus the dearer of a plain clip
+ * or a lip-synced one. The real charge is never above this.
+ */
+export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[], mayTalk = false): Promise<number | null> {
   if (!splitsIntoParts(seconds, shots)) return cachedSceneQuote(seconds, sound);
-  const quotes = await Promise.all(
-    planShots(seconds, shots)
-      .filter((part) => !part.footage)
-      .map((part) => cachedSceneQuote(part.seconds, sound)),
-  );
-  return quotes.some((quote) => quote === null) ? null : quotes.reduce<number>((sum, quote) => sum + (quote ?? 0), 0);
+  const parts = planShots(seconds, shots).filter((part) => !part.footage);
+  const quotes = await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, sound)));
+  if (quotes.some((quote) => quote === null)) return null;
+  const scenes = quotes.map((quote) => quote ?? 0);
+  if (!mayTalk) return scenes.reduce((sum, quote) => sum + quote, 0);
+  const prices = await readPrices().catch(() => null);
+  const talkSecond = prices?.["talking_photo_second"];
+  const voice = prices?.["speech_thousand_chars"];
+  if (talkSecond === undefined || voice === undefined) return null;
+  return mostPartsCost(scenes, parts.map((part) => part.seconds), talkSecond, voice);
 }
+

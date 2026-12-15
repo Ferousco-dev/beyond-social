@@ -47,6 +47,13 @@ export const RULES = [
     line: (text) => /aria-label=["{`']*(Send|Stop)["`'}]/u.test(text),
   },
   {
+    id: "no-typed-price",
+    fix: "15 Dec 2026: the music button said \"10 credits\" typed in by hand, so a price change on the server would have shown the wrong number.",
+    message: "Never type a price into a screen. Use PaidButton from @/components/billing/paid-button, or usePrice and priceLabel, so the number comes from the server.",
+    files: /\.tsx$/u,
+    line: (text) => /\d\s+credits?\b/iu.test(text),
+  },
+  {
     id: "pill-buttons",
     fix: "14 Dec 2026: the owner chose pill buttons everywhere; app buttons had square corners.",
     message: "Buttons are pills (rounded-full), like the .btn classes. Cards, menu rows and fields keep their corners.",

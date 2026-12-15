@@ -4,6 +4,7 @@ import { parallel } from "./client";
 export const saveProject = parallel("saveProject");
 export const saveProjectPoster = parallel("saveProjectPoster");
 export const readBalance = parallel("readBalance");
+export const readPrices = parallel("readPrices");
 export const resolveMediaUrls = parallel("resolveMediaUrls");
 export const sceneStatus = parallel("sceneStatus");
 export const musicStatus = parallel("musicStatus");

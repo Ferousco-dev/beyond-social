@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { priceLabel } from "@/features/billing/price-label";
 import { Loader2 } from "@/components/icons";
 
 import { ErrorHelp } from "@/components/billing/error-help";
@@ -46,8 +47,8 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
       ) : null}
       {scene.state === "ready" ? (
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => onConfirm(sceneLook(project, person))}>
-            Generate{scene.credits !== null ? ` · ${scene.credits} credits` : ""}
+          <Button size="sm" disabled={scene.credits === null} onClick={() => onConfirm(sceneLook(project, person))}>
+            {scene.credits === null ? "Price unavailable. Ask again" : priceLabel("Generate", scene.credits)}
           </Button>
           <Button size="sm" variant="ghost" onClick={onDismiss}>
             Skip

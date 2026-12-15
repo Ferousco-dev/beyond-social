@@ -132,6 +132,8 @@ func (a *App) charged(w http.ResponseWriter, r *http.Request, userID string, bil
 		return true
 	}
 	switch {
+	case errors.Is(err, editor.ErrNoSpeech):
+		writeData(w, http.StatusOK, map[string]any{"words": []editor.Word{}})
 	case errors.Is(err, editor.ErrUnusable):
 		writeError(w, http.StatusUnprocessableEntity, "unusable_media", "that video could not be opened; you were not charged")
 	case errors.Is(err, editor.ErrTooLarge):
@@ -162,12 +164,12 @@ func (a *App) editorTranscribe(w http.ResponseWriter, r *http.Request) {
 	if !a.charged(w, r, userID, a.deps.CaptionBiller, func() error {
 		var err error
 		words, err = a.deps.Transcriber.Transcribe(r.Context(), req.URL)
+		if err == nil && len(words) == 0 {
+			return editor.ErrNoSpeech
+		}
 		return err
 	}, "the captions could not be made") {
 		return
-	}
-	if words == nil {
-		words = []editor.Word{}
 	}
 	writeData(w, http.StatusOK, map[string]any{"words": words})
 }
