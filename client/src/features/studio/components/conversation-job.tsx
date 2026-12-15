@@ -10,7 +10,7 @@ import { useJobSocket } from "@/lib/hooks/use-job-socket";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { usePolling } from "@/lib/hooks/use-timers";
 
-import { adoptVideo, sceneStatus } from "../assist-actions";
+import { adoptVideo, sceneStatus } from "@/lib/parallel-calls/calls";
 import { type ConversationTurnJob, type ProjectGeneration } from "../core/types.ts";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { retryKey } from "../lib/retry-key.ts";

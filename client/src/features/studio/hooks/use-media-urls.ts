@@ -2,7 +2,7 @@
 
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
-import { resolveMediaUrls } from "../media-actions";
+import { resolveMediaUrls } from "@/lib/parallel-calls/calls";
 import { mediaId } from "../lib/media-ref";
 import { soundId, soundUrl } from "../lib/sounds";
 import { heldVideoUrl, localVideoUrl, pruneVideoCache } from "../lib/video-cache";

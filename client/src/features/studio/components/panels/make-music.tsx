@@ -6,11 +6,12 @@ import { Loader2 } from "@/components/icons";
 import { ErrorHelp } from "@/components/billing/error-help";
 import { Input } from "@/components/ui/input";
 import { creditsChanged } from "@/features/billing/live-balance";
-import { createLibraryAsset } from "@/features/asset-library/actions";
+import { adoptMusicTrack, createLibraryAsset, musicStatus } from "@/lib/parallel-calls/calls";
 import { invalidateLibrary } from "@/features/asset-library/use-library";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 
-import { adoptMusicTrack, musicStatus, startMusic } from "../../assist-actions";
+import { jobSettled } from "../../core/job-state.ts";
+import { startMusic } from "../../assist-actions";
 import { MAX_MUSIC_WORDS, musicLabel, musicSeconds, musicStyle } from "../../core/ai-music.ts";
 import { mediaRef } from "../../lib/media-ref";
 
@@ -39,7 +40,7 @@ async function makeMusic(words: string, seconds: number, show: (step: Step) => v
   const status = await waitForJob({
     jobId: started.jobId,
     check: () => musicStatus(started.jobId),
-    isDone: (s) => s.state !== "working",
+    isDone: (s) => jobSettled(s.state),
     timeoutMs: WAIT_MS,
     alive: () => true,
   });

@@ -12,3 +12,8 @@ test("project management and editor routes are available", () => {
 test("unknown dashboard pages remain unavailable", () => {
   assert.equal(routeAvailability("/dashboard/legacy-reports"), "page-unavailable");
 });
+test("the editor's parallel calls are served, and other API routes stay off", () => {
+  assert.equal(routeAvailability("/api/calls"), "available");
+  assert.equal(routeAvailability("/api/calls/extra"), "api-unavailable");
+  assert.equal(routeAvailability("/api/chat"), "api-unavailable");
+});

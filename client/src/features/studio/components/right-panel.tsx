@@ -4,6 +4,8 @@ import { Lightbulb, SlidersHorizontal, type IconComponent } from "@/components/i
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { useOpened } from "@/lib/hooks/use-opened";
+
 import { cn } from "@/lib/utils";
 
 import { AiPanel } from "./panels/ai-panel";
@@ -20,6 +22,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
 
 export function RightPanel() {
   const [tab, setTab] = useState<Tab>("ai");
+  const opened = useOpened(tab);
   return (
     <section aria-label="Chat and editor" data-tour="studio-ai" className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border border-hairline bg-paper">
       <div role="tablist" className="flex h-11 shrink-0 items-center gap-1 border-b border-hairline px-2">
@@ -37,7 +40,18 @@ export function RightPanel() {
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{tab === "inspector" ? <InspectorPanel /> : <AiPanel />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {opened.has("inspector") ? (
+          <div hidden={tab !== "inspector"} className="h-full">
+            <InspectorPanel />
+          </div>
+        ) : null}
+        {opened.has("ai") ? (
+          <div hidden={tab !== "ai"} className="h-full">
+            <AiPanel />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -8,14 +8,13 @@ import { cn } from "@/lib/utils";
 import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { creditsChanged } from "@/features/billing/live-balance";
 
-import { transcribeVideo } from "../../assist-actions";
+import { resolveMediaUrls, transcribeVideo } from "@/lib/parallel-calls/calls";
 import { captionsFromWords, DEFAULT_CAPTION_STYLE } from "../../core/captions.ts";
 import { projectDuration } from "../../core/find.ts";
 import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
 import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
 import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/types.ts";
 import { makeId } from "../../lib/format";
-import { resolveMediaUrls } from "../../media-actions";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { Field } from "./field";
 

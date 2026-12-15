@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Music2, Upload, X } from "@/components/icons";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
-import { createLibraryAsset } from "@/features/asset-library/actions";
+import { createLibraryAsset } from "@/lib/parallel-calls/calls";
 import { KIND_META } from "@/features/asset-library/types";
 import { invalidateLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { standardType } from "@/lib/file-type";

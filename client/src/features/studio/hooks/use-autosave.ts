@@ -3,7 +3,7 @@
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { useRef } from "react";
 
-import { saveProject, saveProjectPoster } from "../actions";
+import { saveProject, saveProjectPoster } from "@/lib/parallel-calls/calls";
 import { posterSource } from "../core/poster.ts";
 import { type Project } from "../core/types.ts";
 import { capturePoster } from "../lib/video-thumbnails";

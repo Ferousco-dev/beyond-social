@@ -6,7 +6,8 @@ import { useCallback, useRef, useState } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { usePolling } from "@/lib/hooks/use-timers";
 
-import { handOverLongVideo, longVideoStatus } from "../assist-actions";
+import { longVideoStatus } from "@/lib/parallel-calls/calls";
+import { handOverLongVideo } from "../assist-actions";
 import { mergeServerParts, partsChanged, type ServerLongVideo } from "../core/server-long-video.ts";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
 import { allReady, partReady, slotStarts } from "../lib/long-schedule.ts";

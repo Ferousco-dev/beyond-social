@@ -19,8 +19,8 @@ const ENABLED_DASHBOARD = new Set(["/dashboard", "/dashboard/trends", "/dashboar
 /** The admin console runs entirely on the Go API, so all of it is available. */
 const ADMIN_PREFIX = "/dashboard/admin";
 
-/** API routes still served by the web app. All the others carried credentials. */
-const ENABLED_API = new Set(["/api/health", "/api/ready", "/api/service-status"]);
+/** API routes still served by the web app. All the others carried credentials. /api/calls runs only the listed editor calls, from this site's own pages. */
+const ENABLED_API = new Set(["/api/health", "/api/ready", "/api/service-status", "/api/calls"]);
 
 export const UNAVAILABLE_PATH = "/dashboard/unavailable";
 

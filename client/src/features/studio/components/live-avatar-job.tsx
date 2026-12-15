@@ -3,7 +3,8 @@
 import { AlertCircle, CheckCircle2, Loader2 } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 
-import { adoptVideo, quoteScene, sceneStatus, startScene } from "../assist-actions";
+import { adoptVideo, quoteScene, sceneStatus } from "@/lib/parallel-calls/calls";
+import { startScene } from "../assist-actions";
 import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { retryKey } from "../lib/retry-key.ts";

@@ -9,7 +9,9 @@ import { creditsChanged } from "@/features/billing/live-balance";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { notify } from "@/components/ui/undo-toast";
 
-import { adoptVideo, askAssistant, quoteScene, sceneStatus, startScene, watchClip } from "../assist-actions";
+import { adoptVideo, askAssistant, quoteScene, resolveMediaUrls, sceneStatus, watchClip } from "@/lib/parallel-calls/calls";
+import { jobSettled } from "../core/job-state.ts";
+import { startScene } from "../assist-actions";
 import { applyOperations, type Request } from "../core/assist.ts";
 import { describeProject } from "../core/describe.ts";
 import { replyRuns } from "../core/reply-runs.ts";
@@ -19,7 +21,6 @@ import { type Project } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
 import { placeGeneratedVideo } from "../lib/place-generated";
-import { resolveMediaUrls } from "../media-actions";
 import { useStudio } from "../store/editor-store";
 
 export interface SceneProposal {
@@ -152,7 +153,9 @@ export function useAssistant(): Assistant {
         .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }));
       add({ role: "user", content: message });
       const { history: h, currentTime, clipNotes } = useStudio.getState();
-      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined });
+      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined }).catch(
+        () => ({ ok: false as const, message: "Could not reach the assistant. Check your connection and try again.", code: undefined }),
+      );
       creditsChanged();
       if (!runs.wanted(ticket)) return;
       if (!result.ok) {
@@ -171,9 +174,13 @@ export function useAssistant(): Assistant {
       if (applied.failures.length > 0) summary += ` (${applied.failures.length} of ${result.operations.length} changes could not be made: ${applied.failures[0]})`;
       if (summary) add({ role: "assistant", content: summary, ...(changed ? { edited: useStudio.getState().history.present } : {}) });
       if (result.remember) add({ role: "assistant", content: "", remember: { fact: result.remember, state: "ready" } });
-      for (const request of applied.requests) {
-        if (!runs.wanted(ticket)) return;
-        await handle(request);
+      try {
+        for (const request of applied.requests) {
+          if (!runs.wanted(ticket)) return;
+          await handle(request);
+        }
+      } catch {
+        if (runs.wanted(ticket)) setError("Something did not finish. Check your connection and try again.");
       }
       if (runs.wanted(ticket)) setBusy(false);
     },
@@ -198,7 +205,7 @@ export function useAssistant(): Assistant {
       const status = await waitForJob({
         jobId: started.jobId,
         check: () => sceneStatus(started.jobId),
-        isDone: (s) => s.state !== "working",
+        isDone: (s) => jobSettled(s.state),
         timeoutMs: SCENE_TIMEOUT_MS,
         alive: () => alive.current,
       });

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useWindowEvent } from "@/lib/hooks/use-event";
 import { useLoad } from "@/lib/hooks/use-load";
 
-import { readBalance } from "./balance-actions";
+import { readBalance } from "@/lib/parallel-calls/calls";
 
 /** Sent after anything that charged or refunded credits, so every balance on screen re-reads. */
 export const CREDITS_CHANGED = "bs:credits-changed";

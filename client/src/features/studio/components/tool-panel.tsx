@@ -6,6 +6,8 @@ import { type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useOpened } from "@/lib/hooks/use-opened";
+
 import { useStudio, type ToolTab } from "../store/editor-store";
 import { AssetsPanel } from "./panels/assets-panel";
 
@@ -28,6 +30,7 @@ export function ToolPanel(): ReactNode {
   const tool = useStudio((s) => s.tool);
   const setTool = useStudio((s) => s.setTool);
   const active = TOOLS.find((t) => t.id === tool) ?? TOOLS[0]!;
+  const opened = useOpened(active.id);
 
   return (
     <section aria-label="Tools" data-tour="studio-tools" className="flex h-full min-h-0 overflow-hidden rounded-md border border-hairline bg-paper">
@@ -49,7 +52,11 @@ export function ToolPanel(): ReactNode {
       <div className="flex min-w-0 flex-1 flex-col">
         <h2 className="flex h-11 shrink-0 items-center border-b border-hairline px-3 text-sm text-ink-soft">{active.label}</h2>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {panel(active.id)}
+          {TOOLS.filter(({ id }) => opened.has(id)).map(({ id }) => (
+            <div key={id} hidden={id !== active.id} className="h-full">
+              {panel(id)}
+            </div>
+          ))}
         </div>
       </div>
     </section>

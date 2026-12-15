@@ -4,7 +4,7 @@ import { useRef } from "react";
 
 import { useLoad } from "@/lib/hooks/use-load";
 
-import { quoteScene } from "@/features/studio/assist-actions";
+import { quoteScene } from "@/lib/parallel-calls/calls";
 
 import { isFootage, partSeconds, planShots, type Shot } from "./long-video";
 import { LENGTHS, LONG_LENGTHS } from "./pacing";
