@@ -112,6 +112,8 @@ type Deps struct {
 	Insights         InsightsService
 	AssetGroups      AssetGroups
 	AssetLibrary     AssetLibrary
+	// VoiceLinks lets a phone record a voice through a QR code. Nil turns it off.
+	VoiceLinks VoiceLinks
 	// LibraryGroups files library assets into named groups. Nil turns groups off.
 	LibraryGroups LibraryGroups
 	// Autofill fills the video form from one sentence. Nil turns it off.
@@ -218,6 +220,13 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.deleteLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/{id}/group", protected(http.HandlerFunc(a.assignLibraryGroup)))
 	mux.Handle("POST /api/v1/assets", protected(http.HandlerFunc(a.createLibraryAsset)))
+	if a.deps.VoiceLinks != nil && a.deps.AssetLibrary != nil && a.deps.Media != nil {
+		mux.Handle("POST /api/v1/voice-links", protected(http.HandlerFunc(a.createVoiceLink)))
+		mux.Handle("GET /api/v1/voice-links/{id}", protected(http.HandlerFunc(a.getVoiceLink)))
+		mux.HandleFunc("POST /api/v1/voice-capture/open", a.phoneOpen)
+		mux.HandleFunc("POST /api/v1/voice-capture/upload", a.phoneUpload)
+		mux.HandleFunc("POST /api/v1/voice-capture/finish", a.phoneFinish)
+	}
 	mux.Handle("PATCH /api/v1/assets/{id}", protected(http.HandlerFunc(a.relabelLibraryAsset)))
 	mux.Handle("POST /api/v1/assets/{id}/consent", protected(http.HandlerFunc(a.consentLibraryAsset)))
 	mux.Handle("DELETE /api/v1/assets/{id}", protected(http.HandlerFunc(a.deleteLibraryAsset)))

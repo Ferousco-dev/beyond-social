@@ -11,6 +11,7 @@ import {
   createLibraryAsset,
   createLibraryGroup,
   deleteLibraryAsset,
+  listLibraryAssets,
   deleteLibraryGroup,
   relabelLibraryAsset,
   renameLibraryGroup,
@@ -166,10 +167,17 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     });
   }, []);
 
+  const reload = useCallback(async (): Promise<void> => {
+    const fresh = await listLibraryAssets();
+    if (fresh.status === "ok") setAssets(fresh.assets);
+    invalidateLibrary();
+  }, []);
+
   return {
     assets,
     groups,
     error,
+    reload,
     dismissError: () => setError(null),
     add,
     relabel,

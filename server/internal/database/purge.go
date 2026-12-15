@@ -20,7 +20,7 @@ func NewPurgeStore(pool *pgxpool.Pool) *PurgeStore { return &PurgeStore{pool: po
 var (
 	ErasedTables = []string{
 		"post_metrics", "scheduled_posts", "long_videos", "editor_projects", "messages", "conversation_summaries", "conversations", "user_memories", "workflow_steps", "workflows",
-		"discovery_videos", "discoveries", "jobs", "avatar_handoffs", "avatars", "social_oauth_states", "asset_groups", "library_assets", "library_groups", "cloned_voices",
+		"discovery_videos", "discoveries", "jobs", "avatar_handoffs", "avatars", "social_oauth_states", "asset_groups", "library_assets", "library_groups", "voice_links", "cloned_voices",
 		"social_connections", "media", "usage_events", "usage_state", "ai_usage", "provider_spend", "week_plans",
 	}
 	// signup_grants holds no address, only a hash: it is what stops welcome credits being

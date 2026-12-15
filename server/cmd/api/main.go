@@ -55,6 +55,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/supabaseauth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
+	"github.com/Ferousco-dev/beyond-social/server/internal/voicelink"
 	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/worker"
 	"github.com/Ferousco-dev/beyond-social/server/migrations"
@@ -321,6 +322,7 @@ func run() error {
 		Insights:            insightsService,
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,
+		VoiceLinks:          voicelink.NewService(database.NewVoiceLinkStore(pool)),
 		LibraryGroups:       assetLibrary,
 		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
 		Monitoring:          database.NewMonitoringStore(pool),

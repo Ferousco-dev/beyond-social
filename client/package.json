@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typegen": "next typegen",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"src/features/studio/core/*.test.ts\" \"src/features/studio/lib/*.test.ts\" \"src/lib/**/*.test.ts\" \"src/features/generate-form/*.test.ts\" \"src/features/new-video/*.test.ts\" \"src/features/auth/*.test.ts\" \"src/features/tour/*.test.ts\" \"src/features/settings/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\"",
     "guard": "node scripts/guards/run.mjs && node --test scripts/guards/*.test.mjs",
     "guard:tighten": "node scripts/guards/run.mjs --tighten",
     "e2e": "playwright test"
@@ -39,6 +39,7 @@
     "react-resizable-panels": "^4.14.4",
     "simple-icons": "^16.28.0",
     "tailwind-merge": "^3.6.0",
+    "uqr": "0.1.3",
     "zod": "^4.6.7",
     "zustand": "^5.0.15"
   },

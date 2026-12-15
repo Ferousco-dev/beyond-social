@@ -67,6 +67,8 @@ import {
   FavouriteIcon,
   Cancel01Icon,
   Mic01Icon,
+  QrCode01Icon,
+  SmartPhone01Icon,
   MonitorIcon,
   MoonIcon,
   MoreHorizontalIcon,
@@ -212,6 +214,8 @@ export const Heart = hugeicon(FavouriteIcon, "Heart");
 export const MessageCircle = hugeicon(Comment01Icon, "MessageCircle");
 export const Bookmark = hugeicon(Bookmark02Icon, "Bookmark");
 export const Mic = hugeicon(Mic01Icon, "Mic");
+export const QrCode = hugeicon(QrCode01Icon, "QrCode");
+export const Smartphone = hugeicon(SmartPhone01Icon, "Smartphone");
 export const Monitor = hugeicon(MonitorIcon, "Monitor");
 export const Moon = hugeicon(MoonIcon, "Moon");
 export const MoreHorizontal = hugeicon(MoreHorizontalIcon, "MoreHorizontal");

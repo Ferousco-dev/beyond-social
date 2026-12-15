@@ -96,6 +96,18 @@ Chat-first creation is retired; structured forms are the interface.
   export alike (core/voices.ts).
 - Not yet heard live: the dip itself (needs a project with music under a
   voice). Clips made before this change get their mark only after captions.
+- Done (M8 assets, 16 Dec 2026): faces accept a video and you slide to the
+  frame to keep (saved as a JPEG). Voices accept a video or any recording;
+  the sound is taken out and saved as WAV, so lip-sync always reads it.
+  Voices can be recorded on the page while the script shows (level, timer,
+  listen back, record again, up to 4 minutes), or on a phone through a QR
+  code: the link is for that account only, works once, for 10 minutes, and
+  only a hash of its secret is stored (migration 065, `voice_links`). The
+  secret sits after "#" in the link, so it never reaches a server log.
+  The client test command now runs every test file under src (four were
+  being skipped, including the price label test).
+- Not yet seen live: none of M8 was clicked through in a browser (no browser
+  could be driven that day), and the phone QR needs migration 065 deployed.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

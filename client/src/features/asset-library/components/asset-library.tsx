@@ -125,6 +125,11 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
           groups={groups}
           initialGroupId={adding.groupId}
           onClose={() => setAdding(null)}
+          onPhoneSaved={() => {
+            setAdding(null);
+            setTab((current) => (current === "all" || current === "voice" ? current : "voice"));
+            void library.reload();
+          }}
           onAdd={(kind, label, file, groupId) => {
             setAdding(null);
             setTab((current) => (current === "all" || current === kind ? current : kind));
