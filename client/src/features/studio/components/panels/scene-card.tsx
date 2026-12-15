@@ -5,6 +5,7 @@ import { ErrorHelp } from "@/components/billing/error-help";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
+import { GenerationProgress } from "../generation-progress";
 import { mediaId } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { type SceneProposal } from "../../hooks/use-assistant";
@@ -47,10 +48,13 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
         </div>
       ) : null}
       {scene.state === "working" ? (
-        <p role="status" className="flex items-center gap-2 text-xs text-ink-soft">
-          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-          Generating. It is added to the end of your video when ready.
-        </p>
+        <div role="status">
+          <p className="flex items-center gap-2 text-xs text-ink-soft">
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            Generating…
+          </p>
+          <GenerationProgress reported={0} running label="Scene generation" />
+        </div>
       ) : null}
       {scene.state === "done" ? <p className="text-xs text-success">Added to the timeline.</p> : null}
       {scene.state === "failed" ? (

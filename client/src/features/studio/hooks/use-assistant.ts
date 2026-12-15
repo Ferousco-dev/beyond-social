@@ -6,6 +6,7 @@ import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { saveMemory } from "@/features/memory/actions";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
+import { notify } from "@/components/ui/undo-toast";
 
 import { adoptVideo, askAssistant, quoteScene, sceneStatus, startScene, watchClip } from "../assist-actions";
 import { applyOperations, type Request } from "../core/assist.ts";
@@ -201,6 +202,7 @@ export function useAssistant(): Assistant {
       const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene");
       if (placed.error) return patchScene(id, { state: "failed", message: placed.error });
       patchScene(id, { state: "done" });
+      notify("Scene ready. It is at the end of your timeline.");
     },
     [messages, patchScene],
   );

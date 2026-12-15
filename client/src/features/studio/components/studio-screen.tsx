@@ -24,6 +24,7 @@ import { ConversationJob } from "./conversation-job";
 import { LongVideoJob } from "./long-video-job";
 import { LiveAvatarJob } from "./live-avatar-job";
 import { TourRunner } from "@/features/tour/tour-runner";
+import { UndoToaster } from "@/components/ui/undo-toast";
 import { type Project, type ProjectGeneration } from "../core/types.ts";
 
 interface StudioScreenProps {
@@ -116,6 +117,7 @@ export function StudioScreen({ id, title, version, document, backHref, generatio
         {desktop ? <StudioLayout {...panes} /> : <MobileStudioLayout {...panes} />}
       </div>
       <TourRunner tour="editor" />
+      <UndoToaster />
     </div>
   );
 }
