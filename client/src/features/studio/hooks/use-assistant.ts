@@ -12,6 +12,7 @@ import { notify } from "@/components/ui/undo-toast";
 import { adoptVideo, askAssistant, quoteScene, sceneStatus, startScene, watchClip } from "../assist-actions";
 import { applyOperations, type Request } from "../core/assist.ts";
 import { describeProject } from "../core/describe.ts";
+import { replyRuns } from "../core/reply-runs.ts";
 import { locate } from "../core/find.ts";
 import { type SceneLook } from "../core/scene-person.ts";
 import { type Project } from "../core/types.ts";
@@ -61,7 +62,8 @@ interface Assistant {
   dismissScene: (id: string) => void;
   confirmRemember: (id: string) => Promise<void>;
   dismissRemember: (id: string) => void;
-  clear: () => void;
+  /** Drops the reply on its way, so it never changes the video. */
+  stop: () => void;
 }
 
 export function useAssistant(): Assistant {
@@ -70,6 +72,7 @@ export function useAssistant(): Assistant {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const alive = useRef(true);
+  const runs = useRef(replyRuns()).current;
   useOnMount(() => {
     alive.current = true;
     return () => {
@@ -142,6 +145,7 @@ export function useAssistant(): Assistant {
       setError(null);
       setErrorCode(undefined);
       setBusy(true);
+      const ticket = runs.start();
       const history = messages
         .filter((m) => m.content)
         .slice(-HISTORY_TURNS)
@@ -150,6 +154,7 @@ export function useAssistant(): Assistant {
       const { history: h, currentTime, clipNotes } = useStudio.getState();
       const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined });
       creditsChanged();
+      if (!runs.wanted(ticket)) return;
       if (!result.ok) {
         setBusy(false);
         setErrorCode(result.code);
@@ -166,10 +171,13 @@ export function useAssistant(): Assistant {
       if (applied.failures.length > 0) summary += ` (${applied.failures.length} of ${result.operations.length} changes could not be made: ${applied.failures[0]})`;
       if (summary) add({ role: "assistant", content: summary, ...(changed ? { edited: useStudio.getState().history.present } : {}) });
       if (result.remember) add({ role: "assistant", content: "", remember: { fact: result.remember, state: "ready" } });
-      for (const request of applied.requests) await handle(request);
-      setBusy(false);
+      for (const request of applied.requests) {
+        if (!runs.wanted(ticket)) return;
+        await handle(request);
+      }
+      if (runs.wanted(ticket)) setBusy(false);
     },
-    [messages, busy, add, handle],
+    [messages, busy, add, handle, runs],
   );
 
   const confirmScene = useCallback(
@@ -224,6 +232,11 @@ export function useAssistant(): Assistant {
     dismissScene: (id) => patchScene(id, { state: "dismissed" }),
     confirmRemember,
     dismissRemember: (id) => patchRemember(id, { state: "dismissed" }),
-    clear: () => setMessages([]),
+    stop: () => {
+      if (!busy) return;
+      runs.stop();
+      setBusy(false);
+      add({ role: "assistant", content: "Stopped." });
+    },
   };
 }

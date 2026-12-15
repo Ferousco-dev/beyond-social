@@ -40,6 +40,13 @@ export const RULES = [
     line: (text) => /input[^{]*:focus[^{]*\{[^}]*box-shadow:[^;}]*,/u.test(text),
   },
   {
+    id: "one-send-button",
+    fix: "15 Dec 2026: the editor chat had a small faded send button inside the text box, with a Clear link under it. The owner chose the stokk send button, which turns into a stop square.",
+    message: "Use SendButton from @/components/ui/send-button for every send or stop button.",
+    files: /(?<!send-button)\.tsx$/u,
+    line: (text) => /aria-label=["{`']*(Send|Stop)["`'}]/u.test(text),
+  },
+  {
     id: "pill-buttons",
     fix: "14 Dec 2026: the owner chose pill buttons everywhere; app buttons had square corners.",
     message: "Buttons are pills (rounded-full), like the .btn classes. Cards, menu rows and fields keep their corners.",

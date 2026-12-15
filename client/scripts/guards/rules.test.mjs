@@ -134,3 +134,12 @@ test("no-sparkle-ai-icon also catches the Hugeicons sparkle and wand", () => {
   assert.equal(rule("no-sparkle-ai-icon").line("<Icon icon={MagicWand01Icon} />"), true);
   assert.equal(rule("no-sparkle-ai-icon").line("<Icon icon={Idea01Icon} />"), false);
 });
+
+test("one-send-button catches a hand-made send button but not the shared one", () => {
+  const send = rule("one-send-button");
+  assert.equal(send.line('              aria-label="Send"'), true);
+  assert.equal(send.line('<button type="button" onClick={stop} aria-label="Stop">'), true);
+  assert.equal(send.line('aria-label="Send to TikTok"'), false);
+  assert.equal(send.files.test("src/components/ui/send-button.tsx"), false);
+  assert.equal(send.files.test("src/features/studio/components/panels/ai-panel.tsx"), true);
+});
