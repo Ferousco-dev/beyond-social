@@ -12,6 +12,7 @@ import { adoptVideo, askAssistant, quoteScene, sceneStatus, startScene, watchCli
 import { applyOperations, type Request } from "../core/assist.ts";
 import { describeProject } from "../core/describe.ts";
 import { locate } from "../core/find.ts";
+import { type SceneLook } from "../core/scene-person.ts";
 import { type Project } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
@@ -55,7 +56,7 @@ interface Assistant {
   error: string | null;
   errorCode: string | undefined;
   send: (text: string) => Promise<void>;
-  confirmScene: (id: string, imageMediaId?: string) => Promise<void>;
+  confirmScene: (id: string, look: SceneLook) => Promise<void>;
   dismissScene: (id: string) => void;
   confirmRemember: (id: string) => Promise<void>;
   dismissRemember: (id: string) => void;
@@ -170,7 +171,7 @@ export function useAssistant(): Assistant {
   );
 
   const confirmScene = useCallback(
-    async (id: string, imageMediaId?: string): Promise<void> => {
+    async (id: string, look: SceneLook): Promise<void> => {
       const scene = messages.find((m) => m.id === id)?.scene;
       if (!scene || scene.state !== "ready") return;
       patchScene(id, { state: "working", message: undefined });
@@ -179,7 +180,7 @@ export function useAssistant(): Assistant {
         prompt: scene.prompt,
         seconds: scene.seconds,
         key: `scene-${id}`,
-        ...(imageMediaId ? { imageMediaId } : {}),
+        ...look,
       });
       if (!started.ok) return patchScene(id, { state: "failed", message: started.message, code: started.code });
 
