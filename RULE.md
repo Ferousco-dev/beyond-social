@@ -50,6 +50,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **UI-16** Empty states and first screens use unDraw illustrations in the brand colours.
 - **UI-17** Reuse existing components before creating new ones. No new design system without approval.
 - **UI-18** Forms don't stack every field in its own row with ragged widths. Related short fields sit side by side, two per row on wider screens (industry with your industry, country with platform). A field left alone on its row stretches to full width, so every row lines up. Phones stack one per row at full width. A long text field (a search, a prompt) gets its own full row.
+- **UI-19** Phones get their own size scale, set once at the end of `client/src/app/globals.css` (like Lumo): smaller titles, the same body text, fields at 16px so iPhones never zoom, buttons at least 40px. Never a desktop layout shrunk down with `zoom` or `scale`; mockups inside a frame are the only thing scaled. Check: `src/lib/phone-scale.test.ts`.
 
 ## TEXT: Writing
 

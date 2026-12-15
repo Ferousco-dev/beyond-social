@@ -683,3 +683,40 @@ textarea:not([aria-invalid="true"]):focus {
   .kw-word:nth-child(3) { color: #ffd400; }
   .ev-rise { animation-duration: 0.5s; }
 }
+
+/*
+ * Phone size scale (UI-19). Phones get their own sizes, set once here, the way
+ * Lumo does: smaller titles, the same readable body text, and bigger tap
+ * targets. Never a desktop layout shrunk down. Below Tailwind's sm (640px),
+ * so it lines up with every sm: class in the app.
+ */
+@media (max-width: 639.98px) {
+  :root {
+    --text-4xl: 1.875rem;
+    --text-3xl: 1.625rem;
+    --text-2xl: 1.375rem;
+    --text-xl: 1.125rem;
+    --text-lg: 1.0625rem;
+  }
+
+  /* iPhones zoom the whole page into any field under 16px; 16px keeps the page still. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select,
+  button[role="combobox"] {
+    font-size: 16px;
+  }
+
+  /* A thumb needs at least 40px. */
+  .btn-sm {
+    height: 36px;
+  }
+  .btn,
+  .btn-md {
+    height: 40px;
+  }
+  .btn-lg {
+    height: 44px;
+    font-size: 15px;
+  }
+}
