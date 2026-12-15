@@ -9,6 +9,8 @@ import { qualityNote } from "./lib/quality-note";
 
 import { operationSchema, type Operation } from "./core/assist.ts";
 import { type SpokenWord } from "./core/captions.ts";
+import { handoverBody, serverLongVideoSchema, type ServerLongVideo } from "./core/server-long-video.ts";
+import { projectGenerationSchema } from "./core/types.ts";
 
 export type AssistResult =
   | { readonly ok: true; readonly reply: string; readonly operations: readonly Operation[]; readonly remember: string }
@@ -207,4 +209,28 @@ export async function planLong(input: { setting: string; story: string; seconds:
   const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;
   return result.data.data;
+}
+
+export type LongVideoResult = { readonly ok: true; readonly video: ServerLongVideo } | { readonly ok: false; readonly message: string; readonly code?: string };
+
+const longVideoResponse = z.object({ data: serverLongVideoSchema });
+
+/** Hands a long video to the server, which makes the rest of it even when the page is closed. */
+export async function handOverLongVideo(projectId: string, generation: unknown): Promise<LongVideoResult> {
+  const parsed = projectGenerationSchema.safeParse(generation);
+  if (!z.string().uuid().safeParse(projectId).success || !parsed.success || !parsed.data.parts?.length) {
+    return { ok: false, message: "This video could not be handed over. Reload the page." };
+  }
+  const result = await goApi("/api/v1/editor/long-videos", longVideoResponse, {
+    method: "POST",
+    headers: { "Idempotency-Key": parsed.data.jobId },
+    body: handoverBody(projectId, parsed.data, () => crypto.randomUUID()),
+  });
+  return result.ok ? { ok: true, video: result.data.data } : { ok: false, message: result.message, code: result.code };
+}
+
+export async function longVideoStatus(id: string): Promise<LongVideoResult> {
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, message: "That video could not be found." };
+  const result = await goApi(`/api/v1/editor/long-videos/${id}`, longVideoResponse);
+  return result.ok ? { ok: true, video: result.data.data } : { ok: false, message: result.message, code: result.code };
 }

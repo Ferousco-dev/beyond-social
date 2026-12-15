@@ -96,6 +96,8 @@ type Deps struct {
 	LongPlans LongPlanner
 	// TalkingScenes lip-syncs long video parts said to the camera; nil turns the route off.
 	TalkingScenes TalkingSceneSubmitter
+	// LongVideos makes long videos on the server; nil turns the routes off.
+	LongVideos LongVideoService
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
@@ -175,6 +177,10 @@ func (a *App) Handler() http.Handler {
 	}
 	if a.deps.TalkingScenes != nil {
 		mux.Handle("POST /api/v1/editor/talking-scenes", protected(http.HandlerFunc(a.createTalkingScene)))
+	}
+	if a.deps.LongVideos != nil {
+		mux.Handle("POST /api/v1/editor/long-videos", protected(http.HandlerFunc(a.createLongVideo)))
+		mux.Handle("GET /api/v1/editor/long-videos/{id}", protected(http.HandlerFunc(a.getLongVideo)))
 	}
 	if a.deps.WeekPlans != nil {
 		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))

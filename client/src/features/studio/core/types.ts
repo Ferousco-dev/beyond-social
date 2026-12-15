@@ -167,6 +167,8 @@ export const projectGenerationSchema = z.object({
   turns: z.array(conversationTurnSchema).max(6).optional(),
   /** The clips of a long video, in the order they play. */
   parts: z.array(longPartSchema).max(24).optional(),
+  /** The server's record of a long video it is making, once the editor has handed it over. */
+  longVideoId: z.string().uuid().optional(),
   groupId: z.string().uuid().optional(),
   faceAssetId: z.string().uuid().optional(),
   voiceAssetId: z.string().uuid().optional(),

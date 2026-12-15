@@ -207,6 +207,7 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
             ...sharedLook,
             aspectRatio: values.aspectRatio,
             sound,
+            notifyEmail: values.notifyEmail,
             ...(planned ? { voice: values.voice } : {}),
             ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
             parts: parts.map((part) => (part.key === firstPart.key ? { ...part, ...first.change } : part)),

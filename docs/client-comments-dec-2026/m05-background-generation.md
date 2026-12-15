@@ -2,11 +2,11 @@
 
 The biggest UX complaint in the editor.
 
-- [ ] **Hide failed parts** (Existing video 4). No row of "failed / Retry" parts. Retry quietly on the server; only tell the user if the whole video truly fails.
-- [ ] **Leave the page while it generates** (Existing video 4). Generation runs on the server; user can start other videos.
+- [x] **Hide failed parts** (Existing video 4). No row of "failed / Retry" parts. Retry quietly on the server; only tell the user if the whole video truly fails. Done 15 Dec: the server makes a failed part again with a fresh start, up to 3 tries; the editor shows one progress bar and no part list. Only a whole failed video gets a message, and the parts that were never made are refunded.
+- [x] **Leave the page while it generates** (Existing video 4). Generation runs on the server; user can start other videos. Done 15 Dec: when the editor opens a long video it hands it to the server (table `long_videos`, migration 063), which makes 3 parts at a time, records voices, lip-syncs, copies each clip in and lands it on the timeline. Out of credits or a full plan limit pauses it with a plain line, and it carries on by itself. Long videos already running are handed over the same way, without paying again for parts already started. Not tested with a real generation.
 - [ ] **Your work list** (Existing video 4). The generating project shows "Generating..." with a progress bar. When done: green tick and a chime.
-- [ ] **Notify when ready** (Existing video 4). Email when the video is done. WhatsApp too if we add a WhatsApp sender.
+- [ ] **Notify when ready** (Existing video 4). Email when the video is done. WhatsApp is dropped (owner, 15 Dec): email only. The server already sends the ready (or failed) email for long videos when "email me" is on; still to check with a real send.
 - [ ] **Progress for new scenes** (Existing video 5). Adding a scene from chat shows a progress bar and a "scene ready" notice.
 
-Questions for the client
-- WhatsApp notifications need a WhatsApp Business API account (Meta, or a provider like Twilio) and cost per message. OK to start with email only?
+Decided
+- Email only. No WhatsApp (owner, 15 Dec).

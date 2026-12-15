@@ -35,6 +35,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
@@ -293,6 +294,15 @@ func run() error {
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
 	editorStore := database.NewEditorStore(pool)
+	longVideos := &longvideo.Service{
+		Store:    database.NewLongVideoStore(pool),
+		Scenes:   editorScenes{generate: generateService, credits: creditService},
+		Voices:   kietools.NewService(jobService),
+		Talking:  kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
+		Jobs:     jobService,
+		Media:    mediaService,
+		Notifier: emails,
+	}
 	app := httpserver.NewApp(httpserver.Deps{
 		SoundMixer:          mixer.Available(),
 		Chat:                chatService,
@@ -354,6 +364,7 @@ func run() error {
 		Scenes:              editorScenes{generate: generateService, credits: creditService},
 		LongPlans:           longplan.New(geminiClient),
 		TalkingScenes:       kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
+		LongVideos:          longVideos,
 		Compose: composer{
 			rewriter: videoedit.Rewriter{Model: geminiClient, Pictures: mediaService},
 			edits:    editService,
@@ -465,6 +476,13 @@ func run() error {
 					return jobService.Claim(ctx, kietools.JobSpeech, n, transform.Lease)
 				},
 				Handle: transformProcessor.Handle,
+			},
+			&worker.Pool[longvideo.Video]{
+				Name: "long_videos", Capacity: 4, Timeout: longvideo.StepTimeout,
+				Claim: func(ctx context.Context, n int) ([]longvideo.Video, error) {
+					return longVideos.Store.Claim(ctx, n, longvideo.Lease)
+				},
+				Handle: longVideos.Handle,
 			},
 			&worker.Pool[publish.Post]{
 				Name: "posts", Capacity: 2, Timeout: publish.HandleTimeout,
