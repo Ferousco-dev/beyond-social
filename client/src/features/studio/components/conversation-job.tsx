@@ -45,7 +45,7 @@ function placeTurnsWhenAllReady(): void {
   let error: string | null = null;
   turns.forEach((turn, index) => {
     if (error || !turn.mediaId) return;
-    error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`).error;
+    error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`, 1, true).error;
   });
   saveTurns((current) => current, error ? "failed" : "completed", error ?? "Every turn is on your timeline, in order.");
 }

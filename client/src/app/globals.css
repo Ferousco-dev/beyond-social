@@ -71,6 +71,8 @@
   /* Timeline clip colours, one per kind of item. */
   --clip-video: #cfd4dc;
   --clip-audio: #3f6aa6;
+  --clip-voice: #1f7a6d;
+  --clip-music: #6b7a2a;
   --clip-image: #a64468;
   --clip-caption: #a8741f;
   --clip-text: #5468b5;
@@ -132,6 +134,8 @@
 
   --clip-video: #383b42;
   --clip-audio: #3a5f8f;
+  --clip-voice: #1d6a5f;
+  --clip-music: #5c6a26;
   --clip-image: #8f3d5c;
   --clip-caption: #8a6122;
   --clip-text: #4558a0;
@@ -172,6 +176,8 @@
   --color-ink-soft: var(--ink-soft);
   --color-clip-video: var(--clip-video);
   --color-clip-audio: var(--clip-audio);
+  --color-clip-voice: var(--clip-voice);
+  --color-clip-music: var(--clip-music);
   --color-clip-image: var(--clip-image);
   --color-clip-caption: var(--clip-caption);
   --color-clip-text: var(--clip-text);

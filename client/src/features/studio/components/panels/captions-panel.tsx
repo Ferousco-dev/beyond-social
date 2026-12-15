@@ -1,5 +1,6 @@
 "use client";
 
+import { markSpeakers } from "../../core/voices.ts";
 import { PaidButton } from "@/components/billing/paid-button";
 import { Loader2 } from "@/components/icons";
 import { useState } from "react";
@@ -55,7 +56,10 @@ async function captionWholeVideo(project: Project, show: (step: Step) => void): 
   if (!result.ok) return { kind: "failed", message: result.message };
   const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, currentStyle(useStudio.getState().history.present));
   if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video. You were not charged." };
-  const error = useStudio.getState().edit((p) => replaceCaptions(p, 0, seconds, captions));
+  const error = useStudio.getState().edit((p) => {
+    const replaced = replaceCaptions(p, 0, seconds, captions);
+    return replaced.ok ? { ok: true, value: markSpeakers(replaced.value, result.words) } : replaced;
+  });
   if (error) return { kind: "failed", message: error };
   return { kind: "done", message: `Added ${captions.length} ${captions.length === 1 ? "caption" : "captions"}. Play the video to check them.` };
 }

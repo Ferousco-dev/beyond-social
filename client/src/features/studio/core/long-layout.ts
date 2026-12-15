@@ -10,6 +10,8 @@ export interface PartPlacement {
   readonly start: number;
   readonly duration: number;
   readonly volume: number;
+  /** Someone talks in this file. */
+  readonly speech?: boolean;
   /** The whole source length, when the file runs longer than its slot. */
   readonly sourceSeconds?: number;
   /** Where in the source this slot starts, when one file fills several slots. */
@@ -41,7 +43,7 @@ export function arrangeParts(project: Project, placements: readonly PartPlacemen
   for (const placement of placements) {
     const previous = lifted.get(placement.src)?.shift();
     const trackId = previous?.trackId ?? next.tracks.find((track) => track.kind === placement.kind)?.id ?? placement.kind;
-    const withAsset = addAsset(next, { src: placement.src, name: placement.name, kind: placement.kind, duration: Math.max(placement.duration, placement.sourceSeconds ?? 0) });
+    const withAsset = addAsset(next, { src: placement.src, name: placement.name, kind: placement.kind, duration: Math.max(placement.duration, placement.sourceSeconds ?? 0), ...(placement.speech ? { speech: true } : {}) });
     if (!withAsset.ok) return withAsset;
     const item: Item = previous
       ? { ...previous.item, start: placement.start }

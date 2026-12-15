@@ -105,7 +105,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     // script, which is only a word-count guess for avatar speech pacing).
     const seconds = result.seconds ?? generation.seconds ?? estimateSeconds(script);
     const label = isAvatarGenerator ? "Avatar video" : "AI scene";
-    const placed = placeGeneratedVideo(copied.mediaId, seconds, label);
+    const placed = placeGeneratedVideo(copied.mediaId, seconds, label, 1, isAvatarGenerator ? true : undefined);
     setFinished(true);
     setFailed(Boolean(placed.error));
     setMessage(placed.error ?? [`${label} added to your timeline.`, result.note].filter(Boolean).join(" "));

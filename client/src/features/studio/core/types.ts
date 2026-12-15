@@ -111,6 +111,8 @@ export const assetSchema = z.object({
   name: z.string().min(1).max(120),
   kind: z.enum(["video", "audio", "image"]),
   duration: z.number().min(0).optional(),
+  /** Someone talks in this file: a voiceover, a talking clip, or speech the captions heard. Unknown when left out. */
+  speech: z.boolean().optional(),
 });
 export type Asset = z.infer<typeof assetSchema>;
 

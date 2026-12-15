@@ -49,7 +49,7 @@ async function makeVoiceover(text: string, voice: string, show: (step: Step) => 
   if (!adopted.ok) return { step: { kind: "failed", message: adopted.message } };
   const url = (await resolveMediaUrls([adopted.mediaId]))[adopted.mediaId]?.url;
   const duration = url ? await probeDuration(url).catch(() => undefined) : undefined;
-  const asset: Asset = { src: mediaRef(adopted.mediaId), name: voiceLabel(text), kind: "audio", ...(duration ? { duration } : {}) };
+  const asset: Asset = { src: mediaRef(adopted.mediaId), name: voiceLabel(text), kind: "audio", speech: true, ...(duration ? { duration } : {}) };
   return { step: { kind: "done" }, asset };
 }
 

@@ -1,11 +1,13 @@
 "use client";
 
-import { AudioLines, Captions, Film, Image as ImageIcon, Type, type IconComponent } from "@/components/icons";
+import { AudioLines, Captions, Film, Image as ImageIcon, Mic, Music, Type, type IconComponent } from "@/components/icons";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 
 import { endOf, locate, speedOf } from "../../core/find.ts";
 import { moveItem, trimItem } from "../../core/ops.ts";
 import { type Item, type Project, type Track, type TrackKind } from "../../core/types.ts";
+import { MUSIC_TRACK_ID } from "../../core/music.ts";
+import { audioRole, speaks, type AudioRole } from "../../core/voices.ts";
 import { STUDIO_TIMELINE } from "../../config";
 import { clamp, snapTo } from "../../lib/format";
 import { projectDuration } from "../../core/find.ts";
@@ -123,7 +125,7 @@ export function Timeline() {
             <div className="sticky top-0 z-10 shrink-0 border-b border-hairline bg-paper" style={{ height: STUDIO_TIMELINE.RULER_HEIGHT }} />
             <div className="flex flex-col py-1.5" style={{ gap: STUDIO_TIMELINE.TRACK_GAP }}>
               {rows.map((track) => {
-                const { label, Icon } = TRACK_LOOK[track.kind];
+                const { label, Icon } = track.id === MUSIC_TRACK_ID ? { label: "Music", Icon: Music } : TRACK_LOOK[track.kind];
                 return (
                   <div key={track.id} className="flex items-center gap-2 px-2 text-xs text-ink-soft sm:px-3" style={{ height: STUDIO_TIMELINE.TRACK_HEIGHTS[track.kind] }}>
                     <Icon className="size-4 shrink-0" aria-hidden />
@@ -164,6 +166,13 @@ export function Timeline() {
   );
 }
 
+/** Each kind of sound looks different on the Audio row, so a voice is never mistaken for music. */
+const AUDIO_LOOK: Record<AudioRole, { word: string; Icon: IconComponent; colour: string }> = {
+  voice: { word: "Voice", Icon: Mic, colour: "bg-clip-voice" },
+  music: { word: "Music", Icon: Music, colour: "bg-clip-music" },
+  sound: { word: "Sound", Icon: AudioLines, colour: "bg-clip-audio" },
+};
+
 function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; project: Project; zoom: number; selection: string | null; onDrag: (item: Item, mode: DragMode, seconds: number) => void }) {
   const { colour } = TRACK_LOOK[track.kind];
   const sorted = [...track.items].sort((a, b) => a.start - b.start);
@@ -174,6 +183,8 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
       {sorted.map((item, index) => {
         const widthPx = Math.max(2, item.duration * zoom);
         const rawLabel = itemLabel(item, project);
+        const audio = item.kind === "audio" ? AUDIO_LOOK[audioRole(project, track.id, item)] : null;
+        const talks = item.kind === "video" && item.volume > 0 && speaks(project, item);
         const sceneTitle =
           item.kind === "video"
             ? rawLabel === "AI scene" || rawLabel === "Video" || /^Part \d+$/.test(rawLabel)
@@ -187,9 +198,9 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
             start={item.start}
             end={endOf(item)}
             zoom={zoom}
-            label={sceneTitle}
+            label={audio ? `${audio.word}: ${rawLabel}` : talks ? `${sceneTitle}, someone talks` : sceneTitle}
             selected={item.id === selection}
-            className={colour}
+            className={audio?.colour ?? colour}
             onSelect={() => useStudio.getState().select(item.id)}
             onDrag={(mode, seconds) => onDrag(item, mode, seconds)}
             onDragEnd={() => useStudio.getState().endDrag()}
@@ -205,7 +216,10 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
                   aspectRatio={aspectRatio}
                 />
                 <div className="pointer-events-none relative z-[1] flex h-full items-start justify-between gap-1.5 bg-gradient-to-b from-black/75 via-black/25 to-transparent px-2 pt-1 text-[11px] font-medium text-white">
-                  <span className="truncate drop-shadow-xs">{sceneTitle}</span>
+                  <span className="flex min-w-0 items-center gap-1">
+                    {talks ? <Mic className="size-3 shrink-0 drop-shadow-xs" aria-hidden /> : null}
+                    <span className="truncate drop-shadow-xs">{sceneTitle}</span>
+                  </span>
                   {widthPx >= 96 ? (
                     <span className="shrink-0 rounded bg-black/55 px-1 py-0.2 font-mono text-[10px] text-white/90">
                       {item.duration.toFixed(1)}s
@@ -214,8 +228,9 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
                 </div>
               </>
             ) : (
-              <span className="pointer-events-none block truncate px-2 text-white" style={{ lineHeight: `${STUDIO_TIMELINE.TRACK_HEIGHTS[track.kind]}px` }}>
-                {rawLabel}
+              <span className="pointer-events-none flex items-center gap-1 truncate px-2 text-white" style={{ height: `${STUDIO_TIMELINE.TRACK_HEIGHTS[track.kind]}px` }}>
+                {audio ? <audio.Icon className="size-3 shrink-0" aria-hidden /> : null}
+                <span className="truncate">{rawLabel}</span>
               </span>
             )}
           </TimelineItem>

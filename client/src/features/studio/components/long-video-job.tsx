@@ -55,16 +55,16 @@ function placeArrivedParts(): void {
     const name = `Part ${index + 1}`;
     return [
       ...(part.mediaId
-        ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}), ...(part.trimIn ? { trimIn: part.trimIn } : {}) }]
+        ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.talk ? { speech: true } : {}), ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}), ...(part.trimIn ? { trimIn: part.trimIn } : {}) }]
         : []),
-      ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: part.seconds, volume: 1 }] : []),
+      ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: part.seconds, volume: 1, speech: true }] : []),
     ];
   });
   const finished = allReady(parts);
   const total = parts.reduce((sum, part) => sum + part.seconds, 0);
   if (finished && generation.voiceoverMediaId) {
     const length = Math.max(1, generation.voiceoverSeconds ?? total);
-    placements.push({ src: mediaRef(generation.voiceoverMediaId), name: "Voiceover", kind: "audio", start: base, duration: length, volume: 1 });
+    placements.push({ src: mediaRef(generation.voiceoverMediaId), name: "Voiceover", kind: "audio", start: base, duration: length, volume: 1, speech: true });
   }
   const error = store.edit((project) => {
     const arranged = arrangeParts(project, placements, makeId);

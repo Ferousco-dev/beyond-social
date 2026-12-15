@@ -87,6 +87,15 @@ Chat-first creation is retired; structured forms are the interface.
   playhead; the price grows per 1,000 characters, as the server charges.
   Recordings and sound effects can be uploaded there too.
 - Not yet seen live: a real voiceover being made (it spends credits).
+- Done (who is talking): files carry a speech mark. Voiceovers, long-video
+  voices, avatar and conversation clips get it when made; captions add it to
+  whatever they heard talking (a recording under the words, else the clip).
+  Talking clips show a mic on the timeline; audio clips are coloured and
+  iconned as voice, music or sound; the music row is labelled Music. Music
+  dips to 30% under any speech with 0.3 s fades, in the preview and the
+  export alike (core/voices.ts).
+- Not yet heard live: the dip itself (needs a project with music under a
+  voice). Clips made before this change get their mark only after captions.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
