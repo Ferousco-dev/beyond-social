@@ -13,7 +13,7 @@ The client's main point: people should make REALISTIC, professional videos with 
 | 4 | [Pricing proposal](m04-pricing-proposal.md) | Homepage 5 | Not started |
 | 5 | [Generation in the background](m05-background-generation.md) | Existing video 4, 5 | Done (feranmi_works); needs migration 063 |
 | 6 | [Use an existing video](m06-use-existing-video.md) | Existing video 1, 2, 3 | Done (feranmi_works) |
-| 7 | [Editor: chat, captions, music](m07-editor-chat-captions-music.md) | Existing video 6, 7, 8 | Not started |
+| 7 | [Editor: chat, captions, music](m07-editor-chat-captions-music.md) | Existing video 6, 7, 8 | In progress: captions done |
 | 8 | [Assets: video uploads and voice recording](m08-assets.md) | Assets 1, 2 | Not started |
 | 9 | [Dashboard, trending, Discover, Projects](m09-dashboard-trending-discover.md) | Dashboard 1; Trending 1, 2; Projects 1; Discover 1 | Done (feranmi_works); needs migrations 060-062 |
 | 10 | [Admin made simple](m10-admin.md) | Admin 1, 2, 3 | Not started |
