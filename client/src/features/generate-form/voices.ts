@@ -19,3 +19,8 @@ export const VOICES: readonly VoiceChoice[] = [
 ];
 
 export const DEFAULT_VOICE: string = VOICES[0]?.id ?? "";
+
+/** A short sample of the voice, kept in public/voices so it plays without asking the provider. */
+export function voiceSample(id: string): string {
+  return `/voices/${id}.mp3`;
+}

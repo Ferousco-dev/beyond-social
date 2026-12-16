@@ -148,6 +148,7 @@ func run() error {
 	}
 
 	footage := storage.NewClient(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)
+	discoveryProcessor.WithCovers(fetcher, footage)
 	mediaService := media.NewService(database.NewMediaStore(pool), footage, transformProcessor.Fetcher)
 	settingsStore := database.NewSettingsStore(pool)
 	generateService := generate.NewService(jobService).WithEngine(httpserver.VideoEngine(settingsStore))

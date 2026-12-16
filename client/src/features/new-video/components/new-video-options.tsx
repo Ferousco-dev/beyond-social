@@ -86,6 +86,7 @@ export function NewVideoOptions({
         title={current?.title ?? ""}
         description={current?.body ?? ""}
         onClose={() => choose(active as NewVideoOptionId)}
+        wide={active === "trending"}
       >
         {active === "trending" ? <TrendingPanel signupIndustry={signupIndustry} plan={plan} /> : null}
         {active === "link" ? <LinkPanel initialUrl={initialUrl} resumeJobId={resumeJobId} resumeStage={resumeStage} /> : null}

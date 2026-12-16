@@ -37,6 +37,9 @@ type Processor struct {
 	alerts    alerts.Reporter
 	biller    Biller
 	now       func() time.Time
+
+	coverFetcher CoverFetcher
+	coverStore   CoverStore
 }
 
 func NewProcessor(repo Repository, scraper apify.API, actors apify.Actors, publisher realtime.Publisher) *Processor {
@@ -114,6 +117,7 @@ func (p *Processor) finish(ctx context.Context, d Discovery, run apify.Run) erro
 	for i := range videos {
 		videos[i].DiscoveredAt = p.now().UTC()
 	}
+	p.keepCovers(ctx, videos)
 	done, err := p.repo.Complete(ctx, d.ID, videos)
 	if errors.Is(err, ErrFinished) {
 		return nil

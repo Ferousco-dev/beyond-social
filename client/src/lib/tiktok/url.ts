@@ -59,5 +59,18 @@ export function parseTikTokPost(input: string): TikTokPost | null {
  * scraped string to this without going through validation first.
  */
 export function tikTokEmbedUrl(videoId: string): string | null {
-  return VIDEO_ID.test(videoId) ? `https://www.tiktok.com/embed/v2/${videoId}` : null;
+  return VIDEO_ID.test(videoId) ? `https://www.tiktok.com/player/v1/${videoId}?autoplay=1&description=0&music_info=0&rel=0` : null;
+}
+
+/**
+ * TikTok's own file links only play with TikTok's cookies, so in a page they
+ * always fail. Those posts go to TikTok's embed player instead.
+ */
+export function isTikTokFile(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host.endsWith(".tiktok.com") || host.endsWith(".tiktokcdn.com") || host.endsWith(".tiktokcdn-us.com") || host.endsWith(".tiktokv.com");
+  } catch {
+    return false;
+  }
 }

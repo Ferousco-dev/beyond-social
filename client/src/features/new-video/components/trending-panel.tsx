@@ -311,7 +311,7 @@ export function TrendingPanel({
 
       {posts && split ? (
         <div className="flex min-h-0 flex-col gap-6 lg:flex-row">
-          <aside className="order-first w-full shrink-0 lg:order-last lg:w-[320px]">
+          <aside className="order-first w-full shrink-0 lg:order-last lg:w-[380px]">
             {selectedPost ? (
               <ReferencePreview
                 post={selectedPost}

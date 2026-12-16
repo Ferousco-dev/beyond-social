@@ -128,6 +128,14 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), fixes from testing as a real user: each voice has a
+  play button with a stored sample; the trending window is wider; TikTok posts
+  play through TikTok's own player (their file links refuse browsers); video
+  analysis takes files up to 50 MB (was 18 MB, which failed HD phone videos);
+  TikTok and Instagram search covers are copied to our storage when a search
+  finishes and served from /covers, so saved searches no longer go blank, and a
+  tile whose picture fails shows the platform logo. Not yet tried on the live
+  site or with a real search.
 - Done (16 Dec 2026), M12 camera choice: users tap how the video is filmed
   (phone in hand, selfie, friend filming, tripod at home, old camcorder) and
   every shot is directed that way. The lists on the form and server are kept

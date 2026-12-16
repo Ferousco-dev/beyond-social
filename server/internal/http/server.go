@@ -179,6 +179,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/callbacks/blog", a.receiveArticle)
 	if a.deps.BlogImages != nil {
 		mux.Handle("GET /api/v1/blog/images/{name}", shared(http.HandlerFunc(a.blogImage)))
+		mux.Handle("GET /api/v1/covers/{platform}/{id}", shared(http.HandlerFunc(a.cover)))
 	}
 
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)

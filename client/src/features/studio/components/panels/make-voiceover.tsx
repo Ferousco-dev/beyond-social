@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { PaidButton } from "@/components/billing/paid-button";
 import { ErrorHelp } from "@/components/billing/error-help";
-import { Loader2 } from "@/components/icons";
+import { Loader2, Pause, Play } from "@/components/icons";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { creditsChanged } from "@/features/billing/live-balance";
-import { DEFAULT_VOICE, VOICES } from "@/features/generate-form/voices";
+import { DEFAULT_VOICE, VOICES, voiceSample } from "@/features/generate-form/voices";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { adoptVoice, resolveMediaUrls, voiceStatus } from "@/lib/parallel-calls/calls";
 
@@ -17,6 +17,7 @@ import { jobSettled } from "../../core/job-state.ts";
 import { addAsset } from "../../core/ops.ts";
 import { type Asset } from "../../core/types.ts";
 import { MAX_VOICE_CHARS, voiceChars, voiceLabel, voiceUnits } from "../../core/voiceover.ts";
+import { audition, stopAudition, usePlaying } from "../../hooks/use-audition";
 import { probeDuration } from "../../lib/media";
 import { mediaRef } from "../../lib/media-ref";
 import { placeAsset } from "../../lib/place-asset";
@@ -94,14 +95,17 @@ export function MakeVoiceover() {
           if (step.kind !== "busy") setStep({ kind: "idle" });
         }}
       />
-      <Select
-        aria-label="Voice"
-        value={voice}
-        onValueChange={setVoice}
-        disabled={busy}
-        className="h-10"
-        options={VOICES.map((choice) => ({ value: choice.id, label: `${choice.name}, ${choice.note.toLowerCase()}` }))}
-      />
+      <div className="flex items-center gap-2">
+        <Select
+          aria-label="Voice"
+          value={voice}
+          onValueChange={setVoice}
+          disabled={busy}
+          className="h-10 min-w-0 flex-1"
+          options={VOICES.map((choice) => ({ value: choice.id, label: `${choice.name}, ${choice.note.toLowerCase()}` }))}
+        />
+        <VoiceSample id={voice} />
+      </div>
       <PaidButton
         action="speech_thousand_chars"
         units={voiceUnits(text)}
@@ -124,5 +128,27 @@ export function MakeVoiceover() {
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** Plays a few seconds of the chosen voice, so it can be heard before any credits are spent. */
+function VoiceSample({ id }: { readonly id: string }): ReactNode {
+  const [sample, setSample] = useState<HTMLAudioElement | null>(null);
+  const playing = usePlaying(sample);
+  const name = VOICES.find((choice) => choice.id === id)?.name ?? "voice";
+  return (
+    <>
+      <audio ref={setSample} src={voiceSample(id)} preload="none" />
+      <button
+        type="button"
+        disabled={!sample}
+        aria-label={playing ? `Stop ${name}` : `Hear ${name}`}
+        title={playing ? "Stop" : "Hear this voice"}
+        onClick={() => (playing ? stopAudition() : sample && audition(sample))}
+        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-hairline bg-paper text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4"
+      >
+        {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+      </button>
+    </>
   );
 }
