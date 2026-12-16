@@ -54,6 +54,13 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Real-looking video, first fixes (16 Dec 2026)
+
+- Research across Higgsfield, the big video companies, our providers, news and our own code is combined in `docs/real-video-plan-dec-2026.md`.
+- Built, each with a test: five-shot limit, `@person` after the shot text, clean still and talking prompts, one named light, one shared look and light per video, the check judges the sent prompt, remakes learn what went wrong, live backup Gemini model.
+- Not checked with a real render: every change here changes what the video model is told, so how much more real the clips look is unknown until a paid test.
+- Next: owner approves paid tests (HappyWan vs Seedance 2.5 vs Kling 3.0 from one picture; the identity pack; multi-shot parts).
+
 ## Plain error messages (16 Dec 2026)
 
 - About 135 API messages rewritten to say what happened and what to do. Gone: "id must be a UUID", "request body must be valid JSON", "workflow not found", "Something went wrong on our side", "we have told the team".
