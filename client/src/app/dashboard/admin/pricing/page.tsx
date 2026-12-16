@@ -34,6 +34,7 @@ export default async function AdminPricingPage(): Promise<ReactNode> {
       {video.ok ? <VideoModelForm
           settings={{
             engine: video.data.data.engine,
+            autoEngines: video.data.data.auto_engines,
             heroPhotos: video.data.data.hero_photos,
             lipSync: video.data.data.lip_sync,
             voiceModel: video.data.data.voice_model,

@@ -19,6 +19,21 @@ func (e editorScenes) Submit(ctx context.Context, userID string, r generate.Requ
 }
 
 func (e editorScenes) Quote(ctx context.Context, seconds int, sound bool) (int, error) {
-	rate, err := e.credits.Quote(ctx, credits.VideoAction(sound, e.generate.Engine(ctx)))
-	return rate * seconds, err
+	return quoteMost(ctx, e.credits, e.generate.Candidates(ctx), seconds, sound)
+}
+
+// quoteMost is the price of the dearest model a clip may be made with, so a
+// person never pays more than they were shown when Gemini picks the model.
+func quoteMost(ctx context.Context, q interface {
+	Quote(context.Context, string) (int, error)
+}, engines []string, seconds int, sound bool) (int, error) {
+	most := 0
+	for _, engine := range engines {
+		rate, err := q.Quote(ctx, credits.VideoAction(sound, engine))
+		if err != nil {
+			return 0, err
+		}
+		most = max(most, rate*seconds)
+	}
+	return most, nil
 }

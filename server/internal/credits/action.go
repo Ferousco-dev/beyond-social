@@ -33,10 +33,30 @@ const (
 // ActionKling4Second prices a second of Kling 4.0 video, sound included.
 const ActionKling4Second = "video_generate_k4_second"
 
-func VideoAction(sound bool, engine string) string {
-	if engine == generate.EngineKling4 {
-		// Kling 4.0 always makes sound, and costs more than Kling 3.0 with it.
+// ActionSeedanceSecond and ActionHappyWanSecond price a second of video from
+// those models. They start switched off until an admin sets a real price.
+const (
+	ActionSeedanceSecond = "video_generate_seedance_second"
+	ActionHappyWanSecond = "video_generate_happywan_second"
+)
+
+// EngineAction is the priced action for a model other than Kling 3.0, or ""
+// for Kling 3.0, whose price depends on sound.
+func EngineAction(engine string) string {
+	switch engine {
+	case generate.EngineKling4:
 		return ActionKling4Second
+	case generate.EngineSeedance:
+		return ActionSeedanceSecond
+	case generate.EngineHappyWan:
+		return ActionHappyWanSecond
+	}
+	return ""
+}
+
+func VideoAction(sound bool, engine string) string {
+	if action := EngineAction(engine); action != "" {
+		return action
 	}
 	if sound {
 		return "video_generate_sound_second"

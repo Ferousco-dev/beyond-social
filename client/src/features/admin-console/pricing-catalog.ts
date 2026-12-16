@@ -21,7 +21,9 @@ const remix = (seconds: string, quality: string): Entry => ({
 export const PRICE_CATALOG: Readonly<Record<string, Entry>> = {
   video_generate_second: { group: "Making videos", name: "Video, no sound", gets: "A new AI video clip" },
   video_generate_sound_second: { group: "Making videos", name: "Video with sound", gets: "A new AI video clip with its own sound" },
-  video_generate_k4_second: { group: "Making videos", name: "Video, newer model", gets: "Used only while the newer video model is on, above" },
+  video_generate_k4_second: { group: "Making videos", name: "Video, Kling 4.0", gets: "Used only while Kling 4.0 is on, above" },
+  video_generate_seedance_second: { group: "Making videos", name: "Video, Seedance 2.5", gets: "Used only while Seedance 2.5 is on, above" },
+  video_generate_happywan_second: { group: "Making videos", name: "Video, HappyWan", gets: "Used only while HappyWan is on, above" },
   talking_photo_second: { group: "Making videos", name: "Talking photo", gets: "A photo of a person speaking the script" },
   speech_thousand_chars: { group: "Making videos", name: "Voiceover", gets: "Typed words turned into a spoken voice" },
   video_edit_second: { group: "Making videos", name: "Edit your own video", gets: "Changes a video the customer uploaded" },
