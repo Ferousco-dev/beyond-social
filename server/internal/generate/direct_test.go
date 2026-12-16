@@ -86,3 +86,9 @@ func TestTheDirectorNeverSeesALookThatMakesVideosLookAIMade(t *testing.T) {
 		t.Fatalf("the fallback prompt kept the raw look: %s", fallback)
 	}
 }
+
+func TestTheDirectorAsksForOneNamedLight(t *testing.T) {
+	if strings.Contains(directorSystem, "mixed colour temperature") || !strings.Contains(directorSystem, "one named light source") {
+		t.Fatal("mismatched light is the most common giveaway of AI video; every shot names one light source and its direction")
+	}
+}

@@ -35,8 +35,8 @@ func TestEveryPartOfALongVideoKeepsThePersonOnKling3(t *testing.T) {
 			t.Fatalf("the person is the close-up and the scene: %+v", elements[0])
 		}
 		for _, shot := range prepared.Input["multi_prompt"].([]map[string]any) {
-			if !strings.HasPrefix(shot["prompt"].(string), PersonTag+" ") {
-				t.Fatalf("every shot calls the person by name: %q", shot["prompt"])
+			if !strings.HasSuffix(shot["prompt"].(string), " "+PersonTag) {
+				t.Fatalf("every shot names the person after its text, as Kling's docs show: %q", shot["prompt"])
 			}
 		}
 		if prepared.Input["image_urls"] != nil || prepared.Input["aspect_ratio"] != "9:16" {
@@ -51,16 +51,16 @@ func TestEveryPartOfALongVideoKeepsThePersonOnKling3(t *testing.T) {
 func TestAClipOnItsOwnOpensOnAStillDrawnFromIt(t *testing.T) {
 	tasks := &heroTasks{}
 	b := Builder{Hero: stillsOn(tasks, nil)}
-	prepared := buildWhenReady(t, b, kling3Job("", Scene{Prompt: "A woman unboxes trainers on her bed", Seconds: 5}))
+	prepared := buildWhenReady(t, b, kling3Job("", Scene{Prompt: "Objective: sell trainers\nTarget audience: runners\nA woman unboxes trainers on her bed", Seconds: 5}))
 	urls, _ := prepared.Input["image_urls"].([]string)
 	if len(urls) != 1 || urls[0] != "https://kie.example/hero-1.jpg" || prepared.Input["aspect_ratio"] != nil {
 		t.Fatalf("the clip opens on its still: %+v", prepared.Input)
 	}
-	if prepared.Input["kling_elements"] != nil || strings.HasPrefix(prepared.Input["prompt"].(string), PersonTag) {
+	if prepared.Input["kling_elements"] != nil || strings.Contains(prepared.Input["prompt"].(string), PersonTag) {
 		t.Fatal("a clip on its own needs no person to keep")
 	}
 	drawnFrom, _ := tasks.input(0)["prompt"].(string)
-	if !strings.Contains(drawnFrom, "A woman unboxes trainers on her bed") || !strings.Contains(drawnFrom, "phone") {
+	if !strings.Contains(drawnFrom, "A woman unboxes trainers on her bed") || !strings.Contains(drawnFrom, "phone") || strings.Contains(drawnFrom, "Objective") || strings.Contains(drawnFrom, "audience") {
 		t.Fatalf("the still is a phone photo of the clip: %q", drawnFrom)
 	}
 	if n := tasks.created.Load(); n != 1 {

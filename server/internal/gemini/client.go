@@ -21,7 +21,7 @@ const DefaultModel = "gemini-3.8-flash"
 
 // DefaultFallbackModel answers when the main model keeps failing with a busy or
 // unavailable error. Overload is per model, so a second model often still works.
-const DefaultFallbackModel = "gemini-3.5-flash"
+const DefaultFallbackModel = "gemini-3.6-flash"
 
 // DefaultTimeout bounds a single planning call. Retries share the caller's
 // context, so a cancelled request stops waiting between attempts too.

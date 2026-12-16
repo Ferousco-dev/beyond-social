@@ -25,7 +25,7 @@ const (
 	MinClipSeconds   = 3
 	MaxClipSeconds   = 15
 	MaxShotSeconds   = 12
-	MaxScenes        = 6
+	MaxScenes        = 5
 	MaxShotRunes     = 500
 	MaxSingleRunes   = 2500
 	maxActivePerUser = 3

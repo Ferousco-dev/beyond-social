@@ -68,7 +68,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		if !keep {
 			return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap)
 		}
-		return PersonTag + " " + b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost)
+		return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost) + " " + PersonTag
 	}
 	if len(req.Scenes) == 1 {
 		input["multi_shots"] = false
@@ -136,7 +136,11 @@ func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (Ref
 	}
 	look, own := req.Look, false
 	if look == "" {
-		look, own = clipRunes(req.Scenes[0].Prompt, maxStillPrompt), true
+		scene := SceneText(req.Scenes[0].Prompt)
+		if scene == "" {
+			scene = req.Scenes[0].Prompt
+		}
+		look, own = clipRunes(scene, maxStillPrompt), true
 	}
 	sheet, err := b.Hero.Sheet(ctx, job.UserID, look, ratioOf(req), !own)
 	if errors.Is(err, ErrHeroDrawing) {
