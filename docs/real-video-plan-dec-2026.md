@@ -59,6 +59,16 @@ Paid fixes (need one test render each, owner approves the credits first):
 
 First paid test to run, when approved: HappyWan against Seedance 2.5 against our Kling 3.0, all from the same picture of one person, 30 seconds, talking to a phone. HappyWan and Seedance 2.5 can make 30 to 45 seconds in one go with the same face, which would remove stitched parts.
 
+## Ideas from open source (to fold into the paid fixes)
+
+- When a picture opens the clip, the prompt describes motion and camera only, under about 100 words (Wan's own rewrite rule).
+- Every reference image gets one stated job: "image 1 is the face only, image 2 is the product shape and label only".
+- Make 2 candidate keyframes and let Gemini pick the more consistent one; only the winner goes to paid video.
+- Score each clip from 6 frames plus what was said, and remake only below about 70 out of 100.
+- Never pay twice: store the provider task id right after the call, and after a restart check that task instead of starting a new one.
+- A cheap ffmpeg pass on every export: slight handheld drift, light grain, slight desaturation, loudness at -14 LUFS, and checks for black, frozen or silent stretches. Needs a paid Render instance for long clips.
+- Try-on and relighting models exist on fal.ai, not kie.ai. Adding fal is a new provider and needs the owner's yes.
+
 ## Risks to check
 
 - Nano Banana Pro retires in Google Flow on 22 Dec 2026. Check whether kie.ai's endpoint keeps working; Nano Banana 3 is the replacement and costs less.
