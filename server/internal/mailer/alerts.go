@@ -82,7 +82,7 @@ func (n *Notifier) AlertTest(ctx context.Context, to string) error {
 	l := letter{
 		subject: "Alerts will come to this address",
 		heading: "Alerts will come here",
-		body:    []string{"When a provider runs low on credit or refuses its key, we will email this address.", "Nothing is wrong right now."},
+		body:    []string{"When a provider runs low on credit or refuses its key, we will email this address, at most once a day for each problem.", "Nothing is wrong right now."},
 		button:  "Open alerts",
 		path:    "/dashboard/admin/alerts",
 	}

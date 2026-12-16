@@ -119,6 +119,10 @@ Chat-first creation is retired; structured forms are the interface.
   for each part of the app, today's videos and posts (new 24-hour counts in
   the monitoring snapshot), and failures sorted into plain reasons, with a
   customer's own limits marked "Not a problem".
+- Fixed (16 Dec 2026): alert emails came every hour while a problem stayed
+  open, and again each time a flickering provider closed and reopened its
+  alert. Now each problem emails at most once a day, with one reminder a day
+  if it is still open.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

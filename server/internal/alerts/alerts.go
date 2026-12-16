@@ -32,8 +32,8 @@ type Alert struct {
 
 type Store interface {
 	// Record upserts the open alert for (kind, provider). notify is true when
-	// operators should be told now: it is new, was resolved before, or was last
-	// announced over an hour ago.
+	// operators should be told now: at most once a day for the same problem,
+	// even when it closed by itself and came back.
 	Record(ctx context.Context, a Alert) (saved Alert, notify bool, err error)
 	List(ctx context.Context, openOnly bool, limit int) ([]Alert, error)
 	Resolve(ctx context.Context, id string) (bool, error)
