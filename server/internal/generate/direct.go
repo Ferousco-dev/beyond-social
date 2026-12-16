@@ -37,6 +37,7 @@ Rules:
 - One subject and one action per shot. Keep movement slow and natural. No morphing, no impossible physics, no crowds of identical faces.
 - Avoid the AI look: no glossy or airbrushed skin, no perfect symmetry, no neon or over-saturated colour, no cinematic orange-and-teal grading, no lens flare, no slow-motion drift, no dramatic studio lighting, no floating objects, no on-screen text, logos or watermarks.
 - If the brief has words to be spoken, copy them exactly, unchanged, and say who says them and how.
+- If the brief has a "Camera:" line, film it exactly that way instead of the handheld phone above (a tripod stays still, a selfie is held by the person, a camcorder looks like old home video), and keep every other rule.
 - If a first-frame picture is attached, describe motion that continues from it and do not change the person or place in it.
 - Keep the brief's subject, setting and mood. Do not invent brands, claims or people.
 - Style words in the brief (cinematic, studio, bold, premium, luxury, epic, high-end) describe a mood, never a production. Keep the mood with real light and real places a phone could film, and never turn them into film grading, studio lighting, beauty lighting, HDR, perfect bokeh or a commercial look.

@@ -1,3 +1,5 @@
+import { cameraLine, type CameraKind } from "./camera-kinds.ts";
+
 /** One planned cut of a short clip, as the AI planned it and the server made sound (server/internal/scenes). */
 export interface PlannedShot {
   readonly seconds: number;
@@ -17,6 +19,7 @@ export interface ShotPlanSource {
   readonly dialogue: string;
   readonly cta: string;
   readonly visualStyle: string;
+  readonly camera: CameraKind;
   readonly environment: string;
   readonly language: string;
   readonly product: string;
@@ -74,6 +77,7 @@ export function shotBriefs(values: ShotPlanSource, shots: readonly PlannedShot[]
   const shared = [
     values.continuity.trim() !== "" ? `Same in every shot: ${values.continuity.trim()}` : "",
     values.product.trim() !== "" ? `Featuring: ${values.product.trim()}` : "",
+    cameraLine(values.camera),
     values.visualStyle.trim(),
     values.environment.trim() !== "" ? `Setting: ${values.environment.trim()}` : "",
     values.language.trim() !== "" ? `In ${values.language.trim()}` : "",

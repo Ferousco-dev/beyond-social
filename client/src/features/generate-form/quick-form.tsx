@@ -10,6 +10,7 @@ import { COUNTRIES } from "./countries";
 import { LengthScroller } from "./length-scroller";
 import { spokenText } from "./pacing";
 import { FormatPicker } from "./format-picker";
+import { CAMERA_KINDS } from "./camera-kinds";
 import { HOOK_KINDS } from "./hook-kinds";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
@@ -125,6 +126,21 @@ export function QuickForm({
           value={values.visualStyle}
           onChange={(visualStyle) => onChange({ visualStyle })}
         />
+      </Section>
+
+      <Section title="Camera">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Camera">
+          {CAMERA_KINDS.map((kind) => (
+            <Chip
+              key={kind.value || "phone"}
+              small
+              selected={values.camera === kind.value}
+              onClick={() => onChange({ camera: kind.value })}
+            >
+              {kind.label}
+            </Chip>
+          ))}
+        </div>
       </Section>
 
       <div data-tour="video-assets">

@@ -1,3 +1,4 @@
+import { type CameraKind } from "./camera-kinds.ts";
 import type { Shot } from "./long-video";
 import { type IdeaAttachment } from "./attachments.ts";
 import { type HookKind } from "./hook-kinds.ts";
@@ -51,6 +52,7 @@ export interface GenerateFormValues {
   contentKind: string;
   /** The kind of opening the person asked for; empty lets the AI pick. */
   hookKind: HookKind;
+  camera: CameraKind;
   hook: string;
   scenes: string;
   dialogue: string;
@@ -101,6 +103,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   environment: "",
   contentKind: "Mixed",
   hookKind: "",
+  camera: "",
   hook: "",
   scenes: "",
   dialogue: "",
