@@ -1,7 +1,7 @@
 # M10: Admin made simple
 
 - [x] **Pricing page** (Admin 1). Client does not understand it. Plain labels, short explanations, group the actions, show cost vs price per action clearly.
-- [ ] **AI spend chart** (Admin 2). Bar chart becomes a line graph. Two lines on one graph: revenue (green) and cost (red), so profit is easy to see.
+- [x] **AI spend chart** (Admin 2). Bar chart becomes a line graph. Two lines on one graph: revenue (green) and cost (red), so profit is easy to see.
 - [ ] **Monitoring page** (Admin 3). Client does not understand it. Say in plain words what each part means and whether anything needs action.
 
 ## Pricing page (16 Dec 2026)
@@ -11,3 +11,9 @@
 - Every row shows Customer pays, It costs us and We keep, updating as you type. Switches say On or "Off: customers can't use this". One save bar at the bottom with Undo.
 - The video model choice and the long video face setting are in plain words.
 - Seen by the owner in the browser; I could not view it myself.
+
+## Money chart (16 Dec 2026)
+
+- The bar chart is now a line graph: money in (green) and AI cost (red) per day on the same graph; hovering a day shows both and the profit.
+- Money in is memberships plus credit packs, less refunds, in US dollars (the same figures as the Revenue page). Other currencies are left out, with a note.
+- The top cards are now Money in, AI cost, Profit and Finished jobs. AI tokens were dropped as jargon; the AI models list below still has them.
