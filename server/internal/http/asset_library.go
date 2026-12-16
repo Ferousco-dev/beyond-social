@@ -48,7 +48,7 @@ func (a *App) createLibraryAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := uuid.Parse(req.MediaID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "media_id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	asset, err := a.deps.AssetLibrary.Create(r.Context(), identity.UserID, assetlib.Kind(req.Kind), req.Label, req.MediaID)
@@ -111,7 +111,7 @@ func libraryAssetTarget(w http.ResponseWriter, r *http.Request) (auth.Identity, 
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "asset id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return auth.Identity{}, "", false
 	}
 	return identity, id, true
@@ -126,7 +126,7 @@ func writeLibraryAssetError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, assetlib.ErrMediaNotUsable):
 		writeError(w, http.StatusUnprocessableEntity, "unusable_media", err.Error())
 	case errors.Is(err, assetlib.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "asset not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset; it may have been deleted, so refresh the page")
 	default:
 		writeInternal(w, r, err)
 	}

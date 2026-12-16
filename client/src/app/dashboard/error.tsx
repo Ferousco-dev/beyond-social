@@ -1,7 +1,6 @@
 "use client";
 
 import { ErrorState } from "@/components/ui/error-state";
-import { errorReference } from "@/lib/errors";
 import { useReportError } from "@/lib/hooks/use-page-effects";
 
 /**
@@ -24,7 +23,6 @@ export default function DashboardError({
         impact="Your projects, credits and connected accounts were not changed. Only this screen failed to load."
         action={{ label: "Try again", onClick: reset }}
         secondary={{ label: "Back to dashboard", href: "/dashboard" }}
-        reference={errorReference(error)}
       />
     </div>
   );

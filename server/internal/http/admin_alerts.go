@@ -23,7 +23,7 @@ func (a *App) requireAdmin(next http.HandlerFunc) http.Handler {
 			return
 		}
 		if profile.Role != accounts.RoleAdmin {
-			writeError(w, http.StatusNotFound, "not_found", "no such route")
+			writeError(w, http.StatusNotFound, "not_found", "that page does not exist")
 			return
 		}
 		next(w, r)
@@ -47,7 +47,7 @@ func (a *App) listAlerts(w http.ResponseWriter, r *http.Request) {
 func (a *App) resolveAlert(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "alert id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	resolved, err := a.deps.Alerts.Resolve(r.Context(), id)
@@ -55,7 +55,7 @@ func (a *App) resolveAlert(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeInternal(w, r, err)
 	case !resolved:
-		writeError(w, http.StatusNotFound, "not_found", "alert not found or already resolved")
+		writeError(w, http.StatusNotFound, "not_found", "that alert was already resolved")
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

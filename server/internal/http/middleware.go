@@ -37,7 +37,7 @@ func withRecover(next http.Handler) http.Handler {
 			if rec := recover(); rec != nil {
 				slog.Error("panic in handler", "path", r.URL.Path, "panic", rec)
 				noteCrash(r, fmt.Sprintf("panic: %v", rec))
-				writeError(w, http.StatusInternalServerError, "internal_error", "something went wrong on our side; try again in a moment")
+				writeError(w, http.StatusInternalServerError, "internal_error", "we could not finish that just now; try again in a moment")
 			}
 		}()
 		next.ServeHTTP(w, r)

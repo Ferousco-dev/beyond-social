@@ -54,6 +54,14 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Plain error messages (16 Dec 2026)
+
+- About 135 API messages rewritten to say what happened and what to do. Gone: "id must be a UUID", "request body must be valid JSON", "workflow not found", "Something went wrong on our side", "we have told the team".
+- The site's own messages for no connection, failed music, voiceover and retries now say what happened and what to try.
+- Crash screens no longer show an "Error reference" code; it still reaches the admin alerts.
+- Checks: `TestErrorMessagesSayWhatHappenedInPlainWords` reads every API message; the `plain-error-words` guard reads the site's.
+- Not checked: each message on its real screen. The tests read the text only.
+
 ## Live test fixes (16 Dec 2026)
 
 Found by clicking through the live site as the admin, without generating anything.

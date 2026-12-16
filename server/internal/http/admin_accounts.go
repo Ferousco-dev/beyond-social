@@ -21,7 +21,7 @@ func (a *App) setUserSuspension(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	targetID, err := uuid.Parse(id)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "user id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	id = targetID.String()
@@ -32,7 +32,7 @@ func (a *App) setUserSuspension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Suspended == nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "suspended is required")
+		writeError(w, http.StatusBadRequest, "invalid_request", "choose whether to suspend or restore this account")
 		return
 	}
 	requesterID, err := uuid.Parse(identity.UserID)
@@ -46,7 +46,7 @@ func (a *App) setUserSuspension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !updated {
-		writeError(w, http.StatusNotFound, "not_found", "user not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that person; it may have been deleted, so refresh the page")
 		return
 	}
 	a.deps.Accounts.Forget(id)

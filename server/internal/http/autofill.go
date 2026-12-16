@@ -29,7 +29,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.deps.Autofill == nil {
-		writeError(w, http.StatusNotFound, "not_found", "filling the form is not available")
+		writeError(w, http.StatusNotFound, "not_found", "the form cannot be filled in for you right now; fill it in yourself or try again later")
 		return
 	}
 	var req struct {
@@ -87,7 +87,7 @@ func (a *App) composeCaption(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.deps.Autofill == nil {
-		writeError(w, http.StatusNotFound, "not_found", "captions are not available")
+		writeError(w, http.StatusNotFound, "not_found", "captions cannot be made right now; try again in a few minutes")
 		return
 	}
 	var req struct {

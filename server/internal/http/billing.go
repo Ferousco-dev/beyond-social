@@ -65,7 +65,7 @@ func (a *App) checkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := uuid.Parse(req.PackID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "pack_id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	profile, err := a.deps.Accounts.Active(r.Context(), identity.UserID, identity.Email, identity.Name)
@@ -102,7 +102,7 @@ func (a *App) checkout(w http.ResponseWriter, r *http.Request) {
 func (a *App) stripeCallback(w http.ResponseWriter, r *http.Request) {
 	payload, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStripeBody))
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "callback body is too large")
+		writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "this update is too large")
 		return
 	}
 	secret := webhookSecret(r.Context(), a.deps.StripeWebhookSecret)
@@ -149,7 +149,7 @@ func (a *App) savePack(w http.ResponseWriter, r *http.Request) {
 	pack.ID = r.PathValue("id")
 	if pack.ID != "" {
 		if _, err := uuid.Parse(pack.ID); err != nil {
-			writeError(w, http.StatusNotFound, "not_found", "pack not found")
+			writeError(w, http.StatusNotFound, "not_found", "we could not find that pack; it may have been deleted, so refresh the page")
 			return
 		}
 	}
@@ -158,7 +158,7 @@ func (a *App) savePack(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, billing.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, billing.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "pack not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that pack; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -177,7 +177,7 @@ func (a *App) deletePack(w http.ResponseWriter, r *http.Request) {
 	err := a.deps.Billing.DeletePack(r.Context(), id)
 	switch {
 	case errors.Is(err, billing.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "pack not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that pack; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

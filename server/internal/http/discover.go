@@ -88,7 +88,7 @@ func (a *App) discoveryRequest(w http.ResponseWriter, r *http.Request) (auth.Ide
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "discovery id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return auth.Identity{}, "", false
 	}
 	return identity, id, true
@@ -100,7 +100,7 @@ func (a *App) discoveryError(w http.ResponseWriter, r *http.Request, err error) 
 	case err == nil:
 		return false
 	case errors.Is(err, discovery.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "discovery not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that search; it may have been deleted, so refresh the page")
 	default:
 		writeInternal(w, r, err)
 	}

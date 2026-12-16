@@ -14,6 +14,14 @@ const tokens = (text) => text.split(/\s+/u).filter(Boolean);
 
 export const RULES = [
   {
+    id: "plain-error-words",
+    fix: "16 Dec 2026: the owner asked that messages explain what is happening to the person, not talk about servers, logs or telling the team. Messages said \"Something went wrong on our side\" and \"Could not reach the server\".",
+    message: "Say what happened and what to do in plain words, for example \"We could not reach Beyond Social. Check your internet connection and try again.\" Not servers, logs, the team or \"Something went wrong\".",
+    files: /\.(tsx?)$/u,
+    scope: /^(?!.*(admin|\.test\.)).*$/u,
+    line: (text) => !/\b(logger|console)\./u.test(text) && literals(text).some((value) => /\b(something went wrong|the server|request failed|that did not work|been told|the team|our logs|internal error|on our side)\b/iu.test(value)),
+  },
+  {
     id: "no-em-dash",
     fix: "Owner rule, broken on 26 Nov 2026: placeholders used an em dash.",
     message: "Em dashes are not used anywhere. Use a colon, a comma, or a hyphen.",

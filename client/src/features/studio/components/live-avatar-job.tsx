@@ -76,7 +76,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     const step = watchStep(result.state);
     if (result.state === "error") {
       unreachable.current += 1;
-      if (unreachable.current >= UNREACHABLE_NOTE_AFTER) setMessage("We cannot reach the server right now. Your video is still being made; we keep checking.");
+      if (unreachable.current >= UNREACHABLE_NOTE_AFTER) setMessage("Your connection to Beyond Social dropped. Your video is still being made, and we keep checking.");
       return;
     }
     unreachable.current = 0;
@@ -248,7 +248,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
       setMessage("Retry queued. Generation is starting…");
       saveGenerationState("running", undefined, nextJobId, oldJobId);
     } catch {
-      setRetryError("Something went wrong while retrying. Your project is still here; try again.");
+      setRetryError("The retry did not start. Your project is still here, so try again.");
     } finally {
       setRetrying(false);
     }

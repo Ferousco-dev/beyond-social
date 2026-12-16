@@ -49,7 +49,7 @@ const (
 	msgInterrupted = "The request was interrupted before it could be confirmed. Please try again."
 	// MsgNoProviderCredit is what a person is told when the video provider has run
 	// out of credit. It is our problem, not theirs, and an admin has been alerted.
-	MsgNoProviderCredit = "We can't generate videos at the moment. Something went wrong on our side and we have been told. Please try again later."
+	MsgNoProviderCredit = "Making videos is paused on our end right now. Try again in a few hours."
 	// MsgAdminNoProviderCredit is the same failure told to an admin, who can fix it.
 	MsgAdminNoProviderCredit = "Check your kie.ai account: its credit is not enough for this task. Top it up, then try again."
 	msgFailed                = "The video could not be generated. Try a different video or prompt."

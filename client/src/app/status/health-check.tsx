@@ -82,7 +82,7 @@ export function HealthCheck(): ReactNode {
       }
       const parsed = healthSchema.safeParse(await response.json());
       if (!parsed.success) {
-        setState({ kind: "unreachable", detail: "The check returned an unexpected body." });
+        setState({ kind: "unreachable", detail: "The status check gave an answer we could not read." });
         return;
       }
       setState({ kind: "reachable", latencyMs: elapsed, at: parsed.data.timestamp });

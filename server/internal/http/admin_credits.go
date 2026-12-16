@@ -21,7 +21,7 @@ func decodeAdminBody(w http.ResponseWriter, r *http.Request, into any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAdminBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "the request body is not valid")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not read what was sent; refresh the page and try again")
 		return false
 	}
 	return true
@@ -30,9 +30,9 @@ func decodeAdminBody(w http.ResponseWriter, r *http.Request, into any) bool {
 func (a *App) adminError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, credits.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", "that value is not allowed")
+		writeError(w, http.StatusBadRequest, "invalid_request", "that amount is not allowed; use a whole number of credits")
 	case errors.Is(err, credits.ErrUnavailable):
-		writeError(w, http.StatusNotFound, "not_found", "no such item")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that; it may have been deleted, so refresh the page")
 	default:
 		writeInternal(w, r, err)
 	}
@@ -109,7 +109,7 @@ func (a *App) findCreditUsers(w http.ResponseWriter, r *http.Request) {
 func (a *App) adminUserDetail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "user id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	detail, err := a.deps.AdminUserDetails.UserDetail(r.Context(), id)
@@ -123,7 +123,7 @@ func (a *App) adminUserDetail(w http.ResponseWriter, r *http.Request) {
 func (a *App) userLedger(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "user id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	balance, err := a.balance(r.Context(), id)
@@ -155,7 +155,7 @@ func (a *App) adjustCredits(w http.ResponseWriter, r *http.Request) {
 	identity, ok := auth.IdentityFromContext(r.Context())
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "user id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	if !ok || !decodeAdminBody(w, r, &body) {

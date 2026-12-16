@@ -76,7 +76,7 @@ func (a *App) editorAssist(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range req.History {
 		if req.History[i].Role != "user" && req.History[i].Role != "assistant" {
-			writeError(w, http.StatusBadRequest, "invalid_request", "history roles must be user or assistant")
+			writeError(w, http.StatusBadRequest, "invalid_request", "this chat could not be read; start a new chat")
 			return
 		}
 		if utf8.RuneCountInString(req.History[i].Content) > editor.MaxMessageRunes {
@@ -157,7 +157,7 @@ func (a *App) editorTranscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u, err := url.Parse(req.URL); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "url must be an https address")
+		writeError(w, http.StatusBadRequest, "invalid_request", "use a web address that starts with https://")
 		return
 	}
 	var words []editor.Word
@@ -186,7 +186,7 @@ func (a *App) editorWatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u, err := url.Parse(req.URL); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "url must be an https address")
+		writeError(w, http.StatusBadRequest, "invalid_request", "use a web address that starts with https://")
 		return
 	}
 	var notes editor.ClipNotes

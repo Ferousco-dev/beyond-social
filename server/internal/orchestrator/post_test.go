@@ -52,12 +52,12 @@ func TestPostArgsAreCheckedBeforeAnythingRuns(t *testing.T) {
 		t.Fatalf("a good post was refused: %v", err)
 	}
 	for name, mutate := range map[string]func(map[string]any){
-		"unknown platform":     func(a map[string]any) { a["platform"] = "myspace" },
-		"unknown field":        func(a map[string]any) { a["url"] = "https://evil" },
-		"both videos":          func(a map[string]any) { a["job_id"] = "job-1" },
-		"no video":             func(a map[string]any) { delete(a, "video_from") },
-		"time without zone":    func(a map[string]any) { a["at"] = "2026-10-14 18:00" },
-		"no caption on tiktok": func(a map[string]any) { a["platform"] = "tiktok"; a["caption"] = " " },
+		"choose TikTok, Instagram or YouTube": func(a map[string]any) { a["platform"] = "myspace" },
+		"unknown field":                       func(a map[string]any) { a["url"] = "https://evil" },
+		"both videos":                         func(a map[string]any) { a["job_id"] = "job-1" },
+		"no video":                            func(a map[string]any) { delete(a, "video_from") },
+		"time without zone":                   func(a map[string]any) { a["at"] = "2026-10-14 18:00" },
+		"no caption on tiktok":                func(a map[string]any) { a["platform"] = "tiktok"; a["caption"] = " " },
 	} {
 		args := map[string]any{}
 		for k, v := range goodPost {

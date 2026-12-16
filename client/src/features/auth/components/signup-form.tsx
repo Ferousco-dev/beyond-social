@@ -82,7 +82,7 @@ export function SignupForm(): ReactNode {
           router.push(response.redirectTo as Route);
         }
       } catch {
-        setResult({ status: "error", message: "That did not work. Try again." });
+        setResult({ status: "error", message: "We could not reach Beyond Social. Check your internet connection and try again." });
       }
     });
   }

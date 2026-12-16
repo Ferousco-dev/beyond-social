@@ -20,9 +20,8 @@ export default function Error({
       className="flex min-h-dvh flex-col items-center justify-center px-6 py-16 text-center"
     >
       <Logo />
-      <p className="mt-10 text-sm font-semibold text-destructive">Something went wrong</p>
-      <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-        Something broke on our side
+      <h1 className="mt-10 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+        This page stopped loading
       </h1>
       <p className="mt-3 max-w-md text-pretty text-muted-foreground">
         Your saved work is not affected. Try again, and if it keeps failing, wait a few minutes.

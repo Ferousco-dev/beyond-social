@@ -73,7 +73,7 @@ func (a *App) mediaViewURL(w http.ResponseWriter, r *http.Request) {
 func mediaID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "attachment not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that attachment; it may have been deleted, so refresh the page")
 		return "", false
 	}
 	return id, true
@@ -82,7 +82,7 @@ func mediaID(w http.ResponseWriter, r *http.Request) (string, bool) {
 func (a *App) mediaError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, media.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "attachment not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that attachment; it may have been deleted, so refresh the page")
 	case errors.Is(err, media.ErrUnsupported):
 		writeError(w, http.StatusUnsupportedMediaType, "unsupported_file", "that file type is not supported; use a JPEG, PNG or WebP picture, an MP4, MOV or WebM video, or MP3, M4A, WAV, WebM or OGG audio")
 	case errors.Is(err, media.ErrTooLarge):
@@ -90,7 +90,7 @@ func (a *App) mediaError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, media.ErrNotUploaded):
 		writeError(w, http.StatusConflict, "not_uploaded", "the file has not finished uploading")
 	case errors.Is(err, media.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", "that attachment is not valid")
+		writeError(w, http.StatusBadRequest, "invalid_request", "that file could not be used; attach it again")
 	default:
 		writeInternal(w, r, err)
 	}
@@ -111,12 +111,12 @@ func (a *App) mediaViewURLs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.IDs) == 0 || len(req.IDs) > media.MaxLinks {
-		writeError(w, http.StatusBadRequest, "invalid_request", "ids must hold between 1 and 100 files")
+		writeError(w, http.StatusBadRequest, "invalid_request", "choose between 1 and 100 files")
 		return
 	}
 	for _, id := range req.IDs {
 		if _, err := uuid.Parse(id); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "ids must be UUIDs")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 			return
 		}
 	}

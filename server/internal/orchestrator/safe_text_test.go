@@ -30,7 +30,7 @@ func TestProviderFailuresNeverReachTheUserVerbatim(t *testing.T) {
 	if rep.n != 1 {
 		t.Fatal("the admin must be told")
 	}
-	if got := s.safeText(context.Background(), Workflow{}, step, errors.New("job not found")); got != "job not found" {
+	if got := s.safeText(context.Background(), Workflow{}, step, errors.New("we could not find that video; it may have been deleted, so refresh the page")); got != "we could not find that video; it may have been deleted, so refresh the page" {
 		t.Fatalf("our own validation messages are still shown: %q", got)
 	}
 }

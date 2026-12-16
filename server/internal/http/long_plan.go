@@ -46,9 +46,9 @@ func (a *App) planLongVideo(w http.ResponseWriter, r *http.Request) {
 	parts, err := a.deps.LongPlans.Plan(r.Context(), longplan.Input{Setting: req.Setting, Story: req.Story, Seconds: req.Seconds})
 	switch {
 	case errors.Is(err, longplan.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", "that video cannot be planned")
+		writeError(w, http.StatusBadRequest, "invalid_request", "this video could not be split into parts; check the script and length, then try again")
 	case err != nil:
-		writeError(w, http.StatusBadGateway, "provider_unavailable", "planning is unavailable right now")
+		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not plan this video right now; try again in a few minutes")
 	default:
 		writeData(w, http.StatusOK, parts)
 	}
@@ -84,7 +84,7 @@ func (a *App) createTalkingScene(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, kietools.ErrVoiceNotReady):
 		writeError(w, http.StatusConflict, "not_ready", "the voice for this part is not ready yet")
 	case errors.Is(err, kietools.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", "that talking part is not valid")
+		writeError(w, http.StatusBadRequest, "invalid_request", "this part of the video could not be started; try it again")
 	case errors.Is(err, kietools.ErrTooManyBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have too many videos in progress; wait for one to finish")

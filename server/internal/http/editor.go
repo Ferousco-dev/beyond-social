@@ -29,7 +29,7 @@ func (a *App) editorIdentity(w http.ResponseWriter, r *http.Request) (string, bo
 func (a *App) editorID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 		return "", false
 	}
 	return id, true
@@ -40,7 +40,7 @@ func (a *App) editorError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, editor.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, editor.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 	case errors.Is(err, editor.ErrStale):
 		writeError(w, http.StatusConflict, "stale_project", "this project was changed somewhere else; reload it")
 	case errors.Is(err, editor.ErrLimit):
@@ -209,12 +209,12 @@ func (a *App) conversationEditor(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 		return
 	}
 	project, err := a.deps.Editor.ForConversation(r.Context(), userID, id)
 	if errors.Is(err, editor.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {
@@ -235,7 +235,7 @@ func (a *App) saveEditorPoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.deps.EditorPosters == nil {
-		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 		return
 	}
 	var req struct {
@@ -266,7 +266,7 @@ func (a *App) getEditorPoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.deps.EditorPosters == nil {
-		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 		return
 	}
 	data, err := a.deps.EditorPosters.Poster(r.Context(), userID, id)

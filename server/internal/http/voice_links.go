@@ -62,12 +62,12 @@ func (a *App) getVoiceLink(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "voice link not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that voice link; it may have been deleted, so refresh the page")
 		return
 	}
 	link, err := a.deps.VoiceLinks.Get(r.Context(), identity.UserID, id)
 	if errors.Is(err, voicelink.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "voice link not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that voice link; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {
@@ -148,7 +148,7 @@ func (a *App) phoneFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := uuid.Parse(req.MediaID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "media_id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	link, ok := a.openPhoneLink(w, r, req.Secret)

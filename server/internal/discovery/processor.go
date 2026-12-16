@@ -26,7 +26,7 @@ const (
 	msgUnavailable = "Search is temporarily unavailable. Please try again shortly."
 	// msgNotConnected is for a missing key, a revoked one or an account out of credit.
 	// Nothing the person does fixes it, and the admin has already been alerted.
-	msgNotConnected = "Search is not available right now. We have told the team, so please try again later."
+	msgNotConnected = "Search is paused on our end right now. Try again in a few hours."
 )
 
 type Processor struct {

@@ -103,7 +103,7 @@ func (a *App) listMyPrices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.deps.CreditAdmin == nil {
-		writeError(w, http.StatusNotFound, "not_found", "prices are not available")
+		writeError(w, http.StatusNotFound, "not_found", "prices cannot be shown right now; try again in a moment")
 		return
 	}
 	rows, err := a.deps.CreditAdmin.Prices(r.Context())

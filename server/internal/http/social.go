@@ -22,7 +22,7 @@ type SocialService interface {
 func platformParam(w http.ResponseWriter, r *http.Request) (social.Platform, bool) {
 	p := social.Platform(r.PathValue("platform"))
 	if !p.Valid() {
-		writeError(w, http.StatusNotFound, "not_found", "unknown platform")
+		writeError(w, http.StatusNotFound, "not_found", "choose TikTok, Instagram or YouTube")
 		return "", false
 	}
 	return p, true

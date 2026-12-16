@@ -16,7 +16,7 @@ export function parallel<N extends ParallelCallName>(name: N): Call<N> {
       cache: "no-store",
       credentials: "same-origin",
     });
-    if (!response.ok) throw new Error("The server could not be reached.");
+    if (!response.ok) throw new Error("We could not reach Beyond Social just now. Check your internet connection and try again.");
     const body = (await response.json()) as { result: unknown };
     return body.result;
   };

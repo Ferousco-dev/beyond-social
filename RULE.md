@@ -63,6 +63,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **ERR-1** Every error says what happened and what to do next, in one or two plain sentences.
 - **ERR-2** Never show raw errors: no stack traces, status codes, provider text or internal IDs. Mask at the boundary, log the detail on the server without secrets. See `docs/error-catalogue.md`.
 - **ERR-3** Never blame the person. Sign-in and reset messages never reveal whether an account exists.
+- **ERR-4** Talk about what the person sees, not how we work: no servers, logs, ids, "the team", "on our side" or "Something went wrong", and no error reference codes on screen. Checked by the `plain-error-words` guard (site) and `TestErrorMessagesSayWhatHappenedInPlainWords` (every API message).
 
 ## CODE: Code quality
 

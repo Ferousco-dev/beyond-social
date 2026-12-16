@@ -62,7 +62,7 @@ func (a *App) deleteMemory(w http.ResponseWriter, r *http.Request) {
 	err := a.deps.Memory.Delete(r.Context(), userID, r.PathValue("id"))
 	switch {
 	case errors.Is(err, memory.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "memory not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that memory; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

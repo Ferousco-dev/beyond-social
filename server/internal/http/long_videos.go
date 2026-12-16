@@ -131,7 +131,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, longvideo.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, longvideo.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 	case writeCreditError(w, err):
 	case err != nil:
 		writeInternal(w, r, err)
@@ -169,12 +169,12 @@ func (a *App) getLongVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "long video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that long video; it may have been deleted, so refresh the page")
 		return
 	}
 	v, err := a.deps.LongVideos.Get(r.Context(), identity.UserID, id)
 	if errors.Is(err, longvideo.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "long video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that long video; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {

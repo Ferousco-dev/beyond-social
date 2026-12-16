@@ -31,7 +31,7 @@ func (a *App) getPostMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 		return
 	}
 	latest, err := a.deps.Insights.Latest(r.Context(), identity.UserID, id)

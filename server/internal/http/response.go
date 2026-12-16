@@ -2,7 +2,6 @@ package httpserver
 
 import (
 	"encoding/json"
-	"github.com/Ferousco-dev/beyond-social/server/internal/provider"
 	"log/slog"
 	"net/http"
 	"time"
@@ -39,7 +38,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 func writeInternal(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 	noteCrash(r, err.Error())
-	writeError(w, http.StatusInternalServerError, "internal_error", provider.UserMessage)
+	writeError(w, http.StatusInternalServerError, "internal_error", "we could not finish that just now; try again in a moment")
 }
 
 // writeUnavailable is for a provider that could not do the work: the person
