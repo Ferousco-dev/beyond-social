@@ -128,6 +128,11 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Proposed (16 Dec 2026), waiting for client approval: pricing in S$
+  (Starter S$129, Creator S$249, Studio S$499, each keeping at least S$100 a
+  month) in `client-comments-dec-2026/m04-pricing-proposal.md`, and moving off
+  Supabase, Render and Vercel to one OVH server plus Cloudflare for about
+  US$17 a month in `deployment-plan.md`. Nothing built yet.
 - Done (16 Dec 2026), fixes from testing as a real user: each voice has a
   play button with a stored sample; the trending window is wider; TikTok posts
   play through TikTok's own player (their file links refuse browsers); video

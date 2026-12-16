@@ -10,7 +10,7 @@ The client's main point: people should make REALISTIC, professional videos with 
 | 1 | [Brand and site basics](m01-brand-and-site-basics.md) | Homepage 2, 8, 10, 12 | Done (feranmi_works) |
 | 2 | [Homepage content](m02-homepage-content.md) | Homepage 1, 3, 4, 6, 7 | Built (feranmi_works), waiting for owner review |
 | 3 | [SEO and blog](m03-seo-and-blog.md) | Homepage 9, 13; Admin 4 | Blog done (feranmi_works); site-wide SEO left |
-| 4 | [Pricing proposal](m04-pricing-proposal.md) | Homepage 5 | Not started |
+| 4 | [Pricing proposal](m04-pricing-proposal.md) | Homepage 5 | Proposal sent 16 Dec (S$129/249/499), waiting for approval |
 | 5 | [Generation in the background](m05-background-generation.md) | Existing video 4, 5 | Done (feranmi_works); needs migration 063 |
 | 6 | [Use an existing video](m06-use-existing-video.md) | Existing video 1, 2, 3 | Done (feranmi_works) |
 | 7 | [Editor: chat, captions, music](m07-editor-chat-captions-music.md) | Existing video 6, 7, 8 | Done (feranmi_works); needs migration 064; real runs unchecked |
