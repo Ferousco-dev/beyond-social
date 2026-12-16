@@ -10,6 +10,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 import "@/components/landing/home/home.css";
+import "@/features/blog/blog.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),

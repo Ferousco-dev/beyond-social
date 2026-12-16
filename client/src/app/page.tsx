@@ -9,7 +9,6 @@ import { HomeWhy } from "@/components/landing/home/why";
 import { LandingFaq } from "@/components/landing/landing-faq";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { LandingPricing } from "@/components/landing/landing-pricing";
-import { LatestArticles } from "@/components/landing/latest-articles";
 import { JsonLd } from "@/components/seo/json-ld";
 import { env } from "@/lib/env";
 import { LANDING_FAQ } from "@/lib/marketing/landing";
@@ -34,7 +33,6 @@ export default function HomePage(): ReactNode {
         <HomeFeatures />
         <LandingPricing />
         <LandingFaq />
-        <LatestArticles />
       </main>
       <ClosingPanel />
     </div>

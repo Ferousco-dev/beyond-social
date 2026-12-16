@@ -128,6 +128,13 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), M3 blog: Lumo-style blog (sky header, topic pills,
+  featured post, reading column, full SEO data), linked from the footer only.
+  New editor with cover and in-text picture uploads, a toolbar, live preview,
+  Save draft / Publish, a "View post" link after publishing and a private draft
+  preview. BabyLoveGrowth can publish through a webhook. Fixed: the API's post
+  field names never matched the site, so the blog was always empty; the
+  sitemap never listed posts.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

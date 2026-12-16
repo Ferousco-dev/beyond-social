@@ -32,6 +32,7 @@ export const PRIVATE_PATHS: readonly string[] = [
   "/account-deleted",
   "/welcome",
   "/offline",
+  "/blog/preview",
 ];
 
 /** What Google is told the product is: the company, the app and the common questions. */

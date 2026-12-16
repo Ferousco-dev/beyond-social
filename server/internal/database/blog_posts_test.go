@@ -1,6 +1,8 @@
 package database
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/blog"
@@ -49,5 +51,42 @@ func TestBlogPostsRoundTrip(t *testing.T) {
 	}
 	if _, err := store.Get(ctx, draft.ID); err == nil {
 		t.Fatal("deleted post must be gone")
+	}
+}
+
+func TestAResentArticleStaysOnePost(t *testing.T) {
+	pool := testPool(t)
+	ctx := t.Context()
+	store := NewBlogStore(pool)
+
+	first, created, err := store.UpsertBySlug(ctx, blog.Input{Slug: "grow", Title: "Grow", Content: "v1", Tags: []string{}})
+	if err != nil || !created || first.Status != blog.StatusPublished || first.PublishedAt == nil {
+		t.Fatalf("first delivery: %+v %v %v", first, created, err)
+	}
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 20)
+	for i := range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, err := store.UpsertBySlug(ctx, blog.Input{Slug: "grow", Title: fmt.Sprintf("Grow %d", i), Content: "v2", Tags: []string{}})
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("a resend failed: %v", err)
+		}
+	}
+
+	all, err := store.ListAll(ctx, 50, 0)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("20 resends at once must leave one post, got %d (%v)", len(all), err)
+	}
+	if all[0].Content != "v2" || !all[0].PublishedAt.Equal(*first.PublishedAt) {
+		t.Fatalf("a resend replaces the words and keeps the first published date: %+v", all[0])
 	}
 }

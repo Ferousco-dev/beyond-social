@@ -18,6 +18,7 @@ type BlogService interface {
 	Create(ctx context.Context, in blog.Input) (blog.Post, error)
 	Update(ctx context.Context, id string, in blog.Input) (blog.Post, error)
 	Delete(ctx context.Context, id string) error
+	Publish(ctx context.Context, in blog.Input) (blog.Post, bool, error)
 }
 
 type blogInput struct {

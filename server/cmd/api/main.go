@@ -319,6 +319,8 @@ func run() error {
 		AdminUserDetails:    database.NewAdminCreditStore(creditStore),
 		CreditLedger:        creditService,
 		Blog:                blog.NewService(database.NewBlogStore(pool)),
+		BlogImages:          footage,
+		BlogWebhookSecret:   vault.Optional(secrets.NameBlogWebhook),
 		Insights:            insightsService,
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,

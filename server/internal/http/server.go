@@ -109,9 +109,13 @@ type Deps struct {
 	Monitoring       AdminMonitoring
 	CreditLedger     CreditLedger
 	Blog             BlogService
-	Insights         InsightsService
-	AssetGroups      AssetGroups
-	AssetLibrary     AssetLibrary
+	// BlogImages stores blog pictures; nil turns picture uploads off.
+	BlogImages BlogImages
+	// BlogWebhookSecret is the key an AI writing tool uses to publish posts.
+	BlogWebhookSecret func(ctx context.Context) string
+	Insights          InsightsService
+	AssetGroups       AssetGroups
+	AssetLibrary      AssetLibrary
 	// VoiceLinks lets a phone record a voice through a QR code. Nil turns it off.
 	VoiceLinks VoiceLinks
 	// LibraryGroups files library assets into named groups. Nil turns groups off.
@@ -170,6 +174,10 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/plans", shared(http.HandlerFunc(a.plans)))
 	mux.Handle("GET /api/v1/blog", shared(http.HandlerFunc(a.listBlogPosts)))
 	mux.Handle("GET /api/v1/blog/{slug}", shared(http.HandlerFunc(a.getPost)))
+	mux.HandleFunc("POST /api/v1/callbacks/blog", a.receiveArticle)
+	if a.deps.BlogImages != nil {
+		mux.Handle("GET /api/v1/blog/images/{name}", shared(http.HandlerFunc(a.blogImage)))
+	}
 
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
@@ -207,6 +215,9 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.getAnyPost)))
 	mux.Handle("PUT /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.updatePost)))
 	mux.Handle("DELETE /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.deletePost)))
+	if a.deps.BlogImages != nil {
+		mux.Handle("POST /api/v1/admin/blog/images", protected(a.requireAdmin(a.blogImageSlot)))
+	}
 	mux.Handle("GET /api/v1/asset-groups", protected(revalidated(http.HandlerFunc(a.listAssetGroups))))
 	mux.Handle("POST /api/v1/asset-groups", protected(http.HandlerFunc(a.createAssetGroup)))
 	mux.Handle("GET /api/v1/asset-groups/{id}", protected(http.HandlerFunc(a.getAssetGroup)))

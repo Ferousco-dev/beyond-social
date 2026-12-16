@@ -12,6 +12,7 @@ const PROVIDER_GROUPS: ReadonlyArray<{ title: string; names: readonly string[] }
   { title: "Payments and email", names: ["stripe_secret_key", "stripe_webhook_secret", "resend_api_key"] },
   { title: "Social accounts", names: ["youtube_client_id", "youtube_client_secret", "tiktok_client_key", "tiktok_client_secret", "meta_app_id", "meta_app_secret"] },
   { title: "Alerts", names: ["alert_webhook"] },
+  { title: "Blog", names: ["blog_webhook_secret"] },
 ];
 
 export const metadata: Metadata = { title: "Admin · Provider keys" };

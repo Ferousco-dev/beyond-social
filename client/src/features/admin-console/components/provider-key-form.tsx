@@ -25,6 +25,7 @@ const LABELS: Readonly<Record<string, string>> = {
   tiktok_client_secret: "TikTok client secret",
   meta_app_id: "Meta app ID",
   meta_app_secret: "Meta app secret",
+  blog_webhook_secret: "BabyLoveGrowth key",
 };
 
 const ITEM =

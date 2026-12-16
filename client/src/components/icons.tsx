@@ -1,6 +1,14 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Activity01Icon,
+  Heading02Icon,
+  Heading03Icon,
+  LeftToRightListBulletIcon,
+  LeftToRightListNumberIcon,
+  Link01Icon,
+  QuoteDownIcon,
+  TextBoldIcon,
+  TextItalicIcon,
   Alert02Icon,
   AlertCircleIcon,
   ArrowDown02Icon,
@@ -270,3 +278,12 @@ export const ZoomOut = hugeicon(ZoomOutIcon, "ZoomOut");
 export const CircleUser = hugeicon(UserCircleIcon, "CircleUser");
 export const CornerDownLeft = hugeicon(CornerDownLeftIcon, "CornerDownLeft");
 export const LineChart = hugeicon(ChartLineData01Icon, "LineChart");
+
+export const TextBold = hugeicon(TextBoldIcon, "TextBold");
+export const TextItalic = hugeicon(TextItalicIcon, "TextItalic");
+export const HeadingTwo = hugeicon(Heading02Icon, "HeadingTwo");
+export const HeadingThree = hugeicon(Heading03Icon, "HeadingThree");
+export const LinkIcon = hugeicon(Link01Icon, "LinkIcon");
+export const ListBullets = hugeicon(LeftToRightListBulletIcon, "ListBullets");
+export const ListNumbers = hugeicon(LeftToRightListNumberIcon, "ListNumbers");
+export const QuoteMark = hugeicon(QuoteDownIcon, "QuoteMark");
