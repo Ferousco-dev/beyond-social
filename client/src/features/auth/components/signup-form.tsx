@@ -99,6 +99,7 @@ export function SignupForm(): ReactNode {
       <AuthHeader title={step.title} subtitle={step.intro} />
 
       <form
+        method="post"
         noValidate
         onSubmit={(event) => {
           if (last) {

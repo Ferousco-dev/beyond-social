@@ -16,13 +16,14 @@ import (
 )
 
 // Metrics is one engagement snapshot.
+// The JSON names are what the website reads; TestMetricsAreSentWithTheNamesTheSiteReads holds them.
 type Metrics struct {
-	PostID      string
-	Views       int64
-	Likes       int64
-	Comments    int64
-	Shares      int64
-	CollectedAt time.Time
+	PostID      string    `json:"post_id"`
+	Views       int64     `json:"views"`
+	Likes       int64     `json:"likes"`
+	Comments    int64     `json:"comments"`
+	Shares      int64     `json:"shares"`
+	CollectedAt time.Time `json:"collected_at"`
 }
 
 // Sample pairs a finished post's send time with its latest standing.

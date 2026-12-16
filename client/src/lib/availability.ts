@@ -38,6 +38,7 @@ export function routeAvailability(pathname: string): RouteAvailability {
     // The structured New Video flow and generation form.
     // guard-allow: links-to-real-pages (path prefixes, not links)
     if (path === "/dashboard/new" || path === "/dashboard/videos" || path.startsWith("/dashboard/videos/")) return "available";
+    if (/^\/dashboard\/projects\/[^/]+\/poster$/u.test(path)) return "available";
     // Asset groups and their detail pages.
     if (path === "/dashboard/assets" || path.startsWith("/dashboard/assets/")) return "available";
     return "page-unavailable";

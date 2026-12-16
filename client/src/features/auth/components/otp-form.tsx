@@ -46,7 +46,7 @@ export function OtpForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
       {result?.status === "error" ? <FormStatus status="error" message={result.message} /> : null}
 
       <OtpInput value={code} onChange={setCode} disabled={pending} />

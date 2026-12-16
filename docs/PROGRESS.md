@@ -54,6 +54,17 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Live test fixes (16 Dec 2026)
+
+Found by clicking through the live site as the admin, without generating anything.
+
+- Done: sign-in, sign-up, reset, password change and provider key forms send by POST, and their button waits for the page script. A slow load had put the email and password in the address (`/login?password=…`). Guard `secret-forms-post`.
+- Done: project pictures on Projects load again. `/dashboard/projects/{id}/poster` was missing from the served list, so every card was black. A test now checks every shipped page and route is served.
+- Done: analytics metrics are sent as `post_id`, `views`, `collected_at`, the names the site reads. Before, every post would have shown 0 views. Test `TestMetricsAreSentWithTheNamesTheSiteReads`.
+- Not fixed: the editor crash "Rendered fewer hooks than expected" (3 times, last 15 Dec). Crash reports carry no component stack, so it could not be traced. The AI spend crash on 16 Dec 00:32 looks like a one-off during the deploy; the page loads now.
+- Owner to do: top up KIE (98 low-credit warnings), add the Stripe keys, change the admin password.
+- Next: the smaller live-test issues (raw "Video transform:10:1080p" names, link dialog accepts any text, Monitoring calls page crashes "refused our key", number and date formats), and checking the rest of Gemini's audit against current code.
+
 ## Speed: nothing waits in line (15 Dec 2026)
 
 - Done: the editor's saves, status checks, clip copies, chat, captions and

@@ -203,3 +203,26 @@ export function clientValueImports(source, isClientModule) {
   }
   return found;
 }
+
+/**
+ * Forms holding a password or key that do not say method="post". Until the
+ * page's script runs, the browser sends such a form itself, and without a
+ * method it puts every field in the address (16 Dec 2026: a sign-in on a slow
+ * connection sent the email and password as /login?password=…).
+ */
+export function secretFormsWithoutPost(source) {
+  if (!/type="password"|<PasswordField\b/u.test(source)) return [];
+  const found = [];
+  for (const match of source.matchAll(/<form\b/gu)) {
+    let depth = 0;
+    let end = match.index + match[0].length;
+    for (; end < source.length; end += 1) {
+      const char = source[end];
+      if (char === "{") depth += 1;
+      else if (char === "}") depth -= 1;
+      else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
+    }
+    if (!/\bmethod="post"/u.test(source.slice(match.index, end))) found.push(source.slice(0, match.index).split("\n").length);
+  }
+  return found;
+}
