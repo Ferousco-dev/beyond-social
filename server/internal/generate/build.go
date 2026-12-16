@@ -40,6 +40,8 @@ type Builder struct {
 	// avoid is what the check found wrong with this job's first clip, set
 	// while a remake is being built.
 	avoid []string
+	// shared is the look and light every shot of this video carries.
+	shared string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -54,6 +56,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
+	b.shared = sharedLook(req)
 	if req.Engine == EngineKling4 {
 		return b.buildKling4(ctx, job, req)
 	}

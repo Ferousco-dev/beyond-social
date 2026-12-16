@@ -135,6 +135,9 @@ func clip(s string, n int) string {
 // so neither the director nor its fallback ever sees "Cinematic" or "Studio".
 func (b Builder) directShot(ctx context.Context, brief string, seconds int, hasPicture bool, maxRunes int) string {
 	brief = look.Brief(brief)
+	if b.shared != "" {
+		brief += "\n" + b.shared
+	}
 	if b.Director != nil {
 		directed := brief
 		if len(b.avoid) > 0 {
