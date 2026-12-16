@@ -18,7 +18,9 @@ func TestMonitoringSnapshotIncludesWorkloadsFailuresAndMedia(t *testing.T) {
 		insert into public.jobs (user_id, job_type, status, created_at, started_at, updated_at, error) values
 		($1, 'generate_video', 'queued', now() - interval '1 hour', null, now(), null),
 		($1, 'generate_video', 'running', now() - interval '1 hour', now() - interval '10 minutes', now(), null),
-		($1, 'analyze_video', 'failed', now() - interval '2 hours', now() - interval '2 hours', now(), 'provider failed')`, userID)
+		($1, 'analyze_video', 'failed', now() - interval '2 hours', now() - interval '2 hours', now(), 'provider failed'),
+		($1, 'generate_video', 'failed', now() - interval '3 days', now() - interval '3 days', now() - interval '3 days', 'old failure'),
+		($1, 'generate_video', 'completed', now() - interval '2 hours', now() - interval '2 hours', now(), null)`, userID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,8 +42,14 @@ func TestMonitoringSnapshotIncludesWorkloadsFailuresAndMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Jobs.Queued != 1 || snapshot.Jobs.Running != 1 || snapshot.Jobs.Failed != 1 || snapshot.Jobs.OldestQueuedAt == nil {
+	if snapshot.Jobs.Queued != 1 || snapshot.Jobs.Running != 1 || snapshot.Jobs.Failed != 2 || snapshot.Jobs.OldestQueuedAt == nil {
 		t.Fatalf("jobs = %+v", snapshot.Jobs)
+	}
+	if snapshot.Jobs.FailedDay != 1 || snapshot.Jobs.CompletedDay != 1 {
+		t.Fatalf("only the last 24 hours count as today: %+v", snapshot.Jobs)
+	}
+	if snapshot.Posts.FailedDay != 1 {
+		t.Fatalf("posts today = %+v", snapshot.Posts)
 	}
 	if snapshot.Posts.Scheduled != 1 || snapshot.Posts.Failed != 1 {
 		t.Fatalf("posts = %+v", snapshot.Posts)
@@ -49,7 +57,7 @@ func TestMonitoringSnapshotIncludesWorkloadsFailuresAndMedia(t *testing.T) {
 	if snapshot.Storage.MediaObjects != 1 || snapshot.Storage.MediaBytes != 3072 {
 		t.Fatalf("storage = %+v", snapshot.Storage)
 	}
-	if len(snapshot.RecentFailures) != 2 {
+	if len(snapshot.RecentFailures) != 3 {
 		t.Fatalf("recent failures = %+v", snapshot.RecentFailures)
 	}
 }

@@ -16,7 +16,7 @@ The client's main point: people should make REALISTIC, professional videos with 
 | 7 | [Editor: chat, captions, music](m07-editor-chat-captions-music.md) | Existing video 6, 7, 8 | Done (feranmi_works); needs migration 064; real runs unchecked |
 | 8 | [Assets: video uploads and voice recording](m08-assets.md) | Assets 1, 2 | Done (feranmi_works); needs migration 065; not clicked through in a browser |
 | 9 | [Dashboard, trending, Discover, Projects](m09-dashboard-trending-discover.md) | Dashboard 1; Trending 1, 2; Projects 1; Discover 1 | Done (feranmi_works); needs migrations 060-062 |
-| 10 | [Admin made simple](m10-admin.md) | Admin 1, 2, 3 | Pricing page and money chart done (feranmi_works); monitoring next |
+| 10 | [Admin made simple](m10-admin.md) | Admin 1, 2, 3 | Done (feranmi_works); owner to review |
 | 11 | [Mobile everywhere](m11-mobile.md) | Homepage 11 | Not started |
 | 12 | [More realistic videos](m12-video-realism.md) | Overall 2, 3, 4 | Not started |
 

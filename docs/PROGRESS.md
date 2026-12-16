@@ -115,6 +115,10 @@ Chat-first creation is retired; structured forms are the interface.
 - Done (M10 money chart, 16 Dec 2026): AI spend shows money in (green) and
   AI cost (red) per day as two lines on one graph, with Money in, AI cost
   and Profit cards above it.
+- Done (M10 monitoring, 16 Dec 2026): one status line on top, plain names
+  for each part of the app, today's videos and posts (new 24-hour counts in
+  the monitoring snapshot), and failures sorted into plain reasons, with a
+  customer's own limits marked "Not a problem".
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

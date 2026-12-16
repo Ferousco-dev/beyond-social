@@ -19,8 +19,8 @@ export interface ServiceStatus {
 }
 
 const CHECKING: readonly ServiceStatus[] = [
-  { name: "Web app", ok: null, label: "Checking" },
-  { name: "Sign-in", ok: null, label: "Checking" },
+  { name: "The website", ok: null, label: "Checking" },
+  { name: "Signing in", ok: null, label: "Checking" },
 ];
 
 /**
@@ -47,12 +47,12 @@ export function MonitoringChecks({ server }: { server: readonly ServiceStatus[] 
       }),
     ]);
     setWeb([
-      health.status === "fulfilled" ? { name: "Web app", ok: true, label: "Up", detail: `${health.value} ms` } : { name: "Web app", ok: false, label: "Down" },
+      health.status === "fulfilled" ? { name: "The website", ok: true, label: "Working" } : { name: "The website", ok: false, label: "Not working" },
       ready.status === "rejected"
-        ? { name: "Sign-in", ok: false, label: "Down" }
+        ? { name: "Signing in", ok: false, label: "Not working" }
         : ready.value === "skipped"
-          ? { name: "Sign-in", ok: null, label: "Not set up" }
-          : { name: "Sign-in", ok: ready.value === "ok", label: ready.value === "ok" ? "Up" : "Problem" },
+          ? { name: "Signing in", ok: null, label: "Not set up" }
+          : { name: "Signing in", ok: ready.value === "ok", label: ready.value === "ok" ? "Working" : "Not working" },
     ]);
     setPending(false);
   }, []);
@@ -61,11 +61,11 @@ export function MonitoringChecks({ server }: { server: readonly ServiceStatus[] 
 
   return (
     <Panel
-      title="Services"
+      title="Parts of the app"
       action={
         <button type="button" onClick={() => void refresh()} disabled={pending} className="btn btn-ghost btn-sm h-7 px-2 text-xs">
           <RotateCw className={pending ? "animate-spin" : ""} aria-hidden />
-          Refresh
+          Check again
         </button>
       }
     >
