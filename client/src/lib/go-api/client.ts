@@ -67,13 +67,13 @@ export async function goApi<T>(
       const parsed = errorBodySchema.safeParse(payload);
       return parsed.success
         ? failure(response.status, parsed.data.error.code, parsed.data.error.message)
-        : failure(response.status, "error", "The request failed.");
+        : failure(response.status, "error", "We could not finish that just now. Try again in a moment.");
     }
 
     const parsed = schema.safeParse(payload);
     if (!parsed.success) {
       logger.error("go api response did not match the expected shape", { path });
-      return failure(502, "bad_response", "The server sent something unexpected.");
+      return failure(502, "bad_response", "We got an answer we could not read. Refresh the page and try again.");
     }
     return { ok: true, status: response.status, data: parsed.data };
   } catch (error) {
@@ -81,7 +81,7 @@ export async function goApi<T>(
       path,
       error: error instanceof Error ? error.message : String(error),
     });
-    return failure(503, "unavailable", "Could not reach the server just now.");
+    return failure(503, "unavailable", "We could not reach Beyond Social just now. Check your internet connection and try again.");
   }
 }
 

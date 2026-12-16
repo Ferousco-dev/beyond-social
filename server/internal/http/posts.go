@@ -67,14 +67,14 @@ func (a *App) createPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.JobID != "" {
 		if _, err := uuid.Parse(req.JobID); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "job_id must be a UUID")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 			return
 		}
 	}
 	sourceURL := ""
 	if req.MediaID != "" {
 		if _, err := uuid.Parse(req.MediaID); err != nil || req.JobID != "" {
-			writeError(w, http.StatusBadRequest, "invalid_request", "send either job_id or a media_id that is a UUID")
+			writeError(w, http.StatusBadRequest, "invalid_request", "choose a video first")
 			return
 		}
 		// The link only has to live until the post is prepared, which copies the file.
@@ -108,7 +108,7 @@ func (a *App) cancelPost(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 		return
 	}
 	post, err := a.deps.Posts.Cancel(r.Context(), identity.UserID, id)
@@ -128,7 +128,7 @@ func (a *App) retryPost(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 		return
 	}
 	post, err := a.deps.Posts.Retry(r.Context(), identity.UserID, id)
@@ -148,7 +148,7 @@ func (a *App) reschedulePost(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 		return
 	}
 	var req struct {
@@ -158,7 +158,7 @@ func (a *App) reschedulePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.At.IsZero() {
-		writeError(w, http.StatusBadRequest, "invalid_request", "send the new time as at")
+		writeError(w, http.StatusBadRequest, "invalid_request", "choose a new date and time")
 		return
 	}
 	post, err := a.deps.Posts.Reschedule(r.Context(), identity.UserID, id, req.At)
@@ -182,7 +182,7 @@ func (a *App) postError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, publish.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, publish.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case errors.Is(err, publish.ErrNotCancellable):
 		writeError(w, http.StatusConflict, "not_cancellable", err.Error())
 	case errors.Is(err, publish.ErrNotRetryable):

@@ -160,3 +160,10 @@ test("secret-forms-post catches the sign-in form that put the password in the ad
   assert.deepEqual(secretFormsWithoutPost('<form method="post" onSubmit={(e) => go(e)}>\n  <PasswordField id="password" />\n</form>'), []);
   assert.deepEqual(secretFormsWithoutPost('<form onSubmit={search}>\n  <input type="search" />\n</form>'), []);
 });
+
+test("plain-error-words catches messages about servers and the team", () => {
+  assert.equal(rule("plain-error-words").line('return failure(503, "unavailable", "Could not reach the server just now.");'), true);
+  assert.equal(rule("plain-error-words").line('setStep({ kind: "failed", message: "Something went wrong while making the music." });'), true);
+  assert.equal(rule("plain-error-words").line('return failure(503, "unavailable", "We could not reach Beyond Social just now. Check your internet connection and try again.");'), false);
+  assert.equal(rule("plain-error-words").line('logger.error("the server sent something unexpected", { path });'), false);
+});

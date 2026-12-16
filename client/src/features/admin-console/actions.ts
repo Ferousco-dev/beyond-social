@@ -107,19 +107,25 @@ export async function saveAlertEmail(email: string): Promise<AdminResult & { rea
   return { ok: true, testSent: result.data.data.test_sent === true };
 }
 
+export const VIDEO_ENGINES = ["", "kling-4.0", "seedance-2.5", "happywan", "auto"] as const;
+export const AUTO_ENGINES = ["kling-3.0", "kling-4.0", "seedance-2.5", "happywan"] as const;
+export type VideoEngine = (typeof VIDEO_ENGINES)[number];
+export type AutoEngine = (typeof AUTO_ENGINES)[number];
+
 export interface VideoSettings {
-  readonly engine: "" | "kling-4.0";
+  readonly engine: VideoEngine;
+  readonly autoEngines: readonly AutoEngine[];
   readonly heroPhotos: boolean;
   readonly lipSync: "" | "omnihuman-1-5" | "omnihuman-2-0";
   readonly voiceModel: "" | "v4";
 }
 
 export async function saveVideoSettings(settings: VideoSettings): Promise<AdminResult> {
-  if (settings.engine !== "" && settings.engine !== "kling-4.0") return invalid;
+  if (!VIDEO_ENGINES.includes(settings.engine) || !settings.autoEngines.every((engine) => AUTO_ENGINES.includes(engine))) return invalid;
   return send(
     "/api/v1/admin/video-settings",
     "PUT",
-    { engine: settings.engine, hero_photos: settings.heroPhotos, lip_sync: settings.lipSync, voice_model: settings.voiceModel },
+    { engine: settings.engine, auto_engines: settings.autoEngines, hero_photos: settings.heroPhotos, lip_sync: settings.lipSync, voice_model: settings.voiceModel },
     "/dashboard/admin/pricing",
   );
 }

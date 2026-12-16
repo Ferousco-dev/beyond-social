@@ -23,14 +23,14 @@ func decodeJSONLimit(w http.ResponseWriter, r *http.Request, dst any, limit int6
 	if err := dec.Decode(dst); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "request body is too large")
+			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "that is too much to send at once; make it shorter and try again")
 		} else {
-			writeError(w, http.StatusBadRequest, "invalid_request", "request body must be valid JSON with only the documented fields")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not read what was sent; refresh the page and try again")
 		}
 		return false
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "request body must contain a single JSON object")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not read what was sent; refresh the page and try again")
 		return false
 	}
 	return true

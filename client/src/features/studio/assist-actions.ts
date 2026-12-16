@@ -91,7 +91,7 @@ const sceneSchema = z.object({
   shots: z
     .array(z.object({ prompt: z.string().trim().min(1).max(500), seconds: z.number().int().min(1).max(12) }))
     .min(2)
-    .max(6)
+    .max(5)
     .optional(),
 });
 

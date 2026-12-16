@@ -54,6 +54,21 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Real-looking video, first fixes (16 Dec 2026)
+
+- Research across Higgsfield, the big video companies, our providers, news and our own code is combined in `docs/real-video-plan-dec-2026.md`.
+- Built, each with a test: five-shot limit, `@person` after the shot text, clean still and talking prompts, one named light, one shared look and light per video, the check judges the sent prompt, remakes learn what went wrong, live backup Gemini model.
+- Not checked with a real render: every change here changes what the video model is told, so how much more real the clips look is unknown until a paid test.
+- Next: owner approves paid tests (HappyWan vs Seedance 2.5 vs Kling 3.0 from one picture; the identity pack; multi-shot parts).
+
+## Plain error messages (16 Dec 2026)
+
+- About 135 API messages rewritten to say what happened and what to do. Gone: "id must be a UUID", "request body must be valid JSON", "workflow not found", "Something went wrong on our side", "we have told the team".
+- The site's own messages for no connection, failed music, voiceover and retries now say what happened and what to try.
+- Crash screens no longer show an "Error reference" code; it still reaches the admin alerts.
+- Checks: `TestErrorMessagesSayWhatHappenedInPlainWords` reads every API message; the `plain-error-words` guard reads the site's.
+- Not checked: each message on its real screen. The tests read the text only.
+
 ## Live test fixes (16 Dec 2026)
 
 Found by clicking through the live site as the admin, without generating anything.
@@ -184,3 +199,11 @@ Found by clicking through the live site as the admin, without generating anythin
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
   plan is fewer trips and background work, not a move.
+
+## More video models, Gemini picks (16 Dec 2026)
+
+- Seedance 2.5 and HappyWan on kie.ai can now make clips, next to Kling 3.0 and 4.0. Each takes a first picture or the person's reference pictures, never both, and can be silent.
+- Admin pricing page: choose one model, or "Gemini picks" with at least two models ticked. Gemini only ever chooses a ticked model with an enabled price; a failed or odd answer falls back to Kling 3.0. Seedance is skipped for clips under 4 seconds. Every part of a long video gets the same model (HappyWan when ticked, else Kling 3.0) without asking Gemini, so the person does not change between parts.
+- The price shown before making a clip is the dearest model Gemini may choose, so no one pays more than shown.
+- Both new prices start switched off at 0 credits (migration 067). Set the real kie.ai price before switching either on.
+- Not yet checked: a real render on either model, and Gemini's real choices. Both need the paid comparison test.

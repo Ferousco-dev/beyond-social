@@ -67,7 +67,7 @@ func (a *App) getPost(w http.ResponseWriter, r *http.Request) {
 	post, err := a.deps.Blog.GetPublished(r.Context(), r.PathValue("slug"))
 	switch {
 	case errors.Is(err, blog.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -97,13 +97,13 @@ func (a *App) listAllPosts(w http.ResponseWriter, r *http.Request) {
 func (a *App) getAnyPost(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "post id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	post, err := a.deps.Blog.Get(r.Context(), id)
 	switch {
 	case errors.Is(err, blog.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -121,7 +121,7 @@ func (a *App) createBlogPost(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, blog.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, blog.ErrSlugTaken):
-		writeError(w, http.StatusConflict, "slug_taken", "that slug is already used")
+		writeError(w, http.StatusConflict, "slug_taken", "another post already uses that web address; change it")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -132,7 +132,7 @@ func (a *App) createBlogPost(w http.ResponseWriter, r *http.Request) {
 func (a *App) updatePost(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "post id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	var req blogInput
@@ -144,9 +144,9 @@ func (a *App) updatePost(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, blog.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, blog.ErrSlugTaken):
-		writeError(w, http.StatusConflict, "slug_taken", "that slug is already used")
+		writeError(w, http.StatusConflict, "slug_taken", "another post already uses that web address; change it")
 	case errors.Is(err, blog.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -157,12 +157,12 @@ func (a *App) updatePost(w http.ResponseWriter, r *http.Request) {
 func (a *App) deletePost(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "post id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	switch err := a.deps.Blog.Delete(r.Context(), id); {
 	case errors.Is(err, blog.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "post not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

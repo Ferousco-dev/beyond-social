@@ -69,7 +69,7 @@ func (a *App) listConversations(w http.ResponseWriter, r *http.Request) {
 func conversationID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 		return "", false
 	}
 	return id, true
@@ -83,7 +83,7 @@ func (a *App) getConversation(w http.ResponseWriter, r *http.Request) {
 	}
 	c, msgs, err := a.deps.Chat.Thread(r.Context(), identity.UserID, id)
 	if errors.Is(err, chat.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {
@@ -102,7 +102,7 @@ func (a *App) archiveConversation(w http.ResponseWriter, r *http.Request) {
 	err := a.deps.Chat.Archive(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -126,7 +126,7 @@ func (a *App) renameConversation(w http.ResponseWriter, r *http.Request) {
 	err := a.deps.Chat.Rename(r.Context(), identity.UserID, id, title)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 	case errors.Is(err, chat.ErrInvalidTitle):
 		writeError(w, http.StatusBadRequest, "invalid_request", "title must be 1 to 120 characters")
 	case err != nil:
@@ -168,7 +168,7 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request) {
 func (a *App) chatError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "conversation not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
 	case errors.Is(err, chat.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", "a message is 1 to 2000 characters of plain text")
 	case errors.Is(err, chat.ErrDailyLimit):

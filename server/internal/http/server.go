@@ -359,10 +359,10 @@ func jsonRouting(mux *http.ServeMux) http.Handler {
 		handler.ServeHTTP(probe, r)
 		if allow := probe.header.Get("Allow"); allow != "" {
 			w.Header().Set("Allow", allow)
-			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "that cannot be done here")
 			return
 		}
-		writeError(w, http.StatusNotFound, "not_found", "no such route")
+		writeError(w, http.StatusNotFound, "not_found", "that page does not exist")
 	})
 }
 

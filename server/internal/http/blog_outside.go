@@ -64,12 +64,12 @@ func (a *App) blogImageSlot(w http.ResponseWriter, r *http.Request) {
 func (a *App) blogImage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !blog.ValidImageName(name) {
-		writeError(w, http.StatusNotFound, "not_found", "picture not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that picture; it may have been deleted, so refresh the page")
 		return
 	}
 	link, err := a.deps.BlogImages.SignedURL(r.Context(), blogImageBucket, blogImageFolder+name, blogImageLife)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "picture not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that picture; it may have been deleted, so refresh the page")
 		return
 	}
 	w.Header().Set("Cache-Control", blogImageCache)

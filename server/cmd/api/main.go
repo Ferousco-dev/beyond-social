@@ -183,6 +183,14 @@ func run() error {
 		return err
 	}
 	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
+	generateService.WithAutomatic(httpserver.AutoEngines(settingsStore, func(ctx context.Context, engine string) bool {
+		action := credits.EngineAction(engine)
+		if action == "" {
+			return true
+		}
+		price, err := creditService.Quote(ctx, action)
+		return err == nil && price > 0
+	}), generate.GeminiPicker{Client: geminiClient})
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
 	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher}
 	transformProcessor.Checks = map[string]transform.Checker{

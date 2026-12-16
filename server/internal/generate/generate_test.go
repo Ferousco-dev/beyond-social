@@ -29,18 +29,18 @@ func TestValidateEnforcesTheModelsLimits(t *testing.T) {
 	long.Scenes[0].Seconds = 12
 	long.Scenes[1].Seconds = 12
 	tooMany := Request{}
-	for range MaxScenes + 1 {
+	for range 6 {
 		tooMany.Scenes = append(tooMany.Scenes, Scene{Prompt: "x", Seconds: 2})
 	}
 	for name, r := range map[string]Request{
-		"no scenes":        {},
-		"too long a clip":  long,
-		"too short a clip": {Scenes: []Scene{{Prompt: "x", Seconds: 2}}},
-		"too many scenes":  tooMany,
-		"empty prompt":     {Scenes: []Scene{{Prompt: "  ", Seconds: 5}}},
-		"shot over 12s":    {Scenes: []Scene{{Prompt: "a", Seconds: 13}, {Prompt: "b", Seconds: 2}}},
-		"bad ratio":        {Scenes: twoScenes().Scenes, AspectRatio: "4:3"},
-		"bad picture id":   {Scenes: twoScenes().Scenes, ImageMediaID: "../../etc/passwd"},
+		"no scenes":                   {},
+		"too long a clip":             long,
+		"too short a clip":            {Scenes: []Scene{{Prompt: "x", Seconds: 2}}},
+		"six shots, Kling takes five": tooMany,
+		"empty prompt":                {Scenes: []Scene{{Prompt: "  ", Seconds: 5}}},
+		"shot over 12s":               {Scenes: []Scene{{Prompt: "a", Seconds: 13}, {Prompt: "b", Seconds: 2}}},
+		"bad ratio":                   {Scenes: twoScenes().Scenes, AspectRatio: "4:3"},
+		"bad picture id":              {Scenes: twoScenes().Scenes, ImageMediaID: "../../etc/passwd"},
 	} {
 		if err := r.Validate(); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v", name, err)

@@ -106,7 +106,7 @@ func (n *Notifier) VideoFailed(userID string) {
 	n.send(userID, letter{
 		subject: "Your video could not be made",
 		heading: "Your video could not be made",
-		body:    []string{"Something went wrong while generating your video. The credits it used are back in your balance.", "Open the editor to try again."},
+		body:    []string{"Your video could not be finished this time. The credits it used are back in your balance.", "Open the editor to try again."},
 		button:  "Try again",
 		path:    "/dashboard/projects",
 	})

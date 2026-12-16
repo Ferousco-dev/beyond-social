@@ -50,14 +50,14 @@ func (a *App) getJob(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "job id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	job, err := a.deps.Jobs.Get(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, jobs.ErrNotFound):
 		// Same answer whether the job is missing or belongs to someone else.
-		writeError(w, http.StatusNotFound, "not_found", "job not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -82,7 +82,7 @@ func (a *App) createTransform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := uuid.Parse(req.VideoID); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "video_id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 
@@ -91,7 +91,7 @@ func (a *App) createTransform(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, transform.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, transform.ErrVideoNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 	case errors.Is(err, transform.ErrTooManyBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have too many videos in progress; wait for one to finish")

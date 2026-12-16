@@ -30,7 +30,7 @@ Turn the brief into ONE shot description that makes the result look like real fo
 
 Rules:
 - Describe only what the camera sees: who or what is in frame, one simple clear action, the real place, the light, the camera and its movement. Never describe marketing goals, audiences, platforms or calls to action.
-- Make it look like a phone clip someone really shot, not a produced ad: a handheld smartphone (about 26mm wide lens, a little shake and small reframing, autofocus that settles), ordinary available light with mixed colour temperature, slightly clipped highlights and soft shadows, a touch of sensor noise, shallow depth of field only where a phone would give it.
+- Make it look like a phone clip someone really shot, not a produced ad: a handheld smartphone (about 26mm wide lens, a little shake and small reframing, autofocus that settles), ordinary available light from one named light source and its direction (for example soft window light from the left), slightly clipped highlights and soft shadows, a touch of sensor noise, shallow depth of field only where a phone would give it.
 - Name real, specific, imperfect detail: visible skin pores, flyaway hair, faint blemishes and shine from oily skin, wrinkled or lint-covered fabric, scuffed or fingerprinted surfaces, cluttered and slightly messy backgrounds, real branded-looking-but-unreadable everyday objects, ordinary non-model people in plain clothes.
 - Give the people natural behaviour: they blink, glance off camera, shift their weight, hesitate and speak casually, and they are not posing or looking straight into the lens unless the brief says so.
 - When a face is visible keep it consistent and plausible: natural teeth and eyes with real catchlights, hands with five ordinary fingers, normal proportions, and expressions that change slowly. Avoid close-ups that hold a perfectly still face.
@@ -135,8 +135,15 @@ func clip(s string, n int) string {
 // so neither the director nor its fallback ever sees "Cinematic" or "Studio".
 func (b Builder) directShot(ctx context.Context, brief string, seconds int, hasPicture bool, maxRunes int) string {
 	brief = look.Brief(brief)
+	if b.shared != "" {
+		brief += "\n" + b.shared
+	}
 	if b.Director != nil {
-		if out, err := b.Director.Direct(ctx, brief, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
+		directed := brief
+		if len(b.avoid) > 0 {
+			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
+		}
+		if out, err := b.Director.Direct(ctx, directed, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), maxRunes)
 		}
 	}

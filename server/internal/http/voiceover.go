@@ -51,7 +51,7 @@ func (a *App) createVoiceover(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		writeData(w, http.StatusOK, job)
 	case errors.Is(err, kietools.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", "that voiceover is not valid")
+		writeError(w, http.StatusBadRequest, "invalid_request", "that voiceover could not be used; make it again")
 	case errors.Is(err, kietools.ErrTooManyBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have too many voiceovers in progress; wait for one to finish")
@@ -71,12 +71,12 @@ func (a *App) adoptVoiceover(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "voiceover not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that voiceover; it may have been deleted, so refresh the page")
 		return
 	}
 	job, err := a.deps.Jobs.Get(r.Context(), identity.UserID, id)
 	if errors.Is(err, jobs.ErrNotFound) || (err == nil && job.Type != kietools.JobSpeech) {
-		writeError(w, http.StatusNotFound, "not_found", "voiceover not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that voiceover; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {

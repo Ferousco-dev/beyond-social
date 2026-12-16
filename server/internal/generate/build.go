@@ -37,6 +37,11 @@ type Builder struct {
 	// long video's look, or the opening of a clip with no picture. Optional,
 	// and it returns nothing while an admin has them turned off.
 	Hero HeroMaker
+	// avoid is what the check found wrong with this job's first clip, set
+	// while a remake is being built.
+	avoid []string
+	// shared is the look and light every shot of this video carries.
+	shared string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -46,12 +51,17 @@ const mode = "pro"
 func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, error) {
 	// Workers carry no signed-in user, so the job names who the direction is for.
 	ctx = gemini.TagJob(ctx, "video_direction", job.UserID, job.ID)
+	b.avoid = transform.RemakeProblems(job)
 	req, err := ParseArgs(job.Input)
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
-	if req.Engine == EngineKling4 {
+	b.shared = sharedLook(req)
+	switch req.Engine {
+	case EngineKling4:
 		return b.buildKling4(ctx, job, req)
+	case EngineSeedance, EngineHappyWan:
+		return b.buildOmni(ctx, job, req)
 	}
 	refs, err := b.references(ctx, job, req)
 	if err != nil {
@@ -68,7 +78,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		if !keep {
 			return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap)
 		}
-		return PersonTag + " " + b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost)
+		return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost) + " " + PersonTag
 	}
 	if len(req.Scenes) == 1 {
 		input["multi_shots"] = false
@@ -136,7 +146,11 @@ func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (Ref
 	}
 	look, own := req.Look, false
 	if look == "" {
-		look, own = clipRunes(req.Scenes[0].Prompt, maxStillPrompt), true
+		scene := SceneText(req.Scenes[0].Prompt)
+		if scene == "" {
+			scene = req.Scenes[0].Prompt
+		}
+		look, own = clipRunes(scene, maxStillPrompt), true
 	}
 	sheet, err := b.Hero.Sheet(ctx, job.UserID, look, ratioOf(req), !own)
 	if errors.Is(err, ErrHeroDrawing) {

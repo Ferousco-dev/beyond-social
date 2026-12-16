@@ -41,7 +41,7 @@ func (a *App) submitAnalysis(w http.ResponseWriter, r *http.Request) {
 	queued := analysis.Request{Notes: req.Notes}
 	if req.MediaID != "" {
 		if _, err := uuid.Parse(req.MediaID); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "unknown video")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 			return
 		}
 		queued.MediaID = req.MediaID
@@ -78,7 +78,7 @@ func (a *App) writeAnalysisJob(w http.ResponseWriter, r *http.Request, job jobs.
 	case errors.Is(err, analysis.ErrBadLink):
 		writeError(w, http.StatusBadRequest, "invalid_request", "send a TikTok, Instagram, or YouTube video link")
 	case errors.Is(err, analysis.ErrNotesTooLong):
-		writeError(w, http.StatusBadRequest, "invalid_request", "notes are too long")
+		writeError(w, http.StatusBadRequest, "invalid_request", "the notes are too long; shorten them")
 	case errors.Is(err, analysis.ErrDailyLimit):
 		writeError(w, http.StatusTooManyRequests, "daily_limit", fmt.Sprintf("You can open up to %d links a day. Try again tomorrow.", analysis.MaxFetchesPerDay))
 	case errors.Is(err, analysis.ErrTooManyBusy):

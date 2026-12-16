@@ -73,13 +73,13 @@ func (a *App) getAssetGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "group id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	detail, err := a.deps.AssetGroups.Detail(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, assets.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "asset group not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -103,7 +103,7 @@ func (a *App) updateAssetGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "group id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	var req assetGroupUpdateRequest
@@ -113,7 +113,7 @@ func (a *App) updateAssetGroup(w http.ResponseWriter, r *http.Request) {
 	group, err := a.currentGroup(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, assets.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "asset group not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 		return
@@ -158,12 +158,12 @@ func (a *App) deleteAssetGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "group id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	switch err := a.deps.AssetGroups.Delete(r.Context(), identity.UserID, id); {
 	case errors.Is(err, assets.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "asset group not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -179,7 +179,7 @@ func (a *App) consentAssetGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "group id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	var req struct {
@@ -205,7 +205,7 @@ func writeAssetGroupError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, assets.ErrMediaNotUsable):
 		writeError(w, http.StatusUnprocessableEntity, "unusable_media", err.Error())
 	case errors.Is(err, assets.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "asset group not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
 	default:
 		writeInternal(w, r, err)
 	}

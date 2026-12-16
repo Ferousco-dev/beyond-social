@@ -78,7 +78,7 @@ export function MakeMusic({ videoSeconds, onMade }: { readonly videoSeconds: num
       setStep(ended);
       if (first) onMade(first);
     } catch {
-      setStep({ kind: "failed", message: "Something went wrong while making the music. Check your credits before trying again." });
+      setStep({ kind: "failed", message: "The music was not made. Check your credit balance, then try again." });
     } finally {
       creditsChanged();
     }

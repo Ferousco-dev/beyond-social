@@ -25,12 +25,12 @@ type Reconciler interface {
 func (a *App) kieCallback(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCallbackBody))
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "callback body is too large")
+		writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "this update is too large")
 		return
 	}
 	taskID, err := kie.CallbackTaskID(body)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "callback has no task id")
+		writeError(w, http.StatusBadRequest, "invalid_request", "this update does not say which task it is for")
 		return
 	}
 	key := webhookSecret(r.Context(), a.deps.WebhookHMACKey)
@@ -39,7 +39,7 @@ func (a *App) kieCallback(w http.ResponseWriter, r *http.Request) {
 		err := kie.VerifyCallback(key, taskID, r.Header.Get("X-Webhook-Timestamp"), r.Header.Get("X-Webhook-Signature"), time.Now())
 		if err != nil {
 			slog.Warn("callback rejected", "reason", err.Error())
-			writeError(w, http.StatusUnauthorized, "unauthorized", "invalid callback signature")
+			writeError(w, http.StatusUnauthorized, "unauthorized", "this update is not signed by the video service")
 			return
 		}
 	case a.deps.RequireSignedCallbacks:

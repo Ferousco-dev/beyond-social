@@ -55,7 +55,7 @@ func (a *App) setProvider(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxCredentialBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || body.Value == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "a non-empty value is required")
+		writeError(w, http.StatusBadRequest, "invalid_request", "paste the key first")
 		return
 	}
 	if a.deps.Probe != nil && a.deps.Vault.Writable() {
@@ -91,10 +91,10 @@ func (a *App) changeProvider(w http.ResponseWriter, r *http.Request, action stri
 	name := r.PathValue("name")
 	switch err := change(identity.UserID, name); {
 	case errors.Is(err, secrets.ErrUnknownName):
-		writeError(w, http.StatusNotFound, "not_found", "unknown credential")
+		writeError(w, http.StatusNotFound, "not_found", "that key is not one this app uses")
 		return
 	case err != nil && !a.deps.Vault.Writable():
-		writeError(w, http.StatusConflict, "vault_unavailable", "APP_ENCRYPTION_KEY is not configured on the server")
+		writeError(w, http.StatusConflict, "vault_unavailable", "keys cannot be saved yet because the encryption key is missing from the hosting settings")
 		return
 	case err != nil:
 		writeInternal(w, r, err)

@@ -289,3 +289,13 @@ func TestALargeClipIsUploadedWatchedByLinkAndDeletedAfter(t *testing.T) {
 		t.Fatal("the uploaded clip must be deleted once watched")
 	}
 }
+
+func TestTheBackupModelIsALiveModelOtherThanTheMainOne(t *testing.T) {
+	retired := map[string]bool{"gemini-3.5-flash": true, "gemini-2.5-flash": true, "gemini-2.0-flash": true}
+	if DefaultFallbackModel == DefaultModel {
+		t.Fatal("the backup must be a different model, or a busy main model has no way out")
+	}
+	if retired[DefaultFallbackModel] || retired[DefaultModel] {
+		t.Fatalf("Google has retired %q or %q (16 Dec 2026 deprecations page)", DefaultModel, DefaultFallbackModel)
+	}
+}

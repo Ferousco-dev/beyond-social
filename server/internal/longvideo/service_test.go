@@ -53,6 +53,7 @@ type world struct {
 	scenes   []generate.Request
 	voices   int
 	talks    int
+	talked   []kietools.TalkingScene
 	ready    int
 	failed   int
 	adopted  int
@@ -98,6 +99,7 @@ func (f fakeTalking) Submit(_ context.Context, _ string, in kietools.TalkingScen
 		return jobs.Job{}, false, kietools.ErrVoiceNotReady
 	}
 	f.w.talks++
+	f.w.talked = append(f.w.talked, in)
 	return f.w.submit(key, kietools.JobTalk)
 }
 
@@ -268,7 +270,7 @@ func TestWordsHeardOverPicturesAndSaidToTheCameraBothFinish(t *testing.T) {
 	s, store, w := setup()
 	created, _, err := s.Create(context.Background(), video(
 		Part{Prompt: "Kitchen", Seconds: 5, Says: "Look at this light."},
-		Part{Prompt: "Agent at the door", Seconds: 5, Says: "Welcome home.", Talk: true},
+		Part{Prompt: "Part 2 of 2 of one continuous video: the end.\nAgent at the door", Seconds: 5, Says: "Welcome home.", Talk: true},
 	), "k1")
 	if err != nil {
 		t.Fatal(err)
@@ -282,6 +284,9 @@ func TestWordsHeardOverPicturesAndSaidToTheCameraBothFinish(t *testing.T) {
 	done := run(t, s, store, created.ID, w, finishAll(w))
 	if done.State != StateCompleted || w.talks != 1 {
 		t.Fatalf("video %s after %d lip-syncs", done.State, w.talks)
+	}
+	if got := w.talked[0].Prompt; got != "Agent at the door" {
+		t.Fatalf("a talking part is told only what the camera sees, got %q", got)
 	}
 	if done.Parts[0].VoiceMediaID == "" || done.Parts[0].MediaID == "" || done.Parts[1].MediaID == "" {
 		t.Fatalf("parts missing files: %+v", done.Parts)
@@ -436,6 +441,10 @@ func TestAVideosOwnLookIsKept(t *testing.T) {
 		t.Fatalf("look = %q", got)
 	}
 	v.Look = ""
+	v.Parts[0].Prompt = "Part 1 of 2 of one continuous video: the start.\nAda in a sunny bakery"
+	if got := lookOf(v); got != "Ada in a sunny bakery" {
+		t.Fatalf("the look is drawn from the scene, not the part's place in the video: %q", got)
+	}
 	v.Parts[0].Prompt = strings.Repeat("a", generate.MaxLookRunes+50)
 	if got := lookOf(v); len([]rune(got)) != generate.MaxLookRunes {
 		t.Fatalf("a long first direction is cut to the look's limit, got %d", len([]rune(got)))

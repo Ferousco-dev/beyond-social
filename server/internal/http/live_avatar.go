@@ -82,7 +82,7 @@ func (a *App) draftLiveAvatarScript(w http.ResponseWriter, r *http.Request) {
 		"Style: " + strings.TrimSpace(req.Style),
 	}, "\n"))
 	if strings.TrimSpace(req.Objective) == "" || strings.TrimSpace(req.Audience) == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "objective and audience are required")
+		writeError(w, http.StatusBadRequest, "invalid_request", "say what the video is for and who it is for")
 		return
 	}
 	charge, ok := a.reserveFor(w, r, identity.UserID, a.deps.ScriptBiller)

@@ -269,8 +269,8 @@ func TestVideoTransformRejectsBadRequests(t *testing.T) {
 		"bad video id":     {`{"video_id":"abc"}`, token, http.StatusBadRequest},
 		"short prompt":     {`{"video_id":"` + videoID + `","prompt":"a"}`, token, http.StatusBadRequest},
 		"extra field":      {`{"video_id":"` + videoID + `","video_url":"https://evil.example/x.mp4"}`, token, http.StatusBadRequest},
-		"unknown video":    {`{"video_id":"20000000-0000-4000-8000-0000000000ff"}`, token, http.StatusNotFound},
-		"someone else's":   {`{"video_id":"` + videoID + `"}`, h.token(t, bob), http.StatusNotFound},
+		"we could not find that; refresh the page and try again": {`{"video_id":"20000000-0000-4000-8000-0000000000ff"}`, token, http.StatusNotFound},
+		"someone else's": {`{"video_id":"` + videoID + `"}`, h.token(t, bob), http.StatusNotFound},
 	}
 	for name, tc := range cases {
 		if res := h.post("/api/v1/jobs/video-transform", tc.token, tc.body); res.Code != tc.status {

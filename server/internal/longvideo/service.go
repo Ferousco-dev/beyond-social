@@ -263,7 +263,7 @@ func lookOf(v Video) string {
 		return v.Look
 	}
 	for _, p := range v.Parts {
-		if text := strings.TrimSpace(p.Prompt); text != "" {
+		if text := generate.SceneText(p.Prompt); text != "" {
 			runes := []rune(text)
 			if len(runes) > generate.MaxLookRunes {
 				runes = runes[:generate.MaxLookRunes]
@@ -292,7 +292,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 				image = v.ImageMediaID
 			}
 			clip, _, err := s.Talking.Submit(ctx, v.UserID, kietools.TalkingScene{
-				VoiceJobID: p.VoiceJobID, ImageMediaID: image, Look: lookOf(v), AspectRatio: v.AspectRatio, Prompt: p.Prompt,
+				VoiceJobID: p.VoiceJobID, ImageMediaID: image, Look: lookOf(v), AspectRatio: v.AspectRatio, Prompt: generate.SceneText(p.Prompt),
 			}, p.Key)
 			if err == nil {
 				p.JobID = clip.ID

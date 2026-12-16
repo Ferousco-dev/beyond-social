@@ -28,7 +28,7 @@ func (a *App) listLibrary(w http.ResponseWriter, r *http.Request) {
 	var items []library.Item
 	if chat := r.URL.Query().Get("conversation"); chat != "" {
 		if _, err := uuid.Parse(chat); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "conversation must be a UUID")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 			return
 		}
 		items, err = a.deps.Library.ListForConversation(r.Context(), identity.UserID, chat, limit)
@@ -57,12 +57,12 @@ func (a *App) deleteLibraryVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	switch err := a.deps.Library.Hide(r.Context(), identity.UserID, id); {
 	case errors.Is(err, library.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -80,12 +80,12 @@ func (a *App) adoptLibraryVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 		return
 	}
 	video, err := a.deps.Library.Video(r.Context(), identity.UserID, id)
 	if errors.Is(err, library.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "video not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {

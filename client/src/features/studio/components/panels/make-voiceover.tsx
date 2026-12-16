@@ -73,7 +73,7 @@ export function MakeVoiceover() {
       if (refusedWhy === null) placeAsset(asset);
       setText("");
     } catch {
-      setStep({ kind: "failed", message: "Something went wrong while making the voiceover. Check your credits before trying again." });
+      setStep({ kind: "failed", message: "The voiceover was not made. Check your credit balance, then try again." });
     } finally {
       creditsChanged();
     }

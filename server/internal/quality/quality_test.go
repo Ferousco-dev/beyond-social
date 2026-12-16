@@ -83,3 +83,17 @@ func TestAFifteenSecondBestQualityClipIsSmallEnoughToCheck(t *testing.T) {
 		t.Fatalf("clips up to %d bytes are checked; a 15 s best quality clip runs to about %d, so it would go out unchecked", MaxClipBytes, bestQualityFifteenSeconds)
 	}
 }
+
+func TestTheCheckJudgesThePromptTheModelWasGiven(t *testing.T) {
+	m := &model{}
+	job := jobs.Job{
+		Input:  map[string]any{"scenes": []any{map[string]any{"prompt": "Objective: sell cakes", "seconds": float64(5)}}},
+		Result: map[string]any{"sent_prompts": []any{"A baker lifts a chocolate cake, soft window light from the left"}},
+	}
+	if _, err := (Checker{Model: m, Fetcher: fetcher{data: mp4}}).Check(context.Background(), job, "https://cdn.kie/out.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.user, "soft window light from the left") || strings.Contains(m.user, "Objective") {
+		t.Fatalf("the check reads what the model was told, not the brief: %q", m.user)
+	}
+}

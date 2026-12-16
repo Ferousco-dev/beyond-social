@@ -161,15 +161,15 @@ func TestScheduleChecksTheVideoTheAccountAndTheTime(t *testing.T) {
 
 	past, far := svc.now().Add(-time.Hour), svc.now().Add(400*24*time.Hour)
 	for name, r := range map[string]Request{
-		"unknown platform":   {Platform: "myspace", JobID: "job-1"},
-		"no video":           {Platform: social.YouTube},
-		"both videos":        {Platform: social.YouTube, JobID: "job-1", SourceURL: "https://x/y.mp4"},
-		"someone else's job": {Platform: social.YouTube, JobID: "job-9"},
-		"insecure address":   {Platform: social.YouTube, SourceURL: "http://x/y.mp4"},
-		"in the past":        {Platform: social.YouTube, JobID: "job-1", At: &past},
-		"too far ahead":      {Platform: social.YouTube, JobID: "job-1", At: &far},
-		"caption too long":   {Platform: social.YouTube, JobID: "job-1", Caption: strings.Repeat("a", maxCaption+1)},
-		"odd visibility":     {Platform: social.YouTube, JobID: "job-1", Visibility: "friends"},
+		"choose TikTok, Instagram or YouTube": {Platform: "myspace", JobID: "job-1"},
+		"no video":                            {Platform: social.YouTube},
+		"both videos":                         {Platform: social.YouTube, JobID: "job-1", SourceURL: "https://x/y.mp4"},
+		"someone else's job":                  {Platform: social.YouTube, JobID: "job-9"},
+		"insecure address":                    {Platform: social.YouTube, SourceURL: "http://x/y.mp4"},
+		"in the past":                         {Platform: social.YouTube, JobID: "job-1", At: &past},
+		"too far ahead":                       {Platform: social.YouTube, JobID: "job-1", At: &far},
+		"caption too long":                    {Platform: social.YouTube, JobID: "job-1", Caption: strings.Repeat("a", maxCaption+1)},
+		"odd visibility":                      {Platform: social.YouTube, JobID: "job-1", Visibility: "friends"},
 	} {
 		if _, _, err := svc.Schedule(ctx, "u1", r, ""); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v", name, err)

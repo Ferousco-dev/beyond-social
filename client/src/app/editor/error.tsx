@@ -1,7 +1,6 @@
 "use client";
 
 import { ErrorState } from "@/components/ui/error-state";
-import { errorReference } from "@/lib/errors";
 import { useReportError } from "@/lib/hooks/use-page-effects";
 
 /**
@@ -35,7 +34,6 @@ export default function EditorError({
           impact="Your cut is safe. The timeline is saved as you work, so nothing you edited was lost; this screen failed to open it."
           action={{ label: "Try again", onClick: reset }}
           secondary={{ label: "Back to your projects", href: "/dashboard" }}
-          reference={errorReference(error)}
         />
       </div>
     </div>

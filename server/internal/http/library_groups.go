@@ -86,7 +86,7 @@ func (a *App) deleteLibraryGroup(w http.ResponseWriter, r *http.Request) {
 // assignLibraryGroup puts an asset in a group; an empty group_id takes it out.
 func (a *App) assignLibraryGroup(w http.ResponseWriter, r *http.Request) {
 	if a.deps.LibraryGroups == nil {
-		writeError(w, http.StatusNotFound, "not_found", "groups are not available")
+		writeError(w, http.StatusNotFound, "not_found", "groups cannot be opened right now; try again in a few minutes")
 		return
 	}
 	identity, id, ok := libraryAssetTarget(w, r)
@@ -101,7 +101,7 @@ func (a *App) assignLibraryGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.GroupID != "" {
 		if _, err := uuid.Parse(req.GroupID); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "group_id must be a UUID")
+			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 			return
 		}
 	}
@@ -120,7 +120,7 @@ func (a *App) groupsReady(w http.ResponseWriter, r *http.Request) (auth.Identity
 		return auth.Identity{}, false
 	}
 	if a.deps.LibraryGroups == nil {
-		writeError(w, http.StatusNotFound, "not_found", "groups are not available")
+		writeError(w, http.StatusNotFound, "not_found", "groups cannot be opened right now; try again in a few minutes")
 		return auth.Identity{}, false
 	}
 	return identity, true
@@ -133,7 +133,7 @@ func (a *App) groupTarget(w http.ResponseWriter, r *http.Request) (auth.Identity
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "group id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return auth.Identity{}, "", false
 	}
 	return identity, id, true
@@ -146,7 +146,7 @@ func writeLibraryGroupError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, assetlib.ErrTooManyGroups):
 		writeError(w, http.StatusConflict, "too_many_groups", err.Error())
 	case errors.Is(err, assetlib.ErrGroupNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "group not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that group; it may have been deleted, so refresh the page")
 	default:
 		writeLibraryAssetError(w, r, err)
 	}

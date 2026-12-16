@@ -65,9 +65,9 @@ export function StepReview({
   const credits = quote.status === "done" ? quote.value : null;
   const quoteError =
     quote.status === "failed"
-      ? "Something went wrong while checking the cost. Please try again."
+      ? "We could not work out the cost just now. Try again."
       : quote.status === "done" && quote.value === null
-        ? "Could not estimate the generation cost. Please try again."
+        ? "We could not work out the cost of this video. Try again."
         : null;
   // Said at the value moment, before a click that could only fail: the cost is known and so is the balance.
   const short = balance !== null && credits !== null && credits > balance;

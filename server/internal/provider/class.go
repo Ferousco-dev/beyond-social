@@ -60,4 +60,4 @@ func Classify(err error) Class {
 }
 
 // UserMessage is the only thing a user is ever told about a provider failure.
-const UserMessage = "Something went wrong on our side. Please try again later, or contact support if it keeps happening."
+const UserMessage = "The AI service we use did not answer this time. Try again in a few minutes."

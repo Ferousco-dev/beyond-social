@@ -92,7 +92,7 @@ func (a *App) reportPageError(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.HasPrefix(req.Page, "/") {
-		writeError(w, http.StatusBadRequest, "invalid_request", "page must be a path")
+		writeError(w, http.StatusBadRequest, "invalid_request", "that page address is not valid")
 		return
 	}
 	if mine, _ := a.pageErrors.allow(identity.UserID); !mine {

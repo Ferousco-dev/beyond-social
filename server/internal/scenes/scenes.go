@@ -55,7 +55,7 @@ const (
 	// MaxHookSeconds keeps the opening short: viewers decide in the first seconds.
 	MaxHookSeconds = 3
 	// MaxShots is the most cuts the model takes in one clip.
-	MaxShots = 6
+	MaxShots = 5
 )
 
 // MaxShotsFor is how many cuts a clip of this length can carry and still let

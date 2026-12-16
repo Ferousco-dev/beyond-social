@@ -19,8 +19,7 @@ export default function GlobalError({
           id="main"
           className="flex min-h-dvh flex-col items-center justify-center px-6 py-16 text-center"
         >
-          <p className="text-sm font-semibold text-destructive">Something went wrong</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="text-3xl font-semibold tracking-tight">
             The app stopped working
           </h1>
           <p className="mt-3 max-w-md text-muted-foreground">

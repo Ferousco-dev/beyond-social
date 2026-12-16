@@ -66,12 +66,12 @@ func (a *App) adoptMusic(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	track, err := strconv.Atoi(r.URL.Query().Get("track"))
 	if _, parseErr := uuid.Parse(id); parseErr != nil || err != nil || track < 0 {
-		writeError(w, http.StatusNotFound, "not_found", "music not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that music; it may have been deleted, so refresh the page")
 		return
 	}
 	job, err := a.deps.Jobs.Get(r.Context(), identity.UserID, id)
 	if errors.Is(err, jobs.ErrNotFound) || (err == nil && job.Type != kietools.JobMusic) {
-		writeError(w, http.StatusNotFound, "not_found", "music not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that music; it may have been deleted, so refresh the page")
 		return
 	}
 	if err != nil {

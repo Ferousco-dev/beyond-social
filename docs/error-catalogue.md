@@ -35,7 +35,7 @@ Use these messages consistently. Each error names one recovery action. Never exp
 ## Behaviour rules
 
 - Use `role="alert"` only for a new blocking failure. Upload progress, queue state, and recovery use `aria-live="polite"`.
-- Errors must state the next action; do not use generic wording such as `Something went wrong`.
+- Errors must state the next action; do not use generic wording such as `Something went wrong`. Never mention servers, logs, the team or ids (RULE ERR-4).
 - Offer retry only when the server confirms no generation was created and no credit charge is unresolved.
 - Keep file-specific errors next to that file. Keep all inputs after errors unless the user removes them.
 - Log the internal code, request ID, provider response category, and credit settlement state. Do not display them to users.

@@ -34,7 +34,7 @@ func (a *App) approveWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "workflow id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	var req workflowApproveRequest
@@ -42,17 +42,17 @@ func (a *App) approveWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.PlanHash) != 64 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "plan_hash must be the 64-character hash from the workflow preview")
+		writeError(w, http.StatusBadRequest, "invalid_request", "the plan changed since you saw it; review it again before approving")
 		return
 	}
 	workflow, err := a.deps.Workflows.Approve(r.Context(), identity.UserID, id, strings.ToLower(req.PlanHash))
 	switch {
 	case errors.Is(err, orchestrator.ErrNotApprovable):
-		writeError(w, http.StatusConflict, "not_approvable", "workflow is not awaiting approval")
+		writeError(w, http.StatusConflict, "not_approvable", "this plan is not waiting for approval")
 	case errors.Is(err, orchestrator.ErrPlanChanged):
 		writeError(w, http.StatusConflict, "plan_changed", "the plan changed since preview; review it again before approving")
 	case errors.Is(err, jobs.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "workflow not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; start again")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -69,15 +69,15 @@ func (a *App) startWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "workflow id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	workflow, err := a.deps.Workflows.Start(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, orchestrator.ErrNotStartable):
-		writeError(w, http.StatusConflict, "not_startable", "only approved workflows can start")
+		writeError(w, http.StatusConflict, "not_startable", "approve the plan before starting it")
 	case errors.Is(err, jobs.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "workflow not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; start again")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -95,13 +95,13 @@ func (a *App) cancelWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "workflow id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	workflow, err := a.deps.Workflows.Cancel(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, jobs.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "workflow not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; start again")
 	case err != nil:
 		writeError(w, http.StatusConflict, "not_cancellable", err.Error())
 	default:
@@ -117,13 +117,13 @@ func (a *App) getWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", "workflow id must be a UUID")
+		writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
 		return
 	}
 	workflow, err := a.deps.Workflows.Get(r.Context(), identity.UserID, id)
 	switch {
 	case errors.Is(err, jobs.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "workflow not found")
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; start again")
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
