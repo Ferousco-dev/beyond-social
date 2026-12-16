@@ -159,7 +159,8 @@ func run() error {
 		}
 		return url, err
 	})
-	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, Faces: faces}.Builders()
+	lipSync, voiceModel := httpserver.LipSync(settingsStore), httpserver.VoiceModel(settingsStore)
+	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, Faces: faces, LipSync: lipSync, VoiceModel: voiceModel}.Builders()
 	transformProcessor.Builders = mediaBuilders
 	transformProcessor.ResultKeys = kietools.ResultKeys
 	assetStore := database.NewAssetStore(pool)
@@ -167,7 +168,7 @@ func run() error {
 	libraryStore := database.NewAssetLibraryStore(pool)
 	assetLibrary := assetlib.NewService(libraryStore, mediaService).WithGroups(libraryStore)
 	liveAvatarService := kietools.NewLiveAvatarService(jobService, assetService, assetLibrary, mediaService)
-	mediaBuilders[kietools.JobLiveAvatar] = kietools.LiveAvatarBuilder{Builder: kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads}}.BuildLiveAvatar
+	mediaBuilders[kietools.JobLiveAvatar] = kietools.LiveAvatarBuilder{Builder: kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, LipSync: lipSync}}.BuildLiveAvatar
 
 	aiUsage := database.NewAIUsageStore(pool)
 	aiUsage.UserFallback = func(ctx context.Context) string {
@@ -182,7 +183,12 @@ func run() error {
 	}
 	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
-	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
+	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher}
+	transformProcessor.Checks = map[string]transform.Checker{
+		generate.JobType:       clipChecker.Check,
+		kietools.JobTalk:       clipChecker.CheckTalk,
+		kietools.JobLiveAvatar: clipChecker.CheckTalk,
+	}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
 	mixer := ffmpeg.Find()

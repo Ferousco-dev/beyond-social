@@ -1,5 +1,6 @@
 import type { Shot } from "./long-video";
 import { type IdeaAttachment } from "./attachments.ts";
+import { type HookKind } from "./hook-kinds.ts";
 import { type Opening } from "./openings.ts";
 import { type PlannedShot } from "./shot-plan.ts";
 import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
@@ -48,6 +49,8 @@ export interface GenerateFormValues {
   visualStyle: string;
   environment: string;
   contentKind: string;
+  /** The kind of opening the person asked for; empty lets the AI pick. */
+  hookKind: HookKind;
   hook: string;
   scenes: string;
   dialogue: string;
@@ -97,6 +100,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   visualStyle: "",
   environment: "",
   contentKind: "Mixed",
+  hookKind: "",
   hook: "",
   scenes: "",
   dialogue: "",

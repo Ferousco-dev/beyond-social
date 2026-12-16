@@ -15,7 +15,7 @@ import (
 
 // Autofill writes the video form's answers from one sentence.
 type Autofill interface {
-	Fill(ctx context.Context, userID, idea string, seconds int, attachments []string) (autofill.Brief, error)
+	Fill(ctx context.Context, userID, idea string, seconds int, attachments []string, hook string) (autofill.Brief, error)
 	Captions(ctx context.Context, about string, platforms []string) (map[string]autofill.Post, error)
 }
 
@@ -38,6 +38,8 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		Seconds int `json:"seconds"`
 		// Attachments are ids of pictures or videos the person uploaded for our AI to look at.
 		Attachments []string `json:"attachments"`
+		// HookKind is how the video opens, one of autofill.HookKinds; empty lets the AI choose.
+		HookKind string `json:"hook_kind"`
 	}
 	if !decodeJSONLimit(w, r, &req, 16<<10) {
 		return
@@ -61,7 +63,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	brief, err := a.deps.Autofill.Fill(r.Context(), identity.UserID, req.Idea, req.Seconds, req.Attachments)
+	brief, err := a.deps.Autofill.Fill(r.Context(), identity.UserID, req.Idea, req.Seconds, req.Attachments, req.HookKind)
 	a.settleFor(r, identity.UserID, a.deps.AutofillBiller, charge, err == nil)
 	switch {
 	case errors.Is(err, autofill.ErrInvalid):

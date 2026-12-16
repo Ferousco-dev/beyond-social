@@ -128,6 +128,12 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), M12 hook type and lip sync prep: users pick a hook kind
+  (question, bold claim, problem, before and after, story, number list, myth
+  buster, or AI picks) and the script is rewritten to open that way. Admins can
+  switch talking faces between Kling avatar, OmniHuman 1.5 and 2.0, and the
+  voice to ElevenLabs v4; defaults unchanged until a paid comparison. Talking
+  clips are now checked by Gemini for lips that miss the words and remade once.
 - Done (16 Dec 2026), real-looking video, part 1 (unverified on a paid run):
   every clip without a picture now opens on a hidden still, a phone-style
   photo drawn with Nano Banana Pro and checked by Gemini (redrawn once if it

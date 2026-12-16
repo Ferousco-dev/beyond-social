@@ -3,12 +3,14 @@
 import { Check, Lightbulb } from "@/components/icons";
 import { type ReactNode } from "react";
 
+import { Chip } from "@/components/ui/choice-chips";
 import { Select } from "@/components/ui/select";
 
 import { COUNTRIES } from "./countries";
 import { LengthScroller } from "./length-scroller";
 import { spokenText } from "./pacing";
 import { FormatPicker } from "./format-picker";
+import { HOOK_KINDS } from "./hook-kinds";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
 import { type GenerateFormValues } from "./types";
@@ -130,6 +132,21 @@ export function QuickForm({
           <StepAssets values={values} onChange={onChange} />
         </Section>
       </div>
+
+      <Section title="Hook">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hook">
+          {HOOK_KINDS.map((kind) => (
+            <Chip
+              key={kind.value || "ai"}
+              small
+              selected={values.hookKind === kind.value}
+              onClick={() => onChange({ hookKind: kind.value })}
+            >
+              {kind.label}
+            </Chip>
+          ))}
+        </div>
+      </Section>
 
       <ScriptEditor values={values} onChange={onChange} />
 

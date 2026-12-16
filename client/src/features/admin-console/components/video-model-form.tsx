@@ -2,24 +2,35 @@
 
 import { useState, type ReactNode } from "react";
 
-import { saveVideoSettings } from "../actions";
+import { Select } from "@/components/ui/select";
 
-type Engine = "" | "kling-4.0";
+import { saveVideoSettings, type VideoSettings } from "../actions";
+
+const LIP_SYNCS = [
+  { value: "", label: "Kling avatar (current)" },
+  { value: "omnihuman-1-5", label: "OmniHuman 1.5" },
+  { value: "omnihuman-2-0", label: "OmniHuman 2.0" },
+] as const;
+
+const VOICES = [
+  { value: "", label: "ElevenLabs standard (current)" },
+  { value: "v4", label: "ElevenLabs v4, more natural" },
+] as const;
 
 /**
- * Which model new clips are made with, and whether long videos on Kling 4.0
- * start from one hero photo so every part shows the same person and place.
- * Both start off; run one paid test before turning either on for everyone.
+ * Which models make new videos: the video model, the hidden first picture,
+ * the model that makes faces talk, and the voice. The talking choices exist
+ * so a paid comparison's winner can be switched on without a release.
  */
-export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine; readonly heroPhotos: boolean }): ReactNode {
-  const [current, setCurrent] = useState({ engine, heroPhotos });
+export function VideoModelForm({ settings }: { readonly settings: VideoSettings }): ReactNode {
+  const [current, setCurrent] = useState<VideoSettings>(settings);
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
-  async function save(next: { engine: Engine; heroPhotos: boolean }): Promise<void> {
+  async function save(next: VideoSettings): Promise<void> {
     setPending(true);
     setNote(null);
-    const result = await saveVideoSettings(next.engine, next.heroPhotos);
+    const result = await saveVideoSettings(next);
     setPending(false);
     if (!result.ok) {
       setNote({ tone: "error", text: result.message });
@@ -74,6 +85,30 @@ export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine
           </span>
         </span>
       </label>
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <label className="flex flex-col gap-1 text-sm text-ink">
+          Talking faces
+          <Select
+            aria-label="Talking faces"
+            value={current.lipSync}
+            disabled={pending}
+            onValueChange={(lipSync) => void save({ ...current, lipSync: LIP_SYNCS.find((o) => o.value === lipSync)?.value ?? "" })}
+            options={LIP_SYNCS.map((option) => ({ value: option.value, label: option.label }))}
+            className="h-8 w-56 text-[13px]"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-ink">
+          Voice
+          <Select
+            aria-label="Voice"
+            value={current.voiceModel}
+            disabled={pending}
+            onValueChange={(voiceModel) => void save({ ...current, voiceModel: VOICES.find((o) => o.value === voiceModel)?.value ?? "" })}
+            options={VOICES.map((option) => ({ value: option.value, label: option.label }))}
+            className="h-8 w-56 text-[13px]"
+          />
+        </label>
+      </div>
       {note ? (
         <p role={note.tone === "error" ? "alert" : "status"} className={`mt-2 text-xs ${note.tone === "error" ? "text-destructive" : "text-success"}`}>
           {note.text}

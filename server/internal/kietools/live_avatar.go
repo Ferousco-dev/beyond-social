@@ -144,8 +144,8 @@ type LiveAvatarBuilder struct {
 	Builder
 }
 
-// BuildLiveAvatar lip-syncs the face picture to the voice recording with KIE's
-// Kling avatar model; both were checked for consent when the job was submitted.
+// BuildLiveAvatar lip-syncs the face picture to the voice recording on the
+// chosen lip-sync model; both were checked for consent when the job was submitted.
 func (b LiveAvatarBuilder) BuildLiveAvatar(ctx context.Context, job jobs.Job) (transform.Prepared, error) {
 	face, voice, prompt := str(job.Input, "face_media_id"), str(job.Input, "voice_media_id"), str(job.Input, "prompt")
 	if face == "" || voice == "" {
@@ -159,7 +159,7 @@ func (b LiveAvatarBuilder) BuildLiveAvatar(ctx context.Context, job jobs.Job) (t
 	if err != nil {
 		return transform.Prepared{}, err
 	}
-	return transform.Prepared{Model: ModelTalk, Input: map[string]any{"image_url": image, "audio_url": audioURL, "prompt": talkPrompt(prompt)}}, nil
+	return b.talkTask(ctx, image, audioURL, prompt, secondsIn(job.Input, "seconds")), nil
 }
 
 func str(input map[string]any, key string) string { value, _ := input[key].(string); return value }

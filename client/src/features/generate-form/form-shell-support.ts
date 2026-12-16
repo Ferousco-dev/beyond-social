@@ -20,6 +20,11 @@ export function scriptSource(values: GenerateFormValues): string {
   return [idea, values.extras.trim() ? `Extras: ${values.extras.trim()}` : "", attachmentKey(values.attachments)].filter(Boolean).join("\n\n");
 }
 
+/** The key a written script is kept under: the same idea with another kind of hook is another script. */
+export function cacheSource(source: string, hookKind: string): string {
+  return hookKind ? `${source}\n\nHook: ${hookKind}` : source;
+}
+
 /** How long after the last length tap the script is rewritten for it. */
 export const REFIT_DELAY_MS = 700;
 

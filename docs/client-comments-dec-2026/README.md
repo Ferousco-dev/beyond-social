@@ -18,6 +18,6 @@ The client's main point: people should make REALISTIC, professional videos with 
 | 9 | [Dashboard, trending, Discover, Projects](m09-dashboard-trending-discover.md) | Dashboard 1; Trending 1, 2; Projects 1; Discover 1 | Done (feranmi_works); needs migrations 060-062 |
 | 10 | [Admin made simple](m10-admin.md) | Admin 1, 2, 3 | Done (feranmi_works); owner to review |
 | 11 | [Mobile everywhere](m11-mobile.md) | Homepage 11 | Not started |
-| 12 | [More realistic videos](m12-video-realism.md) | Overall 2, 3, 4 | In progress: same person and hidden photo built; lip sync and hook type next |
+| 12 | [More realistic videos](m12-video-realism.md) | Overall 2, 3, 4 | In progress: same person, hidden photo and hook type built; lip sync ready for a paid comparison |
 
 Waiting on the client: Schedule and Analytics (they will test and comment later).

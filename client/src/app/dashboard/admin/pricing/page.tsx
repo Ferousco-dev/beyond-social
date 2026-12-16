@@ -31,7 +31,14 @@ export default async function AdminPricingPage(): Promise<ReactNode> {
         <p className="mt-1 text-sm text-ink-soft">What customers pay for each thing they do, and what you keep.</p>
       </header>
 
-      {video.ok ? <VideoModelForm engine={video.data.data.engine} heroPhotos={video.data.data.hero_photos} /> : null}
+      {video.ok ? <VideoModelForm
+          settings={{
+            engine: video.data.data.engine,
+            heroPhotos: video.data.data.hero_photos,
+            lipSync: video.data.data.lip_sync,
+            voiceModel: video.data.data.voice_model,
+          }}
+        /> : null}
 
       {prices.ok ? (
         <PricingBoard prices={prices.data.data.filter((price) => price.provider !== "heygen")} />

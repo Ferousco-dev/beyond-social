@@ -9,6 +9,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 )
 
 var jpeg = append([]byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0}, make([]byte, 64)...)
@@ -62,4 +63,22 @@ func TestAStillThatCannotBeCheckedSaysSo(t *testing.T) {
 	if _, err := (Stills{Model: &stillModel{answer: `{"looks_real":true,"score":9}`}, Fetcher: stillFetcher{[]byte("<html>")}}).Check(context.Background(), "u", "x"); err == nil {
 		t.Fatal("a file that is not a picture is not sent to the model")
 	}
+}
+
+func TestATalkingClipIsCheckedForLipsThatMissTheWords(t *testing.T) {
+	model := &stillModel{answer: `{"has_problems":true,"score":3,"problems":["lips move on silence at 2s"]}`}
+	video := append([]byte{0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'}, make([]byte, 64)...)
+	v, err := Checker{Model: &talkSpy{stillModel: model}, Fetcher: stillFetcher{video}}.CheckTalk(context.Background(), jobs.Job{}, "https://kie/talk.mp4")
+	if err != nil || !v.Broken {
+		t.Fatalf("a mouth that misses the words is a remake: %+v %v", v, err)
+	}
+}
+
+type talkSpy struct{ *stillModel }
+
+func (s *talkSpy) GenerateJSONFromMedia(ctx context.Context, system, user string, media []gemini.Media, schema *genai.Schema) ([]byte, gemini.Usage, error) {
+	if !strings.Contains(system, "lips do not follow the words") {
+		return nil, gemini.Usage{}, errors.New("talking clips are checked for lip sync")
+	}
+	return s.stillModel.GenerateJSONFromMedia(ctx, system, user, media, schema)
 }

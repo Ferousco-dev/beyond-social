@@ -40,7 +40,7 @@ func uploads() *stubUploads {
 func TestAttachedFilesAreShownToTheModelAndTheBriefSaysWhatEachShows(t *testing.T) {
 	m := &stubModel{reply: strings.Replace(attachedReply, "%d", "1", 1)}
 	files := uploads()
-	b, err := NewService(m, stubLibrary{}).WithUploads(files).Fill(context.Background(), "u1", "A promo for my serum", 0, []string{"photo", "clip"})
+	b, err := NewService(m, stubLibrary{}).WithUploads(files).Fill(context.Background(), "u1", "A promo for my serum", 0, []string{"photo", "clip"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestAttachedFilesAreShownToTheModelAndTheBriefSaysWhatEachShows(t *testing.
 
 func TestAVideoNeverStartsTheClip(t *testing.T) {
 	m := &stubModel{reply: strings.Replace(attachedReply, "%d", "2", 1)}
-	b, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, []string{"photo", "clip"})
+	b, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, []string{"photo", "clip"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestAVideoNeverStartsTheClip(t *testing.T) {
 func TestAFileThatIsNotAPictureOrVideoIsRefusedBeforeAskingTheModel(t *testing.T) {
 	for name, ids := range map[string][]string{"sound": {"song"}, "missing": {"nope"}} {
 		m := &stubModel{reply: "{}"}
-		_, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, ids)
+		_, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, ids, "")
 		if !errors.Is(err, ErrAttachment) {
 			t.Fatalf("%s: err = %v, want ErrAttachment", name, err)
 		}
@@ -83,7 +83,7 @@ func TestAFileThatIsNotAPictureOrVideoIsRefusedBeforeAskingTheModel(t *testing.T
 			t.Fatalf("%s: the model was asked anyway", name)
 		}
 	}
-	_, err := NewService(&stubModel{}, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, []string{"a", "b", "c", "d"})
+	_, err := NewService(&stubModel{}, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, []string{"a", "b", "c", "d"}, "")
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("four files: err = %v, want ErrInvalid", err)
 	}
@@ -91,7 +91,7 @@ func TestAFileThatIsNotAPictureOrVideoIsRefusedBeforeAskingTheModel(t *testing.T
 
 func TestAnIdeaWithoutFilesIsWrittenFromWordsAlone(t *testing.T) {
 	m := &stubModel{reply: `{"seconds":8,"hook":"h","scenes":"s","dialogue":"d"}`}
-	b, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, nil)
+	b, err := NewService(m, stubLibrary{}).WithUploads(uploads()).Fill(context.Background(), "u1", "A promo", 0, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

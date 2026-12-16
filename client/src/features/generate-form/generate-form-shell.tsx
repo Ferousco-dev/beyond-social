@@ -19,6 +19,7 @@ import { useTimeout } from "@/lib/hooks/use-timers";
 
 import { toAudience } from "./audience";
 import { autofillVideo } from "./autofill-actions";
+import { hookKindOf } from "./hook-kinds";
 import { valuesFromBrief } from "./autofill";
 import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
@@ -35,6 +36,7 @@ import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
 
 import {
   extrasState,
+  cacheSource,
   ideaOf,
   IDEA_KEY,
   QUICK_KEY,
@@ -66,6 +68,7 @@ export function GenerateFormShell({
     idea: string;
     extras: string;
     files: string;
+    hookKind: string;
   } | null>(null);
   const [refining, setRefining] = useState<"idle" | "working" | "failed">(
     "idle",
@@ -87,6 +90,7 @@ export function GenerateFormShell({
   const person = useRef<ChosenPerson | null>(null);
   /** A length the person just picked, rewritten for a moment after the last tap. */
   const [refitFor, setRefitFor] = useState<number | null>(null);
+  const [rewritingOpening, setRewritingOpening] = useState(false);
 
   if (pack && library.status === "ready") {
     setPack(null);
@@ -129,6 +133,7 @@ export function GenerateFormShell({
         ...EMPTY_FORM,
         ...saved,
         purpose: saved.purpose || EMPTY_FORM.purpose,
+        hookKind: hookKindOf(saved.hookKind),
         audience: toAudience(saved.audience),
         seconds: clampLength(saved.seconds),
         contentKind:
@@ -161,6 +166,7 @@ export function GenerateFormShell({
       idea: ideaText.trim(),
       extras: "",
       files: attachmentKey(files),
+      hookKind: "",
     };
     void autofillVideo(ideaText, 0, attachmentIds(files)).then((result) => {
       creditsChanged();
@@ -221,9 +227,10 @@ export function GenerateFormShell({
       return;
     const source = scriptSource(values);
     if (source === "") return;
+    const kind = values.hookKind;
     setRefitting(true);
     setRefitFailed(false);
-    void autofillVideo(source, seconds, attachmentIds(values.attachments)).then(
+    void autofillVideo(source, seconds, attachmentIds(values.attachments), kind).then(
       (result) => {
         setRefitting(false);
         creditsChanged();
@@ -233,7 +240,7 @@ export function GenerateFormShell({
         }
         filledFor.current = seconds;
         const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
-        rememberScript(scriptStore(), source, seconds, {
+        rememberScript(scriptStore(), cacheSource(source, kind), seconds, {
           hook: result.brief.hook,
           scenes: result.brief.scenes,
           dialogue: result.brief.dialogue,
@@ -242,7 +249,7 @@ export function GenerateFormShell({
           openings: shots ? result.brief.openings : [],
         });
         setValues((current) =>
-          current.seconds !== seconds
+          current.seconds !== seconds || current.hookKind !== kind
             ? current
             : {
                 ...current,
@@ -277,7 +284,7 @@ export function GenerateFormShell({
     const next = removedFrame ? { ...change, firstFrameId: "" } : change;
     if (next.seconds !== undefined && next.seconds !== values.seconds) {
       if (filledFor.current === null) filledFor.current = values.seconds;
-      const source = scriptSource(values);
+      const source = cacheSource(scriptSource(values), values.hookKind);
       if (filledFor.current === values.seconds)
         rememberScript(scriptStore(), source, values.seconds, {
           hook: values.hook,
@@ -301,7 +308,39 @@ export function GenerateFormShell({
         }));
         return;
       }
+      setRewritingOpening(false);
       setRefitFor(next.seconds);
+    }
+    if (next.hookKind !== undefined && next.hookKind !== values.hookKind) {
+      const source = scriptSource(values);
+      if (filledFor.current === values.seconds)
+        rememberScript(scriptStore(), cacheSource(source, values.hookKind), values.seconds, {
+          hook: values.hook,
+          scenes: values.scenes,
+          dialogue: values.dialogue,
+          shots: values.shots,
+          continuity: values.continuity,
+          openings: values.openings,
+        });
+      const written = recallScript(scriptStore(), cacheSource(source, next.hookKind), values.seconds);
+      if (written) {
+        filledFor.current = values.seconds;
+        setRefitFor(null);
+        setValues((current) => ({
+          ...current,
+          ...next,
+          ...written,
+          shots: written.shots ?? null,
+          continuity: written.continuity ?? current.continuity,
+          openings: written.openings ?? [],
+        }));
+        return;
+      }
+      if (source !== "") {
+        filledFor.current = null;
+        setRewritingOpening(true);
+        setRefitFor(values.seconds);
+      }
     }
     setValues((current) => ({ ...current, ...next }));
   }
@@ -327,6 +366,7 @@ export function GenerateFormShell({
     const changed =
       extras !== (last?.extras ?? "") ||
       files !== (last?.files ?? "") ||
+      values.hookKind !== (last?.hookKind ?? "") ||
       (values.idea.trim() !== "" &&
         values.idea.trim() !== (last?.idea ?? values.idea.trim()));
     if (!changed) {
@@ -339,13 +379,14 @@ export function GenerateFormShell({
       refinePrompt({ ...values, idea }),
       values.seconds,
       attachmentIds(values.attachments),
+      values.hookKind,
     );
     creditsChanged();
     if (!result.ok) {
       setRefining("failed");
       return;
     }
-    appliedPrompt.current = { idea: values.idea.trim(), extras, files };
+    appliedPrompt.current = { idea: values.idea.trim(), extras, files, hookKind: values.hookKind };
     setValues((current) => {
       const next = { ...current, ...valuesFromBrief(current, result.brief) };
       // What the person picked on this screen stays as they picked it.
@@ -444,11 +485,9 @@ export function GenerateFormShell({
           className="flex items-center gap-2 rounded-xl border border-hairline bg-cloud/50 p-3 text-sm text-ink"
         >
           <Spinner className="size-4 text-primary" />
-          Rewriting the script for{" "}
-          {values.seconds >= 60
-            ? `${values.seconds / 60} min`
-            : `${values.seconds}s`}
-          …
+          {rewritingOpening
+            ? "Rewriting the opening…"
+            : `Rewriting the script for ${values.seconds >= 60 ? `${values.seconds / 60} min` : `${values.seconds}s`}…`}
         </div>
       ) : refitFailed ? (
         <div

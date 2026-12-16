@@ -60,6 +60,38 @@ var (
 	CTAs         = []string{"Follow for more", "Contact me", "Shop now, link in bio", "Book a call", "Visit our website", "Comment below", "Send me a DM", ""}
 )
 
+// HookKind is a kind of opening a person can ask for. The key travels from
+// the form; the rule tells the model what that opening is.
+type HookKind struct {
+	Key  string
+	Rule string
+}
+
+// HookKinds are the openings a person can choose. Choosing none lets the
+// model pick the one that suits the idea.
+var HookKinds = []HookKind{
+	{"question", "open on a question the viewer is already asking themselves, said or shown in the first second"},
+	{"bold-claim", "open on one short, confident claim that sounds almost too strong to be true"},
+	{"problem", "open on the problem shown up close, at the moment it is most annoying"},
+	{"before-after", "open on the finished result first, then cut back to how it looked before"},
+	{"story", "open in the middle of a personal moment, as if a friend is telling what just happened to them"},
+	{"list", "open by promising a number of things, such as three mistakes or five tips, and keep that promise"},
+	{"myth", "open by naming something many people believe and saying plainly that it is wrong"},
+}
+
+// hookRule finds a hook kind. An empty key is the model's choice.
+func hookRule(key string) (string, bool) {
+	if key == "" {
+		return "", true
+	}
+	for _, k := range HookKinds {
+		if k.Key == key {
+			return k.Rule, true
+		}
+	}
+	return "", false
+}
+
 // Audience is who the video is for.
 type Audience struct {
 	Gender    string   `json:"gender"`
@@ -162,8 +194,14 @@ func (s *Service) WithUploads(uploads Uploads) *Service {
 // zero lets the model choose. Attachments are ids of pictures or videos the
 // person uploaded: the model looks at each, and the brief is written to match
 // what they show.
-func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, attachments []string) (Brief, error) {
+// A hook kind from HookKinds sets how the video opens; empty lets the model
+// choose.
+func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, attachments []string, hook string) (Brief, error) {
 	idea = strings.TrimSpace(idea)
+	hookText, known := hookRule(hook)
+	if !known {
+		return Brief{}, fmt.Errorf("%w: unknown kind of hook", ErrInvalid)
+	}
 	if idea == "" || utf8.RuneCountInString(idea) > MaxIdeaRunes {
 		return Brief{}, fmt.Errorf("%w: describe the video in up to %d characters", ErrInvalid, MaxIdeaRunes)
 	}
@@ -184,6 +222,10 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 	if seconds > 0 {
 		user += fmt.Sprintf("\nThe person chose exactly %d seconds. Set \"seconds\" to %d and write the hook, scenes and dialogue to fill that length: about %d spoken words, and about one scene for every 5 seconds.\n",
 			seconds, seconds, int(float64(seconds)*2.5))
+	}
+	if hookText != "" {
+		user += "\nThe person chose how the video opens. The \"hook\" and shot 1 must " + hookText +
+			". The \"openings\" are two other kinds of hook, for comparison.\n"
 	}
 	var raw []byte
 	if len(files) == 0 {
