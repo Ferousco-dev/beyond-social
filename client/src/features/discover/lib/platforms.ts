@@ -4,6 +4,7 @@ import { type ScrapePlatform } from "@/lib/social-scrape/types";
 export const PLATFORM_NAME: Readonly<Record<ScrapePlatform, string>> = {
   tiktok: "TikTok",
   instagram: "Instagram",
+  youtube: "YouTube Shorts",
 };
 
 /**

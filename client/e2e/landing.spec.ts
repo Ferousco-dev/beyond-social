@@ -47,3 +47,23 @@ test.describe("a first visit", () => {
     await expect(page.getByRole("region", { name: "Cookie notice" })).toBeHidden();
   });
 });
+
+test("the homepage shows the five steps, every FAQ answer and a WhatsApp chat link", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#how ol > li")).toHaveCount(5);
+  await expect(page.locator("#faq details")).toHaveCount(10);
+  const whatsapp = page.getByRole("link", { name: "Chat with us on WhatsApp" });
+  await expect(whatsapp).toBeVisible();
+  await expect(whatsapp).toHaveAttribute("href", "https://wa.me/6580330585");
+});
+
+test("the header shrinks into a floating bar once the page scrolls", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.locator("header > div").first();
+  await expect(bar).toHaveAttribute("data-scrolled", "false");
+  const before = (await bar.boundingBox())?.height ?? 0;
+  await page.mouse.wheel(0, 900);
+  await expect(bar).toHaveAttribute("data-scrolled", "true");
+  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBeLessThan(before);
+});

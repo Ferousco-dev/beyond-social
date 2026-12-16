@@ -1,3 +1,5 @@
+import { MIN_FOOTAGE_SECONDS, type Shot } from "./long-video.ts";
+
 /** What the form needs to know about a saved asset to say whether it will be used. */
 export interface UsableAsset {
   readonly id: string;
@@ -34,16 +36,38 @@ export function unusedAssetNotes(choices: AssetChoices, assets: readonly UsableA
     return notes;
   }
 
-  // A clip starts from one picture: the face, then the product, then the environment.
+  // Each picture starts its own clip, in order: the face, the product, the environment, then the rest. A place video plays as it is.
   const picked = [face, product, environment].filter((asset): asset is UsableAsset => asset !== undefined);
-  const pictures = picked.filter((asset) => asset.file_kind === "image");
   for (const asset of picked) {
-    if (asset.file_kind !== "image") notes.push(`"${asset.label}" is a ${asset.file_kind}, and only pictures can be used. It will not appear in the video.`);
-  }
-  const [first, ...rest] = pictures;
-  if (first && rest.length > 0) {
-    const others = rest.map((asset) => `"${asset.label}"`).join(" and ");
-    notes.push(`Only one picture can start a clip. "${first.label}" will be used, and ${others} will not appear.`);
+    const footage = asset === environment && asset.file_kind === "video";
+    if (asset.file_kind !== "image" && !footage) notes.push(`"${asset.label}" is a ${asset.file_kind}, and only pictures can be used. It will not appear in the video.`);
   }
   return notes;
+}
+
+/**
+ * The shots of the video in order, without repeats: one part each when there
+ * are several. A start picture that is not among them, such as an attached
+ * photo, comes first.
+ */
+export function videoShots(values: { readonly firstFrameId: string; readonly assetShots: readonly Shot[] }): Shot[] {
+  const listed = values.assetShots.some((shot) => shot.mediaId === values.firstFrameId);
+  const all = listed || values.firstFrameId === "" ? values.assetShots : [{ mediaId: values.firstFrameId }, ...values.assetShots];
+  const seen = new Set<string>();
+  return all.filter((shot) => {
+    if (shot.mediaId === "" || seen.has(shot.mediaId)) return false;
+    seen.add(shot.mediaId);
+    return true;
+  });
+}
+
+/** Place videos that cannot play: too short, or their length could not be read. */
+export function footageNotes(videos: readonly { readonly label: string; readonly seconds: number | null }[]): string[] {
+  return videos.flatMap((video) =>
+    video.seconds === null
+      ? [`"${video.label}" could not be read, so it is left out.`]
+      : video.seconds < MIN_FOOTAGE_SECONDS
+        ? [`"${video.label}" is under ${MIN_FOOTAGE_SECONDS} seconds, so it is left out.`]
+        : [],
+  );
 }

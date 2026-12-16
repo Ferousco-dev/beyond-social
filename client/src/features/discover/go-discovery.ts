@@ -22,7 +22,9 @@ export type DiscoveryOutcome =
   | { readonly status: "ok"; readonly posts: readonly DiscoverPost[] }
   | { readonly status: "failed"; readonly message: string; readonly code?: string };
 
-type Request = { readonly platform: string; readonly query: string } | { readonly url: string };
+type Request =
+  | { readonly platform: string; readonly query: string; readonly country?: string; readonly industry?: string }
+  | { readonly url: string };
 
 export async function runDiscovery(request: Request): Promise<DiscoveryOutcome> {
   const created = await goApi("/api/v1/discover", discoveryResponse, {

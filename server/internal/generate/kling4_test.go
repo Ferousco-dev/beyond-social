@@ -15,25 +15,49 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
 
+// heroTasks draws photos named in the order they were asked for: the first
+// scene of a look is hero-1.jpg, its close-up hero-2.jpg.
 type heroTasks struct {
 	created atomic.Int32
-	input   map[string]any
+	inputs  []map[string]any
 	mu      sync.Mutex
 }
 
 func (h *heroTasks) CreateModelTask(_ context.Context, model string, input map[string]any, _ string) (string, error) {
-	h.created.Add(1)
+	n := h.created.Add(1)
 	h.mu.Lock()
-	h.input = input
+	h.inputs = append(h.inputs, input)
 	h.mu.Unlock()
 	if model != ModelHero {
 		panic("hero photos are drawn with " + ModelHero)
 	}
-	return "hero-task", nil
+	return fmt.Sprintf("hero-%d", n), nil
 }
 
-func (h *heroTasks) GetTask(context.Context, string) (kie.Task, error) {
-	return kie.Task{State: kie.StateSuccess, ResultURLs: []string{"https://kie.example/hero.jpg"}}, nil
+func (h *heroTasks) GetTask(_ context.Context, id string) (kie.Task, error) {
+	return kie.Task{State: kie.StateSuccess, ResultURLs: []string{"https://kie.example/" + id + ".jpg"}}, nil
+}
+
+func (h *heroTasks) input(i int) map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if i >= len(h.inputs) {
+		return nil
+	}
+	return h.inputs[i]
+}
+
+// scenes counts the scene photos drawn, leaving out close-ups.
+func (h *heroTasks) scenes() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, in := range h.inputs {
+		if in["image_input"] == nil {
+			n++
+		}
+	}
+	return n
 }
 
 func kling4Job(look string, scenes ...Scene) jobs.Job {
@@ -103,25 +127,23 @@ func TestLongVideoPartsShareOneHeroPhotoOnlyWhileItIsOn(t *testing.T) {
 			prepared := buildWhenReady(t, b, kling4Job(look, Scene{Prompt: "Ada smiles", Seconds: 5}))
 			urls, _ := prepared.Input["image_urls"].([]string)
 			prompt, _ := prepared.Input["prompt"].(string)
-			if len(urls) != 1 || urls[0] != "https://kie.example/hero.jpg" || !strings.HasPrefix(prompt, "@image_1 shows who is on camera") {
+			if len(urls) != 2 || urls[0] != "https://kie.example/hero-1.jpg" || urls[1] != "https://kie.example/hero-2.jpg" || !strings.HasPrefix(prompt, "@image_1 shows who is on camera") {
 				t.Errorf("each part follows the hero photo: %+v", prepared.Input)
 			}
 		}()
 	}
 	wg.Wait()
-	if n := tasks.created.Load(); n != 1 {
-		t.Fatalf("parts of one video share one photo, drew %d", n)
+	if n := tasks.created.Load(); n != 2 {
+		t.Fatalf("parts of one video share one scene and one close-up, drew %d", n)
 	}
-	tasks.mu.Lock()
-	drawnFrom, _ := tasks.input["prompt"].(string)
-	tasks.mu.Unlock()
+	drawnFrom, _ := tasks.input(0)["prompt"].(string)
 	if !strings.Contains(drawnFrom, look) {
 		t.Fatalf("the photo is drawn from the look: %q", drawnFrom)
 	}
 
 	on = false
 	prepared, _ := b.Build(context.Background(), kling4Job("Someone else entirely", Scene{Prompt: "x", Seconds: 5}))
-	if prepared.Input["image_urls"] != nil || tasks.created.Load() != 1 {
+	if prepared.Input["image_urls"] != nil || tasks.created.Load() != 2 {
 		t.Fatal("with hero photos off nothing is drawn")
 	}
 }
@@ -150,9 +172,10 @@ func TestOnePersonCannotHaveManyHeroPhotosDrawn(t *testing.T) {
 	tasks := &heroTasks{}
 	h := &HeroPhotos{Tasks: tasks, Enabled: func(context.Context) bool { return true }, PollEvery: time.Millisecond}
 	for i := range heroesPerHour + 3 {
-		_, _ = h.Hero(context.Background(), "u1", fmt.Sprintf("look %d", i), "9:16")
+		_, _ = h.Sheet(context.Background(), "u1", fmt.Sprintf("look %d", i), "9:16", true)
 	}
-	if n := int(tasks.created.Load()); n > heroesPerHour {
+	time.Sleep(50 * time.Millisecond)
+	if n := tasks.scenes(); n > heroesPerHour {
 		t.Fatalf("at most %d photos an hour for one person, drew %d", heroesPerHour, n)
 	}
 }

@@ -1,4 +1,4 @@
-import { type LucideIcon } from "lucide-react";
+import { type IconComponent } from "@/components/icons";
 import { type Route } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
@@ -37,7 +37,7 @@ export function StatTile({
 }: {
   label: string;
   value: ReactNode;
-  icon?: LucideIcon;
+  icon?: IconComponent;
   href?: Route;
   active?: boolean;
   tone?: "good" | "bad";

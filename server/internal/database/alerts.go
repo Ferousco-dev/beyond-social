@@ -25,14 +25,17 @@ func (s *AlertStore) Record(ctx context.Context, a alerts.Alert) (alerts.Alert, 
 	var notify bool
 	err := s.pool.QueryRow(ctx, `
 		insert into public.admin_alerts (kind, provider, message, last_user_id, last_resource, notified_at, count)
-		values ($1, $2, $3, nullif($4, '')::uuid, nullif($5, ''), now(), greatest($6::int, 1))
+		values ($1, $2, $3, nullif($4, '')::uuid, nullif($5, ''),
+			coalesce((select max(notified_at) from public.admin_alerts
+				where kind = $1 and provider = $2 and notified_at > now() - interval '24 hours'), now()),
+			greatest($6::int, 1))
 		on conflict (kind, provider) where resolved_at is null do update set
 			count = admin_alerts.count + excluded.count,
 			last_seen = now(),
 			message = excluded.message,
 			last_user_id = excluded.last_user_id,
 			last_resource = excluded.last_resource,
-			notified_at = case when admin_alerts.notified_at is null or admin_alerts.notified_at < now() - interval '1 hour'
+			notified_at = case when admin_alerts.notified_at is null or admin_alerts.notified_at < now() - interval '24 hours'
 			                   then now() else admin_alerts.notified_at end
 		returning `+alertColumns+`, notified_at = now()`,
 		a.Kind, a.Provider, a.Message, a.UserID, a.Resource, a.Count).

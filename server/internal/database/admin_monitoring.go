@@ -22,11 +22,14 @@ func (s *MonitoringStore) Snapshot(ctx context.Context) (monitoring.Snapshot, er
 		       count(*) filter (where status = 'failed')::int,
 		       count(*) filter (where status = 'ready')::int,
 		       min(created_at) filter (where status = 'queued'),
-		       min(started_at) filter (where status = 'running')
+		       min(started_at) filter (where status = 'running'),
+		       count(*) filter (where status = 'completed' and updated_at >= now() - interval '24 hours')::int,
+		       count(*) filter (where status = 'failed' and updated_at >= now() - interval '24 hours')::int
 		from public.jobs`).Scan(
 		&snapshot.Jobs.Queued, &snapshot.Jobs.Running, &snapshot.Jobs.Completed,
 		&snapshot.Jobs.Failed, &snapshot.Jobs.Ready,
 		&snapshot.Jobs.OldestQueuedAt, &snapshot.Jobs.OldestRunningAt,
+		&snapshot.Jobs.CompletedDay, &snapshot.Jobs.FailedDay,
 	)
 	if err != nil {
 		return monitoring.Snapshot{}, err
@@ -37,10 +40,13 @@ func (s *MonitoringStore) Snapshot(ctx context.Context) (monitoring.Snapshot, er
 		       count(*) filter (where status = 'publishing')::int,
 		       count(*) filter (where status = 'published')::int,
 		       count(*) filter (where status = 'failed')::int,
-		       count(*) filter (where status = 'cancelled')::int
+		       count(*) filter (where status = 'cancelled')::int,
+		       count(*) filter (where status = 'published' and updated_at >= now() - interval '24 hours')::int,
+		       count(*) filter (where status = 'failed' and updated_at >= now() - interval '24 hours')::int
 		from public.scheduled_posts`).Scan(
 		&snapshot.Posts.Preparing, &snapshot.Posts.Scheduled, &snapshot.Posts.Publishing,
 		&snapshot.Posts.Published, &snapshot.Posts.Failed, &snapshot.Posts.Cancelled,
+		&snapshot.Posts.PublishedDay, &snapshot.Posts.FailedDay,
 	)
 	if err != nil {
 		return monitoring.Snapshot{}, err

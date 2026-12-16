@@ -1,0 +1,443 @@
+package longvideo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
+	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
+	"github.com/Ferousco-dev/beyond-social/server/internal/media"
+	"github.com/google/uuid"
+)
+
+type fakeStore struct {
+	videos  map[string]Video
+	deleted []string
+}
+
+func (f *fakeStore) Create(_ context.Context, v Video, _ string) (Video, bool, error) {
+	v.ID = uuid.NewString()
+	f.videos[v.ID] = v
+	return v, true, nil
+}
+func (f *fakeStore) Get(_ context.Context, userID, id string) (Video, error) {
+	v, ok := f.videos[id]
+	if !ok || v.UserID != userID {
+		return Video{}, ErrNotFound
+	}
+	return v, nil
+}
+func (f *fakeStore) Claim(context.Context, int, time.Duration) ([]Video, error) { return nil, nil }
+func (f *fakeStore) Save(_ context.Context, v Video, _ time.Duration) error {
+	f.videos[v.ID] = v
+	return nil
+}
+func (f *fakeStore) Recent(context.Context, string, time.Time, int) ([]Video, error) { return nil, nil }
+func (f *fakeStore) Delete(_ context.Context, _, id string) error {
+	f.deleted = append(f.deleted, id)
+	delete(f.videos, id)
+	return nil
+}
+
+// world stands in for the job, clip, voice and media services.
+type world struct {
+	jobs     map[string]jobs.Job
+	keys     map[string]string
+	refuse   error
+	scenes   []generate.Request
+	voices   int
+	talks    int
+	ready    int
+	failed   int
+	adopted  int
+	keysUsed []string
+}
+
+func newWorld() *world { return &world{jobs: map[string]jobs.Job{}, keys: map[string]string{}} }
+
+func (w *world) submit(key, jobType string) (jobs.Job, bool, error) {
+	if w.refuse != nil {
+		return jobs.Job{}, false, w.refuse
+	}
+	if id, ok := w.keys[key]; ok {
+		return w.jobs[id], false, nil
+	}
+	w.keysUsed = append(w.keysUsed, key)
+	job := jobs.Job{ID: uuid.NewString(), Type: jobType, Status: jobs.StatusRunning}
+	w.jobs[job.ID], w.keys[key] = job, job.ID
+	return job, true, nil
+}
+
+type fakeScenes struct{ w *world }
+
+func (f fakeScenes) Submit(_ context.Context, _ string, r generate.Request, key string) (jobs.Job, bool, error) {
+	job, isNew, err := f.w.submit(key, generate.JobType)
+	if err == nil && isNew {
+		f.w.scenes = append(f.w.scenes, r)
+	}
+	return job, isNew, err
+}
+
+type fakeVoices struct{ w *world }
+
+func (f fakeVoices) Submit(_ context.Context, _, jobType string, _ map[string]any, key string) (jobs.Job, bool, error) {
+	f.w.voices++
+	return f.w.submit(key, jobType)
+}
+
+type fakeTalking struct{ w *world }
+
+func (f fakeTalking) Submit(_ context.Context, _ string, in kietools.TalkingScene, key string) (jobs.Job, bool, error) {
+	if f.w.jobs[in.VoiceJobID].Status != jobs.StatusCompleted {
+		return jobs.Job{}, false, kietools.ErrVoiceNotReady
+	}
+	f.w.talks++
+	return f.w.submit(key, kietools.JobTalk)
+}
+
+type fakeJobs struct{ w *world }
+
+func (f fakeJobs) Get(_ context.Context, _, id string) (jobs.Job, error) {
+	job, ok := f.w.jobs[id]
+	if !ok {
+		return jobs.Job{}, jobs.ErrNotFound
+	}
+	return job, nil
+}
+
+type fakeMedia struct{ w *world }
+
+func (f fakeMedia) AdoptVideo(_ context.Context, _, jobID, _, name string) (media.Descriptor, error) {
+	f.w.adopted++
+	return media.Descriptor{ID: "media-" + jobID, Name: name}, nil
+}
+func (f fakeMedia) AdoptAudio(_ context.Context, _, jobID, _, name string) (media.Descriptor, error) {
+	return media.Descriptor{ID: "voice-" + jobID, Name: name}, nil
+}
+
+type fakeNotifier struct{ w *world }
+
+func (f fakeNotifier) ProjectReady(string, string)  { f.w.ready++ }
+func (f fakeNotifier) ProjectFailed(string, string) { f.w.failed++ }
+
+func (w *world) finish(id string, status jobs.Status) {
+	job := w.jobs[id]
+	job.Status = status
+	job.Result = map[string]any{"video_url": "https://example.com/v.mp4", "audio_url": "https://example.com/a.mp3", "duration_seconds": 7.6}
+	w.jobs[id] = job
+}
+
+func setup() (*Service, *fakeStore, *world) {
+	w := newWorld()
+	store := &fakeStore{videos: map[string]Video{}}
+	return &Service{
+		Store: store, Scenes: fakeScenes{w}, Voices: fakeVoices{w}, Talking: fakeTalking{w},
+		Jobs: fakeJobs{w}, Media: fakeMedia{w}, Notifier: fakeNotifier{w},
+	}, store, w
+}
+
+func video(parts ...Part) Video {
+	return Video{UserID: "user-1", ProjectID: uuid.NewString(), AspectRatio: "9:16", Sound: true, NotifyEmail: true, Parts: parts}
+}
+
+func silent(n int) []Part {
+	parts := make([]Part, n)
+	for i := range parts {
+		parts[i] = Part{Prompt: fmt.Sprintf("Shot %d", i+1), Seconds: 5}
+	}
+	return parts
+}
+
+// run takes steps like the worker until the video settles or the limit is hit.
+func run(t *testing.T, s *Service, store *fakeStore, id string, w *world, each func()) Video {
+	t.Helper()
+	for range 40 {
+		v := store.videos[id]
+		if v.State == StateCompleted || v.State == StateFailed {
+			return v
+		}
+		if each != nil {
+			each()
+		}
+		s.Handle(context.Background(), v)
+	}
+	return store.videos[id]
+}
+
+func finishAll(w *world) func() {
+	return func() {
+		for id, job := range w.jobs {
+			if job.Status == jobs.StatusRunning {
+				w.finish(id, jobs.StatusCompleted)
+			}
+		}
+	}
+}
+
+func TestALongVideoIsMadeOnTheServerThreePartsAtATimeAndEmailsOnceDone(t *testing.T) {
+	s, store, w := setup()
+	created, isNew, err := s.Create(context.Background(), video(silent(5)...), "k1")
+	if err != nil || !isNew {
+		t.Fatalf("create: %v", err)
+	}
+	if running := countState(created, PartRunning); running != MaxInFlight {
+		t.Fatalf("%d parts started at once, want %d", running, MaxInFlight)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted || done.Progress() != 100 {
+		t.Fatalf("video ended %s at %d%%", done.State, done.Progress())
+	}
+	if w.ready != 1 || w.failed != 0 {
+		t.Fatalf("ready emails %d, failed emails %d; want exactly one ready email", w.ready, w.failed)
+	}
+	if len(w.scenes) != 5 || !w.scenes[0].Sound {
+		t.Fatalf("%d clips made, first with sound %v", len(w.scenes), w.scenes[0].Sound)
+	}
+	s.Handle(context.Background(), done)
+	if w.ready != 1 {
+		t.Fatalf("a finished video emailed again when looked at again: %d emails", w.ready)
+	}
+	if done.Parts[0].Seconds != 8 {
+		t.Fatalf("part length %d, want the real clip length rounded to 8", done.Parts[0].Seconds)
+	}
+}
+
+func TestAFailedPartIsQuietlyMadeAgainWithAFreshKey(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(1)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := created.Parts[0].JobID
+	w.finish(first, jobs.StatusFailed)
+	s.Handle(context.Background(), store.videos[created.ID])
+	again := store.videos[created.ID]
+	if again.State != StateRunning || again.Parts[0].State != PartRunning || again.Parts[0].JobID == first {
+		t.Fatalf("after one failure: video %s, part %s, same job %v", again.State, again.Parts[0].State, again.Parts[0].JobID == first)
+	}
+	if again.Parts[0].Message != "" {
+		t.Fatalf("a retried part showed a message: %q", again.Parts[0].Message)
+	}
+	if len(w.keysUsed) != 2 || w.keysUsed[0] == w.keysUsed[1] {
+		t.Fatalf("keys used %v, want two different keys", w.keysUsed)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted || w.ready != 1 {
+		t.Fatalf("video ended %s with %d ready emails", done.State, w.ready)
+	}
+}
+
+func TestAPartThatKeepsFailingGivesUpAndTheVideoSaysSoOnce(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(2)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failSecond := func() {
+		v := store.videos[created.ID]
+		for _, p := range v.Parts {
+			if p.JobID == "" || w.jobs[p.JobID].Status != jobs.StatusRunning {
+				continue
+			}
+			if p.Position == 1 {
+				w.finish(p.JobID, jobs.StatusFailed)
+			} else {
+				w.finish(p.JobID, jobs.StatusCompleted)
+			}
+		}
+	}
+	done := run(t, s, store, created.ID, w, failSecond)
+	if done.State != StateFailed || done.Parts[1].State != PartFailed || done.Parts[1].Attempts != MaxAttempts {
+		t.Fatalf("video %s, part %s after %d tries", done.State, done.Parts[1].State, done.Parts[1].Attempts)
+	}
+	if done.Parts[0].State != PartCompleted {
+		t.Fatalf("the good part is %s", done.Parts[0].State)
+	}
+	if w.failed != 1 || w.ready != 0 {
+		t.Fatalf("failed emails %d, ready emails %d; want one failed email", w.failed, w.ready)
+	}
+}
+
+func TestWordsHeardOverPicturesAndSaidToTheCameraBothFinish(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Kitchen", Seconds: 5, Says: "Look at this light."},
+		Part{Prompt: "Agent at the door", Seconds: 5, Says: "Welcome home.", Talk: true},
+	), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.voices != 2 || len(w.scenes) != 1 || w.scenes[0].Sound {
+		t.Fatalf("voices %d, clips %d; the voiced-over clip must start silent beside its voice", w.voices, len(w.scenes))
+	}
+	if created.Parts[1].JobID != "" {
+		t.Fatal("a talking part started its face before its voice was ready")
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted || w.talks != 1 {
+		t.Fatalf("video %s after %d lip-syncs", done.State, w.talks)
+	}
+	if done.Parts[0].VoiceMediaID == "" || done.Parts[0].MediaID == "" || done.Parts[1].MediaID == "" {
+		t.Fatalf("parts missing files: %+v", done.Parts)
+	}
+}
+
+func TestOutOfCreditsPausesThenCarriesOnAfterATopUp(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(4)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finishAll(w)()
+	w.refuse = credits.ErrInsufficient
+	s.Handle(context.Background(), store.videos[created.ID])
+	paused := store.videos[created.ID]
+	if paused.State != StatePaused || paused.Message != msgOutOfCredits {
+		t.Fatalf("video %s %q, want paused for credits", paused.State, paused.Message)
+	}
+	if paused.Parts[3].State != PartPending || paused.Parts[3].Attempts != 0 {
+		t.Fatalf("a part waiting on credits was counted as a failure: %+v", paused.Parts[3])
+	}
+	w.refuse = nil
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("after a top up the video ended %s", done.State)
+	}
+}
+
+func TestNoCreditsForTheFirstPartSavesNothingAndSaysWhy(t *testing.T) {
+	s, store, w := setup()
+	w.refuse = credits.ErrInsufficient
+	if _, _, err := s.Create(context.Background(), video(silent(3)...), "k1"); !errors.Is(err, credits.ErrInsufficient) {
+		t.Fatalf("create returned %v, want not enough credits", err)
+	}
+	if len(store.videos) != 0 || len(store.deleted) != 1 {
+		t.Fatalf("%d videos kept, %d removed", len(store.videos), len(store.deleted))
+	}
+	w.refuse = generate.ErrTooManyBusy
+	created, _, err := s.Create(context.Background(), video(silent(3)...), "k2")
+	if err != nil || created.State != StateRunning {
+		t.Fatalf("a video waiting for a free slot was refused: %v", err)
+	}
+}
+
+func TestFootagePartsArriveReadyAndAreNeverMade(t *testing.T) {
+	s, store, w := setup()
+	footage := Part{Prompt: "Your own footage", Seconds: 14, MediaID: uuid.NewString(), SourceSeconds: 40, TrimIn: 14}
+	created, _, err := s.Create(context.Background(), video(footage, Part{Prompt: "Garden", Seconds: 5}), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Parts[0].State != PartCompleted || len(w.scenes) != 1 {
+		t.Fatalf("footage part %s, clips made %d", created.Parts[0].State, len(w.scenes))
+	}
+	if done := run(t, s, store, created.ID, w, finishAll(w)); done.State != StateCompleted || w.adopted != 1 {
+		t.Fatalf("video %s, clips copied %d", done.State, w.adopted)
+	}
+}
+
+func TestTheBrowserCannotSendABadVideo(t *testing.T) {
+	s, _, _ := setup()
+	good := func() Video { return video(silent(1)...) }
+	cases := map[string]func(v *Video){
+		"no parts":         func(v *Video) { v.Parts = nil },
+		"too many parts":   func(v *Video) { v.Parts = silent(MaxParts + 1) },
+		"a part too long":  func(v *Video) { v.Parts[0].Seconds = 16 },
+		"a part too short": func(v *Video) { v.Parts[0].Seconds = 2 },
+		"a bad project":    func(v *Video) { v.ProjectID = "x" },
+		"a bad ratio":      func(v *Video) { v.AspectRatio = "4:3" },
+		"a bad image":      func(v *Video) { v.Parts[0].ImageMediaID = "../x" },
+		"footage past its end": func(v *Video) {
+			v.Parts = append(v.Parts, Part{Seconds: 10, MediaID: uuid.NewString(), SourceSeconds: 12, TrimIn: 8})
+		},
+	}
+	for name, spoil := range cases {
+		v := good()
+		spoil(&v)
+		if _, _, err := s.Create(context.Background(), v, "k"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: got %v, want invalid", name, err)
+		}
+	}
+}
+
+func TestAVideoHandedOverMidwayKeepsWhatIsDoneAndReusesTheBrowsersKeys(t *testing.T) {
+	s, store, w := setup()
+	started, _, _ := w.submit("11111111-1111-4111-8111-111111111111", generate.JobType)
+	done := uuid.NewString()
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Kitchen", Seconds: 5, MediaID: done},
+		Part{Prompt: "Garden", Seconds: 5, Key: "11111111-1111-4111-8111-111111111111"},
+		Part{Prompt: "Pool", Seconds: 5, Key: "11111111-1111-4111-8111-111111111111"},
+		Part{Prompt: "Hall", Seconds: 5, Says: "Welcome.", MediaID: uuid.NewString()},
+	), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Parts[0].State != PartCompleted || created.Parts[0].MediaID != done {
+		t.Fatalf("a finished part was made again: %+v", created.Parts[0])
+	}
+	if created.Parts[1].JobID != started.ID {
+		t.Fatal("the part the browser already started was paid for again")
+	}
+	if created.Parts[2].Key == created.Parts[1].Key {
+		t.Fatal("two parts shared one key, so one would never be made")
+	}
+	if created.Parts[3].State == PartCompleted {
+		t.Fatal("a part missing its voice counted as done")
+	}
+	if done := run(t, s, store, created.ID, w, finishAll(w)); done.State != StateCompleted {
+		t.Fatalf("video ended %s", done.State)
+	}
+}
+
+func countState(v Video, state PartState) int {
+	n := 0
+	for _, p := range v.Parts {
+		if p.State == state {
+			n++
+		}
+	}
+	return n
+}
+
+func TestALeaseOutlastsOneStep(t *testing.T) {
+	if Lease <= StepTimeout {
+		t.Fatalf("lease %s must outlast a step %s, or two workers could step one video", Lease, StepTimeout)
+	}
+}
+
+func TestEveryPartOfAVideoWithoutALookSharesOnePerson(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(4)...), "k-look")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 4 {
+		t.Fatalf("%d clips made", len(w.scenes))
+	}
+	for _, scene := range w.scenes {
+		if scene.Look != "Shot 1" {
+			t.Fatalf("every part follows the first part's direction, got look %q", scene.Look)
+		}
+	}
+}
+
+func TestAVideosOwnLookIsKept(t *testing.T) {
+	v := video(silent(2)...)
+	v.Look = "Ada, early 30s, sunny bakery"
+	if got := lookOf(v); got != v.Look {
+		t.Fatalf("look = %q", got)
+	}
+	v.Look = ""
+	v.Parts[0].Prompt = strings.Repeat("a", generate.MaxLookRunes+50)
+	if got := lookOf(v); len([]rune(got)) != generate.MaxLookRunes {
+		t.Fatalf("a long first direction is cut to the look's limit, got %d", len([]rune(got)))
+	}
+}

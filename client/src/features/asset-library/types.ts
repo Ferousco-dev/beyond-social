@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { standardType } from "@/lib/file-type";
+import { standardType } from "../../lib/file-type.ts";
 
 export const ASSET_KINDS = ["face", "voice", "product", "environment", "music", "other"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -43,16 +43,16 @@ export const KIND_META: Readonly<Record<AssetKind, KindMeta>> = {
   face: {
     plural: "Faces",
     singular: "face",
-    accept: "image/jpeg,image/png",
-    formats: "JPG or PNG",
+    accept: "image/jpeg,image/png,video/mp4,video/quicktime,video/webm",
+    formats: "JPG or PNG, or a video to pick a frame from",
     example: "Ada, front, smiling",
     hint: "A clear, front-facing photo of one person, wearing what you want them to wear in your videos.",
   },
   voice: {
     plural: "Voices",
     singular: "voice",
-    accept: "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/ogg,.mp3,.wav,.m4a,.ogg",
-    formats: "MP3, WAV, M4A or OGG",
+    accept: "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/ogg,audio/webm,.mp3,.wav,.m4a,.ogg,video/mp4,video/quicktime,video/webm",
+    formats: "MP3, WAV, M4A or OGG, or a video of them talking",
     example: "Ada, warm narration",
     hint: "A clean recording of one person speaking, 30 seconds or more.",
   },
@@ -126,4 +126,20 @@ export function fileProblem(kind: AssetKind, file: File): string | null {
     return `That file type is not supported; use a JPEG, PNG or WebP picture, an MP4, MOV or WebM video, or MP3, M4A, WAV, WebM or OGG audio. This file is ${file.type || "an unknown type"}.`;
   }
   return null;
+}
+
+/**
+ * What happens to a file someone picks: saved as it is, a frame taken from a
+ * face video, or the sound taken from a voice video or a recording the
+ * lip-sync cannot read. Anything else is refused with the reason.
+ */
+export type FilePlan = { readonly use: "as-is" } | { readonly use: "frame" } | { readonly use: "sound" } | { readonly use: "refused"; readonly message: string };
+
+export function planFile(kind: AssetKind, file: File): FilePlan {
+  const type = standardType(file.type, file.name);
+  const video = type.startsWith("video/");
+  if (kind === "face" && video) return { use: "frame" };
+  if (kind === "voice" && (video || (type.startsWith("audio/") && !LIP_SYNC_TYPES.voice?.includes(type)))) return { use: "sound" };
+  const problem = fileProblem(kind, file);
+  return problem ? { use: "refused", message: problem } : { use: "as-is" };
 }

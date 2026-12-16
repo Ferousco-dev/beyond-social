@@ -1,8 +1,13 @@
 "use client";
 
-import { Suspense, use, type ReactNode } from "react";
+import { Suspense, use, useCallback, useRef, useState, type ReactNode } from "react";
 
+import { playChime } from "@/lib/chime";
 import { type SidebarProject } from "@/lib/dashboard/data";
+import { justFinished, lookEvery, rowStatuses, type RowStatus } from "@/lib/dashboard/generating";
+import { usePolling } from "@/lib/hooks/use-timers";
+
+import { recentLongVideos } from "../generating-actions";
 
 import { SidebarProjectRow } from "./sidebar-project-row";
 
@@ -38,14 +43,33 @@ function ProjectsSkeleton(): ReactNode {
   );
 }
 
+const NO_ROWS: ReadonlyMap<string, RowStatus> = new Map();
+
+/** Which projects are being made and which just finished, kept current; a chime plays when one finishes. */
+function useRowStatuses(): ReadonlyMap<string, RowStatus> {
+  const [rows, setRows] = useState(NO_ROWS);
+  const seen = useRef(NO_ROWS);
+  const look = useCallback(async (): Promise<void> => {
+    const videos = await recentLongVideos();
+    if (videos === null) return;
+    const next = rowStatuses(videos);
+    if (justFinished(seen.current, next).length > 0) playChime();
+    seen.current = next;
+    setRows(next);
+  }, []);
+  usePolling(() => void look(), lookEvery(rows));
+  return rows;
+}
+
 function ProjectList({ items, onNavigate }: { items: Promise<readonly SidebarProject[]>; onNavigate?: () => void }): ReactNode {
   const list = use(items);
+  const statuses = useRowStatuses();
   return list.length === 0 ? (
     <p className="px-2 py-1 text-xs text-ink-soft">Videos you make will appear here.</p>
   ) : (
     <ul className="space-y-0.5">
       {list.map((item) => (
-        <SidebarProjectRow key={`${item.kind}:${item.id}`} item={item} onNavigate={onNavigate} />
+        <SidebarProjectRow key={`${item.kind}:${item.id}`} item={item} status={statuses.get(item.id)} onNavigate={onNavigate} />
       ))}
     </ul>
   );

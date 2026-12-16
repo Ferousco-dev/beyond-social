@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { type Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
@@ -10,7 +10,7 @@ import { goApi } from "@/lib/go-api/client";
 export const metadata: Metadata = { title: "Projects" };
 
 const projectsResponse = z.object({
-  data: z.array(z.object({ id: z.string().uuid(), title: z.string(), updated_at: z.string(), has_video: z.boolean().optional() })),
+  data: z.array(z.object({ id: z.string().uuid(), title: z.string(), updated_at: z.string(), has_video: z.boolean().optional(), has_poster: z.boolean().optional() })),
 });
 
 export default async function ProjectsPage(): Promise<ReactNode> {
@@ -24,6 +24,7 @@ export default async function ProjectsPage(): Promise<ReactNode> {
           id: item.id,
           title: item.title || "Untitled project",
           updatedAt: item.updated_at,
+          hasPoster: item.has_poster === true,
         }))
     : [];
 

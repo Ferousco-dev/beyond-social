@@ -16,7 +16,7 @@ export interface Placed {
  * track and selects it. A clip that plays under a voiceover is placed muted,
  * so its own sound never talks over the voice.
  */
-export function placeGeneratedVideo(mediaId: string, seconds: number, name: string, volume = 1): Placed {
+export function placeGeneratedVideo(mediaId: string, seconds: number, name: string, volume = 1, speech?: boolean): Placed {
   const store = useStudio.getState();
   const src = mediaRef(mediaId);
   const clipId = makeId();
@@ -28,7 +28,7 @@ export function placeGeneratedVideo(mediaId: string, seconds: number, name: stri
   }
   const start = track?.items.reduce((latest, i) => Math.max(latest, endOf(i)), 0) ?? 0;
   const error = store.edit((p) => {
-    const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds });
+    const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds, ...(speech === undefined ? {} : { speech }) });
     return withAsset.ok
       ? addItem(withAsset.value, track?.id ?? "video", { kind: "video", id: clipId, start, duration: seconds, src, trimIn: 0, sourceDuration: seconds, volume })
       : withAsset;

@@ -1,8 +1,10 @@
 "use client";
 
-import { Lightbulb, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Lightbulb, SlidersHorizontal, type IconComponent } from "@/components/icons";
 import dynamic from "next/dynamic";
 import { useState } from "react";
+
+import { useOpened } from "@/lib/hooks/use-opened";
 
 import { cn } from "@/lib/utils";
 
@@ -13,13 +15,14 @@ const InspectorPanel = dynamic(() => import("./panels/inspector-panel").then((m)
 
 type Tab = "inspector" | "ai";
 
-const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: LucideIcon }> = [
+const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
   { id: "ai", label: "Chat", Icon: Lightbulb },
   { id: "inspector", label: "Editor", Icon: SlidersHorizontal },
 ];
 
 export function RightPanel() {
   const [tab, setTab] = useState<Tab>("ai");
+  const opened = useOpened(tab);
   return (
     <section aria-label="Chat and editor" data-tour="studio-ai" className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border border-hairline bg-paper">
       <div role="tablist" className="flex h-11 shrink-0 items-center gap-1 border-b border-hairline px-2">
@@ -30,14 +33,25 @@ export function RightPanel() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tab === id ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink")}
+            className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4", tab === id ? "bg-cloud text-ink" : "text-ink-soft hover:text-ink")}
           >
             <Icon aria-hidden />
             {label}
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{tab === "inspector" ? <InspectorPanel /> : <AiPanel />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {opened.has("inspector") ? (
+          <div hidden={tab !== "inspector"} className="h-full">
+            <InspectorPanel />
+          </div>
+        ) : null}
+        {opened.has("ai") ? (
+          <div hidden={tab !== "ai"} className="h-full">
+            <AiPanel />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -15,6 +15,8 @@ type discoverRequest struct {
 	Query    string         `json:"query"`
 	URL      string         `json:"url"`
 	Limit    int            `json:"limit"`
+	Country  string         `json:"country"`
+	Industry string         `json:"industry"`
 }
 
 // createDiscovery queues a search and returns at once; results arrive through
@@ -31,6 +33,7 @@ func (a *App) createDiscovery(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := a.deps.Discovery.Create(r.Context(), identity.UserID, discovery.Params{
 		Platform: req.Platform, Query: req.Query, URL: req.URL, Limit: req.Limit,
+		Country: req.Country, Industry: req.Industry,
 	})
 	switch {
 	case errors.Is(err, discovery.ErrInvalid):

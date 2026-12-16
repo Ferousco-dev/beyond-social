@@ -157,9 +157,11 @@ export const monitoringSnapshotResponse = z.object({
     jobs: z.object({
       queued: z.number(), running: z.number(), completed: z.number(), failed: z.number(), ready: z.number(),
       oldestQueuedAt: z.string().nullish(), oldestRunningAt: z.string().nullish(),
+      completedDay: z.number().default(0), failedDay: z.number().default(0),
     }),
     posts: z.object({
       preparing: z.number(), scheduled: z.number(), publishing: z.number(), published: z.number(), failed: z.number(), cancelled: z.number(),
+      publishedDay: z.number().default(0), failedDay: z.number().default(0),
     }),
     storage: z.object({ mediaObjects: z.number(), mediaBytes: z.number() }),
     recentFailures: z.array(z.object({ source: z.string(), name: z.string(), message: z.string(), at: z.string() })),
@@ -168,4 +170,11 @@ export const monitoringSnapshotResponse = z.object({
 
 export const alertEmailResponse = z.object({ data: z.object({ email: z.string() }) });
 
-export const videoSettingsResponse = z.object({ data: z.object({ engine: z.enum(["", "kling-4.0"]), hero_photos: z.boolean() }) });
+export const videoSettingsResponse = z.object({
+  data: z.object({
+    engine: z.enum(["", "kling-4.0"]),
+    hero_photos: z.boolean(),
+    lip_sync: z.enum(["", "omnihuman-1-5", "omnihuman-2-0"]).catch(""),
+    voice_model: z.enum(["", "v4"]).catch(""),
+  }),
+});

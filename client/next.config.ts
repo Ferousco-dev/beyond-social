@@ -70,10 +70,10 @@ const csp = [
    * blocked every embed. The feed rendered its posters and then nothing
    * happened on a tap, which reads as a broken player rather than a policy.
    *
-   * Named hosts rather than a wildcard: these are the two platforms the
-   * scrapers cover, and the embed URLs are composed from validated ids.
+   * Named hosts rather than a wildcard: these are the platforms the scrapers
+   * cover, and the embed URLs are composed from validated ids.
    */
-  "frame-src 'self' https://www.tiktok.com https://www.instagram.com",
+  "frame-src 'self' https://www.tiktok.com https://www.instagram.com https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

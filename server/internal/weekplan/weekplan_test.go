@@ -101,3 +101,84 @@ func TestWeeksRunMondayToSunday(t *testing.T) {
 		t.Fatal("Monday starts a new week")
 	}
 }
+
+type pastWork struct {
+	made   []string
+	posted []Posted
+	err    error
+}
+
+func (p pastWork) Recent(context.Context, string) ([]string, []Posted, error) {
+	return p.made, p.posted, p.err
+}
+
+func TestIdeasBuildOnWhatThePersonMadeAndWhatWasWatched(t *testing.T) {
+	m := &model{}
+	s := newService(m).WithHistory(pastWork{
+		made:   []string{"Sourdough scored by hand", "Rye loaf", "Croissant lamination"},
+		posted: []Posted{{Title: "Crumb shot", Platform: "tiktok", Views: 12000, Likes: 800}},
+	})
+	plan, _, err := s.Make(context.Background(), "u1", "Bakery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.user, "Sourdough scored by hand") || !strings.Contains(m.user, `"Crumb shot" on tiktok: 12000 views, 800 likes`) {
+		t.Fatalf("the model is told what they made and what was watched: %q", m.user)
+	}
+	if plan.Basis != (Basis{Videos: 3, Posts: 1, Unlock: UnlockAfter}) {
+		t.Fatalf("the plan says what it learned from: %+v", plan.Basis)
+	}
+	again, _, _ := s.Make(context.Background(), "u1", "Bakery")
+	current, _, _ := s.Current(context.Background(), "u1")
+	if again.Basis != plan.Basis || current.Basis != plan.Basis {
+		t.Fatalf("every read of the plan says what it learned from: %+v %+v", again.Basis, current.Basis)
+	}
+}
+
+func TestANewPersonStillGetsAPlanWhenTheirHistoryCannotBeRead(t *testing.T) {
+	m := &model{}
+	s := newService(m).WithHistory(pastWork{err: errors.New("db down")})
+	plan, made, err := s.Make(context.Background(), "u1", "Bakery")
+	if err != nil || !made || plan.Basis != (Basis{Unlock: UnlockAfter}) {
+		t.Fatalf("plan %+v made %v err %v", plan, made, err)
+	}
+	if strings.Contains(m.user, "Videos they made") || strings.Contains(m.user, "best posts") {
+		t.Fatalf("no history, no history section: %q", m.user)
+	}
+}
+
+func TestTheWeekStaysLockedUntilThreeVideosAreMade(t *testing.T) {
+	m := &model{}
+	s := newService(m).WithHistory(pastWork{made: []string{"Rye loaf", "Crumb shot"}})
+	_, made, err := s.Make(context.Background(), "u1", "Bakery")
+	if !errors.Is(err, ErrLocked) || made || m.user != "" {
+		t.Fatalf("two videos is not enough, and the model is never asked: made %v err %v asked %q", made, err, m.user)
+	}
+	current, found, err := s.Current(context.Background(), "u1")
+	if err != nil || found || !current.Basis.Locked || current.Basis.Videos != 2 || current.Basis.Unlock != 3 || current.Ideas == nil {
+		t.Fatalf("the person is told how far they are: %+v found %v err %v", current, found, err)
+	}
+	s.WithHistory(pastWork{made: []string{"Rye loaf", "Crumb shot", "Sourdough"}})
+	if _, _, err := s.Make(context.Background(), "u1", "Bakery"); err != nil {
+		t.Fatalf("the third video unlocks it: %v", err)
+	}
+}
+
+func TestIdeaLabelsAreKeptOnlyWhenAllowed(t *testing.T) {
+	ideas, err := Decode([]byte(`{"ideas":[
+{"title":"a","idea":"one","why":"w","day":"Monday","format":"Tip","seconds":22,"platform":"tiktok"},
+{"title":"b","idea":"two","why":"w","day":"Tuesday","format":"Dance","seconds":300,"platform":"myspace"},
+{"title":"c","idea":"three","why":"w","day":"Friday"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ideas[0].Format != "Tip" || ideas[0].Seconds != 15 || ideas[0].Platform != "tiktok" {
+		t.Fatalf("allowed labels stay, a length snaps to the nearest: %+v", ideas[0])
+	}
+	if ideas[1].Format != "" || ideas[1].Seconds != 60 || ideas[1].Platform != "" {
+		t.Fatalf("unknown labels are dropped, a long length caps: %+v", ideas[1])
+	}
+	if ideas[2].Format != "" || ideas[2].Seconds != 0 {
+		t.Fatalf("an older plan without labels still reads: %+v", ideas[2])
+	}
+}

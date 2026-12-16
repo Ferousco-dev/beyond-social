@@ -53,3 +53,111 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b voices switched HeyGen to ElevenLabs; full Go suite green.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
+
+## Speed: nothing waits in line (15 Dec 2026)
+
+- Done: the editor's saves, status checks, clip copies, chat, captions and
+  credit reads go through `/api/calls` (`client/src/lib/parallel-calls`)
+  instead of Next.js server actions, which run one at a time per tab. Two
+  calls now start together (about 0.4 s each from Nigeria). The route takes
+  only this site's own pages (403 otherwise) and only the listed calls (404).
+- Done: tool and chat tabs stay mounted once opened, so a paid scene, music or
+  caption job keeps going when the person switches tabs. A status check that
+  cannot be read no longer marks a paid job failed. The chat no longer sticks
+  on "Working…" when the connection drops.
+- Now: the rest of the editor's slow calls (start scene, voiceover, long
+  video, export) still use server actions.
+- Done (recheck bugs): music volume no longer restarts playing music; music
+  refits itself when the video gets longer or shorter; export waits until
+  every long-video part is made; after a save conflict, edits on this device
+  are kept and offered ("Use my edits" / "Discard") instead of deleted; media
+  rows have a remove button, and a refused 101st file is no longer placed;
+  the AI music error no longer claims nothing was charged.
+- Done (prices): every paid editor button shows its price from the server at
+  the person's own rate (PaidButton), and stays off until the price is known.
+  Captions are free when no speech is heard (server refunds). The chat box
+  shows the price per message; watching a clip now asks first, with its price.
+  A long video whose parts may speak is priced "up to", including voice and
+  lip-sync. Guard `no-typed-price` bans prices typed into screens.
+- Not yet seen live: the watch card (needs a paid chat message), the "up to"
+  price on the review step, and the music price (shows "Price unavailable"
+  until migration 064 is deployed).
+- Done (voice tab): a "Voice and sound" tab in the editor. Type words, pick
+  one of the five tested voices, and the voiceover is saved and placed at the
+  playhead; the price grows per 1,000 characters, as the server charges.
+  Recordings and sound effects can be uploaded there too.
+- Not yet seen live: a real voiceover being made (it spends credits).
+- Done (who is talking): files carry a speech mark. Voiceovers, long-video
+  voices, avatar and conversation clips get it when made; captions add it to
+  whatever they heard talking (a recording under the words, else the clip).
+  Talking clips show a mic on the timeline; audio clips are coloured and
+  iconned as voice, music or sound; the music row is labelled Music. Music
+  dips to 30% under any speech with 0.3 s fades, in the preview and the
+  export alike (core/voices.ts).
+- Not yet heard live: the dip itself (needs a project with music under a
+  voice). Clips made before this change get their mark only after captions.
+- Done (M8 assets, 16 Dec 2026): faces accept a video and you slide to the
+  frame to keep (saved as a JPEG). Voices accept a video or any recording;
+  the sound is taken out and saved as WAV, so lip-sync always reads it.
+  Voices can be recorded on the page while the script shows (level, timer,
+  listen back, record again, up to 4 minutes), or on a phone through a QR
+  code: the link is for that account only, works once, for 10 minutes, and
+  only a hash of its secret is stored (migration 065, `voice_links`). The
+  secret sits after "#" in the link, so it never reaches a server log.
+  The client test command now runs every test file under src (four were
+  being skipped, including the price label test).
+- Not yet seen live: none of M8 was clicked through in a browser (no browser
+  could be driven that day), and the phone QR needs migration 065 deployed.
+- Done (M10 pricing page, 16 Dec 2026): grouped by what the customer does,
+  plain names, and Customer pays / It costs us / We keep on every row, with
+  one save bar. A test reads the server migrations so every priced action
+  must have a plain name.
+- Done (M10 money chart, 16 Dec 2026): AI spend shows money in (green) and
+  AI cost (red) per day as two lines on one graph, with Money in, AI cost
+  and Profit cards above it.
+- Done (M10 monitoring, 16 Dec 2026): one status line on top, plain names
+  for each part of the app, today's videos and posts (new 24-hour counts in
+  the monitoring snapshot), and failures sorted into plain reasons, with a
+  customer's own limits marked "Not a problem".
+- Fixed (16 Dec 2026): alert emails came every hour while a problem stayed
+  open, and again each time a flickering provider closed and reopened its
+  alert. Now each problem emails at most once a day, with one reminder a day
+  if it is still open.
+- Done (16 Dec 2026): the logo is one word, with the "B" mark as the first
+  letter of "Beyond Social", on the site and in every email. Emails use the
+  brand blue and a pill button. Talking videos now send "your video is ready"
+  when the person ticked "email me" (short clips and long videos already did).
+  Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), review fixes before merge: a single clip draws one hidden
+  photo, not two; the blog webhook can no longer overwrite or publish a post an
+  admin wrote (migration 066) and is capped at 120 calls an hour; blog links
+  starting "/\" are refused; switching hook type quickly no longer leaves the
+  old script.
+- Done (16 Dec 2026), M12 hook type and lip sync prep: users pick a hook kind
+  (question, bold claim, problem, before and after, story, number list, myth
+  buster, or AI picks) and the script is rewritten to open that way. Admins can
+  switch talking faces between Kling avatar, OmniHuman 1.5 and 2.0, and the
+  voice to ElevenLabs v4; defaults unchanged until a paid comparison. Talking
+  clips are now checked by Gemini for lips that miss the words and remade once.
+- Done (16 Dec 2026), real-looking video, part 1 (unverified on a paid run):
+  every clip without a picture now opens on a hidden still, a phone-style
+  photo drawn with Nano Banana Pro and checked by Gemini (redrawn once if it
+  looks fake). Long videos draw one scene photo plus a close-up of the same
+  person and pass both to every Kling 3.0 part as `@person` (kling_elements),
+  so the face stays the same; parts without a look share the first part's
+  direction. Talking parts use the same photo. On by default (admin can turn
+  it off under Pricing). The default remake prompt now asks for real phone
+  footage, not a cinematic look. About $0.20 more per video, not charged to
+  users. Next: pick-a-look menu, ElevenLabs v3/v4 voice with breaths and
+  pauses, room sound and a finishing pass. Research in reports/ (git-ignored).
+- Done (16 Dec 2026), M3 blog: Lumo-style blog (sky header, topic pills,
+  featured post, reading column, full SEO data), linked from the footer only.
+  New editor with cover and in-text picture uploads, a toolbar, live preview,
+  Save draft / Publish, a "View post" link after publishing and a private draft
+  preview. BabyLoveGrowth can publish through a webhook. Fixed: the API's post
+  field names never matched the site, so the blog was always empty; the
+  sitemap never listed posts.
+- Geography: users in Singapore and Nigeria are each about 0.16 s from the
+  Frankfurt API. Moving the API to Singapore would need the database moved
+  from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
+  plan is fewer trips and background work, not a move.

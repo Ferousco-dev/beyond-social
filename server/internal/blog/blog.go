@@ -18,21 +18,22 @@ const (
 )
 
 // Post is one article. Content is stored as Markdown.
+// The JSON names are what the website reads; TestAPostIsSentWithTheNamesTheSiteReads holds them.
 type Post struct {
-	ID             string
-	Slug           string
-	Title          string
-	Excerpt        string
-	Content        string
-	FeaturedImage  string
-	Category       string
-	Tags           []string
-	SEOTitle       string
-	SEODescription string
-	Status         Status
-	PublishedAt    *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID             string     `json:"id"`
+	Slug           string     `json:"slug"`
+	Title          string     `json:"title"`
+	Excerpt        string     `json:"excerpt"`
+	Content        string     `json:"content"`
+	FeaturedImage  string     `json:"featured_image"`
+	Category       string     `json:"category"`
+	Tags           []string   `json:"tags"`
+	SEOTitle       string     `json:"seo_title"`
+	SEODescription string     `json:"seo_description"`
+	Status         Status     `json:"status"`
+	PublishedAt    *time.Time `json:"published_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 // Input carries admin-written fields for create and update.
@@ -72,6 +73,9 @@ type Repository interface {
 	Create(ctx context.Context, in Input) (Post, error)
 	Update(ctx context.Context, id string, in Input) (Post, error)
 	Delete(ctx context.Context, id string) error
+	// UpsertBySlug publishes the post with this slug, creating it or replacing
+	// its fields, and reports whether it was new.
+	UpsertBySlug(ctx context.Context, in Input) (Post, bool, error)
 }
 
 type Service struct {
@@ -119,11 +123,112 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	return s.repo.Delete(ctx, id)
 }
 
+// Publish puts a post from an outside writing tool live. Such tools resend the
+// same article when it changes, so the slug names it: a resend replaces the
+// post instead of making a second one.
+func (s *Service) Publish(ctx context.Context, in Input) (Post, bool, error) {
+	in.Status = StatusPublished
+	if err := clean(&in); err != nil {
+		return Post{}, false, err
+	}
+	return s.repo.UpsertBySlug(ctx, in)
+}
+
+// SlugFrom turns any title or outside slug into a web address part: lowercase
+// letters and digits joined by single dashes, at most 120 characters.
+func SlugFrom(text string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(text) {
+		if b.Len() >= 120 {
+			break
+		}
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			if dash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			dash = false
+			b.WriteRune(r)
+		default:
+			dash = true
+		}
+	}
+	slug := b.String()
+	if len(slug) > 120 {
+		slug = slug[:120]
+	}
+	return strings.Trim(slug, "-")
+}
+
+// Clip shortens text to at most n characters, on a word boundary when it can.
+func Clip(text string, n int) string {
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) <= n {
+		return text
+	}
+	runes := []rune(text)[:n]
+	cut := string(runes)
+	if i := strings.LastIndex(cut, " "); i > n/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimSpace(cut)
+}
+
+// ImagePath is where an uploaded blog picture is served on the site.
+const ImagePath = "/blog/images/"
+
+// safeImage allows a cover picture from our own uploads or any https address,
+// and nothing else: no javascript:, data: or plain http links.
+func safeImage(src string) bool {
+	if src == "" {
+		return true
+	}
+	if strings.HasPrefix(src, ImagePath) {
+		return ValidImageName(strings.TrimPrefix(src, ImagePath))
+	}
+	return strings.HasPrefix(src, "https://") && len(src) <= 2000 && !strings.ContainsAny(src, " \t\n\"<>")
+}
+
+// ImageTypes are the picture formats the blog accepts, by file ending.
+var ImageTypes = map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
+
+// ValidImageName is a stored picture name: a UUID and a known ending.
+func ValidImageName(name string) bool {
+	stem, ext, ok := strings.Cut(name, ".")
+	if !ok || len(stem) != 36 {
+		return false
+	}
+	known := false
+	for _, e := range ImageTypes {
+		known = known || e == ext
+	}
+	if !known {
+		return false
+	}
+	for i, r := range stem {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if r != '-' {
+				return false
+			}
+		case (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f'):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func clean(in *Input) error {
 	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
 	in.Title = strings.TrimSpace(in.Title)
 	in.Excerpt = strings.TrimSpace(in.Excerpt)
 	in.Category = strings.TrimSpace(in.Category)
+	in.FeaturedImage = strings.TrimSpace(in.FeaturedImage)
+	if !safeImage(in.FeaturedImage) {
+		return errors.Join(ErrInvalid, errors.New("the cover picture must be an upload or an https address"))
+	}
 	if !validSlug(in.Slug) {
 		return errors.Join(ErrInvalid, errors.New("slug must be lowercase letters, digits, and dashes"))
 	}

@@ -43,7 +43,7 @@ func TestPlanningTheWeekIsChargedOnceAWeek(t *testing.T) {
 	h.rebuild()
 	token := h.token(t, alice)
 
-	if res := h.get("/api/v1/week-plan", token); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"data":null`) {
+	if res := h.get("/api/v1/week-plan", token); res.Code != http.StatusOK || strings.Contains(res.Body.String(), "Morning bake") {
 		t.Fatalf("no plan yet: %d %s", res.Code, res.Body)
 	}
 	if res := h.post("/api/v1/week-plan", token, `{}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "Morning bake") {
@@ -54,6 +54,20 @@ func TestPlanningTheWeekIsChargedOnceAWeek(t *testing.T) {
 	}
 	if len(biller.closed) != 2 || !biller.closed[0] || biller.closed[1] {
 		t.Fatalf("the first ask is charged, the second refunded: %v", biller.closed)
+	}
+}
+
+func TestALockedWeekIsRefundedAndSaysWhy(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	week, biller := &fakeWeek{err: weekplan.ErrLocked}, &fakeBiller{}
+	h.deps.WeekPlans, h.deps.WeekPlanBiller = week, biller
+	h.rebuild()
+	res := h.post("/api/v1/week-plan", h.token(t, alice), `{}`)
+	if res.Code != http.StatusConflict || !strings.Contains(res.Body.String(), "week_plan_locked") {
+		t.Fatalf("locked: %d %s", res.Code, res.Body)
+	}
+	if len(biller.closed) != 1 || biller.closed[0] {
+		t.Fatalf("a locked week is never charged: %v", biller.closed)
 	}
 }
 

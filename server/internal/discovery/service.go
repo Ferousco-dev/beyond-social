@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -31,7 +32,16 @@ type Params struct {
 	Query    string
 	URL      string
 	Limit    int
+	// Country is a two-letter code; TikTok searches as if from there.
+	Country string
+	// Industry ranks videos that also mention it higher; it never filters.
+	Industry string
 }
+
+// maxIndustryRunes matches the longest industry a person can type at sign-up.
+const maxIndustryRunes = 60
+
+var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 
 // Biller charges for searches. Close settles a delivered search and refunds a
 // failed one; it must be safe to repeat.
@@ -176,13 +186,22 @@ func validate(userID string, p Params) (Discovery, error) {
 		d.Platform, d.Kind, d.Query, d.RequestedLimit = platform, KindURL, normalized, 1
 	case p.Query != "":
 		if !p.Platform.Valid() {
-			return Discovery{}, fmt.Errorf("%w: platform must be tiktok or instagram", ErrInvalid)
+			return Discovery{}, fmt.Errorf("%w: platform must be tiktok, instagram or youtube", ErrInvalid)
 		}
 		q := strings.TrimSpace(p.Query)
 		if n := utf8.RuneCountInString(q); n < minQueryRunes || n > maxQueryRunes || strings.IndexFunc(q, unicode.IsControl) >= 0 {
 			return Discovery{}, fmt.Errorf("%w: search term must be %d-%d characters", ErrInvalid, minQueryRunes, maxQueryRunes)
 		}
 		d.Platform, d.Kind, d.Query = p.Platform, KindSearch, q
+		country := strings.ToUpper(strings.TrimSpace(p.Country))
+		if country != "" && !countryCode.MatchString(country) {
+			return Discovery{}, fmt.Errorf("%w: country must be a two-letter code", ErrInvalid)
+		}
+		industry := strings.TrimSpace(p.Industry)
+		if utf8.RuneCountInString(industry) > maxIndustryRunes || strings.IndexFunc(industry, unicode.IsControl) >= 0 {
+			return Discovery{}, fmt.Errorf("%w: industry must be at most %d characters", ErrInvalid, maxIndustryRunes)
+		}
+		d.Country, d.Industry = country, industry
 	default:
 		return Discovery{}, fmt.Errorf("%w: query or url is required", ErrInvalid)
 	}

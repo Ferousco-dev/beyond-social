@@ -22,10 +22,49 @@ export const RULES = [
   },
   {
     id: "no-blue-field-focus",
-    fix: "26 Nov 2026: text fields showed a thick blue ring on focus.",
-    message: "Fields focus with the neutral border in globals.css, not focus:outline-primary.",
+    fix: "26 Nov 2026: text fields showed a thick blue ring on focus. 15 Dec 2026: the editor's music field came back with focus-visible:outline-primary.",
+    message: "Fields focus with the neutral border (use the Input component), not a blue outline.",
     files: /\.tsx$/u,
-    line: (text) => /\bfocus:outline-primary\b/u.test(text),
+    line: (text) =>
+      /\bfocus:outline-primary\b/u.test(text) ||
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        return parts.some((part) => part.startsWith("placeholder:")) && parts.some((part) => /^focus(-visible)?:outline-primary$/u.test(part));
+      }),
+  },
+  {
+    id: "no-double-field-focus",
+    fix: "14 Dec 2026: auth fields showed a blue border plus a glow ring on focus, two outlines at once.",
+    message: "A focused field gets one quiet border (see globals.css), never a ring stacked on a border.",
+    files: /\.css$/u,
+    line: (text) => /input[^{]*:focus[^{]*\{[^}]*box-shadow:[^;}]*,/u.test(text),
+  },
+  {
+    id: "one-send-button",
+    fix: "15 Dec 2026: the editor chat had a small faded send button inside the text box, with a Clear link under it. The owner chose the stokk send button, which turns into a stop square.",
+    message: "Use SendButton from @/components/ui/send-button for every send or stop button.",
+    files: /(?<!send-button)\.tsx$/u,
+    line: (text) => /aria-label=["{`']*(Send|Stop)["`'}]/u.test(text),
+  },
+  {
+    id: "no-typed-price",
+    fix: "15 Dec 2026: the music button said \"10 credits\" typed in by hand, so a price change on the server would have shown the wrong number.",
+    message: "Never type a price into a screen. Use PaidButton from @/components/billing/paid-button, or usePrice and priceLabel, so the number comes from the server.",
+    files: /\.tsx$/u,
+    line: (text) => /\d\s+credits?\b/iu.test(text),
+  },
+  {
+    id: "pill-buttons",
+    fix: "14 Dec 2026: the owner chose pill buttons everywhere; app buttons had square corners.",
+    message: "Buttons are pills (rounded-full), like the .btn classes. Cards, menu rows and fields keep their corners.",
+    files: /\.tsx$/u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        const pressable = parts.includes("cursor-pointer") || parts.some((part) => part.startsWith("hover:"));
+        const button = pressable && parts.includes("inline-flex") && parts.some((part) => /^(h|size)-(6|7|8|9|10|11)$/u.test(part));
+        return button && parts.some((part) => /^rounded-(sm|md|lg|xl|2xl|\[\d+px\])$/u.test(part));
+      }),
   },
   {
     id: "no-black-action-buttons",
@@ -55,7 +94,32 @@ export const RULES = [
     fix: "26 Nov 2026: the owner hates the sparkle icon used for AI in the editor.",
     message: "AI is shown with the clean Lightbulb icon, never Sparkles, Sparkle or WandSparkles.",
     files: /\.tsx?$/u,
-    line: (text) => /(?<!["'])\b(Sparkles|Sparkle|WandSparkles|Wand2)\b(?!["'])/u.test(text),
+    line: (text) => /(?<!["'])\b(Sparkles|Sparkle|WandSparkles|Wand2|SparklesIcon|MagicWand\d*Icon|AiMagicIcon)\b(?!["'])/u.test(text),
+  },
+  {
+    id: "icons-are-hugeicons",
+    fix: "14 Dec 2026: the owner banned Lucide; every icon comes from Hugeicons, as in Lumo.",
+    message: "Icons come from Hugeicons through @/components/icons. Never lucide-react, react-icons, Heroicons or Phosphor.",
+    files: /\.(tsx?|mjs)$/u,
+    line: (text) => /from\s+["'](lucide-react|lucide|react-icons(\/[\w-]+)?|@heroicons\/[\w/-]+|@phosphor-icons\/[\w-]+)["']/u.test(text),
+  },
+  {
+    id: "no-inter-font",
+    fix: "14 Dec 2026: the owner banned Inter; text is Satoshi, as in Lumo.",
+    message: "Text is set in Satoshi (--font-sans). Never Inter, in CSS, next/font or a font link.",
+    files: /\.(tsx?|mjs|css)$/u,
+    line: (text) =>
+      /font-family:[^;]*\bInter\b/u.test(text) ||
+      /--font-[\w-]+:[^;]*["']Inter["']/u.test(text) ||
+      /import\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*["']next\/font/u.test(text) ||
+      /family=Inter\b/u.test(text),
+  },
+  {
+    id: "satoshi-only",
+    fix: "14 Dec 2026: the site mixed Geist, Archivo, Familjen Grotesk and Instrument Serif; the owner wants one font, Satoshi.",
+    message: "Satoshi is the only text font, loaded once in app/fonts.ts. Do not add Google fonts or Geist Sans.",
+    files: /\.(tsx?|mjs)$/u,
+    line: (text) => /from\s+["'](next\/font\/google|geist\/font\/sans)["']/u.test(text),
   },
   {
     id: "no-our-ai-copy",
@@ -80,6 +144,13 @@ export const RULES = [
     message: "Platforms always show their real logo. Use <PlatformLogo platform=\"tiktok\" />, never a letter in a circle.",
     files: /\.tsx$/u,
     line: (text) => /rounded-full[^"]*"[^>]*>\s*(T|IG|I|Y|YT)\s*<\//u.test(text),
+  },
+  {
+    id: "no-old-logo",
+    fix: "15 Dec 2026: emails still showed the old blue S after the navy B replaced it.",
+    message: "The logo is the navy B, drawn by <Logo />. The old logo-mark files are gone.",
+    files: /\.(tsx?|mjs|css|html)$/u,
+    line: (text) => /\/brand\/logo-mark/u.test(text),
   },
   {
     id: "admin-compact",

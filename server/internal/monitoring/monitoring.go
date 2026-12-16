@@ -13,6 +13,9 @@ type JobCounts struct {
 	Ready           int        `json:"ready"`
 	OldestQueuedAt  *time.Time `json:"oldestQueuedAt,omitempty"`
 	OldestRunningAt *time.Time `json:"oldestRunningAt,omitempty"`
+	// CompletedDay and FailedDay count only the last 24 hours, so the page can say how things are going now.
+	CompletedDay int `json:"completedDay"`
+	FailedDay    int `json:"failedDay"`
 }
 
 type PostCounts struct {
@@ -22,6 +25,9 @@ type PostCounts struct {
 	Published  int `json:"published"`
 	Failed     int `json:"failed"`
 	Cancelled  int `json:"cancelled"`
+	// PublishedDay and FailedDay count only the last 24 hours.
+	PublishedDay int `json:"publishedDay"`
+	FailedDay    int `json:"failedDay"`
 }
 
 type StorageUsage struct {

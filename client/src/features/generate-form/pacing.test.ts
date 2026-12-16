@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fits, recommendedLength, shortestFit, spokenText, toLength } from "./pacing.ts";
+import { clampLength, fits, recommendedLength, shortestFit, spokenText, toLength } from "./pacing.ts";
 
 const words = (n: number): string => Array.from({ length: n }, () => "word").join(" ");
 
@@ -32,4 +32,12 @@ test("older drafts snap up to an offered length", () => {
 test("only the dialogue and the call to action are spoken", () => {
   assert.equal(spokenText({ dialogue: " Hi there ", cta: "" }), "Hi there");
   assert.equal(spokenText({ dialogue: "Hi", cta: "Follow" }), "Hi\nFollow");
+});
+
+test("any typed length is kept as whole seconds between 5 s and 3 min", () => {
+  assert.equal(clampLength(12), 12);
+  assert.equal(clampLength(44.6), 45);
+  assert.equal(clampLength(2), 5);
+  assert.equal(clampLength(999), 180);
+  assert.equal(clampLength(Number.NaN), 5);
 });

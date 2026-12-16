@@ -71,6 +71,8 @@
   /* Timeline clip colours, one per kind of item. */
   --clip-video: #cfd4dc;
   --clip-audio: #3f6aa6;
+  --clip-voice: #1f7a6d;
+  --clip-music: #6b7a2a;
   --clip-image: #a64468;
   --clip-caption: #a8741f;
   --clip-text: #5468b5;
@@ -132,14 +134,15 @@
 
   --clip-video: #383b42;
   --clip-audio: #3a5f8f;
+  --clip-voice: #1d6a5f;
+  --clip-music: #5c6a26;
   --clip-image: #8f3d5c;
   --clip-caption: #8a6122;
   --clip-text: #4558a0;
 }
 
 @theme inline {
-  --font-serif: var(--font-landing-serif), Georgia, serif;
-  --font-sans: var(--font-geist-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -173,6 +176,8 @@
   --color-ink-soft: var(--ink-soft);
   --color-clip-video: var(--clip-video);
   --color-clip-audio: var(--clip-audio);
+  --color-clip-voice: var(--clip-voice);
+  --color-clip-music: var(--clip-music);
   --color-clip-image: var(--clip-image);
   --color-clip-caption: var(--clip-caption);
   --color-clip-text: var(--clip-text);
@@ -466,7 +471,7 @@
     gap: 6px;
     height: 36px;
     padding: 0 14px;
-    border-radius: 8px;
+    border-radius: 999px;
     border: 1px solid transparent;
     font-size: 13.5px;
     font-weight: 500;
@@ -597,21 +602,6 @@ textarea:not([aria-invalid="true"]):focus {
 }
 
 
-/* Landing scroll-in animations, from the owner's EcoVest site. Elements with .ev-* start hidden and play
-   once their section has data-in="true". All are off for reduced motion. */
-@keyframes ev-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@keyframes ev-pop { 0% { opacity: 0; transform: scale(0.5); } 70% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
-.ev-rise, .ev-pop { opacity: 0; }
-[data-in="true"] .ev-rise { animation: ev-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
-[data-in="true"] .ev-pop { animation: ev-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
-@layer base {
-  .landing-type { font-family: var(--font-landing-body), system-ui, sans-serif; }
-  .landing-type h1, .landing-type h2, .landing-type h3 { font-family: var(--font-landing-display), system-ui, sans-serif; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ev-rise, .ev-pop { opacity: 1; animation: none !important; }
-}
-
 /* The landing editor loop (safari-editor.tsx): twelve seconds, the cursor asks the AI for a title, then exports
    and approves the suggested time. Positions are in em, where 1em is 1% of the window's width. */
 .se-cursor { animation: se-cursor 12s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
@@ -698,4 +688,41 @@ textarea:not([aria-invalid="true"]):focus {
   .topics-marquee { animation-duration: 60s; }
   .kw-word:nth-child(3) { color: #ffd400; }
   .ev-rise { animation-duration: 0.5s; }
+}
+
+/*
+ * Phone size scale (UI-19). Phones get their own sizes, set once here, the way
+ * Lumo does: smaller titles, the same readable body text, and bigger tap
+ * targets. Never a desktop layout shrunk down. Below Tailwind's sm (640px),
+ * so it lines up with every sm: class in the app.
+ */
+@media (max-width: 639.98px) {
+  :root {
+    --text-4xl: 1.875rem;
+    --text-3xl: 1.625rem;
+    --text-2xl: 1.375rem;
+    --text-xl: 1.125rem;
+    --text-lg: 1.0625rem;
+  }
+
+  /* iPhones zoom the whole page into any field under 16px; 16px keeps the page still. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select,
+  button[role="combobox"] {
+    font-size: 16px;
+  }
+
+  /* A thumb needs at least 40px. */
+  .btn-sm {
+    height: 36px;
+  }
+  .btn,
+  .btn-md {
+    height: 40px;
+  }
+  .btn-lg {
+    height: 44px;
+    font-size: 15px;
+  }
 }

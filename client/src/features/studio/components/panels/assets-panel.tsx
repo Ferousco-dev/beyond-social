@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Upload } from "@/components/icons";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";

@@ -1,4 +1,4 @@
-import { siFacebook, siInstagram, siTiktok, siYoutube, type SimpleIcon } from "simple-icons";
+import { siFacebook, siInstagram, siTiktok, siWhatsapp, siYoutube, type SimpleIcon } from "simple-icons";
 
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,7 @@ const ICONS: Readonly<Record<string, SimpleIcon>> = {
   instagram: siInstagram,
   facebook: siFacebook,
   youtube: siYoutube,
+  whatsapp: siWhatsapp,
 };
 
 export function PlatformLogo({

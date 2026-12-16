@@ -15,12 +15,13 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (Task, error) {
 		Code int    `json:"code"`
 		Msg  string `json:"msg"`
 		Data struct {
-			TaskID     string `json:"taskId"`
-			State      string `json:"state"`
-			ResultJSON string `json:"resultJson"`
-			FailCode   string `json:"failCode"`
-			FailMsg    string `json:"failMsg"`
-			Progress   int    `json:"progress"`
+			TaskID     string          `json:"taskId"`
+			State      string          `json:"state"`
+			ResultJSON string          `json:"resultJson"`
+			Response   json.RawMessage `json:"response"`
+			FailCode   string          `json:"failCode"`
+			FailMsg    string          `json:"failMsg"`
+			Progress   int             `json:"progress"`
 		} `json:"data"`
 	}
 	endpoint := c.apiBase + "/api/v1/jobs/recordInfo?taskId=" + url.QueryEscape(taskID)
@@ -35,6 +36,9 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (Task, error) {
 	case "success":
 		t.State = StateSuccess
 		urls, err := parseResultURLs(out.Data.ResultJSON)
+		if err != nil && len(out.Data.Response) > 0 {
+			urls, err = parseResultURLs(string(out.Data.Response))
+		}
 		if err != nil {
 			// "success" without a usable result is not a success we can show.
 			return Task{}, &provider.Error{Provider: providerName, Message: "success without result urls: " + err.Error()}
@@ -50,15 +54,35 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (Task, error) {
 	return t, nil
 }
 
+// parseResultURLs reads the finished files from a task's result. Most models
+// list them as resultUrls; Suno music lists tracks, each with an audio_url,
+// under data (or as a bare list).
 func parseResultURLs(raw string) ([]string, error) {
+	type track struct {
+		AudioURL      string `json:"audio_url"`
+		AudioURLCamel string `json:"audioUrl"`
+	}
 	var r struct {
 		ResultURLs []string `json:"resultUrls"`
+		Data       []track  `json:"data"`
 	}
-	if err := json.Unmarshal([]byte(raw), &r); err != nil {
-		return nil, err
+	var candidates []string
+	if err := json.Unmarshal([]byte(raw), &r); err == nil {
+		candidates = append(candidates, r.ResultURLs...)
+		for _, t := range r.Data {
+			candidates = append(candidates, t.AudioURL, t.AudioURLCamel)
+		}
+	} else {
+		var tracks []track
+		if json.Unmarshal([]byte(raw), &tracks) != nil {
+			return nil, err
+		}
+		for _, t := range tracks {
+			candidates = append(candidates, t.AudioURL, t.AudioURLCamel)
+		}
 	}
 	var urls []string
-	for _, u := range r.ResultURLs {
+	for _, u := range candidates {
 		if parsed, err := url.Parse(u); err == nil && parsed.Scheme == "https" && parsed.Host != "" {
 			urls = append(urls, u)
 		}

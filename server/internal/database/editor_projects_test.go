@@ -152,3 +152,42 @@ func TestEditorProjectListSaysWhichHoldAVideo(t *testing.T) {
 		t.Fatalf("has_video = %+v, want only %s", got, made.ID)
 	}
 }
+
+func TestAProjectPictureIsNotAnEdit(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	store := NewEditorStore(pool)
+	alice, mallory := uuid.NewString(), uuid.NewString()
+	for _, id := range []string{alice, mallory} {
+		if _, err := NewProfileStore(pool).Ensure(ctx, id, id[:8]+"@example.com", "U"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := store.Create(ctx, alice, "Ad", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Poster(ctx, alice, p.ID); !errors.Is(err, editor.ErrNotFound) {
+		t.Fatalf("no picture yet: %v", err)
+	}
+	jpeg := []byte{0xFF, 0xD8, 0xFF, 0xE0}
+	if err := store.SetPoster(ctx, mallory, p.ID, jpeg); !errors.Is(err, editor.ErrNotFound) {
+		t.Fatalf("someone else sets it: %v", err)
+	}
+	if err := store.SetPoster(ctx, alice, p.ID, jpeg); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Poster(ctx, alice, p.ID); err != nil || len(got) != 4 {
+		t.Fatalf("read back: %v %v", got, err)
+	}
+	if _, err := store.Poster(ctx, mallory, p.ID); !errors.Is(err, editor.ErrNotFound) {
+		t.Fatalf("someone else reads it: %v", err)
+	}
+	if _, err := store.Save(ctx, alice, p.ID, "Ad", json.RawMessage(`{}`), p.Version); err != nil {
+		t.Fatalf("a save after the picture must not conflict: %v", err)
+	}
+	list, _ := store.List(ctx, alice, 10)
+	if len(list) != 1 || !list[0].HasPoster {
+		t.Fatalf("the list says it has a picture: %+v", list)
+	}
+}

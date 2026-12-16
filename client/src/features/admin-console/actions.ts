@@ -107,7 +107,19 @@ export async function saveAlertEmail(email: string): Promise<AdminResult & { rea
   return { ok: true, testSent: result.data.data.test_sent === true };
 }
 
-export async function saveVideoSettings(engine: "" | "kling-4.0", heroPhotos: boolean): Promise<AdminResult> {
-  if (engine !== "" && engine !== "kling-4.0") return invalid;
-  return send("/api/v1/admin/video-settings", "PUT", { engine, hero_photos: heroPhotos }, "/dashboard/admin/pricing");
+export interface VideoSettings {
+  readonly engine: "" | "kling-4.0";
+  readonly heroPhotos: boolean;
+  readonly lipSync: "" | "omnihuman-1-5" | "omnihuman-2-0";
+  readonly voiceModel: "" | "v4";
+}
+
+export async function saveVideoSettings(settings: VideoSettings): Promise<AdminResult> {
+  if (settings.engine !== "" && settings.engine !== "kling-4.0") return invalid;
+  return send(
+    "/api/v1/admin/video-settings",
+    "PUT",
+    { engine: settings.engine, hero_photos: settings.heroPhotos, lip_sync: settings.lipSync, voice_model: settings.voiceModel },
+    "/dashboard/admin/pricing",
+  );
 }

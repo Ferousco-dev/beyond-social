@@ -17,10 +17,14 @@ export function partCount(totalSeconds: number): number {
   return Math.ceil(total / MAX_LENGTH);
 }
 
-/** The length of each clip: as even as whole seconds allow, adding up to the total. */
-export function partSeconds(totalSeconds: number): number[] {
+/**
+ * The length of each clip: as even as whole seconds allow, adding up to the
+ * total. With several pictures there is a clip for each, as long as every
+ * clip still gets its 5 seconds.
+ */
+export function partSeconds(totalSeconds: number, pictures = 1): number[] {
   const total = Math.min(Math.max(Math.round(totalSeconds), MIN_PART_SECONDS), MAX_VIDEO_SECONDS);
-  const count = partCount(total);
+  const count = Math.max(1, Math.min(Math.max(partCount(total), pictures), Math.floor(total / MIN_PART_SECONDS)));
   const base = Math.floor(total / count);
   const extra = total - base * count;
   return Array.from({ length: count }, (_, index) => base + (index < extra ? 1 : 0));
@@ -74,13 +78,25 @@ function beat(index: number, count: number): string {
  * order. Each clip is told its place and to keep the same person and place, so
  * the pieces read as one video when joined.
  */
-export function planLongVideo({ setting, story, totalSeconds }: { setting: string; story: string; totalSeconds: number }): LongPart[] {
-  const seconds = partSeconds(totalSeconds);
+export function planLongVideo({
+  setting,
+  story,
+  totalSeconds,
+  pictures = 1,
+  parts,
+}: {
+  setting: string;
+  story: string;
+  totalSeconds: number;
+  pictures?: number;
+  parts?: readonly number[];
+}): LongPart[] {
+  const seconds = parts ?? partSeconds(totalSeconds, pictures);
   const count = seconds.length;
   const shares = shareOut(story, count);
   return seconds.map((length, index) => {
     const own = shares[index] ?? "";
-    const place = `Part ${index + 1} of ${count} of one continuous video: ${beat(index, count)}. Keep the same person, clothes, place and light as the other parts.`;
+    const place = partLine(index, count, pictures > 1);
     const lines = [place, setting.trim(), own !== "" ? own : ""].filter((line) => line !== "");
     return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length };
   });
@@ -96,12 +112,127 @@ export interface PlannedLongPart extends LongPart {
  * the prompt: a silent clip must not try to speak them, and a talking part
  * speaks them from a recording.
  */
-export function partsFromPlan(setting: string, planned: readonly { shows: string; says: string; talk: boolean }[], seconds: readonly number[]): PlannedLongPart[] {
+export function partsFromPlan(setting: string, planned: readonly { shows: string; says: string; talk: boolean }[], seconds: readonly number[], ownPictures = false): PlannedLongPart[] {
   const count = seconds.length;
   return seconds.map((length, index) => {
     const part = planned[index];
-    const place = `Part ${index + 1} of ${count} of one continuous video: ${beat(index, count)}. Keep the same person, clothes, place and light as the other parts.`;
+    const place = partLine(index, count, ownPictures);
     const lines = [place, setting.trim(), part?.shows.trim() ?? ""].filter((line) => line !== "");
     return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length, says: part?.says.trim() ?? "", talk: part?.talk === true };
   });
+}
+
+/** The shortest video that gives every picture its own clip. */
+export function shortestForPictures(pictures: number): number {
+  return Math.max(1, pictures) * MIN_PART_SECONDS;
+}
+
+/** Which picture each clip starts from: in order, each picture getting an even share of the clips. */
+export function pictureFor(index: number, parts: number, pictures: readonly string[]): string | undefined {
+  if (pictures.length === 0 || parts <= 0) return undefined;
+  return pictures[Math.min(pictures.length - 1, Math.floor((index * pictures.length) / parts))];
+}
+
+/**
+ * What a clip is told about its place in the video. Clips that share one start
+ * keep the same person and place; clips that each start from their own picture
+ * show what is in that picture, the way a walk through a house moves room to room.
+ */
+function partLine(index: number, count: number, ownPictures: boolean): string {
+  const where = `Part ${index + 1} of ${count} of one continuous video: ${beat(index, count)}.`;
+  return ownPictures
+    ? `${where} Start from this part's own picture and move through what it shows. Keep the same light, colour and camera style as the other parts.`
+    : `${where} Keep the same person, clothes, place and light as the other parts.`;
+}
+
+/** One shot of the video, in order: a picture that starts an AI clip, or the person's own footage with its length. */
+export interface Shot {
+  readonly mediaId: string;
+  readonly footageSeconds?: number;
+}
+
+/** A part of the planned video: its length, the picture it starts from, or the footage it plays. */
+export interface ShotPart {
+  readonly seconds: number;
+  readonly mediaId?: string;
+  readonly footage: boolean;
+  /** The whole footage length, so the clip can be stretched in the editor. */
+  readonly sourceSeconds?: number;
+  /** Where in the footage this piece starts, in seconds. */
+  readonly trimIn?: number;
+}
+
+/** Footage shorter than this cannot fill a part. */
+export const MIN_FOOTAGE_SECONDS = 3;
+
+
+
+/** Whether a shot is a picture, which starts an AI clip. */
+function isPicture(shot: Shot): boolean {
+  return shot.footageSeconds === undefined;
+}
+
+/** Whether a shot is the person's own footage, long enough to use. */
+export function isFootage(shot: Shot): boolean {
+  return shot.footageSeconds !== undefined && shot.footageSeconds >= MIN_FOOTAGE_SECONDS;
+}
+
+/** How much of a piece of footage plays: all of it, up to the longest video. */
+export function footageSeconds(shot: Shot): number {
+  return Math.min(MAX_VIDEO_SECONDS, Math.floor(shot.footageSeconds ?? 0));
+}
+
+/** Footage cut into parts of at most 15 seconds, as even as whole seconds allow, each with where it starts. */
+export function footagePieces(seconds: number): { seconds: number; trimIn: number }[] {
+  const lengths = seconds <= 15 ? [seconds] : partSeconds(seconds);
+  let trimIn = 0;
+  return lengths.map((length) => {
+    const piece = { seconds: length, trimIn };
+    trimIn += length;
+    return piece;
+  });
+}
+
+/** The shortest video that plays every footage and gives every picture its own clip; with no pictures, one AI clip closes it. */
+export function shortestForShots(shots: readonly Shot[]): number {
+  const footage = shots.filter(isFootage).reduce((sum, shot) => sum + footageSeconds(shot), 0);
+  const pictures = shots.filter(isPicture).length;
+  return footage + Math.max(1, pictures) * MIN_PART_SECONDS;
+}
+
+/**
+ * The parts of the video, in the order of the shots. Footage plays as it is,
+ * all of it, in pieces of up to 15 seconds; footage under 3 seconds is left out. The rest of the length is shared by the pictures, a clip
+ * of at least 5 seconds each. Without pictures the AI time comes last.
+ */
+export function planShots(totalSeconds: number, shots: readonly Shot[]): ShotPart[] {
+  const footage = shots.filter(isFootage);
+  const pictures = shots.filter(isPicture).map((shot) => shot.mediaId);
+  const footageTotal = footage.reduce((sum, shot) => sum + footageSeconds(shot), 0);
+  const aiTotal = Math.max(Math.round(totalSeconds) - footageTotal, Math.max(1, pictures.length) * MIN_PART_SECONDS);
+  const ai = partSeconds(aiTotal, Math.max(1, pictures.length)).map((seconds, index, all) => {
+    const mediaId = pictureFor(index, all.length, pictures);
+    return mediaId === undefined ? { seconds, footage: false } : { seconds, mediaId, footage: false };
+  });
+  const parts: ShotPart[] = [];
+  const placed = new Set<number>();
+  for (const shot of shots) {
+    if (isFootage(shot)) {
+      for (const piece of footagePieces(footageSeconds(shot))) {
+        parts.push({ seconds: piece.seconds, mediaId: shot.mediaId, footage: true, sourceSeconds: shot.footageSeconds ?? 0, trimIn: piece.trimIn });
+      }
+      continue;
+    }
+    if (!isPicture(shot)) continue;
+    ai.forEach((part, index) => {
+      if (part.mediaId === shot.mediaId && !placed.has(index)) {
+        placed.add(index);
+        parts.push(part);
+      }
+    });
+  }
+  ai.forEach((part, index) => {
+    if (!placed.has(index)) parts.push(part);
+  });
+  return parts;
 }

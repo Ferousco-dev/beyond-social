@@ -8,9 +8,10 @@ type Platform string
 const (
 	TikTok    Platform = "tiktok"
 	Instagram Platform = "instagram"
+	YouTube   Platform = "youtube"
 )
 
-func (p Platform) Valid() bool { return p == TikTok || p == Instagram }
+func (p Platform) Valid() bool { return p == TikTok || p == Instagram || p == YouTube }
 
 // Video is one discovered video. Anything a provider did not report is left
 // empty or nil; nothing is estimated or invented.

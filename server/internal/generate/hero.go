@@ -11,11 +11,24 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 )
 
-// HeroMaker draws one photo of a look, the same for every clip that asks for
-// it, and returns where KIE keeps it. An empty URL means none is made.
+// HeroMaker draws the pictures a clip follows for one look, the same for
+// every clip that asks for it, and returns where KIE keeps them. An empty
+// sheet means none is made.
 type HeroMaker interface {
-	Hero(ctx context.Context, userID, look, aspectRatio string) (string, error)
+	Sheet(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (Sheet, error)
 }
+
+// Sheet is who is on camera and where: a photo of the scene, and a close-up of
+// the same person drawn from it. Kling needs two or more pictures to keep a
+// person the same, so a sheet without a portrait is only a first frame.
+type Sheet struct {
+	Scene    string
+	Portrait string
+}
+
+// StillCheck looks at a drawn still before any video is made from it and says
+// whether it passes for a real photo. An error passes the still.
+type StillCheck func(ctx context.Context, url, look string) (bool, error)
 
 // ModelHero draws hero photos: Nano Banana Pro on KIE, about $0.09 a photo.
 const ModelHero = "nano-banana-pro"
@@ -29,8 +42,9 @@ const heroKeep = 24 * time.Hour
 // photo with a different face.
 const heroFailedFor = 15 * time.Minute
 
-// heroesPerHour caps the photos one person can have drawn, since each costs us.
-const heroesPerHour = 5
+// heroesPerHour caps the looks one person can have drawn, since each costs us
+// up to three photos. Every clip without a picture now opens on one.
+const heroesPerHour = 12
 
 // ErrHeroDrawing means the photo is being drawn; ask again shortly.
 var ErrHeroDrawing = errors.New("hero photo is being drawn")
@@ -48,6 +62,8 @@ type Tasks interface {
 type HeroPhotos struct {
 	Tasks   Tasks
 	Enabled func(context.Context) bool
+	// Check looks at each scene photo; one that fails is drawn once more.
+	Check StillCheck
 	// PollEvery is how often a drawing is checked; Wait is how long it may take.
 	PollEvery time.Duration
 	Wait      time.Duration
@@ -59,31 +75,51 @@ type HeroPhotos struct {
 }
 
 type hero struct {
-	done chan struct{}
-	url  string
-	err  error
-	at   time.Time
+	done     chan struct{}
+	url      string
+	portrait string
+	err      error
+	at       time.Time
 }
 
 var errHeroTimedOut = errors.New("hero photo took too long")
 
-// Hero returns the look's photo, starts drawing it, or says it is still being
-// drawn. It never waits, so a clip's preparation does not hold a worker.
-func (h *HeroPhotos) Hero(ctx context.Context, userID, look, aspectRatio string) (string, error) {
+// Sheet returns the look's pictures, starts drawing them, or says they are
+// still being drawn. It never waits, so a clip's preparation does not hold a
+// worker.
+// A clip on its own only opens on the scene, so it asks for no portrait and
+// pays for one photo, not two.
+func (h *HeroPhotos) Sheet(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (Sheet, error) {
 	if h == nil || h.Enabled == nil || !h.Enabled(ctx) {
-		return "", nil
+		return Sheet{}, nil
 	}
-	return h.Face(ctx, userID, look, aspectRatio)
+	entry, err := h.entry(ctx, userID, look, aspectRatio, withPortrait)
+	if err != nil || entry == nil {
+		return Sheet{}, err
+	}
+	return Sheet{Scene: entry.url, Portrait: entry.portrait}, nil
 }
 
-// Face is Hero without the admin switch. A talking part cannot be lip-synced
-// without a face, so it always draws one; it is the same photo Hero returns
-// for the same look, so scene clips and talking parts show the same person.
+// Face is the scene photo without the admin switch. A talking part cannot be
+// lip-synced without a face, so it always draws one; it is the same photo the
+// sheet holds for the same look, so scene clips and talking parts show the
+// same person.
 func (h *HeroPhotos) Face(ctx context.Context, userID, look, aspectRatio string) (string, error) {
+	entry, err := h.entry(ctx, userID, look, aspectRatio, true)
+	if err != nil || entry == nil {
+		return "", err
+	}
+	return entry.url, nil
+}
+
+func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (*hero, error) {
 	if h == nil || look == "" {
-		return "", nil
+		return nil, nil
 	}
 	key := userID + "\x00" + aspectRatio + "\x00" + look
+	if !withPortrait {
+		key += "\x00scene"
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.drawn == nil {
@@ -101,11 +137,11 @@ func (h *HeroPhotos) Face(ctx context.Context, userID, look, aspectRatio string)
 	if entry, ok := h.drawn[key]; ok {
 		switch {
 		case !isDone(entry):
-			return "", ErrHeroDrawing
+			return nil, ErrHeroDrawing
 		case entry.err == nil && now.Sub(entry.at) < heroKeep:
-			return entry.url, nil
+			return entry, nil
 		case entry.err != nil && now.Sub(entry.at) < heroFailedFor:
-			return "", entry.err
+			return nil, entry.err
 		}
 	}
 	recent := []time.Time{}
@@ -116,13 +152,13 @@ func (h *HeroPhotos) Face(ctx context.Context, userID, look, aspectRatio string)
 	}
 	if len(recent) >= heroesPerHour {
 		h.started[userID] = recent
-		return "", errTooManyHeroes
+		return nil, errTooManyHeroes
 	}
 	h.started[userID] = append(recent, now)
 	entry := &hero{done: make(chan struct{}), at: now}
 	h.drawn[key] = entry
-	go h.draw(context.WithoutCancel(ctx), entry, look, aspectRatio)
-	return "", ErrHeroDrawing
+	go h.draw(context.WithoutCancel(ctx), entry, look, aspectRatio, withPortrait)
+	return nil, ErrHeroDrawing
 }
 
 var errTooManyHeroes = errors.New("too many hero photos this hour")
@@ -136,7 +172,21 @@ func isDone(e *hero) bool {
 	}
 }
 
-func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string) {
+// ScenePrompt is how a look is drawn: an ordinary phone photo, never a
+// polished render, so the video made from it looks filmed.
+func ScenePrompt(look string) string {
+	return "A candid photo taken on a phone, of: " + look +
+		". Ordinary available light from a real source, true colours, visible skin texture and pores, natural hair, " +
+		"a little sensor noise, no retouching or beauty filter. One person or place clearly in view. " +
+		"Nothing written anywhere, no logos, no frames or borders."
+}
+
+// PortraitPrompt draws the close-up that goes with a scene photo.
+const PortraitPrompt = "A close-up phone photo of the same person as in the reference picture, facing the camera, " +
+	"head and shoulders, with exactly the same face, hair, skin and clothes, in the same light and place. " +
+	"If there is no person, a close-up of the main subject instead. Nothing written anywhere, no logos."
+
+func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string, withPortrait bool) {
 	defer close(e.done)
 	defer func() {
 		h.mu.Lock()
@@ -145,16 +195,48 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 	}()
 	ctx, cancel := context.WithTimeout(ctx, h.wait())
 	defer cancel()
-	taskID, err := h.Tasks.CreateModelTask(ctx, ModelHero, map[string]any{
-		"prompt": "A realistic photo taken on a phone, natural light, of: " + look +
-			". One person or place clearly in view, nothing written anywhere, no logos, no frames or borders.",
+	scene, err := h.drawOne(ctx, ScenePrompt(look), nil, aspectRatio)
+	if err != nil {
+		e.err = err
+		return
+	}
+	if h.Check != nil {
+		ok, err := h.Check(ctx, scene, look)
+		if err != nil {
+			slog.Warn("hero photo check failed, using the photo", "error", err)
+		} else if !ok {
+			slog.Info("hero photo looked fake, drawing it again")
+			if again, err := h.drawOne(ctx, ScenePrompt(look), nil, aspectRatio); err == nil {
+				scene = again
+			}
+		}
+	}
+	e.url = scene
+	if !withPortrait {
+		return
+	}
+	portrait, err := h.drawOne(ctx, PortraitPrompt, []string{scene}, aspectRatio)
+	if err != nil {
+		slog.Warn("hero portrait failed, the look keeps its scene photo only", "error", err)
+		return
+	}
+	e.portrait = portrait
+}
+
+// drawOne draws one photo and waits for it.
+func (h *HeroPhotos) drawOne(ctx context.Context, prompt string, references []string, aspectRatio string) (string, error) {
+	input := map[string]any{
+		"prompt":        prompt,
 		"aspect_ratio":  aspectRatio,
 		"resolution":    "1K",
 		"output_format": "jpg",
-	}, "")
+	}
+	if len(references) > 0 {
+		input["image_input"] = references
+	}
+	taskID, err := h.Tasks.CreateModelTask(ctx, ModelHero, input, "")
 	if err != nil {
-		e.err = fmt.Errorf("start hero photo: %w", err)
-		return
+		return "", fmt.Errorf("start hero photo: %w", err)
 	}
 	slog.Info("hero photo drawn", "model", ModelHero, "task_id", taskID, "approx_usd", 0.09)
 	tick := time.NewTicker(h.pollEvery())
@@ -162,8 +244,7 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 	for {
 		select {
 		case <-ctx.Done():
-			e.err = errHeroTimedOut
-			return
+			return "", errHeroTimedOut
 		case <-tick.C:
 		}
 		task, err := h.Tasks.GetTask(ctx, taskID)
@@ -173,14 +254,11 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 		switch task.State {
 		case kie.StateSuccess:
 			if len(task.ResultURLs) == 0 {
-				e.err = errors.New("hero photo finished without a file")
-				return
+				return "", errors.New("hero photo finished without a file")
 			}
-			e.url = task.ResultURLs[0]
-			return
+			return task.ResultURLs[0], nil
 		case kie.StateFailed:
-			e.err = fmt.Errorf("hero photo failed: %s %s", task.FailCode, task.FailMsg)
-			return
+			return "", fmt.Errorf("hero photo failed: %s %s", task.FailCode, task.FailMsg)
 		}
 	}
 }
@@ -203,5 +281,5 @@ func (h *HeroPhotos) wait() time.Duration {
 	if h.Wait > 0 {
 		return h.Wait
 	}
-	return 4 * time.Minute
+	return 6 * time.Minute
 }

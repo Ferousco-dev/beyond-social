@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, RotateCw } from "lucide-react";
+import { Play, RotateCw } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 
 interface Props {
@@ -52,7 +52,7 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
         <p role={videoFailed ? "status" : undefined} className="relative text-sm text-paper">
           {videoFailed ? "This video could not play here." : "TikTok blocks in-page playback for this post."}
         </p>
-        <a href={postUrl} target="_blank" rel="noopener noreferrer" className="relative inline-flex min-h-10 items-center rounded-lg bg-paper px-3 text-sm font-medium text-ink hover:bg-cloud">
+        <a href={postUrl} target="_blank" rel="noopener noreferrer" className="relative inline-flex min-h-10 items-center rounded-full bg-paper px-3 text-sm font-medium text-ink hover:bg-cloud">
           Open on {platformName}
         </a>
       </div>

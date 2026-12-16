@@ -1,21 +1,21 @@
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { startSubscription } from "@/features/billing/actions";
 import { formatPrice, perCredit } from "@/features/billing/format";
 import { RedirectButton } from "@/features/billing/redirect-button";
-import { buttonVariants } from "@/components/ui/button";
 import { goApi } from "@/lib/go-api/client";
 import { packsResponse, plansResponse, type PlanInfo } from "@/lib/go-api/schemas";
 import { FREE_SIGNUP_CREDITS } from "@/lib/marketing/credits";
 import Link from "next/link";
 
-import { SectionHeading } from "./section-heading";
 
 function Feature({ children }: { children: ReactNode }): ReactNode {
   return (
-    <li className="flex gap-2 text-sm text-ink-soft">
-      <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+    <li className="bs-pr-item">
+      <span className="bs-pr-check">
+        <Check className="size-3" strokeWidth={2.8} aria-hidden />
+      </span>
       <span>{children}</span>
     </li>
   );
@@ -43,63 +43,80 @@ export async function LandingPricing(): Promise<ReactNode> {
   const price = formatPrice(plan?.pro_price_cents ?? 2000, "usd");
 
   return (
-    <section id="pricing" className="scroll-mt-20 border-t border-hairline py-24 sm:py-32">
-      <div className="mx-auto w-full max-w-6xl px-5 sm:px-6">
-        <SectionHeading eyebrow="Pricing" title="Start free, upgrade when you are ready" description="Free gives you credits to try everything. Pro swaps credits for usage limits that refill." />
+    <section id="pricing" aria-labelledby="pricing-title" className="bs-section">
+      <header className="bs-center-head">
+        <span className="bs-tag">Pricing</span>
+        <h2 id="pricing-title" className="bs-title">
+          Start free.
+          <br />
+          Upgrade when you are ready.
+        </h2>
+      </header>
 
-        <div className="mx-auto mt-14 grid max-w-4xl gap-6 md:grid-cols-2">
-          <div className="flex flex-col rounded-2xl border border-hairline bg-paper p-7">
-            <h3 className="text-base font-semibold text-ink">Free</h3>
-            <p className="mt-3 text-4xl font-semibold text-ink">$0</p>
-            <ul className="mt-6 flex-1 space-y-3">
-              {freeFeatures(plan).map((text) => (
-                <Feature key={text}>{text}</Feature>
-              ))}
-            </ul>
-            <Link href="/signup" className={`${buttonVariants({ variant: "outline" })} mt-8`}>
-              Get started
-            </Link>
+      <div className="bs-pr-grid two">
+        <article className="bs-pr-card">
+          <div className="bs-pr-head">
+            <h3 className="bs-pr-name">Free</h3>
+            <span className="bs-pr-pill">No card needed</span>
           </div>
+          <div className="bs-pr-price">
+            <span className="bs-pr-amount">$0</span>
+            <span className="bs-pr-period">/ forever</span>
+          </div>
+          <p className="bs-pr-line">Credits to try everything once.</p>
+          <ul className="bs-pr-list">
+            {freeFeatures(plan).map((text) => (
+              <Feature key={text}>{text}</Feature>
+            ))}
+          </ul>
+          <Link href="/signup" className="bs-btn-outline bs-pr-btn">
+            Start free
+          </Link>
+        </article>
 
-          <div className="flex flex-col rounded-2xl border border-primary bg-paper p-7">
-            <h3 className="text-base font-semibold text-ink">Pro</h3>
-            <p className="mt-3 text-4xl font-semibold text-ink">
-              {price}
-              <span className="text-base font-normal text-ink-soft"> a month</span>
-            </p>
-            <ul className="mt-6 flex-1 space-y-3">
-              <Feature>No credits to count</Feature>
-              <Feature>A usage limit that refills every five hours, plus a weekly limit</Feature>
-              <Feature>No daily search limits</Feature>
-              <Feature>Buy credits to keep going when a limit is full</Feature>
-            </ul>
-            <div className="mt-8">
-              <RedirectButton action={startSubscription} signedOutHref="/signup" className="w-full">
-                Upgrade to Pro
-              </RedirectButton>
-              <p className="mt-2 text-center text-xs text-ink-soft">Cancel any time from your billing page.</p>
-            </div>
+        <article className="bs-pr-card main">
+          <div className="bs-pr-head">
+            <h3 className="bs-pr-name">Pro</h3>
+            <span className="bs-pr-pill live">Most popular</span>
           </div>
-        </div>
-
-        {list.length > 0 ? (
-          <div className="mx-auto mt-16 max-w-3xl">
-            <h3 className="text-center text-sm font-medium text-ink">Credit packs for Pro members</h3>
-            <p className="mt-1 text-center text-sm text-ink-soft">When a limit is full you can wait for it to refill, or use credits to keep working.</p>
-            <ul aria-label="Credit packs" className="mt-6 grid gap-4 sm:grid-cols-3">
-              {list.map((pack) => (
-                <li key={pack.id} className="rounded-2xl border border-hairline bg-paper p-6 text-center">
-                  <h4 className="text-sm font-medium text-ink-soft">{pack.name}</h4>
-                  <p className="mt-2 text-3xl font-semibold tabular-nums text-ink">{pack.credits.toLocaleString("en-US")}</p>
-                  <p className="text-sm text-ink-soft">credits</p>
-                  <p className="mt-3 text-lg font-medium text-ink">{formatPrice(pack.price_cents, pack.currency)}</p>
-                  <p className="text-xs text-ink-soft">{perCredit(pack.price_cents, pack.credits, pack.currency)} per credit</p>
-                </li>
-              ))}
-            </ul>
+          <div className="bs-pr-price">
+            <span className="bs-pr-amount">{price}</span>
+            <span className="bs-pr-period">/ month</span>
           </div>
-        ) : null}
+          <p className="bs-pr-line">For posting every day without counting credits.</p>
+          <ul className="bs-pr-list">
+            <Feature>No credits to count</Feature>
+            <Feature>A usage limit that refills every five hours, plus a weekly limit</Feature>
+            <Feature>No daily search limits</Feature>
+            <Feature>Buy credits to keep going when a limit is full</Feature>
+          </ul>
+          <div className="bs-pr-btn">
+            <RedirectButton action={startSubscription} signedOutHref="/signup" className="home-btn-brand w-full">
+              Upgrade to Pro
+            </RedirectButton>
+          </div>
+        </article>
       </div>
+
+      <p className="bs-pr-note">Cancel any time from your billing page.</p>
+
+      {list.length > 0 ? (
+        <div className="mx-auto mt-16 max-w-[1080px]">
+          <h3 className="text-center text-[17px] font-bold tracking-[-0.02em] text-[#0a1a38]">Credit packs for Pro members</h3>
+          <p className="mt-1 text-center text-[14.5px] text-[#516283]">When a limit is full, wait for it to refill or use credits to keep working.</p>
+          <ul aria-label="Credit packs" className="mx-auto mt-6 grid max-w-[760px] gap-4 sm:grid-cols-3">
+            {list.map((pack) => (
+              <li key={pack.id} className="bs-pr-card items-center !p-6 text-center">
+                <h4 className="text-[13px] font-bold text-[#516283]">{pack.name}</h4>
+                <p className="mt-2 text-[30px] font-bold tabular-nums tracking-[-0.03em] text-[#0a1a38]">{pack.credits.toLocaleString("en-US")}</p>
+                <p className="text-[13px] text-[#516283]">credits</p>
+                <p className="mt-3 text-[17px] font-bold text-[#0a1a38]">{formatPrice(pack.price_cents, pack.currency)}</p>
+                <p className="text-[12px] text-[#516283]">{perCredit(pack.price_cents, pack.credits, pack.currency)} per credit</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

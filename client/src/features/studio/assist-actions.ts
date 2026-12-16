@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_VOICE_CHARS } from "./core/voiceover.ts";
 import { z } from "zod";
 
 import { goApi } from "@/lib/go-api/client";
@@ -9,6 +10,8 @@ import { qualityNote } from "./lib/quality-note";
 
 import { operationSchema, type Operation } from "./core/assist.ts";
 import { type SpokenWord } from "./core/captions.ts";
+import { handoverBody, serverLongVideoSchema, type ServerLongVideo } from "./core/server-long-video.ts";
+import { projectGenerationSchema } from "./core/types.ts";
 
 export type AssistResult =
   | { readonly ok: true; readonly reply: string; readonly operations: readonly Operation[]; readonly remember: string }
@@ -146,9 +149,9 @@ export async function adoptVideo(jobId: string): Promise<AdoptResult> {
   return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 
-const voiceSchema = z.object({ text: z.string().trim().min(1).max(400), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
+const voiceSchema = z.object({ text: z.string().trim().min(1).max(MAX_VOICE_CHARS), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
 
-/** Reads one part's words aloud in the video's voice. Spends credits. */
+/** Reads words aloud in one of the ready-made voices. Spends credits. */
 export async function startVoice(input: z.input<typeof voiceSchema>): Promise<SceneStart> {
   const parsed = voiceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "That part has no words to say." };
@@ -207,4 +210,59 @@ export async function planLong(input: { setting: string; story: string; seconds:
   const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;
   return result.data.data;
+}
+
+export type LongVideoResult = { readonly ok: true; readonly video: ServerLongVideo } | { readonly ok: false; readonly message: string; readonly code?: string };
+
+const longVideoResponse = z.object({ data: serverLongVideoSchema });
+
+/** Hands a long video to the server, which makes the rest of it even when the page is closed. */
+export async function handOverLongVideo(projectId: string, generation: unknown): Promise<LongVideoResult> {
+  const parsed = projectGenerationSchema.safeParse(generation);
+  if (!z.string().uuid().safeParse(projectId).success || !parsed.success || !parsed.data.parts?.length) {
+    return { ok: false, message: "This video could not be handed over. Reload the page." };
+  }
+  const result = await goApi("/api/v1/editor/long-videos", longVideoResponse, {
+    method: "POST",
+    headers: { "Idempotency-Key": parsed.data.jobId },
+    body: handoverBody(projectId, parsed.data, () => crypto.randomUUID()),
+  });
+  return result.ok ? { ok: true, video: result.data.data } : { ok: false, message: result.message, code: result.code };
+}
+
+export async function longVideoStatus(id: string): Promise<LongVideoResult> {
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, message: "That video could not be found." };
+  const result = await goApi(`/api/v1/editor/long-videos/${id}`, longVideoResponse);
+  return result.ok ? { ok: true, video: result.data.data } : { ok: false, message: result.message, code: result.code };
+}
+
+const musicSchema = z.object({
+  style: z.string().trim().min(1).max(400),
+  seconds: z.number().int().min(10).max(360),
+  key: z.string().min(8).max(64),
+});
+
+/** Starts two tracks of background music. Spends credits, so it only runs after the person presses the button. */
+export async function startMusic(input: z.input<typeof musicSchema>): Promise<SceneStart> {
+  const parsed = musicSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Describe the music in a few words." };
+  const { key, style, seconds } = parsed.data;
+  const result = await goApi("/api/v1/editor/music", jobResponse, { method: "POST", headers: { "Idempotency-Key": key }, body: { style, seconds } });
+  return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
+}
+
+export async function musicStatus(jobId: string): Promise<VoiceStatus> {
+  if (!z.string().uuid().safeParse(jobId).success) return { state: "failed", message: "That music could not be found." };
+  const result = await goApi(`/api/v1/jobs/${jobId}`, jobResponse);
+  if (!result.ok) return { state: "error", message: result.message };
+  const job = result.data.data;
+  if (job.status === "failed") return { state: "failed", message: job.error ?? "The music could not be made. Your credits were returned." };
+  return job.status === "completed" ? { state: "done" } : { state: "working" };
+}
+
+/** Copies one finished track into the person's files. Keeping it twice gives the same file. */
+export async function adoptMusicTrack(jobId: string, track: number): Promise<{ readonly ok: true; readonly mediaId: string } | { readonly ok: false; readonly message: string }> {
+  if (!z.string().uuid().safeParse(jobId).success || !Number.isInteger(track) || track < 0 || track > 3) return { ok: false, message: "That music could not be found." };
+  const result = await goApi(`/api/v1/editor/music/${jobId}/adopt?track=${track}`, adoptedAudio, { method: "POST", timeoutMs: 60_000 });
+  return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message };
 }

@@ -1,4 +1,4 @@
-import { Coins } from "lucide-react";
+import { Coins } from "@/components/icons";
 import { type Metadata } from "next";
 import { z } from "zod";
 

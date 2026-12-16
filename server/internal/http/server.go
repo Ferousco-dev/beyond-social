@@ -56,6 +56,7 @@ type Deps struct {
 	Posts               PostService
 	Library             library.Store
 	Editor              editor.Store
+	EditorPosters       editor.Posters
 	Assistant           editor.Assistant
 	Memory              MemoryService
 	AssistBiller        ResourceBiller
@@ -95,6 +96,8 @@ type Deps struct {
 	LongPlans LongPlanner
 	// TalkingScenes lip-syncs long video parts said to the camera; nil turns the route off.
 	TalkingScenes TalkingSceneSubmitter
+	// LongVideos makes long videos on the server; nil turns the routes off.
+	LongVideos LongVideoService
 	// Compose is the New Video composer; nil turns its routes off.
 	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
@@ -106,9 +109,15 @@ type Deps struct {
 	Monitoring       AdminMonitoring
 	CreditLedger     CreditLedger
 	Blog             BlogService
-	Insights         InsightsService
-	AssetGroups      AssetGroups
-	AssetLibrary     AssetLibrary
+	// BlogImages stores blog pictures; nil turns picture uploads off.
+	BlogImages BlogImages
+	// BlogWebhookSecret is the key an AI writing tool uses to publish posts.
+	BlogWebhookSecret func(ctx context.Context) string
+	Insights          InsightsService
+	AssetGroups       AssetGroups
+	AssetLibrary      AssetLibrary
+	// VoiceLinks lets a phone record a voice through a QR code. Nil turns it off.
+	VoiceLinks VoiceLinks
 	// LibraryGroups files library assets into named groups. Nil turns groups off.
 	LibraryGroups LibraryGroups
 	// Autofill fills the video form from one sentence. Nil turns it off.
@@ -131,6 +140,8 @@ type App struct {
 	drafts *rewriteGate
 	// autofills caps free form filling.
 	autofills *rewriteGate
+	// blogDeliveries caps calls to the blog webhook, right key or wrong, so its key cannot be guessed.
+	blogDeliveries *rewriteGate
 	// longPlans caps free long video plans.
 	longPlans *rewriteGate
 	// pageErrors caps page error reports per person, allPageErrors for everyone together.
@@ -139,7 +150,7 @@ type App struct {
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), longPlans: newHourlyGate(longPlansPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -165,6 +176,10 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/plans", shared(http.HandlerFunc(a.plans)))
 	mux.Handle("GET /api/v1/blog", shared(http.HandlerFunc(a.listBlogPosts)))
 	mux.Handle("GET /api/v1/blog/{slug}", shared(http.HandlerFunc(a.getPost)))
+	mux.HandleFunc("POST /api/v1/callbacks/blog", a.receiveArticle)
+	if a.deps.BlogImages != nil {
+		mux.Handle("GET /api/v1/blog/images/{name}", shared(http.HandlerFunc(a.blogImage)))
+	}
 
 	authenticated := auth.Middleware(a.deps.Verifier, writeUnauthorized)
 	protected := func(h http.Handler) http.Handler { return authenticated(a.limitPerUser(a.requireActiveAccount(h))) }
@@ -174,6 +189,11 @@ func (a *App) Handler() http.Handler {
 	}
 	if a.deps.TalkingScenes != nil {
 		mux.Handle("POST /api/v1/editor/talking-scenes", protected(http.HandlerFunc(a.createTalkingScene)))
+	}
+	if a.deps.LongVideos != nil {
+		mux.Handle("POST /api/v1/editor/long-videos", protected(http.HandlerFunc(a.createLongVideo)))
+		mux.Handle("GET /api/v1/editor/long-videos/{id}", protected(http.HandlerFunc(a.getLongVideo)))
+		mux.Handle("GET /api/v1/editor/long-videos", protected(http.HandlerFunc(a.recentLongVideos)))
 	}
 	if a.deps.WeekPlans != nil {
 		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))
@@ -197,6 +217,9 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.getAnyPost)))
 	mux.Handle("PUT /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.updatePost)))
 	mux.Handle("DELETE /api/v1/admin/blog/{id}", protected(a.requireAdmin(a.deletePost)))
+	if a.deps.BlogImages != nil {
+		mux.Handle("POST /api/v1/admin/blog/images", protected(a.requireAdmin(a.blogImageSlot)))
+	}
 	mux.Handle("GET /api/v1/asset-groups", protected(revalidated(http.HandlerFunc(a.listAssetGroups))))
 	mux.Handle("POST /api/v1/asset-groups", protected(http.HandlerFunc(a.createAssetGroup)))
 	mux.Handle("GET /api/v1/asset-groups/{id}", protected(http.HandlerFunc(a.getAssetGroup)))
@@ -210,6 +233,13 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.deleteLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/{id}/group", protected(http.HandlerFunc(a.assignLibraryGroup)))
 	mux.Handle("POST /api/v1/assets", protected(http.HandlerFunc(a.createLibraryAsset)))
+	if a.deps.VoiceLinks != nil && a.deps.AssetLibrary != nil && a.deps.Media != nil {
+		mux.Handle("POST /api/v1/voice-links", protected(http.HandlerFunc(a.createVoiceLink)))
+		mux.Handle("GET /api/v1/voice-links/{id}", protected(http.HandlerFunc(a.getVoiceLink)))
+		mux.HandleFunc("POST /api/v1/voice-capture/open", a.phoneOpen)
+		mux.HandleFunc("POST /api/v1/voice-capture/upload", a.phoneUpload)
+		mux.HandleFunc("POST /api/v1/voice-capture/finish", a.phoneFinish)
+	}
 	mux.Handle("PATCH /api/v1/assets/{id}", protected(http.HandlerFunc(a.relabelLibraryAsset)))
 	mux.Handle("POST /api/v1/assets/{id}/consent", protected(http.HandlerFunc(a.consentLibraryAsset)))
 	mux.Handle("DELETE /api/v1/assets/{id}", protected(http.HandlerFunc(a.deleteLibraryAsset)))
@@ -227,6 +257,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/compose/edit", protected(http.HandlerFunc(a.composeEdit)))
 	mux.Handle("POST /api/v1/voiceover", protected(http.HandlerFunc(a.createVoiceover)))
 	mux.Handle("POST /api/v1/voiceover/{id}/adopt", protected(http.HandlerFunc(a.adoptVoiceover)))
+	mux.Handle("POST /api/v1/editor/music", protected(http.HandlerFunc(a.createMusic)))
+	mux.Handle("POST /api/v1/editor/music/{id}/adopt", protected(http.HandlerFunc(a.adoptMusic)))
 	mux.Handle("GET /api/v1/memory", protected(http.HandlerFunc(a.memorySettings)))
 	mux.Handle("POST /api/v1/memory", protected(http.HandlerFunc(a.addMemory)))
 	mux.Handle("DELETE /api/v1/memory/{id}", protected(http.HandlerFunc(a.deleteMemory)))
@@ -236,6 +268,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.getEditorProject)))
 	mux.Handle("PUT /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.saveEditorProject)))
 	mux.Handle("DELETE /api/v1/editor/projects/{id}", protected(http.HandlerFunc(a.deleteEditorProject)))
+	mux.Handle("PUT /api/v1/editor/projects/{id}/poster", protected(http.HandlerFunc(a.saveEditorPoster)))
+	mux.Handle("GET /api/v1/editor/projects/{id}/poster", protected(http.HandlerFunc(a.getEditorPoster)))
 	mux.Handle("GET /api/v1/library", protected(revalidated(http.HandlerFunc(a.listLibrary))))
 	mux.Handle("POST /api/v1/library/{id}/adopt", protected(http.HandlerFunc(a.adoptLibraryVideo)))
 	mux.Handle("DELETE /api/v1/library/{id}", protected(http.HandlerFunc(a.deleteLibraryVideo)))

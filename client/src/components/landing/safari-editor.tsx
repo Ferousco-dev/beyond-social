@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUp, Captions, CircleHelp, Download, Film, Image as ImageIcon, Lightbulb, Lock, Music, Play, RotateCw, Send, SlidersHorizontal, Type, Upload } from "lucide-react";
+import { ArrowLeft, ArrowUp, Captions, CircleHelp, Download, Film, Image as ImageIcon, Lightbulb, Lock, Music, Play, RotateCw, Send, SlidersHorizontal, Type, Upload } from "@/components/icons";
 import Image from "next/image";
 import { type ReactNode } from "react";
 
@@ -12,7 +12,8 @@ import { PlatformLogo } from "@/components/brand/platform-logo";
  * finished state. Everything is sized in em with 1em = 1% of the window's
  * width, so it scales like a screenshot. On phones the window is drawn half
  * again as large and cropped to the preview, chat and Export, so it stays
- * readable instead of shrinking to nothing.
+ * readable instead of shrinking to nothing. The hero's showcase puts this
+ * screen in its "Edit" tab, next to the other steps of the product.
  */
 
 const STILL = "/brand/product-still.jpg";
@@ -25,7 +26,7 @@ function Thumb({ className = "" }: { className?: string }): ReactNode {
   );
 }
 
-function Toolbar(): ReactNode {
+export function SafariToolbar({ url }: { url: string }): ReactNode {
   return (
     <div className="flex items-center gap-[1.2em] border-b border-[#e7e7ea] bg-[#f6f6f7] px-[1.6em] py-[0.9em]">
       <span className="flex gap-[0.6em]" aria-hidden="true">
@@ -35,7 +36,7 @@ function Toolbar(): ReactNode {
       </span>
       <div className="mx-auto flex w-[42em] items-center gap-[0.6em] rounded-[0.8em] bg-white px-[1.2em] py-[0.5em] text-[1.25em] text-[#6b6b70] ring-1 ring-[#e7e7ea]">
         <Lock className="size-[1em]" aria-hidden />
-        <span className="mx-auto">beyondsocial.app/editor/serum-launch</span>
+        <span className="mx-auto">beyondsocial.app/{url}</span>
         <RotateCw className="size-[1em]" aria-hidden />
       </div>
       <span className="w-[5em]" aria-hidden="true" />
@@ -239,28 +240,20 @@ function Cursor(): ReactNode {
   );
 }
 
-export function SafariEditor(): ReactNode {
+/** The editor screen inside the window: ask for a title, export, schedule. */
+export function EditorScreen(): ReactNode {
   return (
-    <div className="relative z-10 mx-auto mt-12 w-full max-w-[1100px] px-4 md:mt-auto md:pt-16">
-      <div className="relative overflow-hidden rounded-t-[14px] [container-type:inline-size] md:overflow-visible">
-        <div
-          className="relative ml-[-53.9cqw] w-[154cqw] overflow-hidden rounded-t-[1.4em] border border-b-0 border-[#e4e4e7] bg-white text-[1.54cqw] shadow-[0_3em_8em_-3em_rgba(0,71,179,0.45)] md:ml-0 md:w-auto md:text-[1cqw]"
-          role="img"
-          aria-label="The Beyond Social editor: the AI adds a title to a serum video when asked, then the video is scheduled for the best time on TikTok"
-        >
-          <Toolbar />
-          <TopBar />
-          <div className="grid grid-cols-[5em_19em_1fr_27em]">
-            <Rail />
-            <MediaPanel />
-            <Preview />
-            <ChatPanel />
-            <Timeline />
-          </div>
-          <PostPanel />
-          <Cursor />
-        </div>
+    <>
+      <TopBar />
+      <div className="grid grid-cols-[5em_19em_1fr_27em]">
+        <Rail />
+        <MediaPanel />
+        <Preview />
+        <ChatPanel />
+        <Timeline />
       </div>
-    </div>
+      <PostPanel />
+      <Cursor />
+    </>
   );
 }

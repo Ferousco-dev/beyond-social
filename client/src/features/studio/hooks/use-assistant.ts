@@ -5,17 +5,22 @@ import { useCallback, useRef, useState } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { saveMemory } from "@/features/memory/actions";
+import { creditsChanged } from "@/features/billing/live-balance";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
+import { notify } from "@/components/ui/undo-toast";
 
-import { adoptVideo, askAssistant, quoteScene, sceneStatus, startScene, watchClip } from "../assist-actions";
+import { adoptVideo, askAssistant, quoteScene, resolveMediaUrls, sceneStatus, watchClip } from "@/lib/parallel-calls/calls";
+import { jobSettled } from "../core/job-state.ts";
+import { startScene } from "../assist-actions";
 import { applyOperations, type Request } from "../core/assist.ts";
 import { describeProject } from "../core/describe.ts";
+import { replyRuns } from "../core/reply-runs.ts";
 import { locate } from "../core/find.ts";
+import { type SceneLook } from "../core/scene-person.ts";
 import { type Project } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
 import { placeGeneratedVideo } from "../lib/place-generated";
-import { resolveMediaUrls } from "../media-actions";
 import { useStudio } from "../store/editor-store";
 
 export interface SceneProposal {
@@ -35,12 +40,19 @@ export interface RememberProposal {
   readonly message?: string;
 }
 
+/** The assistant asks to watch a clip. Watching costs credits, so it waits for the person to agree. */
+export interface WatchProposal {
+  readonly itemId: string;
+  readonly state: "ready" | "working" | "done" | "dismissed";
+}
+
 interface AssistantMessage {
   readonly id: string;
   readonly role: "user" | "assistant";
   readonly content: string;
   readonly scene?: SceneProposal;
   readonly remember?: RememberProposal;
+  readonly watch?: WatchProposal;
   /** The project right after this reply's edits, so they can be undone while nothing else has changed. */
   readonly edited?: Project;
 }
@@ -54,11 +66,14 @@ interface Assistant {
   error: string | null;
   errorCode: string | undefined;
   send: (text: string) => Promise<void>;
-  confirmScene: (id: string, imageMediaId?: string) => Promise<void>;
+  confirmScene: (id: string, look: SceneLook) => Promise<void>;
   dismissScene: (id: string) => void;
   confirmRemember: (id: string) => Promise<void>;
   dismissRemember: (id: string) => void;
-  clear: () => void;
+  confirmWatch: (id: string) => Promise<void>;
+  dismissWatch: (id: string) => void;
+  /** Drops the reply on its way, so it never changes the video. */
+  stop: () => void;
 }
 
 export function useAssistant(): Assistant {
@@ -67,6 +82,7 @@ export function useAssistant(): Assistant {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const alive = useRef(true);
+  const runs = useRef(replyRuns()).current;
   useOnMount(() => {
     alive.current = true;
     return () => {
@@ -85,6 +101,10 @@ export function useAssistant(): Assistant {
 
   const patchRemember = useCallback((id: string, patch: Partial<RememberProposal>): void => {
     setMessages((current) => current.map((m) => (m.id === id && m.remember ? { ...m, remember: { ...m.remember, ...patch } } : m)));
+  }, []);
+
+  const patchWatch = useCallback((id: string, patch: Partial<WatchProposal>): void => {
+    setMessages((current) => current.map((m) => (m.id === id && m.watch ? { ...m, watch: { ...m.watch, ...patch } } : m)));
   }, []);
 
   const confirmRemember = useCallback(
@@ -127,9 +147,29 @@ export function useAssistant(): Assistant {
     [add],
   );
 
+  const askToWatch = useCallback(
+    (itemId: string): void => void add({ role: "assistant", content: "", watch: { itemId, state: "ready" } }),
+    [add],
+  );
+
+  const confirmWatch = useCallback(
+    async (id: string): Promise<void> => {
+      const proposal = messages.find((m) => m.id === id)?.watch;
+      if (!proposal || proposal.state !== "ready") return;
+      patchWatch(id, { state: "working" });
+      try {
+        await watch(proposal.itemId);
+      } finally {
+        creditsChanged();
+        patchWatch(id, { state: "done" });
+      }
+    },
+    [messages, patchWatch, watch],
+  );
+
   const handle = useCallback(
-    async (request: Request): Promise<void> => (request.kind === "watch" ? watch(request.itemId) : propose(request.prompt, request.seconds)),
-    [watch, propose],
+    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request.prompt, request.seconds)),
+    [askToWatch, propose],
   );
 
   const send = useCallback(
@@ -139,13 +179,18 @@ export function useAssistant(): Assistant {
       setError(null);
       setErrorCode(undefined);
       setBusy(true);
+      const ticket = runs.start();
       const history = messages
         .filter((m) => m.content)
         .slice(-HISTORY_TURNS)
         .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }));
       add({ role: "user", content: message });
       const { history: h, currentTime, clipNotes } = useStudio.getState();
-      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined });
+      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined }).catch(
+        () => ({ ok: false as const, message: "Could not reach the assistant. Check your connection and try again.", code: undefined }),
+      );
+      creditsChanged();
+      if (!runs.wanted(ticket)) return;
       if (!result.ok) {
         setBusy(false);
         setErrorCode(result.code);
@@ -162,30 +207,38 @@ export function useAssistant(): Assistant {
       if (applied.failures.length > 0) summary += ` (${applied.failures.length} of ${result.operations.length} changes could not be made: ${applied.failures[0]})`;
       if (summary) add({ role: "assistant", content: summary, ...(changed ? { edited: useStudio.getState().history.present } : {}) });
       if (result.remember) add({ role: "assistant", content: "", remember: { fact: result.remember, state: "ready" } });
-      for (const request of applied.requests) await handle(request);
-      setBusy(false);
+      try {
+        for (const request of applied.requests) {
+          if (!runs.wanted(ticket)) return;
+          await handle(request);
+        }
+      } catch {
+        if (runs.wanted(ticket)) setError("Something did not finish. Check your connection and try again.");
+      }
+      if (runs.wanted(ticket)) setBusy(false);
     },
-    [messages, busy, add, handle],
+    [messages, busy, add, handle, runs],
   );
 
   const confirmScene = useCallback(
-    async (id: string, imageMediaId?: string): Promise<void> => {
+    async (id: string, look: SceneLook): Promise<void> => {
       const scene = messages.find((m) => m.id === id)?.scene;
-      if (!scene || scene.state !== "ready") return;
+      if (!scene || scene.state !== "ready" || scene.credits === null) return;
       patchScene(id, { state: "working", message: undefined });
       // The message id doubles as the idempotency key, so a double press makes one scene.
       const started = await startScene({
         prompt: scene.prompt,
         seconds: scene.seconds,
         key: `scene-${id}`,
-        ...(imageMediaId ? { imageMediaId } : {}),
+        ...look,
       });
+      creditsChanged();
       if (!started.ok) return patchScene(id, { state: "failed", message: started.message, code: started.code });
 
       const status = await waitForJob({
         jobId: started.jobId,
         check: () => sceneStatus(started.jobId),
-        isDone: (s) => s.state !== "working",
+        isDone: (s) => jobSettled(s.state),
         timeoutMs: SCENE_TIMEOUT_MS,
         alive: () => alive.current,
       });
@@ -193,7 +246,10 @@ export function useAssistant(): Assistant {
         if (alive.current) patchScene(id, { state: "failed", message: "This is taking longer than usual. It will appear in Projects when it finishes." });
         return;
       }
-      if (status.state === "failed" || status.state === "error") return patchScene(id, { state: "failed", message: status.message });
+      if (status.state === "failed" || status.state === "error") {
+        creditsChanged();
+        return patchScene(id, { state: "failed", message: status.message });
+      }
       if (status.state !== "done") return;
       // The provider's link expires and cannot be exported from, so the clip is copied first.
       const copied = await adoptVideo(started.jobId);
@@ -201,6 +257,7 @@ export function useAssistant(): Assistant {
       const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene");
       if (placed.error) return patchScene(id, { state: "failed", message: placed.error });
       patchScene(id, { state: "done" });
+      notify("Scene ready. It is at the end of your timeline.");
     },
     [messages, patchScene],
   );
@@ -215,6 +272,13 @@ export function useAssistant(): Assistant {
     dismissScene: (id) => patchScene(id, { state: "dismissed" }),
     confirmRemember,
     dismissRemember: (id) => patchRemember(id, { state: "dismissed" }),
-    clear: () => setMessages([]),
+    confirmWatch,
+    dismissWatch: (id) => patchWatch(id, { state: "dismissed" }),
+    stop: () => {
+      if (!busy) return;
+      runs.stop();
+      setBusy(false);
+      add({ role: "assistant", content: "Stopped." });
+    },
   };
 }

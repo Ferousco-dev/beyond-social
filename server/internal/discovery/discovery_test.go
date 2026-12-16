@@ -156,7 +156,7 @@ func TestCreateValidatesAndNormalises(t *testing.T) {
 		"nothing":            {},
 		"both":               {Platform: video.TikTok, Query: "x y", URL: "https://www.tiktok.com/@a/video/1"},
 		"no platform":        {Query: "cats"},
-		"bad platform":       {Platform: "youtube", Query: "cats"},
+		"bad platform":       {Platform: "snapchat", Query: "cats"},
 		"short query":        {Platform: video.TikTok, Query: "a"},
 		"long query":         {Platform: video.TikTok, Query: strings.Repeat("a", 81)},
 		"control chars":      {Platform: video.TikTok, Query: "ca\x00ts"},
@@ -167,6 +167,8 @@ func TestCreateValidatesAndNormalises(t *testing.T) {
 		"url http":           {URL: "http://www.tiktok.com/@a/video/1"},
 		"url platform clash": {Platform: video.Instagram, URL: "https://www.tiktok.com/@a/video/1"},
 		"url userinfo":       {URL: "https://x@www.tiktok.com/@a/video/1"},
+		"bad country":        {Platform: video.TikTok, Query: "cats", Country: "Nigeria"},
+		"long industry":      {Platform: video.TikTok, Query: "cats", Industry: strings.Repeat("a", 61)},
 	}
 	for name, p := range bad {
 		if _, err := svc.Create(ctx, alice, p); !errors.Is(err, ErrInvalid) {
@@ -423,5 +425,31 @@ func TestAShortLinkThatCannotBeResolvedIsRefusedPlainly(t *testing.T) {
 	_, err := svc.Create(context.Background(), alice, Params{URL: "https://vm.tiktok.com/ZMabc123/"})
 	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "paste the post's own page") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestASearchIsSavedMatchingFirstAndMostWatchedFirst(t *testing.T) {
+	row := func(id, text string, views int) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"id":%q,"text":%q,"playCount":%d,"webVideoUrl":"https://www.tiktok.com/@a/video/%s","videoMeta":{"duration":5}}`, id, text, views, id))
+	}
+	repo := newMemRepo()
+	api := &fakeAPI{run: apify.Run{ID: "run1", Status: apify.StatusSucceeded, DefaultDatasetID: "ds1"}, rows: []json.RawMessage{
+		row("1", "dance challenge", 9000000), row("2", "my cats nap", 40), row("3", "cats vs cucumbers", 70000),
+	}}
+	proc, _ := newProc(repo, api)
+	d := queuedDiscovery(t, repo)
+	d.ApifyRunID = "run1"
+	repo.rows[d.ID] = d
+	proc.Handle(context.Background(), d)
+	saved := repo.videos[d.ID]
+	if len(saved) != 2 || saved[0].SourceID != "3" || saved[1].SourceID != "2" {
+		t.Fatalf("saved %v", ids(saved))
+	}
+}
+
+func TestASearchCarriesACleanCountryAndIndustry(t *testing.T) {
+	d, err := NewService(newMemRepo(), nil).Create(context.Background(), alice, Params{Platform: video.TikTok, Query: "cake", Country: " ng ", Industry: "  Bakery "})
+	if err != nil || d.Country != "NG" || d.Industry != "Bakery" {
+		t.Fatalf("%+v %v", d, err)
 	}
 }

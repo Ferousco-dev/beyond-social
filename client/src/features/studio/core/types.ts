@@ -111,6 +111,8 @@ export const assetSchema = z.object({
   name: z.string().min(1).max(120),
   kind: z.enum(["video", "audio", "image"]),
   duration: z.number().min(0).optional(),
+  /** Someone talks in this file: a voiceover, a talking clip, or speech the captions heard. Unknown when left out. */
+  speech: z.boolean().optional(),
 });
 export type Asset = z.infer<typeof assetSchema>;
 
@@ -147,6 +149,12 @@ export const longPartSchema = z.object({
   voiceJobId: z.string().uuid().optional(),
   /** The voice laid under a clip whose words are heard over the pictures. */
   voiceMediaId: z.string().uuid().optional(),
+  /** The picture this part starts from, when each part has its own; otherwise the video's one picture. */
+  imageMediaId: z.string().uuid().optional(),
+  /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
+  sourceSeconds: z.number().positive().max(3600).optional(),
+  /** Where in that footage this part starts, when a long video is cut into several parts. */
+  trimIn: z.number().min(0).max(3600).optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 
@@ -161,6 +169,8 @@ export const projectGenerationSchema = z.object({
   turns: z.array(conversationTurnSchema).max(6).optional(),
   /** The clips of a long video, in the order they play. */
   parts: z.array(longPartSchema).max(24).optional(),
+  /** The server's record of a long video it is making, once the editor has handed it over. */
+  longVideoId: z.string().uuid().optional(),
   groupId: z.string().uuid().optional(),
   faceAssetId: z.string().uuid().optional(),
   voiceAssetId: z.string().uuid().optional(),

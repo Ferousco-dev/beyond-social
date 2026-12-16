@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, AlertTriangle, Coins, Cpu, CreditCard, House, KeyRound, Newspaper, Users } from "lucide-react";
+import { Activity, AlertTriangle, Coins, Cpu, CreditCard, House, KeyRound, Newspaper, Users } from "@/components/icons";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { type Route } from "next";
@@ -45,7 +45,7 @@ export function AdminNav() {
               // text-canvas" pill this used to be was heavier than every
               // other section nav in the app, so Admin was the one place
               // that looked like a different product.
-              className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:w-full ${
+              className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:w-full ${
                 active
                   ? "bg-cloud font-medium text-ink"
                   : "text-ink-soft hover:bg-cloud/60 hover:text-ink"

@@ -25,7 +25,7 @@ func TestTheRealKieClientFinishesAVideoAndASpeechTaskOnTheFake(t *testing.T) {
 	if err != nil || uploaded == "" {
 		t.Fatalf("upload = %q, %v", uploaded, err)
 	}
-	for model, want := range map[string]string{"kling/ai-avatar-pro": "sample.mp4", "elevenlabs/text-to-speech-multilingual-v2": "sample.mp3"} {
+	for model, want := range map[string]string{"kling/ai-avatar-pro": "sample.mp4", "elevenlabs/text-to-speech-multilingual-v2": "sample.mp3", "nano-banana-pro": "sample.jpg"} {
 		id, err := client.CreateModelTask(ctx, model, map[string]any{"prompt": "test"}, "")
 		if err != nil {
 			t.Fatalf("%s create: %v", model, err)

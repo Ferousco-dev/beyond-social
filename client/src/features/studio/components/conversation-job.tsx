@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 
 import { outcomeUnknown } from "@/features/generate-form/attempt";
@@ -10,7 +10,7 @@ import { useJobSocket } from "@/lib/hooks/use-job-socket";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { usePolling } from "@/lib/hooks/use-timers";
 
-import { adoptVideo, sceneStatus } from "../assist-actions";
+import { adoptVideo, sceneStatus } from "@/lib/parallel-calls/calls";
 import { type ConversationTurnJob, type ProjectGeneration } from "../core/types.ts";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { retryKey } from "../lib/retry-key.ts";
@@ -45,7 +45,7 @@ function placeTurnsWhenAllReady(): void {
   let error: string | null = null;
   turns.forEach((turn, index) => {
     if (error || !turn.mediaId) return;
-    error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`).error;
+    error = placeGeneratedVideo(turn.mediaId, turn.seconds ?? 5, `Turn ${index + 1}`, 1, true).error;
   });
   saveTurns((current) => current, error ? "failed" : "completed", error ?? "Every turn is on your timeline, in order.");
 }

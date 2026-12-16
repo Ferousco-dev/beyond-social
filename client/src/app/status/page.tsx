@@ -1,4 +1,4 @@
-import { Activity, CircleDashed, Clock3 } from "lucide-react";
+import { Activity, CircleDashed, Clock3 } from "@/components/icons";
 import { type Metadata } from "next";
 
 import { PageShell } from "@/components/landing/page-shell";

@@ -101,6 +101,21 @@ func (f *fakeBlogService) Delete(_ context.Context, id string) error {
 	return blog.ErrNotFound
 }
 
+func (f *fakeBlogService) Publish(_ context.Context, in blog.Input) (blog.Post, bool, error) {
+	if f.err != nil {
+		return blog.Post{}, false, f.err
+	}
+	for i, post := range f.posts {
+		if post.Slug == in.Slug {
+			f.posts[i].Title, f.posts[i].Content = in.Title, in.Content
+			return f.posts[i], false, nil
+		}
+	}
+	post := blog.Post{ID: "40000000-0000-4000-8000-000000000009", Slug: in.Slug, Title: in.Title, Content: in.Content, FeaturedImage: in.FeaturedImage, Tags: in.Tags, Status: blog.StatusPublished}
+	f.posts = append(f.posts, post)
+	return post, true, nil
+}
+
 func blogHarness(t *testing.T, svc *fakeBlogService) *harness {
 	t.Helper()
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
@@ -182,5 +197,22 @@ func TestAdminBlogCRUD(t *testing.T) {
 	}
 	if res := h.get("/api/v1/admin/blog/not-a-uuid", admin); res.Code != http.StatusBadRequest {
 		t.Fatalf("malformed id: expected 400, got %d", res.Code)
+	}
+}
+
+func TestAPostIsSentWithTheNamesTheSiteReads(t *testing.T) {
+	post := samplePost()
+	post.Tags = []string{"a"}
+	h := blogHarness(t, &fakeBlogService{posts: []blog.Post{post}})
+	var body struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(h.get("/api/v1/blog", "").Body.Bytes(), &body); err != nil || len(body.Data) != 1 {
+		t.Fatalf("list: %v %+v", err, body)
+	}
+	for _, name := range []string{"id", "slug", "title", "excerpt", "content", "featured_image", "category", "tags", "seo_title", "seo_description", "status", "published_at", "created_at", "updated_at"} {
+		if _, ok := body.Data[0][name]; !ok {
+			t.Errorf("the site reads %q, but the API does not send it: %v", name, body.Data[0])
+		}
 	}
 }

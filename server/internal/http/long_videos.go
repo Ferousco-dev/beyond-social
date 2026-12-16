@@ -1,0 +1,185 @@
+package httpserver
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
+	"github.com/google/uuid"
+)
+
+// LongVideoService makes long videos on the server and reports their progress.
+type LongVideoService interface {
+	Create(ctx context.Context, v longvideo.Video, key string) (longvideo.Video, bool, error)
+	Get(ctx context.Context, userID, id string) (longvideo.Video, error)
+	Recent(ctx context.Context, userID string) ([]longvideo.Video, error)
+}
+
+// recentLongVideo is one row of the person's work list: which project, and how far along.
+type recentLongVideo struct {
+	ProjectID string `json:"project_id"`
+	State     string `json:"state"`
+	Progress  int    `json:"progress"`
+}
+
+func (a *App) recentLongVideos(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	videos, err := a.deps.LongVideos.Recent(r.Context(), identity.UserID)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	rows := make([]recentLongVideo, 0, len(videos))
+	for _, v := range videos {
+		rows = append(rows, recentLongVideo{ProjectID: v.ProjectID, State: string(v.State), Progress: v.Progress()})
+	}
+	writeData(w, http.StatusOK, rows)
+}
+
+// longVideoView is what the browser sees: progress and the files that are in,
+// never the jobs or keys behind them.
+type longVideoView struct {
+	ID       string         `json:"id"`
+	State    string         `json:"state"`
+	Progress int            `json:"progress"`
+	Message  string         `json:"message,omitempty"`
+	Parts    []longPartView `json:"parts"`
+}
+
+type longPartView struct {
+	State         string  `json:"state"`
+	Seconds       int     `json:"seconds"`
+	MediaID       string  `json:"media_id,omitempty"`
+	VoiceMediaID  string  `json:"voice_media_id,omitempty"`
+	SourceSeconds float64 `json:"source_seconds,omitempty"`
+	TrimIn        float64 `json:"trim_in,omitempty"`
+}
+
+func viewLongVideo(v longvideo.Video) longVideoView {
+	parts := make([]longPartView, len(v.Parts))
+	for i, p := range v.Parts {
+		parts[i] = longPartView{State: string(p.State), Seconds: p.Seconds, MediaID: p.MediaID, VoiceMediaID: p.VoiceMediaID, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+	}
+	return longVideoView{ID: v.ID, State: string(v.State), Progress: v.Progress(), Message: v.Message, Parts: parts}
+}
+
+func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	var req struct {
+		ProjectID    string `json:"project_id"`
+		AspectRatio  string `json:"aspect_ratio"`
+		Sound        bool   `json:"sound"`
+		Look         string `json:"look"`
+		Voice        string `json:"voice"`
+		ImageMediaID string `json:"image_media_id"`
+		NotifyEmail  bool   `json:"notify_email"`
+		Parts        []struct {
+			Key           string  `json:"key"`
+			VoiceKey      string  `json:"voice_key"`
+			VoiceMediaID  string  `json:"voice_media_id"`
+			Prompt        string  `json:"prompt"`
+			Seconds       int     `json:"seconds"`
+			Says          string  `json:"says"`
+			Talk          bool    `json:"talk"`
+			ImageMediaID  string  `json:"image_media_id"`
+			MediaID       string  `json:"media_id"`
+			SourceSeconds float64 `json:"source_seconds"`
+			TrimIn        float64 `json:"trim_in"`
+		} `json:"parts"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if len(req.Parts) > longvideo.MaxParts {
+		writeError(w, http.StatusBadRequest, "invalid_request", "a long video has at most 24 parts")
+		return
+	}
+	v := longvideo.Video{
+		UserID: identity.UserID, ProjectID: req.ProjectID, AspectRatio: req.AspectRatio, Sound: req.Sound,
+		Look: req.Look, Voice: req.Voice, ImageMediaID: req.ImageMediaID, NotifyEmail: req.NotifyEmail,
+		Parts: make([]longvideo.Part, len(req.Parts)),
+	}
+	files := []string{}
+	if req.ImageMediaID != "" {
+		files = append(files, req.ImageMediaID)
+	}
+	for i, p := range req.Parts {
+		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, ImageMediaID: p.ImageMediaID,
+			MediaID: p.MediaID, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+		for _, id := range []string{p.ImageMediaID, p.MediaID, p.VoiceMediaID} {
+			if id != "" {
+				files = append(files, id)
+			}
+		}
+	}
+	if !a.ownsAll(r.Context(), identity.UserID, files) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "a picture or video in this request is not one of your files")
+		return
+	}
+	created, isNew, err := a.deps.LongVideos.Create(r.Context(), v, r.Header.Get("Idempotency-Key"))
+	switch {
+	case errors.Is(err, longvideo.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	case errors.Is(err, longvideo.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "project not found")
+	case writeCreditError(w, err):
+	case err != nil:
+		writeInternal(w, r, err)
+	case isNew:
+		writeData(w, http.StatusAccepted, viewLongVideo(created))
+	default:
+		writeData(w, http.StatusOK, viewLongVideo(created))
+	}
+}
+
+// ownsAll reports whether every file is the person's own: only their own files get links.
+func (a *App) ownsAll(ctx context.Context, userID string, ids []string) bool {
+	if len(ids) == 0 {
+		return true
+	}
+	for _, id := range ids {
+		if _, err := uuid.Parse(id); err != nil {
+			return false
+		}
+	}
+	links := a.deps.Media.ViewLinks(ctx, userID, ids)
+	for _, id := range ids {
+		if _, ok := links[id]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *App) getLongVideo(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	id := r.PathValue("id")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusNotFound, "not_found", "long video not found")
+		return
+	}
+	v, err := a.deps.LongVideos.Get(r.Context(), identity.UserID, id)
+	if errors.Is(err, longvideo.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "long video not found")
+		return
+	}
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, viewLongVideo(v))
+}

@@ -137,3 +137,29 @@ func TestDiscoveryAdvanceAndClaim(t *testing.T) {
 		t.Fatal("a finished discovery must leave the schedule")
 	}
 }
+
+func TestASearchKeepsItsCountryAndIndustryForTheWorker(t *testing.T) {
+	s := NewDiscoveryStore(testPool(t))
+	ctx := context.Background()
+	user := uuid.NewString()
+	d, err := s.Create(ctx, discovery.Discovery{
+		UserID: user, Platform: video.TikTok, Kind: discovery.KindSearch, Query: "cake", RequestedLimit: 10,
+		Country: "NG", Industry: "Bakery",
+	})
+	if err != nil || d.Country != "NG" || d.Industry != "Bakery" {
+		t.Fatalf("create: %+v %v", d, err)
+	}
+	claimed, err := s.Claim(ctx, 50, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range claimed {
+		if c.ID == d.ID && (c.Country != "NG" || c.Industry != "Bakery") {
+			t.Fatalf("the worker sees what was asked: %+v", c)
+		}
+	}
+	plain := newDiscovery(t, s, user)
+	if plain.Country != "" || plain.Industry != "" {
+		t.Fatalf("a search without them has none: %+v", plain)
+	}
+}

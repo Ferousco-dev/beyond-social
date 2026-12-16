@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 
-import { adoptVideo, quoteScene, sceneStatus, startScene } from "../assist-actions";
+import { adoptVideo, quoteScene, sceneStatus } from "@/lib/parallel-calls/calls";
+import { startScene } from "../assist-actions";
 import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { retryKey } from "../lib/retry-key.ts";
@@ -104,7 +105,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     // script, which is only a word-count guess for avatar speech pacing).
     const seconds = result.seconds ?? generation.seconds ?? estimateSeconds(script);
     const label = isAvatarGenerator ? "Avatar video" : "AI scene";
-    const placed = placeGeneratedVideo(copied.mediaId, seconds, label);
+    const placed = placeGeneratedVideo(copied.mediaId, seconds, label, 1, isAvatarGenerator ? true : undefined);
     setFinished(true);
     setFailed(Boolean(placed.error));
     setMessage(placed.error ?? [`${label} added to your timeline.`, result.note].filter(Boolean).join(" "));
@@ -274,7 +275,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
                 <button type="button" disabled={retrying} onClick={() => void retryGeneration()} className="btn btn-primary btn-md">
                   {retrying ? "Retrying…" : "Confirm retry"}
                 </button>
-                <button type="button" disabled={retrying} onClick={() => setConfirmRetry(false)} className="min-h-9 rounded-md border border-hairline px-3 text-ink disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={retrying} onClick={() => setConfirmRetry(false)} className="min-h-9 rounded-full border border-hairline px-3 text-ink disabled:opacity-50">Cancel</button>
               </div>
             ) : (
               <button type="button" disabled={retrying} onClick={() => void prepareRetry()} className="btn btn-secondary btn-md">

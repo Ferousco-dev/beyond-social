@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Clock, FileVideo, MoreHorizontal } from "lucide-react";
+import { CheckCircle2, Clock, FileVideo, Loader2, MoreHorizontal } from "@/components/icons";
 import { type Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,15 +10,18 @@ import { useId, useState, type FormEvent } from "react";
 
 import { deferWithUndo } from "@/components/ui/undo-toast";
 import { type SidebarProject } from "@/lib/dashboard/data";
+import { type RowStatus } from "@/lib/dashboard/generating";
 import { cn } from "@/lib/utils";
 
 import { deleteProject, renameProject } from "../project-actions";
 
 export function SidebarProjectRow({
   item,
+  status,
   onNavigate,
 }: {
   item: SidebarProject;
+  status?: RowStatus;
   onNavigate?: () => void;
 }) {
   const router = useRouter();
@@ -83,13 +86,36 @@ export function SidebarProjectRow({
           pathname === item.href ? "bg-cloud font-medium text-ink" : "text-ink-soft hover:bg-cloud hover:text-ink",
         )}
       >
-        <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{shownTitle}</span>
+        {status?.kind === "generating" ? (
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+        ) : status?.kind === "done" ? (
+          <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-label="Ready" />
+        ) : (
+          <Icon className="size-3.5 shrink-0" aria-hidden />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{shownTitle}</span>
+          {status?.kind === "generating" ? (
+            <span className="flex items-center gap-2 pb-1 text-xs text-ink-soft">
+              Generating…
+              <span
+                role="progressbar"
+                aria-label={`${shownTitle} progress`}
+                aria-valuenow={status.progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-hairline"
+              >
+                <span className="block h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(4, status.progress)}%` }} />
+              </span>
+            </span>
+          ) : null}
+        </span>
       </Link>
       {item.kind !== "draft" ? (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button type="button" aria-label={`Actions for ${shownTitle}`} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:size-11">
+            <button type="button" aria-label={`Actions for ${shownTitle}`} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:size-11">
               <MoreHorizontal className="size-4" aria-hidden />
             </button>
           </DropdownMenu.Trigger>

@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/icons";
 import { type ReactNode } from "react";
 
 /** One full-tile layer of background, so a look is drawn the way it actually reads: light, grain, framing. */

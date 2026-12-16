@@ -151,3 +151,30 @@ export function loadThumbnails(
     next.catch(() => undefined),
   );
 }
+
+/** A project picture is this wide; about 15 KB as a JPEG. */
+const POSTER_WIDTH = 320;
+
+/**
+ * One still from a video, as base64 JPEG without the data: prefix, or null
+ * when the file cannot be read (a link that expired, a file that blocks it).
+ */
+export async function capturePoster(url: string, at: number): Promise<string | null> {
+  try {
+    const video = await openVideo(url);
+    await waitSeek(video, at);
+    if (!video.videoWidth || !video.videoHeight) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = POSTER_WIDTH;
+    canvas.height = Math.round((video.videoHeight / video.videoWidth) * POSTER_WIDTH);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    video.removeAttribute("src");
+    video.load();
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+    return dataUrl.startsWith("data:image/jpeg;base64,") ? dataUrl.slice("data:image/jpeg;base64,".length) : null;
+  } catch {
+    return null;
+  }
+}

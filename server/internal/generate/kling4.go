@@ -2,9 +2,7 @@ package generate
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
@@ -21,33 +19,26 @@ const kling4Resolution = "1080p"
 
 // buildKling4 makes the task for a Kling 4.0 clip. It has no shot list of its
 // own, so the planned cuts are written into one prompt in order. A picture
-// the person attached is a reference to open on; without one, a hero photo of
-// the look (when an admin turned them on) keeps every part of a long video on
-// the same person and place.
+// the person attached, or a still drawn for a clip on its own, is a reference
+// to open on; a long video's sheet keeps every part on the same person and place.
 func (b Builder) buildKling4(ctx context.Context, job jobs.Job, req Request) (transform.Prepared, error) {
-	var reference, lead string
-	switch {
-	case req.ImageMediaID != "":
-		url, err := b.picture(ctx, job.UserID, req.ImageMediaID)
-		if err != nil {
-			return transform.Prepared{}, err
-		}
-		reference, lead = url, "Open on the scene in @image_1 and keep its people, product and place the same throughout."
-	case req.Look != "" && b.Hero != nil:
-		url, err := b.Hero.Hero(ctx, job.UserID, req.Look, ratioOf(req))
-		if errors.Is(err, ErrHeroDrawing) {
-			return transform.Prepared{}, transform.ErrNotReady
-		}
-		if err != nil {
-			slog.Warn("hero photo failed, making the clip from words alone", "job_id", job.ID, "error", err)
-		} else if url != "" {
-			reference, lead = url, "@image_1 shows who is on camera and where. Keep that person, their clothes and the place exactly the same in every shot."
-		}
+	refs, err := b.references(ctx, job, req)
+	if err != nil {
+		return transform.Prepared{}, err
 	}
-	hasPicture := reference != ""
-	// Only an attached picture opens the clip; a hero photo is a reference
-	// the director must not treat as the first frame.
-	opensOnPicture := req.ImageMediaID != ""
+	var images []string
+	var lead string
+	switch {
+	case refs.FirstFrame != "":
+		images, lead = []string{refs.FirstFrame}, "Open on the scene in @image_1 and keep its people, product and place the same throughout."
+	case refs.Sheet.Scene != "" && refs.Sheet.Portrait != "":
+		images, lead = []string{refs.Sheet.Scene, refs.Sheet.Portrait}, "@image_1 shows who is on camera and where, and @image_2 is a close-up of that person. Keep that person, their clothes and the place exactly the same in every shot."
+	case refs.Sheet.Scene != "":
+		images, lead = []string{refs.Sheet.Scene}, "@image_1 shows who is on camera and where. Keep that person, their clothes and the place exactly the same in every shot."
+	}
+	// Only a first frame opens the clip; a sheet is a reference the director
+	// must not treat as the opening.
+	opensOnPicture := refs.FirstFrame != ""
 	var prompt strings.Builder
 	if lead != "" {
 		prompt.WriteString(lead + "\n")
@@ -69,10 +60,10 @@ func (b Builder) buildKling4(ctx context.Context, job jobs.Job, req Request) (tr
 		"duration":   req.TotalSeconds(),
 		"resolution": kling4Resolution,
 	}
-	if hasPicture {
-		input["image_urls"] = []string{reference}
+	if len(images) > 0 {
+		input["image_urls"] = images
 	}
-	if req.ImageMediaID != "" {
+	if opensOnPicture {
 		input["aspect_ratio"] = "auto"
 	} else {
 		input["aspect_ratio"] = ratioOf(req)

@@ -20,7 +20,9 @@ import { CreditShortfallDialog } from "./credit-shortfall-dialog";
 import { PacingNote } from "./length-picker";
 import { fits, isLong, spokenText } from "./pacing";
 import { ReviewSummary } from "./review-summary";
-import { clipSound, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
+import { videoShots } from "./asset-use";
+import { shotsKey } from "./scene-quotes";
+import { clipSound, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
 
 /** Step E: review, credit estimate, confirm, progress, done. */
@@ -55,7 +57,7 @@ export function StepReview({
     kind === "conversation" ? !turnsReady(values.turns) : kind === "talking" && avatarScript.trim() === "";
   // Re-quote only when something that changes the price changes.
   // Spoken words switch sound on, which is priced higher, so they belong in the key.
-  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}` : prompt;
+  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotsKey(videoShots(values))}` : prompt;
 
   const online = useOnline();
 
@@ -129,7 +131,7 @@ export function StepReview({
       ) : confirming ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-primary bg-paper p-4" role="alertdialog" aria-label="Confirm generation">
           <p className="text-sm text-ink">
-            Start generation for <span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?
+            Start generation for {mayTalk(values) ? "up to " : ""}<span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?
             {balance !== null ? ` You have ${balance}.` : ""}
           </p>
           <div className="flex gap-2">

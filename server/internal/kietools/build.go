@@ -36,6 +36,10 @@ type Builder struct {
 	Uploader Uploader
 	// Faces draws the face photo a talking part with a look but no picture uses.
 	Faces Faces
+	// LipSync reads which model makes a face talk (LipSyncs); nil is Kling.
+	LipSync func(context.Context) string
+	// VoiceModel reads which ElevenLabs model speaks; nil is the standard one.
+	VoiceModel func(context.Context) string
 }
 
 // Faces draws one photo of a look and returns where KIE keeps it, the same
@@ -115,14 +119,15 @@ func (b Builder) BuildTalk(ctx context.Context, job jobs.Job) (transform.Prepare
 	if err != nil {
 		return transform.Prepared{}, err
 	}
-	if played := recordingSeconds(data, mimeType); played > float64(req.Seconds)+1 {
+	played := recordingSeconds(data, mimeType)
+	if played > float64(req.Seconds)+1 {
 		return transform.Prepared{}, &transform.UserError{Message: "That recording is longer than the length you were charged for, so nothing was made and your credits were returned. Try again to see the right price."}
 	}
 	audio, err := b.Uploader.Upload(ctx, "input"+extensionFor(mimeType), mimeType, data)
 	if err != nil {
 		return transform.Prepared{}, err
 	}
-	return transform.Prepared{Model: ModelTalk, Input: map[string]any{"image_url": image, "audio_url": audio, "prompt": talkPrompt(req.Prompt)}}, nil
+	return b.talkTask(ctx, image, audio, req.Prompt, played), nil
 }
 
 // face is the picture a talk animates: the one attached, or the shared face
@@ -145,7 +150,7 @@ func (b Builder) face(ctx context.Context, userID string, req Talk) (string, err
 }
 
 // BuildSpeech implements transform.Builder for spoken text.
-func (b Builder) BuildSpeech(_ context.Context, job jobs.Job) (transform.Prepared, error) {
+func (b Builder) BuildSpeech(ctx context.Context, job jobs.Job) (transform.Prepared, error) {
 	req, err := ParseSpeech(job.Input)
 	if err != nil {
 		return transform.Prepared{}, badRequest
@@ -154,12 +159,12 @@ func (b Builder) BuildSpeech(_ context.Context, job jobs.Job) (transform.Prepare
 	if voice == "" {
 		voice = DefaultVoice
 	}
-	return transform.Prepared{Model: ModelSpeech, Input: map[string]any{"text": req.Text, "voice": voice}}, nil
+	return b.speechTask(ctx, req.Text, voice), nil
 }
 
 // Builders registers all three with the KIE processor.
 func (b Builder) Builders() map[string]transform.Builder {
-	return map[string]transform.Builder{JobTalk: b.BuildTalk, JobSpeech: b.BuildSpeech}
+	return map[string]transform.Builder{JobTalk: b.BuildTalk, JobSpeech: b.BuildSpeech, JobMusic: b.BuildMusic}
 }
 
 // audioSeconds reads how long a recording plays from its headers, or estimates

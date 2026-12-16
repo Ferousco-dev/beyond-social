@@ -14,7 +14,9 @@ import {
 } from "mediabunny";
 
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
+import { encodeWav, SPEECH_RATE, withoutMusic } from "../core/speech.ts";
 import { type Item, type Project } from "../core/types.ts";
+import { levelPoints, musicIds, speechSpans, type Span } from "../core/voices.ts";
 import { drawFrame, type VideoFrame } from "./compose";
 import { exportBitrate } from "./export-bitrate.ts";
 import { resolveSrc } from "./media-ref";
@@ -64,7 +66,11 @@ interface Voice {
   /** Reads just the part of the file that is asked for. Null when the whole file had to be decoded. */
   readonly sink: AudioBufferSink | null;
   readonly decoded: AudioBuffer | null;
+  /** When someone talks, for music to dip under; null for every other sound. */
+  readonly duck: readonly Span[] | null;
 }
+
+const duckFor = (project: Project, item: Media): readonly Span[] | null => (musicIds(project).has(item.id) ? speechSpans(project) : null);
 
 const nameOf = (project: Project, item: Media): string =>
   project.assets?.find((asset) => asset.src === item.src)?.name ?? (item.kind === "audio" ? "A sound" : "A video");
@@ -107,10 +113,10 @@ async function prepareVoices(
         continue;
       }
       if (await track.canDecode()) {
-        voices.push({ item, name, sink: new AudioBufferSink(track), decoded: null });
+        voices.push({ item, name, sink: new AudioBufferSink(track), decoded: null, duck: duckFor(project, item) });
         continue;
       }
-      voices.push({ item, name, sink: null, decoded: await decodeWhole(url) });
+      voices.push({ item, name, sink: null, decoded: await decodeWhole(url), duck: duckFor(project, item) });
     } catch {
       warn(`${name}: its sound could not be read, so it is missing from the export.`);
     }
@@ -119,9 +125,9 @@ async function prepareVoices(
 }
 
 /** Mixes one stretch of the timeline into stereo, reading only the pieces of each file that fall inside it. */
-async function mixWindow(voices: readonly Voice[], from: number, to: number, warn: (message: string) => void): Promise<AudioBuffer> {
-  const context = new OfflineAudioContext(2, Math.max(1, Math.round((to - from) * SAMPLE_RATE)), SAMPLE_RATE);
-  for (const { item, name, sink, decoded } of voices) {
+async function mixWindow(voices: readonly Voice[], from: number, to: number, warn: (message: string) => void, rate = SAMPLE_RATE, channels = 2): Promise<AudioBuffer> {
+  const context = new OfflineAudioContext(channels, Math.max(1, Math.round((to - from) * rate)), rate);
+  for (const { item, name, sink, decoded, duck } of voices) {
     const speed = speedOf(item);
     const lo = Math.max(from, item.start);
     const hi = Math.min(to, endOf(item));
@@ -131,7 +137,13 @@ async function mixWindow(voices: readonly Voice[], from: number, to: number, war
     const sourceTo = item.trimIn + (hi - item.start) * speed;
     const gain = context.createGain();
     // The preview player tops out at full volume, so the file does too.
-    gain.gain.value = Math.min(1, item.volume);
+    const own = Math.min(1, item.volume);
+    gain.gain.value = own;
+    if (duck) {
+      const [first, ...rest] = levelPoints(duck, lo, hi);
+      if (first) gain.gain.setValueAtTime(own * first.level, first.at - from);
+      for (const point of rest) gain.gain.linearRampToValueAtTime(own * point.level, point.at - from);
+    }
     gain.connect(context.destination);
     const place = (buffer: AudioBuffer, bufferStart: number): void => {
       const begin = Math.max(bufferStart, sourceFrom);
@@ -152,6 +164,26 @@ async function mixWindow(voices: readonly Voice[], from: number, to: number, war
     }
   }
   return context.startRendering();
+}
+
+/**
+ * Mixes the timeline's sound, music left out, into one 16 kHz mono WAV file,
+ * so the captions listen to the whole video at once. Null when nothing has sound.
+ */
+export async function mixSpeech(project: Project, urls: ExportOptions["urls"]): Promise<{ readonly wav: Blob | null; readonly warnings: readonly string[] }> {
+  const opened: Input[] = [];
+  const warnings: string[] = [];
+  const warn = (message: string): void => {
+    if (!warnings.includes(message)) warnings.push(message);
+  };
+  try {
+    const voices = await prepareVoices(withoutMusic(project), urls, new Map(), opened, warn);
+    if (voices.length === 0) return { wav: null, warnings };
+    const mixed = await mixWindow(voices, 0, projectDuration(project), warn, SPEECH_RATE, 1);
+    return { wav: new Blob([encodeWav(mixed.getChannelData(0))], { type: "audio/wav" }), warnings };
+  } finally {
+    for (const input of opened) input.dispose();
+  }
 }
 
 /** Renders the project to an MP4 in the browser: each frame is drawn on a canvas and encoded as it goes. */

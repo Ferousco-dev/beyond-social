@@ -50,7 +50,8 @@ func (s *EditorStore) Get(ctx context.Context, userID, id string) (editor.Projec
 func (s *EditorStore) List(ctx context.Context, userID string, limit int) ([]editor.Summary, error) {
 	rows, err := s.pool.Query(ctx, `
 		select id::text, title, updated_at,
-		       jsonb_path_exists(document, '$.tracks[*].items[*] ? (@.kind == "video")')
+		       jsonb_path_exists(document, '$.tracks[*].items[*] ? (@.kind == "video")'),
+		       poster is not null
 		from public.editor_projects where user_id = $1 order by updated_at desc limit $2`, userID, limit)
 	if err != nil {
 		return nil, err
@@ -59,7 +60,7 @@ func (s *EditorStore) List(ctx context.Context, userID string, limit int) ([]edi
 	out := []editor.Summary{}
 	for rows.Next() {
 		var sm editor.Summary
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.UpdatedAt, &sm.HasVideo); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.UpdatedAt, &sm.HasVideo, &sm.HasPoster); err != nil {
 			return nil, err
 		}
 		out = append(out, sm)
@@ -136,4 +137,27 @@ func (s *EditorStore) ChatContext(ctx context.Context, userID, projectID string)
 		lines[i], lines[j] = lines[j], lines[i]
 	}
 	return strings.Join(lines, "\n"), rows.Err()
+}
+
+// SetPoster keeps a project's still. It does not touch the version or the
+// update time: a picture is not an edit, and must never cause a save conflict.
+func (s *EditorStore) SetPoster(ctx context.Context, userID, id string, jpeg []byte) error {
+	tag, err := s.pool.Exec(ctx, `update public.editor_projects set poster = $3 where id = $1 and user_id = $2`, id, userID, jpeg)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return editor.ErrNotFound
+	}
+	return nil
+}
+
+// Poster is a project's still, or ErrNotFound when it has none or is not theirs.
+func (s *EditorStore) Poster(ctx context.Context, userID, id string) ([]byte, error) {
+	var data []byte
+	err := s.pool.QueryRow(ctx, `select poster from public.editor_projects where id = $1 and user_id = $2 and poster is not null`, id, userID).Scan(&data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, editor.ErrNotFound
+	}
+	return data, err
 }

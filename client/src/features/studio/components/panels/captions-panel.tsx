@@ -1,36 +1,28 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { markSpeakers } from "../../core/voices.ts";
+import { PaidButton } from "@/components/billing/paid-button";
+import { Loader2 } from "@/components/icons";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { transcribeVideo } from "../../assist-actions";
+import { uploadGroupFile } from "@/features/asset-groups/upload";
+import { creditsChanged } from "@/features/billing/live-balance";
+
+import { resolveMediaUrls, transcribeVideo } from "@/lib/parallel-calls/calls";
 import { captionsFromWords, DEFAULT_CAPTION_STYLE } from "../../core/captions.ts";
-import { endOf, locate } from "../../core/find.ts";
-import { MUSIC_TRACK_ID } from "../../core/music.ts";
+import { projectDuration } from "../../core/find.ts";
 import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
-import { CAPTION_PRESETS, type CaptionPreset, type Item, type Project } from "../../core/types.ts";
+import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
+import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/types.ts";
 import { makeId } from "../../lib/format";
-import { mediaId, resolveSrc } from "../../lib/media-ref";
-import { resolveMediaUrls } from "../../media-actions";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { Field } from "./field";
 
 const PRESET_LABEL: Record<CaptionPreset, string> = { karaoke: "Karaoke", pill: "Pill", classic: "Classic", box: "Box", minimal: "Minimal" };
 const SIZES = [{ label: "Small", value: 48 }, { label: "Medium", value: 64 }, { label: "Large", value: 84 }] as const;
 const POSITIONS = [{ label: "Top", value: 0.15 }, { label: "Middle", value: 0.5 }, { label: "Bottom", value: 0.8 }] as const;
-
-type MediaClip = Extract<Item, { kind: "video" | "audio" }>;
-
-function targetClip(project: Project, selection: string | null): MediaClip | null {
-  const chosen = selection ? locate(project, selection)?.item : undefined;
-  if (chosen?.kind === "video" || chosen?.kind === "audio") return chosen;
-  const firstVideo = project.tracks.find((t) => t.kind === "video")?.items[0];
-  if (firstVideo?.kind === "video") return firstVideo;
-  const firstAudio = project.tracks.find((t) => t.kind === "audio" && t.id !== MUSIC_TRACK_ID)?.items[0];
-  return firstAudio?.kind === "audio" ? firstAudio : null;
-}
 
 function currentStyle(project: Project) {
   const first = project.tracks.flatMap((t) => t.items).find((i) => i.kind === "caption");
@@ -43,60 +35,66 @@ function restyle(patch: Record<string, unknown>): void {
 
 const SWATCH = "size-6 cursor-pointer appearance-none overflow-hidden rounded-md border border-hairline bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:border-0";
 
+/** Where captioning is: working with what it is doing, or how it ended. Shown in the panel until the next try. */
+type Step = { readonly kind: "idle" } | { readonly kind: "busy"; readonly label: string } | { readonly kind: "done" | "failed"; readonly message: string };
+
+/** Listens to the whole video at once, music left out, and lays the captions over it. One charge, however many clips. */
+async function captionWholeVideo(project: Project, show: (step: Step) => void): Promise<Step> {
+  if (!hasSound(project)) return { kind: "failed", message: "Nothing on the timeline has sound yet. Add a clip with speech or a voice first." };
+  const seconds = projectDuration(project);
+  if (seconds > MAX_SPEECH_SECONDS) return { kind: "failed", message: `Captions work on videos up to ${Math.floor(MAX_SPEECH_SECONDS / 60)} minutes.` };
+  show({ kind: "busy", label: "Getting the sound ready" });
+  const { mixSpeech } = await import("../../lib/export");
+  const { wav, warnings } = await mixSpeech(project, useStudio.getState().mediaUrls);
+  if (!wav) return { kind: "failed", message: warnings[0] ?? "Nothing on the timeline has sound yet. Add a clip with speech or a voice first." };
+  show({ kind: "busy", label: "Listening" });
+  const uploaded = await uploadGroupFile(new File([wav], "captions.wav", { type: "audio/wav" }));
+  if (uploaded.status !== "ok") return { kind: "failed", message: uploaded.message };
+  const url = (await resolveMediaUrls([uploaded.mediaId]))[uploaded.mediaId]?.url ?? "";
+  if (!url.startsWith("https://")) return { kind: "failed", message: "The sound could not be read back. Try again." };
+  const result = await transcribeVideo(url);
+  if (!result.ok) return { kind: "failed", message: result.message };
+  const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, currentStyle(useStudio.getState().history.present));
+  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video. You were not charged." };
+  const error = useStudio.getState().edit((p) => {
+    const replaced = replaceCaptions(p, 0, seconds, captions);
+    return replaced.ok ? { ok: true, value: markSpeakers(replaced.value, result.words) } : replaced;
+  });
+  if (error) return { kind: "failed", message: error };
+  return { kind: "done", message: `Added ${captions.length} ${captions.length === 1 ? "caption" : "captions"}. Play the video to check them.` };
+}
+
 export function CaptionsPanel() {
   const project = useStudio(selectProject);
-  const selection = useStudio((s) => s.selection);
-  const [busy, setBusy] = useState(false);
-  const clip = targetClip(project, selection);
+  const [step, setStep] = useState<Step>({ kind: "idle" });
   const style = currentStyle(project);
+  const busy = step.kind === "busy";
 
   const generate = async (): Promise<void> => {
-    if (!clip) return;
-    setBusy(true);
+    setStep({ kind: "busy", label: "Getting the sound ready" });
     try {
-      // Clips refer to uploads as "media:<id>"; the server needs the file's own https address.
-      let url = resolveSrc(clip.src, useStudio.getState().mediaUrls);
-      if (!url.startsWith("https://")) {
-        const id = mediaId(clip.src);
-        if (id) {
-          const links = await resolveMediaUrls([id]);
-          url = links[id]?.url ?? "";
-        }
-      }
-      if (!url.startsWith("https://")) {
-        useStudio.getState().setNotice("That clip is still loading. Try again in a moment.");
-        return;
-      }
-      const result = await transcribeVideo(url);
-      if (!result.ok) {
-        useStudio.getState().setNotice(result.message, result.code);
-        return;
-      }
-      // Transcribing takes a while and the person may have moved, trimmed or removed the clip meanwhile.
-      const latest = locate(useStudio.getState().history.present, clip.id)?.item;
-      if (!latest || (latest.kind !== "video" && latest.kind !== "audio")) {
-        useStudio.getState().setNotice("That clip was removed while listening. Try again.");
-        return;
-      }
-      const captions = captionsFromWords(result.words, latest, makeId, style);
-      if (captions.length === 0) {
-        useStudio.getState().setNotice("No speech was found in that clip.");
-        return;
-      }
-      useStudio.getState().edit((p) => replaceCaptions(p, latest.start, endOf(latest), captions));
+      setStep(await captionWholeVideo(useStudio.getState().history.present, setStep));
+    } catch {
+      setStep({ kind: "failed", message: "The captions could not be made. Try again; you are not charged for a try that fails." });
     } finally {
-      setBusy(false);
+      creditsChanged();
     }
   };
 
   return (
     <div className="space-y-4 p-3">
       <div className="space-y-1.5">
-        <button type="button" disabled={!clip || busy} onClick={() => void generate()} className="btn btn-primary btn-sm w-full">
-          {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-          {busy ? "Listening" : "Generate captions"}
-        </button>
-        {!clip ? <p className="text-xs text-ink-soft">Add a video or audio clip first.</p> : null}
+        <PaidButton
+          action="editor_captions"
+          label="Generate captions"
+          busy={busy}
+          busyLabel={busy ? `${step.label}…` : undefined}
+          icon={<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
+          onClick={() => void generate()}
+          className="btn btn-primary btn-sm w-full"
+        />
+        {step.kind === "done" ? <p role="status" className="text-xs text-success">{step.message}</p> : null}
+        {step.kind === "failed" ? <p role="alert" className="text-xs text-destructive">{step.message}</p> : null}
       </div>
 
       <Field label="Style">
@@ -140,14 +138,14 @@ function Segmented({ label, options, value, onPick }: { label: string; options: 
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-ink-soft">{label}</span>
-      <div role="group" aria-label={label} className="flex rounded-lg border border-hairline p-0.5">
+      <div role="group" aria-label={label} className="flex rounded-full border border-hairline p-0.5">
         {options.map((option) => (
           <button
             key={option.label}
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onPick(option.value)}
-            className={cn("h-6 cursor-pointer rounded-md px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary", value === option.value ? "bg-primary/10 font-medium text-primary" : "text-ink-soft hover:text-ink")}
+            className={cn("h-6 cursor-pointer rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary", value === option.value ? "bg-primary/10 font-medium text-primary" : "text-ink-soft hover:text-ink")}
           >
             {option.label}
           </button>

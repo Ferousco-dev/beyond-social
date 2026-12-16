@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink } from "@/components/icons";
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Type } from "lucide-react";
+import { Type } from "@/components/icons";
 
 import { addItem } from "../../core/ops.ts";
 import { makeId } from "../../lib/format";
@@ -26,7 +26,7 @@ export function TextPanel() {
       <button
         type="button"
         onClick={add}
-        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-hairline text-sm text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline text-sm text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary"
       >
         <Type className="size-4" aria-hidden />
         Add text

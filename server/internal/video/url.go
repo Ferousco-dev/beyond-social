@@ -46,6 +46,8 @@ func IsPlatformHost(p Platform, rawURL string) bool {
 		return hostIs(strings.ToLower(u.Hostname()), "tiktok.com")
 	case Instagram:
 		return hostIs(strings.ToLower(u.Hostname()), "instagram.com")
+	case YouTube:
+		return hostIs(strings.ToLower(u.Hostname()), "youtube.com")
 	}
 	return false
 }

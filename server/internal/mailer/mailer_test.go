@@ -90,7 +90,7 @@ func TestEmailsNameTheRightPlaceAndNeverFailTheCaller(t *testing.T) {
 		t.Fatalf("sent %d, want 7", len(mail.sent))
 	}
 	for _, m := range mail.sent {
-		if m.To != "a@example.com" || m.Subject == "" || !strings.Contains(m.Text, "https://app.example/") || !strings.Contains(m.HTML, "https://app.example/brand/email-logo.png") || strings.Contains(m.Text+m.HTML, "\u2014") {
+		if m.To != "a@example.com" || m.Subject == "" || !strings.Contains(m.Text, "https://app.example/") || !strings.Contains(m.HTML, "https://app.example/brand/logo-b-navy.png") || strings.Contains(m.Text+m.HTML, "\u2014") {
 			t.Errorf("bad message: %+v", m)
 		}
 	}
@@ -109,6 +109,28 @@ func TestEmailsNameTheRightPlaceAndNeverFailTheCaller(t *testing.T) {
 	n.ProStarted("u1")
 	if len(mail.sent) != 7 {
 		t.Fatalf("a failed send was counted: %d", len(mail.sent))
+	}
+}
+
+func TestALongVideoEmailLinksStraightToItsProject(t *testing.T) {
+	mail := &sentMail{}
+	n := NewNotifier(mail, fixedEmail{"u1": "a@example.com"}, "https://app.example").Inline()
+	n.ProjectReady("u1", "30000000-0000-4000-8000-000000000003")
+	n.ProjectFailed("u1", "30000000-0000-4000-8000-000000000003")
+	n.ProjectReady("u1", "../admin")
+	if len(mail.sent) != 3 {
+		t.Fatalf("sent %d, want 3", len(mail.sent))
+	}
+	for _, m := range mail.sent[:2] {
+		if !strings.Contains(m.Text, "https://app.example/editor/30000000-0000-4000-8000-000000000003") || strings.Contains(m.Text+m.HTML, "\u2014") {
+			t.Errorf("bad message: %s", m.Text)
+		}
+	}
+	if !strings.Contains(mail.sent[1].Text, "back in your balance") {
+		t.Errorf("the failed email does not say the credits are back: %s", mail.sent[1].Text)
+	}
+	if strings.Contains(mail.sent[2].Text, "admin") || !strings.Contains(mail.sent[2].Text, "/dashboard/projects") {
+		t.Errorf("a bad project id made a link: %s", mail.sent[2].Text)
 	}
 }
 

@@ -11,12 +11,15 @@
 # 3-15 s and only the sound is re-encoded. Re-encoding whole generated videos
 # (up to 3 minutes) would need a paid plan. The release commit is read from
 # RENDER_GIT_COMMIT when the server starts.
+#
+# The live service is beyond-social-eu in Frankfurt, near the Stockholm database
+# and in a region Gemini serves. The Singapore service is suspended as a backup.
 services:
-  - name: beyond-social
+  - name: beyond-social-eu
     type: web
     runtime: docker
     plan: free
-    region: singapore
+    region: frankfurt
     rootDir: server
     dockerfilePath: ./Dockerfile
     dockerContext: .

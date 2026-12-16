@@ -1,6 +1,9 @@
 "use client";
 
-import { ArrowUp, Lightbulb, Undo2 } from "lucide-react";
+import { priceLabel } from "@/features/billing/price-label";
+import { usePrice } from "@/features/billing/use-price";
+import { Lightbulb, Undo2 } from "@/components/icons";
+import { SendButton } from "@/components/ui/send-button";
 import { useState, type FormEvent } from "react";
 
 import { ErrorHelp } from "@/components/billing/error-help";
@@ -9,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAssistant } from "../../hooks/use-assistant";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { RememberCard } from "./remember-card";
+import { WatchCard } from "./watch-card";
 import { SceneCard } from "./scene-card";
 
 const SUGGESTIONS = [
@@ -23,8 +27,9 @@ const SUGGESTIONS = [
 const scrollIntoView = (node: HTMLLIElement | null): void => node?.scrollIntoView({ block: "end" });
 
 export function AiPanel() {
-  const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, clear } = useAssistant();
+  const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, confirmWatch, dismissWatch, stop } = useAssistant();
   const [draft, setDraft] = useState("");
+  const messagePrice = usePrice("editor_assist");
   // An AI change can be undone only while it is still the latest edit.
   const present = useStudio(selectProject);
 
@@ -62,7 +67,9 @@ export function AiPanel() {
             {messages.map((m) => (
               <li key={m.id} className={cn("flex", m.role === "user" && "justify-end")}>
                 {m.scene ? (
-                  <SceneCard scene={m.scene} onConfirm={(imageMediaId) => void confirmScene(m.id, imageMediaId)} onDismiss={() => dismissScene(m.id)} />
+                  <SceneCard scene={m.scene} onConfirm={(look) => void confirmScene(m.id, look)} onDismiss={() => dismissScene(m.id)} />
+                ) : m.watch ? (
+                  <WatchCard proposal={m.watch} onWatch={() => void confirmWatch(m.id)} onDismiss={() => dismissWatch(m.id)} />
                 ) : m.remember ? (
                   <RememberCard proposal={m.remember} onSave={() => void confirmRemember(m.id)} onDismiss={() => dismissRemember(m.id)} />
                 ) : (
@@ -92,19 +99,16 @@ export function AiPanel() {
         </p>
       ) : null}
       <div className="shrink-0 p-2">
-        <form
-          onSubmit={submit}
-          className="relative rounded-lg border border-hairline bg-canvas transition-colors focus-within:border-primary"
-        >
+        <form onSubmit={submit} className="flex items-end gap-2">
           <label htmlFor="assistant-input" className="sr-only">
             Ask for an edit
           </label>
           <textarea
             id="assistant-input"
             value={draft}
-            rows={2}
+            rows={1}
             maxLength={1000}
-            placeholder="Ask for an edit"
+            placeholder={messagePrice.state === "ready" ? priceLabel("Ask for an edit", messagePrice.credits) : "Ask for an edit"}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -112,24 +116,10 @@ export function AiPanel() {
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            className="block max-h-40 min-h-16 w-full resize-none bg-transparent py-3 pl-3 pr-12 text-sm text-ink placeholder:text-ink-soft focus-visible:outline-none"
+            className="field-sizing-content block max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-cloud px-4 py-3 text-sm leading-5 text-ink placeholder:text-ink-soft focus-visible:outline-none"
           />
-          <button
-            type="submit"
-            disabled={busy || draft.trim() === ""}
-            aria-label="Send"
-            className="absolute bottom-2 right-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ArrowUp className="size-4" aria-hidden />
-          </button>
+          <SendButton busy={busy} empty={draft.trim() === ""} onStop={stop} />
         </form>
-        {messages.length > 0 ? (
-          <div className="mt-1.5 flex justify-end px-1 text-[11px] leading-4 text-ink-soft">
-            <button type="button" onClick={clear} className="shrink-0 cursor-pointer hover:text-ink">
-              Clear
-            </button>
-          </div>
-        ) : null}
       </div>
     </div>
   );

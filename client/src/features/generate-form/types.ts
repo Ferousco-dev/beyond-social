@@ -1,4 +1,6 @@
+import type { Shot } from "./long-video";
 import { type IdeaAttachment } from "./attachments.ts";
+import { type HookKind } from "./hook-kinds.ts";
 import { type Opening } from "./openings.ts";
 import { type PlannedShot } from "./shot-plan.ts";
 import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
@@ -19,6 +21,15 @@ export function newTurn(): ConversationTurn {
   return { id: crypto.randomUUID(), faceAssetId: "", voiceAssetId: "", words: "" };
 }
 
+/** One more person or place, picked in the form; an empty assetId is a row not filled in yet. */
+export interface MoreShot {
+  readonly kind: "face" | "environment";
+  readonly assetId: string;
+}
+
+/** The most pictures one video can start clips from. */
+export const MAX_SHOTS = 12;
+
 export interface GenerateFormValues {
   /** Optional project name shown in the sidebar and editor header. */
   title: string;
@@ -38,6 +49,8 @@ export interface GenerateFormValues {
   visualStyle: string;
   environment: string;
   contentKind: string;
+  /** The kind of opening the person asked for; empty lets the AI pick. */
+  hookKind: HookKind;
   hook: string;
   scenes: string;
   dialogue: string;
@@ -57,6 +70,10 @@ export interface GenerateFormValues {
   voiceAssetId: string;
   productAssetId: string;
   environmentAssetId: string;
+  /** More saved people and places, in order, each starting its own clip after the ones above. */
+  moreShots: MoreShot[];
+  /** Every picked picture and place video in order (person, product, place, then the rest): one part each. */
+  assetShots: Shot[];
   /** One person, or several people taking turns. */
   speakerMode: "single" | "conversation";
   turns: ConversationTurn[];
@@ -83,6 +100,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   visualStyle: "",
   environment: "",
   contentKind: "Mixed",
+  hookKind: "",
   hook: "",
   scenes: "",
   dialogue: "",
@@ -97,6 +115,8 @@ export const EMPTY_FORM: GenerateFormValues = {
   voiceAssetId: "",
   productAssetId: "",
   environmentAssetId: "",
+  moreShots: [],
+  assetShots: [],
   speakerMode: "single",
   turns: [],
   notifyEmail: false,

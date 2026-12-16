@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Loader2, Magnet, Redo2, Scissors, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Columns3, Loader2, Magnet, Redo2, Scissors, Trash2, Undo2, ZoomIn, ZoomOut } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ function ToolButton({ label, onClick, disabled, active, children }: { label: str
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4",
+        "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4",
         active && "bg-cloud text-ink",
       )}
     >
@@ -52,7 +52,7 @@ export function TimelineToolbar() {
           aria-label="Split into scenes"
           disabled={!hasVideo || detectingScenes}
           onClick={() => void splitScenes()}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
           {detectingScenes ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Columns3 className="size-3.5" aria-hidden />}
           <span className="hidden sm:inline">{detectingScenes ? "Detecting…" : "Split scenes"}</span>

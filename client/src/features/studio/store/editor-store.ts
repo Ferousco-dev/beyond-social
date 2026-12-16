@@ -3,11 +3,12 @@ import { create } from "zustand";
 import { commit, createHistory, redo, replacePresent, undo, type History } from "../core/history.ts";
 import { projectDuration } from "../core/find.ts";
 import { fitToFootage } from "../core/footage.ts";
+import { followMusic } from "../core/music.ts";
 import { type Project, type Result } from "../core/types.ts";
 import { STUDIO_ZOOM } from "../config";
-import { clamp } from "../lib/format";
+import { clamp, makeId } from "../lib/format";
 
-export type ToolTab = "media" | "captions" | "text" | "images" | "music";
+export type ToolTab = "media" | "captions" | "text" | "images" | "music" | "voice";
 export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
 type Edit = (project: Project) => Result<Project>;
 
@@ -32,6 +33,9 @@ interface StudioState {
   clipNotes: Record<string, string>;
   /** A short message about the last action that could not be done. */
   notice: string | null;
+  /** Edits from this device that were not saved before someone else saved; the person chooses to use or drop them. */
+  stranded: { readonly project: Project; readonly title: string } | null;
+  setStranded: (stranded: { readonly project: Project; readonly title: string } | null) => void;
   /** The server's reason for the notice, when a plan limit caused it. */
   noticeCode: string | undefined;
   currentTime: number;
@@ -83,6 +87,8 @@ export const useStudio = create<StudioState>((set, get) => ({
   mediaUrls: {},
   clipNotes: {},
   notice: null,
+  stranded: null,
+  setStranded: (stranded) => set({ stranded }),
   noticeCode: undefined,
   currentTime: 0,
   playing: false,
@@ -93,7 +99,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   load: (id, title, version, project) =>
     set({
       projectId: id, title, version, history: createHistory(project), saved: project, saveStatus: "saved", clipNotes: {},
-      gestureBase: null, lastEdit: null, selection: null, currentTime: 0, playing: false,
+      gestureBase: null, lastEdit: null, selection: null, currentTime: 0, playing: false, stranded: null,
     }),
 
   edit: (edit, key) => {
@@ -106,7 +112,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const now = Date.now();
     const merge = key !== undefined && lastEdit?.key === key && now - lastEdit.at < COALESCE_MS;
     set({
-      history: merge ? replacePresent(history, result.value) : commit(history, result.value),
+      history: merge ? replacePresent(history, followMusic(result.value, makeId)) : commit(history, followMusic(result.value, makeId)),
       gestureBase: null,
       lastEdit: key === undefined ? null : { key, at: now },
       saveStatus: "pending",
@@ -133,7 +139,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const { history, gestureBase } = get();
     if (!gestureBase) return;
     if (history.present === gestureBase) return set({ gestureBase: null });
-    set({ gestureBase: null, history: commit({ ...history, present: gestureBase }, history.present), saveStatus: "pending" });
+    set({ gestureBase: null, history: commit({ ...history, present: gestureBase }, followMusic(history.present, makeId)), saveStatus: "pending" });
   },
 
   // Stepping through history ends any run of merged edits, so the next change is its own step.

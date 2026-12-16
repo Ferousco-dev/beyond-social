@@ -6,6 +6,7 @@ import { useAttached } from "@/lib/hooks/use-attached";
 
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
+import { playLevel } from "../core/voices.ts";
 import { drawFrame, type FrameSources } from "../lib/compose";
 import { firstGap, stopsAt } from "../lib/long-schedule.ts";
 import { FrameDecoder } from "../lib/frame-decoder";
@@ -94,7 +95,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
         // A renewed link replaces the old one only while paused, so playback is never interrupted.
         const current = element.getAttribute("src");
         if (url && current !== url && (!current || !useStudio.getState().playing)) element.src = url;
-        element.volume = Math.min(1, item.volume);
+        element.volume = playLevel(project, item, useStudio.getState().currentTime);
         element.playbackRate = speedOf(item);
       }
       for (const [id, element] of elements.current) {
@@ -144,6 +145,8 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
         if (!element) continue;
         const inside = time >= item.start && time < endOf(item);
         const wanted = sourceTime(item, time);
+        const level = playLevel(project, item, time);
+        if (Math.abs(element.volume - level) > 0.005) element.volume = level;
         if (!inside || !playing) {
           if (!element.paused) element.pause();
           if (inside && (stale(element, wanted) || (!element.seeking && Math.abs(element.currentTime - seekTarget(element, wanted)) > 0.04))) seekTo(element, wanted);

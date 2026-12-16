@@ -128,3 +128,10 @@ func TestABuilderUserErrorFailsTheJobWithItsMessageAndDoesNotRetry(t *testing.T)
 		t.Fatalf("job = %+v", got)
 	}
 }
+
+func TestTheDefaultRemakeAsksForRealFootageNotACinematicLook(t *testing.T) {
+	p, err := cleanPrompt("")
+	if err != nil || !strings.Contains(p, "real phone footage") || strings.Contains(p, "polished") {
+		t.Fatalf("default remake prompt: %q", p)
+	}
+}

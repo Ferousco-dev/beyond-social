@@ -1,13 +1,14 @@
 import { createConversation, createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { planLong, startScene, startVoice } from "@/features/studio/assist-actions";
-import type { ProjectGeneration } from "@/features/studio/core/types";
+import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { partSeconds, partsFromPlan, planLongVideo, type LongPart as PlanPart } from "./long-video";
+import { partsFromPlan, planLongVideo, planShots, type LongPart as PlanPart } from "./long-video";
 import { shotBriefs, usableShots } from "./shot-plan";
-import { hasSound, isLong } from "./pacing";
-import { cachedLongQuote, cachedSceneQuote } from "./scene-quotes";
+import { hasSound } from "./pacing";
+import { clipQuote, splitsIntoParts } from "./scene-quotes";
+import { videoShots } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -34,6 +35,11 @@ export function clipSound(values: GenerateFormValues): boolean {
   return hasSound(values);
 }
 
+/** Whether the planner may give the parts words, so the price is the most it can be rather than exact. */
+export function mayTalk(values: GenerateFormValues): boolean {
+  return videoKind(values) === "clip" && splitsIntoParts(values.seconds, videoShots(values)) && values.continuity.trim() !== "";
+}
+
 /** The credit cost: one clip, one talking video, or one talking video per turn. */
 export async function quoteGeneration(values: GenerateFormValues): Promise<number | null> {
   switch (videoKind(values)) {
@@ -42,7 +48,7 @@ export async function quoteGeneration(values: GenerateFormValues): Promise<numbe
     case "talking":
       return quoteLiveAvatar({ voiceAssetIds: [values.voiceAssetId] });
     case "clip":
-      return isLong(values.seconds) ? cachedLongQuote(values.seconds, clipSound(values)) : cachedSceneQuote(values.seconds, clipSound(values));
+      return clipQuote(values.seconds, clipSound(values), videoShots(values), mayTalk(values));
   }
 }
 
@@ -67,7 +73,15 @@ export function longStory(values: GenerateFormValues): string {
   return [values.hook, values.scenes, values.dialogue, values.cta].map((part) => part.trim()).filter((part) => part !== "").join("\n");
 }
 
-type FirstPart = { readonly key: string; readonly prompt: string; readonly seconds: number; readonly says?: string; readonly talk?: boolean; readonly voiceKey?: string };
+type FirstPart = {
+  readonly key: string;
+  readonly prompt: string;
+  readonly seconds: number;
+  readonly says?: string;
+  readonly talk?: boolean;
+  readonly voiceKey?: string;
+  readonly imageMediaId?: string;
+};
 
 type FirstStart =
   | { readonly ok: true; readonly jobId: string; readonly change: { readonly state: "running" | "pending"; readonly jobId?: string; readonly voiceJobId?: string } }
@@ -93,7 +107,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     aspectRatio: values.aspectRatio,
     sound: part.says === undefined ? sound : false,
     notifyEmail: false,
-    ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
+    ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -128,7 +142,7 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
       };
     }
     case "talking": {
-      const result = await createLiveAvatar({ faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, script, prompt: direction, idempotencyKey: key });
+      const result = await createLiveAvatar({ faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, script, prompt: direction, idempotencyKey: key, notifyEmail: values.notifyEmail });
       if (result.status === "unconfigured") return { ok: false, message: "Talking videos are not available right now." };
       if (result.status !== "ok") return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
@@ -138,22 +152,52 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
     }
     case "clip": {
       const sound = clipSound(values);
-      if (isLong(values.seconds)) {
+      const shots = videoShots(values);
+      if (splitsIntoParts(values.seconds, shots)) {
         const look = values.continuity.trim().slice(0, 300);
         const sharedLook = look !== "" ? { look } : {};
-        const seconds = partSeconds(values.seconds);
+        const layout = planShots(values.seconds, shots);
+        const ownPictures = shots.filter((shot) => shot.footageSeconds === undefined).length > 1;
+        const seconds = layout.filter((slot) => !slot.footage).map((slot) => slot.seconds);
         const planned = look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
         const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
-          ? partsFromPlan(longSetting(values), planned, seconds)
-          : planLongVideo({ setting: longSetting(values), story: longStory(values), totalSeconds: values.seconds });
-        const parts = plan.map((part, index) => ({
+          ? partsFromPlan(longSetting(values), planned, seconds, ownPictures)
+          : planLongVideo({
+              setting: longSetting(values),
+              story: longStory(values),
+              totalSeconds: values.seconds,
+              pictures: ownPictures ? seconds.length : 1,
+              parts: seconds,
+            });
+        const made = plan.map((part, index) => ({
           key: index === 0 ? key : crypto.randomUUID(),
           prompt: part.prompt,
           seconds: part.seconds,
           state: "pending" as const,
           ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
         }));
-        const firstPart = parts[0];
+        const aiSlots = layout.filter((slot) => !slot.footage);
+        let nextMade = 0;
+        const parts: LongPart[] = layout.flatMap((slot): LongPart[] => {
+          if (slot.footage && slot.mediaId !== undefined) {
+            return [
+              {
+                key: crypto.randomUUID(),
+                prompt: "Your own footage",
+                seconds: slot.seconds,
+                state: "completed" as const,
+                mediaId: slot.mediaId,
+                sourceSeconds: slot.sourceSeconds ?? slot.seconds,
+                ...(slot.trimIn ? { trimIn: slot.trimIn } : {}),
+              },
+            ];
+          }
+          const part = made[nextMade];
+          const picture = aiSlots[nextMade]?.mediaId;
+          nextMade += 1;
+          return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}) }] : [];
+        });
+        const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
         // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
         const first = await startFirstPart(firstPart, values, sound, sharedLook);
@@ -168,9 +212,10 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
             ...sharedLook,
             aspectRatio: values.aspectRatio,
             sound,
+            notifyEmail: values.notifyEmail,
             ...(planned ? { voice: values.voice } : {}),
             ...(values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
-            parts: parts.map((part, index) => (index === 0 ? { ...part, ...first.change } : part)),
+            parts: parts.map((part) => (part.key === firstPart.key ? { ...part, ...first.change } : part)),
           },
         };
       }

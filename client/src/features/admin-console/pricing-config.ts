@@ -1,5 +1,4 @@
-/** What one credit is worth at the base price. Matches CreditValueUSD on the server. */
-export const CREDIT_USD = 0.05;
+export { CREDIT_USD } from "./pricing-catalog";
 
 /** The groups the pricing page shows, in order. Anything unlisted lands in "Other". */
 export const SETTING_GROUPS: ReadonlyArray<{ readonly title: string; readonly keys: readonly string[] }> = [

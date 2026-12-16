@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partCount, partSeconds, partsFromPlan, planLongVideo, shareOut } from "./long-video.ts";
+import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, planShots, shareOut, shortestForPictures, shortestForShots } from "./long-video.ts";
 
 test("a long video is cut into clips of at most 15 seconds that add up to the total", () => {
   for (const total of [16, 30, 45, 60, 90, 120, 179, 180]) {
@@ -54,4 +54,75 @@ test("planned parts keep their place in the video, the shared look, and what eac
   assert.equal(parts[0]?.talk, true);
   assert.equal(parts[1]?.seconds, 10);
   assert.doesNotMatch(parts[1]?.prompt ?? "", /says/i);
+});
+
+test("a custom length splits into clips of at most 15 s that add up exactly", () => {
+  for (const total of [16, 22, 45, 77, 179]) {
+    const parts = partSeconds(total);
+    assert.equal(parts.reduce((sum, part) => sum + part, 0), total, String(total));
+    assert.ok(parts.every((part) => part >= 5 && part <= 15), `${total}: ${parts.join(",")}`);
+  }
+});
+
+test("several pictures get a clip each, never shorter than 5 seconds", () => {
+  assert.deepEqual(partSeconds(40, 8), [5, 5, 5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(partSeconds(10, 2), [5, 5]);
+  assert.deepEqual(partSeconds(12, 3), [6, 6], "12 s holds two clips of at least 5 s, not three");
+  assert.equal(partSeconds(60, 2).length, 4, "a long video keeps its 15-second limit per clip");
+  assert.equal(shortestForPictures(8), 40);
+
+  const photos = ["kitchen", "lounge", "garden"];
+  assert.deepEqual([0, 1, 2].map((index) => pictureFor(index, 3, photos)), photos);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((index) => pictureFor(index, 6, photos)), ["kitchen", "kitchen", "lounge", "lounge", "garden", "garden"]);
+  assert.equal(pictureFor(0, 3, []), undefined);
+});
+
+test("clips from their own pictures are not told to keep the same place", () => {
+  const own = planLongVideo({ setting: "", story: "A house tour", totalSeconds: 10, pictures: 2 });
+  assert.equal(own.length, 2);
+  assert.ok(own.every((part) => !part.prompt.includes("same person, clothes, place")));
+  const shared = planLongVideo({ setting: "", story: "A house tour", totalSeconds: 30 });
+  assert.ok(shared.every((part) => part.prompt.includes("same person, clothes, place")));
+});
+
+test("the person's own footage plays as it is, in its place, and pictures share the rest", () => {
+  const shots = [{ mediaId: "front" }, { mediaId: "walk", footageSeconds: 12.6 }, { mediaId: "garden" }];
+  const parts = planShots(30, shots);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId, part.seconds, part.footage]),
+    [
+      ["front", 9, false],
+      ["walk", 12, true],
+      ["garden", 9, false],
+    ],
+  );
+  assert.equal(parts[1]?.sourceSeconds, 12.6, "the whole footage stays available to stretch in the editor");
+  assert.equal(shortestForShots(shots), 22);
+});
+
+test("long footage plays all of it, in pieces of up to 15 seconds, and short footage is left out", () => {
+  const parts = planShots(20, [{ mediaId: "tour", footageSeconds: 40.4 }, { mediaId: "blink", footageSeconds: 2 }]);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId, part.seconds, part.trimIn, part.footage]),
+    [
+      ["tour", 14, 0, true],
+      ["tour", 13, 14, true],
+      ["tour", 13, 27, true],
+      [undefined, 5, undefined, false],
+    ],
+    "the whole 40 s tour plays in order; 2 s of footage is too short to play and a video cannot start an AI clip, so it is left out",
+  );
+  assert.ok(parts.filter((part) => part.footage).every((part) => part.sourceSeconds === 40.4));
+});
+
+test("footage alone still gets one AI clip to close, so there is something to make", () => {
+  const parts = planShots(10, [{ mediaId: "tour", footageSeconds: 8 }]);
+  assert.deepEqual(
+    parts.map((part) => [part.mediaId ?? "", part.seconds, part.footage]),
+    [
+      ["tour", 8, true],
+      ["", 5, false],
+    ],
+  );
+  assert.equal(shortestForShots([{ mediaId: "tour", footageSeconds: 8 }]), 13);
 });

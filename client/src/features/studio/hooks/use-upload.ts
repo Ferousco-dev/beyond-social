@@ -52,7 +52,8 @@ export function useUpload(): { upload: (file: File, only: AssetKind) => Promise<
         if (!duration) useStudio.getState().setNotice("This browser could not read that file's length, so it is placed as 3 seconds.");
       }
       const asset: Asset = { src: mediaRef(slot.id), name: file.name.slice(0, 120) || "Upload", kind, ...(duration ? { duration } : {}) };
-      useStudio.getState().edit((p) => addAsset(p, asset));
+      const refusedWhy = useStudio.getState().edit((p) => addAsset(p, asset));
+      if (refusedWhy !== null) return null;
       return asset;
     } finally {
       setBusy(false);

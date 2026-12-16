@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "lucide-react";
+import { Maximize2, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "@/components/icons";
 
 import { locate } from "../../core/find.ts";
 import { setSpeed, updateItem } from "../../core/ops.ts";

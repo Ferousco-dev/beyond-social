@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, TriangleAlert } from "lucide-react";
+import { Check, Copy, TriangleAlert } from "@/components/icons";
 import { useState, type ComponentType, type ReactNode } from "react";
 
 import { StatePanel, type StateAction } from "@/components/ui/empty-state";

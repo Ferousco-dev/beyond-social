@@ -12,7 +12,7 @@ import (
 
 type fakeAutofill struct{ err error }
 
-func (f fakeAutofill) Fill(context.Context, string, string, int, []string) (autofill.Brief, error) {
+func (f fakeAutofill) Fill(context.Context, string, string, int, []string, string) (autofill.Brief, error) {
 	return autofill.Brief{Title: "Cake"}, f.err
 }
 
@@ -93,5 +93,26 @@ func TestAttachedFilesAreCheckedAndAnUnreadableOneIsRefunded(t *testing.T) {
 	}
 	if len(biller.closed) != 1 || biller.closed[0] {
 		t.Fatalf("an unreadable file was charged: %v", biller.closed)
+	}
+}
+
+type hookAutofill struct {
+	fakeAutofill
+	hook *string
+}
+
+func (f hookAutofill) Fill(_ context.Context, _, _ string, _ int, _ []string, hook string) (autofill.Brief, error) {
+	*f.hook = hook
+	return autofill.Brief{Title: "Cake"}, nil
+}
+
+func TestTheChosenHookKindReachesTheWriter(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	var got string
+	h.deps.Autofill = hookAutofill{hook: &got}
+	h.deps.AutofillBiller = &fakeBiller{}
+	h.rebuild()
+	if res := send(h, http.MethodPost, "/api/v1/compose/brief", h.token(t, alice), `{"idea":"a cake promo","hook_kind":"question"}`); res.Code != http.StatusOK || got != "question" {
+		t.Fatalf("hook kind %q, status %d", got, res.Code)
 	}
 }

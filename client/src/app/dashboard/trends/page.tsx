@@ -1,6 +1,6 @@
 import { type Metadata } from "next";
 
-import { DiscoverScroller } from "@/features/discover/components/discover-scroller";
+import { TrendingPanel } from "@/features/new-video/components/trending-panel";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { goApi } from "@/lib/go-api/client";
 import { plansResponse } from "@/lib/go-api/schemas";
@@ -9,24 +9,18 @@ export const metadata: Metadata = { title: "Discover" };
 export const dynamic = "force-dynamic";
 
 /**
- * Searching TikTok and Instagram and scrolling what comes back. The search
- * itself runs on the Go API.
+ * Discover is the same search as "Find trending videos" on New video, so the
+ * two never drift apart; here it also offers turning a found video into a new one.
  */
 export default async function TrendsPage() {
   const [user, plans] = await Promise.all([getCurrentUser(), goApi("/api/v1/plans", plansResponse, { anonymous: true })]);
   const free = plans.ok ? plans.data.data : null;
-  const note =
-    user.plan === "pro"
-      ? "Included in Pro"
-      : free
-        ? `${free.free_searches_per_day} free searches a day`
-        : "Free plan limits apply";
+  const note = user.plan === "pro" || !free ? "" : `${free.free_searches_per_day} free searches a day`;
 
-  // Full height rather than page flow: the feed scrolls inside itself, so the
-  // search bar has to stay put while it does.
   return (
-    <div className="h-[calc(100dvh-4rem)]">
-      <DiscoverScroller note={note} />
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-ink">Discover</h1>
+      <TrendingPanel signupIndustry={user.industry} plan={user.plan} note={note} withTransform />
     </div>
   );
 }

@@ -32,6 +32,8 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+  # A deploy that changes the database takes a copy first (see deploy.yml).
+  workflow_call:
 
 permissions:
   contents: read

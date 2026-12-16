@@ -2,24 +2,35 @@
 
 import { useState, type ReactNode } from "react";
 
-import { saveVideoSettings } from "../actions";
+import { Select } from "@/components/ui/select";
 
-type Engine = "" | "kling-4.0";
+import { saveVideoSettings, type VideoSettings } from "../actions";
+
+const LIP_SYNCS = [
+  { value: "", label: "Kling avatar (current)" },
+  { value: "omnihuman-1-5", label: "OmniHuman 1.5" },
+  { value: "omnihuman-2-0", label: "OmniHuman 2.0" },
+] as const;
+
+const VOICES = [
+  { value: "", label: "ElevenLabs standard (current)" },
+  { value: "v4", label: "ElevenLabs v4, more natural" },
+] as const;
 
 /**
- * Which model new clips are made with, and whether long videos on Kling 4.0
- * start from one hero photo so every part shows the same person and place.
- * Both start off; run one paid test before turning either on for everyone.
+ * Which models make new videos: the video model, the hidden first picture,
+ * the model that makes faces talk, and the voice. The talking choices exist
+ * so a paid comparison's winner can be switched on without a release.
  */
-export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine; readonly heroPhotos: boolean }): ReactNode {
-  const [current, setCurrent] = useState({ engine, heroPhotos });
+export function VideoModelForm({ settings }: { readonly settings: VideoSettings }): ReactNode {
+  const [current, setCurrent] = useState<VideoSettings>(settings);
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
-  async function save(next: { engine: Engine; heroPhotos: boolean }): Promise<void> {
+  async function save(next: VideoSettings): Promise<void> {
     setPending(true);
     setNote(null);
-    const result = await saveVideoSettings(next.engine, next.heroPhotos);
+    const result = await saveVideoSettings(next);
     setPending(false);
     if (!result.ok) {
       setNote({ tone: "error", text: result.message });
@@ -31,16 +42,16 @@ export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine
 
   return (
     <section className="rounded-xl border border-hairline bg-paper p-4">
-      <h2 className="text-sm font-semibold text-ink">Video model</h2>
+      <h2 className="text-sm font-semibold text-ink">Which model makes new videos</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Kling 4.0 always makes sound. At KIE it costs about twice as much a second as Kling 3.0 without sound, and about one and a half times Kling 3.0 with sound. Its price is the &ldquo;Making a video with Kling 4.0&rdquo; action below; customers see it only while Kling 4.0 is on.
+        The newer model looks better and always has sound, but each second costs us about twice as much. Customers pay the &ldquo;Video, newer model&rdquo; price below while it is on.
       </p>
       <fieldset className="mt-3" disabled={pending}>
-        <legend className="sr-only">Video model</legend>
+        <legend className="sr-only">Which model makes new videos</legend>
         <div className="flex flex-wrap gap-4">
           {([
-            { value: "", label: "Kling 3.0" },
-            { value: "kling-4.0", label: "Kling 4.0" },
+            { value: "", label: "Standard (cheaper)" },
+            { value: "kling-4.0", label: "Newer, with sound" },
           ] as const).map((option) => (
             <label key={option.label} className="flex items-center gap-2 text-sm text-ink">
               <input
@@ -49,7 +60,7 @@ export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine
                 value={option.value}
                 checked={current.engine === option.value}
                 onChange={() => {
-                  if (option.value === "kling-4.0" && !window.confirm("Make every new video with Kling 4.0? It costs more for each second, and a long video already being made may mix both models.")) return;
+                  if (option.value === "kling-4.0" && !window.confirm("Make every new video with the newer model? Each second costs more, and a long video being made right now may mix both.")) return;
                   void save({ ...current, engine: option.value });
                 }}
                 className="size-4"
@@ -68,12 +79,36 @@ export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine
           className="mt-0.5 size-4"
         />
         <span>
-          Hero photo for long videos
+          Real-looking first picture
           <span className="block text-xs text-ink-soft">
-            Works with Kling 4.0. One photo of who is on camera and where is made first (about $0.09), and every part follows it, so the face stays the same.
+            Draws and checks a real-looking photo before each video, so the same person appears in every part. About $0.20 more per video.
           </span>
         </span>
       </label>
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <label className="flex flex-col gap-1 text-sm text-ink">
+          Talking faces
+          <Select
+            aria-label="Talking faces"
+            value={current.lipSync}
+            disabled={pending}
+            onValueChange={(lipSync) => void save({ ...current, lipSync: LIP_SYNCS.find((o) => o.value === lipSync)?.value ?? "" })}
+            options={LIP_SYNCS.map((option) => ({ value: option.value, label: option.label }))}
+            className="h-8 w-56 text-[13px]"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-ink">
+          Voice
+          <Select
+            aria-label="Voice"
+            value={current.voiceModel}
+            disabled={pending}
+            onValueChange={(voiceModel) => void save({ ...current, voiceModel: VOICES.find((o) => o.value === voiceModel)?.value ?? "" })}
+            options={VOICES.map((option) => ({ value: option.value, label: option.label }))}
+            className="h-8 w-56 text-[13px]"
+          />
+        </label>
+      </div>
       {note ? (
         <p role={note.tone === "error" ? "alert" : "status"} className={`mt-2 text-xs ${note.tone === "error" ? "text-destructive" : "text-success"}`}>
           {note.text}

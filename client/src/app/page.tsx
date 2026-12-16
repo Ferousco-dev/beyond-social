@@ -2,16 +2,13 @@ import { type Metadata } from "next";
 import { type ReactNode } from "react";
 
 import { ClosingPanel } from "@/components/landing/closing-panel";
-import { FeatureBento } from "@/components/landing/feature-bento";
-import { HowItWorks } from "@/components/landing/how-it-works";
+import { HomeFeatures } from "@/components/landing/home/features";
+import { HomeHero } from "@/components/landing/home/hero";
+import { HomeSteps } from "@/components/landing/home/steps";
+import { HomeWhy } from "@/components/landing/home/why";
 import { LandingFaq } from "@/components/landing/landing-faq";
 import { LandingHeader } from "@/components/landing/landing-header";
-import { LandingHero } from "@/components/landing/landing-hero";
 import { LandingPricing } from "@/components/landing/landing-pricing";
-import { LatestArticles } from "@/components/landing/latest-articles";
-import { SafariEditor } from "@/components/landing/safari-editor";
-import { Testimonials } from "@/components/landing/testimonials";
-import { Showcase } from "@/components/landing/showcase";
 import { JsonLd } from "@/components/seo/json-ld";
 import { env } from "@/lib/env";
 import { LANDING_FAQ } from "@/lib/marketing/landing";
@@ -23,24 +20,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** The homepage as it was before 26 Nov 2026, with the editor demo under the hero. */
+/** The homepage, laid out after Lumo's: sky hero, why, steps, features, pricing, FAQ, call to action. */
 export default function HomePage(): ReactNode {
   return (
-    <div className="landing-type light-surface min-h-dvh overflow-x-hidden bg-canvas text-ink">
+    <div className="light-surface min-h-dvh overflow-x-hidden bg-canvas text-ink">
       <JsonLd data={homeStructuredData(env.NEXT_PUBLIC_APP_URL, LANDING_FAQ)} />
-      <LandingHeader />
+      <LandingHeader over="sky" />
       <main id="main">
-        <LandingHero />
-        <section aria-label="The Beyond Social editor" className="-mt-40 sm:-mt-56">
-          <SafariEditor />
-        </section>
-        <FeatureBento />
-        <HowItWorks />
-        <Showcase />
+        <HomeHero />
+        <HomeWhy />
+        <HomeSteps />
+        <HomeFeatures />
         <LandingPricing />
-        <Testimonials />
         <LandingFaq />
-        <LatestArticles />
       </main>
       <ClosingPanel />
     </div>

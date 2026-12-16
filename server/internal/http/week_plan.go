@@ -24,13 +24,9 @@ func (a *App) getWeekPlan(w http.ResponseWriter, r *http.Request) {
 		writeUnauthorized(w)
 		return
 	}
-	plan, found, err := a.deps.WeekPlans.Current(r.Context(), identity.UserID)
+	plan, _, err := a.deps.WeekPlans.Current(r.Context(), identity.UserID)
 	if err != nil {
 		writeInternal(w, r, err)
-		return
-	}
-	if !found {
-		writeData(w, http.StatusOK, nil)
 		return
 	}
 	writeData(w, http.StatusOK, plan)
@@ -57,6 +53,8 @@ func (a *App) makeWeekPlan(w http.ResponseWriter, r *http.Request) {
 	plan, made, err := a.deps.WeekPlans.Make(r.Context(), identity.UserID, profile.Industry)
 	a.settleFor(r, identity.UserID, a.deps.WeekPlanBiller, charge, made && err == nil)
 	switch {
+	case errors.Is(err, weekplan.ErrLocked):
+		writeError(w, http.StatusConflict, "week_plan_locked", "make a few videos first and we will plan your week for you")
 	case errors.Is(err, weekplan.ErrUnavailable):
 		writeUnavailable(w, r, err, "we could not plan your week right now; you were not charged")
 	case err != nil:

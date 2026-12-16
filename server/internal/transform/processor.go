@@ -183,7 +183,8 @@ func (p *Processor) Reconcile(ctx context.Context, taskID string) {
 
 func (p *Processor) result(jobType string, urls []string) map[string]any {
 	if key, ok := p.ResultKeys[jobType]; ok {
-		return map[string]any{key: urls[0]}
+		// Every file is kept: a music request makes two tracks to choose from.
+		return map[string]any{key: urls[0], key + "s": urls}
 	}
 	return map[string]any{"video_url": urls[0], "video_urls": urls}
 }

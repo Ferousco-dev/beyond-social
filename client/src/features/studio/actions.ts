@@ -36,6 +36,25 @@ export async function saveProject(input: z.input<typeof saveSchema>): Promise<St
   return { ok: true, value: undefined, version: result.data.data.version };
 }
 
+const posterSchema = z.object({
+  id: idSchema,
+  jpeg: z
+    .string()
+    .max(90_000)
+    .regex(/^\/9j\/[A-Za-z0-9+/]+=*$/u),
+});
+
+/** Keeps a still of the project's video for the Projects page. Failing is harmless: the card keeps its drawing. */
+export async function saveProjectPoster(input: z.input<typeof posterSchema>): Promise<boolean> {
+  const parsed = posterSchema.safeParse(input);
+  if (!parsed.success) return false;
+  const result = await goApi(`/api/v1/editor/projects/${parsed.data.id}/poster`, z.null(), {
+    method: "PUT",
+    body: { jpeg: parsed.data.jpeg },
+  });
+  return result.ok;
+}
+
 /** Creates an independent editor project. New videos no longer require a chat. */
 export async function createEditorProject(input: z.input<typeof createSchema>): Promise<StudioResult<string>> {
   const parsed = createSchema.safeParse(input);

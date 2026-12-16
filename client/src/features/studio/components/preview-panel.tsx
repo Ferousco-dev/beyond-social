@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize, Pause, Play } from "lucide-react";
+import { Maximize, Pause, Play } from "@/components/icons";
 import { useRef, useState } from "react";
 
 import { projectDuration } from "../core/find.ts";
@@ -52,7 +52,7 @@ export function PreviewPanel() {
           onClick={toggle}
           aria-label={playing ? "Pause" : "Play"}
           title={playing ? "Pause (Space)" : "Play (Space)"}
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
         >
           {playing ? <Pause /> : <Play />}
         </button>
@@ -61,7 +61,7 @@ export function PreviewPanel() {
           onClick={() => void frame.current?.requestFullscreen()}
           aria-label="Full screen"
           title="Full screen"
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
         >
           <Maximize />
         </button>

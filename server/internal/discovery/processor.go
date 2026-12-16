@@ -76,7 +76,7 @@ func (p *Processor) step(ctx context.Context, d Discovery) error {
 }
 
 func (p *Processor) start(ctx context.Context, d Discovery) error {
-	criteria := apify.Criteria{Platform: d.Platform, Limit: d.RequestedLimit}
+	criteria := apify.Criteria{Platform: d.Platform, Limit: d.RequestedLimit, Country: d.Country}
 	if d.Kind == KindURL {
 		criteria.URL = d.Query
 	} else {
@@ -107,6 +107,9 @@ func (p *Processor) finish(ctx context.Context, d Discovery, run apify.Run) erro
 		slog.Error("apify output did not match the expected shape", "discovery_id", d.ID, "platform", d.Platform, "error", err)
 		p.fail(ctx, d, msgFailed)
 		return nil
+	}
+	if d.Kind == KindSearch {
+		videos = Rank(d.Query, d.Industry, videos)
 	}
 	for i := range videos {
 		videos[i].DiscoveredAt = p.now().UTC()

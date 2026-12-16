@@ -22,11 +22,11 @@ async function signUp(page: Page, email: string, name: string): Promise<void> {
   await page.goto("/signup");
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("combobox").click();
-  await page.getByRole("option").first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio").first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Confirm password").fill(PASSWORD);
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: /create account|sign up/iu }).click();
 
   await page.waitForURL(/\/(dashboard|welcome)/u);

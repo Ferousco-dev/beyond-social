@@ -17,9 +17,9 @@ export default async function ForgotPasswordPage({ searchParams }: { searchParam
       />
       {error === "expired" ? <FormStatus status="error" message="That reset link has expired or was already used. Enter your email to get a new one." /> : null}
       <ForgotPasswordForm />
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="bs-auth-switch">
         Remembered it?{" "}
-        <Link href="/login" className="font-medium text-primary hover:underline">
+        <Link href="/login">
           Back to sign in
         </Link>
       </p>

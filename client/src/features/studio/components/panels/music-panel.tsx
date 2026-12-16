@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Music2, Upload, X } from "lucide-react";
+import { Music2, Upload, X } from "@/components/icons";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
-import { createLibraryAsset } from "@/features/asset-library/actions";
+import { createLibraryAsset } from "@/lib/parallel-calls/calls";
 import { KIND_META } from "@/features/asset-library/types";
 import { invalidateLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { standardType } from "@/lib/file-type";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { contentLength, currentMusic, DEFAULT_MUSIC_VOLUME, setBackgroundMusic } from "../../core/music.ts";
 import { makeId } from "../../lib/format";
+import { MakeMusic } from "./make-music";
 import { mediaRef } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
 
@@ -147,7 +148,7 @@ export function MusicPanel() {
               <Music2 className="size-4 shrink-0 text-primary" aria-hidden />
               <span className="truncate">{name}</span>
             </p>
-            <button type="button" aria-label="Remove the music" onClick={() => apply(null)} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink">
+            <button type="button" aria-label="Remove the music" onClick={() => apply(null)} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
               <X className="size-4" aria-hidden />
             </button>
           </div>
@@ -169,6 +170,13 @@ export function MusicPanel() {
           </button>
         </section>
       ) : null}
+
+      <MakeMusic
+        videoSeconds={length}
+        onMade={(track) => {
+          if (contentLength(useStudio.getState().history.present) > 0) void choose(track);
+        }}
+      />
 
       <TrackList title="Your music" tracks={own} current={music?.src} busy={busy} onChoose={(track) => void choose(track)}>
         {library.status === "loading" ? <p className="text-xs text-ink-soft">Loading your music…</p> : null}

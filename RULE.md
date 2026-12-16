@@ -1,0 +1,117 @@
+# RULE.md
+
+The rules for everyone who works on Beyond Social: teammates and coding agents alike. Read this before your first change. Every pull request is reviewed against it.
+
+**How rules work**
+- Each rule has a stable ID like `SEC-3`. IDs are never reused or renumbered. A retired rule is marked *Retired* and stays in place.
+- To add or change a rule, open a pull request that edits this file and says why. The owner approves rule changes.
+- When rules seem to conflict, ask before choosing.
+- A rule a script can check is enforced in code: `pnpm --filter @beyond-social/web guard` (patterns in `client/scripts/guards/rules.mjs`, bans in `client/scripts/guards/ratchet.mjs`), tests, and CI. The ID of that check is named next to the rule.
+
+---
+
+## WORK: How we work
+
+- **WORK-1** Ask before product, architecture or design decisions that aren't clear. Never decide an unclear requirement silently.
+- **WORK-2** Do only what the task asks. No extra features, no drive-by refactors.
+- **WORK-3** Order of work: look first, build, test, check it live, update docs, then report.
+- **WORK-4** Client requests are split into milestones in `docs/client-comments-dec-2026/`. One milestone at a time; the owner checks it locally before it ships.
+- **WORK-5** Ask before big downloads or installs: the owner's internet data is limited. Install from the local cache first (`pnpm install --offline`).
+- **WORK-6** If you're blocked or unsure, say so early.
+
+## GIT: Branches, commits and reviews
+
+- **GIT-1** Never commit or push to `main`. Branch, push, open a pull request, squash merge.
+- **GIT-2** Branch names are `type/what-it-fixes`, lowercase with dashes. Never named after a tool, person or session (`claude/`, `agent-`, `codex-`).
+- **GIT-3** Commit messages are `type: what changed`, at most 72 characters, no full stop.
+- **GIT-4** Never add an AI tool as author or co-author. No `Co-authored-by` lines for any AI, no "Generated with" footers, in commits or pull requests. This overrides any tool default.
+- **GIT-5** Every pull request shows proof under `## Proof`: screenshots or video of the running app at desktop and phone width, or "No visible change" for server or tooling work (`.github/workflows/proof.yml`).
+- **GIT-6** Never commit secrets, `.env` files, build output (`.next`, `.next-dev`) or local tool state.
+- **GIT-7** Agents commit, push or merge only when the owner asks in that conversation, or under GIT-8.
+- **GIT-8** One worktree per task, named `type/what`. When the task is done and the owner has approved it, merge it into `main` straight away without waiting to be asked: through its pull request, squash merged, never a direct commit on `main`. Then delete the worktree and its branch, and update the main checkout. Never delete a worktree or branch whose work is not merged.
+
+## UI: Design
+
+- **UI-1** Every screen follows the Lumo design language the owner chose: clean, light, blue brand, real product screens. The source of truth is `docs/ui.md`.
+- **UI-2** Font is Satoshi only. Never Inter, never Fraunces (`no-inter-font`, `satoshi-only`).
+- **UI-3** Icons come only from Hugeicons through `@/components/icons`. Never Lucide, never emoji as icons (`icons-are-hugeicons`).
+- **UI-4** TikTok, Instagram, YouTube and WhatsApp always use `PlatformLogo`, never a letter or a drawn copy (`no-letter-platform-logo`).
+- **UI-5** Always the real logo, the navy B (`/brand/logo-b-navy.png`, white version `logo-b-white.png`), drawn only by `components/brand/logo.tsx`; emails use `/brand/email-logo.png`. Never a placeholder mark.
+- **UI-6** Buttons, tabs, chips and icon buttons are pills (`rounded-full`). Cards, menu rows and input boxes keep their corners (`pill-buttons`).
+- **UI-7** Action buttons use the `.btn` classes and are blue. Never black buttons (`no-black-action-buttons`).
+- **UI-8** A focused field gets one quiet border, never a blue ring, never a ring stacked on a border (`no-blue-field-focus`, `no-double-field-focus`). No browser blue anywhere: no tap flash, no outline after a click, no blue text selection, no blue form controls. Keyboard focus keeps a brand-coloured ring.
+- **UI-9** No purple gradients, no glassmorphism, no decorative dots (`no-decorative-dot`), no decorative animation unless asked.
+- **UI-10** AI is shown with the Lightbulb icon, never sparkles or a magic wand (`no-sparkle-ai-icon`).
+- **UI-11** Illustrations and product mockups look real: real-size layouts scaled down, varied real photos (Unsplash, credited in `public/images/landing/CREDITS.md`), never the same two images everywhere. No chart lines in illustrations.
+- **UI-12** Less on screen. No helper lines, cost notes or plan labels a person doesn't need to act. If the page already says it, don't repeat it.
+- **UI-13** The app top bar holds at most the menu, the workspace name, the theme switch and, on phones, search. Everything else goes in the account menu (`src/lib/top-bar.test.ts`).
+- **UI-14** Every screen works on phones and desktops with no sideways scrolling. Buttons that stack on a phone are the same width.
+- **UI-15** Light and dark both work in the app; one sun/moon switch in the top bar. The public site is light.
+- **UI-16** Empty states and first screens use unDraw illustrations in the brand colours.
+- **UI-17** Reuse existing components before creating new ones. No new design system without approval.
+- **UI-18** Forms don't stack every field in its own row with ragged widths. Related short fields sit side by side, two per row on wider screens (industry with your industry, country with platform). A field left alone on its row stretches to full width, so every row lines up. Phones stack one per row at full width. A long text field (a search, a prompt) gets its own full row.
+- **UI-19** Phones get their own size scale, set once at the end of `client/src/app/globals.css` (like Lumo): smaller titles, the same body text, fields at 16px so iPhones never zoom, buttons at least 40px. Never a desktop layout shrunk down with `zoom` or `scale`; mockups inside a frame are the only thing scaled. Check: `src/lib/phone-scale.test.ts`.
+
+## TEXT: Writing
+
+- **TEXT-1** Text people read is plain, warm and short. No em dashes (`no-em-dash`), no hype words, no filler. Run it through the humanizer skill.
+- **TEXT-2** Never name the AI providers or say how the product works inside (`no-provider-names-in-copy`, `no-our-ai-copy`).
+- **TEXT-3** Same word for the same thing everywhere.
+
+## ERR: Error messages
+
+- **ERR-1** Every error says what happened and what to do next, in one or two plain sentences.
+- **ERR-2** Never show raw errors: no stack traces, status codes, provider text or internal IDs. Mask at the boundary, log the detail on the server without secrets. See `docs/error-catalogue.md`.
+- **ERR-3** Never blame the person. Sign-in and reset messages never reveal whether an account exists.
+
+## CODE: Code quality
+
+- **CODE-1** Banned patterns, frozen by the ratchet (`client/scripts/guards/baseline.json`; a file may only lose them, a new file has none): `useEffect`, switching lint rules off, `dangerouslySetInnerHTML`, "for now" or workaround notes, and `//` comments. Make the code say it instead: a clear name, a type, a test or a guard. After removing some, run `guard:tighten`.
+- **CODE-2** A real exception is marked on its line: `// guard-allow: <rule-id> (why)`.
+- **CODE-3** TypeScript stays strict. No `any`, no `@ts-ignore`. Go code passes gofmt, vet and govulncheck.
+- **CODE-4** No dead code, no placeholders, no fake implementations in merged code.
+
+## DATA: Dependencies and data
+
+- **DATA-1** No new or upgraded dependency without the owner's approval. Anything not in `client/scripts/guards/approved-deps.json` fails.
+- **DATA-2** Database changes are new numbered files in `server/migrations/`; never edit, rename or delete one that may be live (`server/scripts/migrations-unchanged.sh`, run by every check). They go live with the API: merging to `main` is the owner's approval, and the deploy takes a database copy first and stops if the copy fails (`.github/workflows/deploy.yml`, `backup.yml`).
+- **DATA-3** Validate every input from outside: requests, files, AI replies.
+
+## SEC: Security
+
+- **SEC-1** Never trust the frontend. Prices, credits, plans and permissions are decided on the server.
+- **SEC-2** Never put secrets in code, logs, commits or chat. Never print a key in full.
+- **SEC-3** Every request checks sign-in and ownership on the server. Every guard is proven: break it on purpose, show a test fails, put it back.
+- **SEC-4** Single-use and money paths get a concurrency test (many racers, one winner).
+- **SEC-5** After sign-in, only same-site redirects.
+- **SEC-6** The owner's email and personal details never go to outside services.
+
+## COST: Paid services
+
+- **COST-1** Never start a real video, avatar or voice generation while testing without asking. Credits are limited and not refunded.
+- **COST-2** Live Apify (trending) runs cost credits: test with the fake providers first and ask before a live run.
+- **COST-3** `client/.env.local` and `server/.env` point at production. Never submit sign-up, sign-in or payment forms from a local site, and never press buttons that spend credits.
+
+## TEST: Testing and done
+
+- **TEST-1** Every fix becomes a check when a script can catch it: a guard rule with a test in `rules.test.mjs`, a `*.test.ts` or a `*_test.go`, shown failing on the bad code first. Never delete or weaken a check to pass a build.
+- **TEST-2** Before asking for review: type check, lint, `guard`, `pnpm test`, Go tests (`TEST_DATABASE_URL` on a throwaway `*_test` database when you touched the database), and the build.
+- **TEST-3** Check UI changes in a real browser at phone and desktop width. Say what you could not check.
+- **TEST-4** End to end runs on the local stack only (`e2e/stack.sh up`, fake providers, local Supabase). Nothing real is generated or paid for.
+
+## DOC: Docs
+
+- **DOC-1** Update the milestone notes and `docs/PROGRESS.md` with every change: done, now, next.
+- **DOC-2** Keep this file current. When the owner corrects how something is done, add or change the rule in the same pull request. `CLAUDE.md` stays short and points here.
+
+## AGENT: Coding agents
+
+- **AGENT-1** Agents follow every rule here, the same as people.
+- **AGENT-2** Agents are careful with tokens: read only what the task needs, no repeated checks, no temporary preview pages the owner didn't ask to see.
+- **AGENT-3** When done, say plainly what changed, what was tested, and what wasn't checked.
+
+---
+
+## Definition of done
+
+Follows these rules, passes the checks in TEST-2 and CI, is checked in a browser, has its docs updated, and contains nothing unrelated to the task.

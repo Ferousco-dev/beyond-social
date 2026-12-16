@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from "react";
 import { confirmAttachment, requestAttachmentUpload } from "@/features/conversation/media-actions";
 import { env } from "@/lib/env";
 
-import { projectDuration } from "../core/find.ts";
+import { exportBlocker } from "../core/export-ready.ts";
 import { postExport } from "../export-actions";
 import { useStudio } from "../store/editor-store";
 
@@ -71,7 +71,8 @@ export function useExportFlow(): { state: FlowState; start: (to: Destination) =>
 
   const start = useCallback(async (to: Destination): Promise<void> => {
     const { history, mediaUrls, title, setPlaying } = useStudio.getState();
-    if (projectDuration(history.present) <= 0) return setState({ phase: "failed", message: "Add something to the timeline before exporting." });
+    const blocker = exportBlocker(history.present);
+    if (blocker) return setState({ phase: "failed", message: blocker });
     setPlaying(false);
     abort.current = new AbortController();
     setState({ phase: "rendering", progress: 0 });

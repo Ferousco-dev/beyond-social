@@ -40,6 +40,7 @@ type Config struct {
 	PublicBaseURL       string
 	APIFYTikTokActor    string
 	APIFYInstagramActor string
+	APIFYYouTubeActor   string
 
 	// AlertWebhookURL receives admin alerts (Slack or Discord compatible). Optional:
 	// alerts are always stored and logged either way.
@@ -129,6 +130,7 @@ func LoadFromEnv() (Config, error) {
 		PublicBaseURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/"),
 		APIFYTikTokActor:    strings.TrimSpace(os.Getenv("APIFY_TIKTOK_ACTOR")),
 		APIFYInstagramActor: strings.TrimSpace(os.Getenv("APIFY_INSTAGRAM_ACTOR")),
+		APIFYYouTubeActor:   strings.TrimSpace(os.Getenv("APIFY_YOUTUBE_ACTOR")),
 
 		AlertWebhookURL:        strings.TrimSpace(os.Getenv("ALERT_WEBHOOK_URL")),
 		SupabaseServiceRoleKey: strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY")),

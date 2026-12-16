@@ -1,7 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, Download, LaptopMinimal, Lightbulb, Loader2, Send } from "lucide-react";
+import { Check, Download, LaptopMinimal, Lightbulb, Loader2, Send } from "@/components/icons";
 import Link from "next/link";
 import { useId, useMemo, useState, type FormEvent } from "react";
 
@@ -254,7 +254,7 @@ export function ExportDialog() {
                             aria-selected={current === platform}
                             onClick={() => setEditing(platform)}
                             className={cn(
-                              "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors",
+                              "h-7 cursor-pointer rounded-full px-2.5 text-xs font-medium transition-colors",
                               current === platform ? "bg-primary/10 font-medium text-primary" : "text-ink-soft hover:bg-cloud hover:text-ink",
                             )}
                           >

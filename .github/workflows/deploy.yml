@@ -5,6 +5,11 @@
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   RENDER_DEPLOY_HOOK_URL, API_URL, VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
 #
+# The database: the API applies new files in server/migrations when it starts, each one whole or
+# not at all. When a release brings new ones, a copy of the database is taken first (backup.yml);
+# if the copy fails, nothing is deployed. Files that may already be live are never edited: every
+# check run refuses it (server/scripts/migrations-unchanged.sh), so a fix is always a new file.
+#
 # End to end: every pull request and every deploy runs the whole product in a browser against a
 # local stack (e2e/stack.sh): local Supabase, the API, and fake kie.ai, Apify and Gemini, so nothing is
 # generated or paid for and no secrets are needed. A deploy waits for it.
@@ -54,6 +59,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Live database changes are never edited
+        working-directory: .
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"
+          else echo "No earlier commit to compare with."; exit 0; fi
+          server/scripts/migrations-unchanged.sh "$base"
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: server/go.mod
@@ -187,14 +203,57 @@ jobs:
           echo "The scan did not come back clean (exit ${{ steps.scan.outputs.code }}). Nothing will be deployed." >&2
           exit 1
 
+  database-changes:
+    # Compares the database files going out with those of the commit the live API runs.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: compare
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          live=$(curl --silent --max-time 20 "${API_URL%/}/ready" | grep -o '"version":"[0-9a-f]\{40\}"' | cut -d'"' -f4 || true)
+          base=""
+          for candidate in "$live" "$BEFORE"; do
+            if [ -n "$candidate" ] && git cat-file -e "$candidate^{commit}" 2>/dev/null; then base="$candidate"; break; fi
+          done
+          if [ -z "$base" ]; then
+            echo "Cannot tell what the live database has, so a copy is taken to be safe."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$base" "$GITHUB_SHA" -- server/migrations; then
+            echo "No database changes since $base."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "### Database changes in this release" >> "$GITHUB_STEP_SUMMARY"
+            git diff --name-only "$base" "$GITHUB_SHA" -- server/migrations | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  backup-before-database-change:
+    needs: [database-changes]
+    if: needs.database-changes.outputs.changed == 'true'
+    uses: ./.github/workflows/backup.yml
+    secrets: inherit
+
   deploy-api:
-    # A deploy needs every check, including end to end, unless the fast route was chosen by hand.
+    # A deploy needs every check, including end to end, unless the fast route was chosen by hand,
+    # and a fresh copy of the database when it changes the database.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
-      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && inputs.fast))
-    needs: [server, client, malware-scan, e2e]
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && inputs.fast)) &&
+      needs.database-changes.result == 'success' &&
+      (needs.database-changes.outputs.changed == 'false' || needs.backup-before-database-change.result == 'success')
+    needs: [server, client, malware-scan, e2e, database-changes, backup-before-database-change]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

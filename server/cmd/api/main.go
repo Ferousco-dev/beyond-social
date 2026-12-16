@@ -35,6 +35,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
@@ -54,6 +55,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/supabaseauth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
+	"github.com/Ferousco-dev/beyond-social/server/internal/voicelink"
 	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/worker"
 	"github.com/Ferousco-dev/beyond-social/server/migrations"
@@ -131,7 +133,7 @@ func run() error {
 		geminiBase = fake + "/gemini"
 		fetcher = fetcher.WithTestMedia(fake).WithTestStorage(cfg.SupabaseURL)
 	}
-	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor}
+	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor, YouTube: cfg.APIFYYouTubeActor}
 	discoveryProcessor := discovery.NewProcessor(discoveryStore, apifyClient, actors, hub).WithAlerts(alertService).WithBiller(searchBiller)
 	// Hosting a file at KIE sends it out of this server, which Render meters. The same
 	// picture or recording is sent once a day, not once per clip.
@@ -157,7 +159,8 @@ func run() error {
 		}
 		return url, err
 	})
-	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, Faces: faces}.Builders()
+	lipSync, voiceModel := httpserver.LipSync(settingsStore), httpserver.VoiceModel(settingsStore)
+	mediaBuilders := kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, Faces: faces, LipSync: lipSync, VoiceModel: voiceModel}.Builders()
 	transformProcessor.Builders = mediaBuilders
 	transformProcessor.ResultKeys = kietools.ResultKeys
 	assetStore := database.NewAssetStore(pool)
@@ -165,7 +168,7 @@ func run() error {
 	libraryStore := database.NewAssetLibraryStore(pool)
 	assetLibrary := assetlib.NewService(libraryStore, mediaService).WithGroups(libraryStore)
 	liveAvatarService := kietools.NewLiveAvatarService(jobService, assetService, assetLibrary, mediaService)
-	mediaBuilders[kietools.JobLiveAvatar] = kietools.LiveAvatarBuilder{Builder: kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads}}.BuildLiveAvatar
+	mediaBuilders[kietools.JobLiveAvatar] = kietools.LiveAvatarBuilder{Builder: kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, LipSync: lipSync}}.BuildLiveAvatar
 
 	aiUsage := database.NewAIUsageStore(pool)
 	aiUsage.UserFallback = func(ctx context.Context) string {
@@ -178,8 +181,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
-	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
+	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher}
+	transformProcessor.Checks = map[string]transform.Checker{
+		generate.JobType:       clipChecker.Check,
+		kietools.JobTalk:       clipChecker.CheckTalk,
+		kietools.JobLiveAvatar: clipChecker.CheckTalk,
+	}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
 	mixer := ffmpeg.Find()
@@ -292,6 +301,16 @@ func run() error {
 	spendStore := database.NewSpendStore(pool)
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
+	editorStore := database.NewEditorStore(pool)
+	longVideos := &longvideo.Service{
+		Store:    database.NewLongVideoStore(pool),
+		Scenes:   editorScenes{generate: generateService, credits: creditService},
+		Voices:   kietools.NewService(jobService),
+		Talking:  kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
+		Jobs:     jobService,
+		Media:    mediaService,
+		Notifier: emails,
+	}
 	app := httpserver.NewApp(httpserver.Deps{
 		SoundMixer:          mixer.Available(),
 		Chat:                chatService,
@@ -307,9 +326,12 @@ func run() error {
 		AdminUserDetails:    database.NewAdminCreditStore(creditStore),
 		CreditLedger:        creditService,
 		Blog:                blog.NewService(database.NewBlogStore(pool)),
+		BlogImages:          footage,
+		BlogWebhookSecret:   vault.Optional(secrets.NameBlogWebhook),
 		Insights:            insightsService,
 		AssetGroups:         assetService,
 		AssetLibrary:        assetLibrary,
+		VoiceLinks:          voicelink.NewService(database.NewVoiceLinkStore(pool)),
 		LibraryGroups:       assetLibrary,
 		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
 		Monitoring:          database.NewMonitoringStore(pool),
@@ -320,7 +342,8 @@ func run() error {
 		Vault:               vault,
 		PublicBaseURL:       cfg.PublicBaseURL,
 		Library:             database.NewLibraryStore(pool),
-		Editor:              database.NewEditorStore(pool),
+		Editor:              editorStore,
+		EditorPosters:       editorStore,
 		Assistant:           editor.NewModelAssistant(geminiClient),
 		Memory:              memoryService,
 		AssistBiller:        credits.NewActionBiller(creditService, credits.ActionEditorAssist),
@@ -345,13 +368,14 @@ func run() error {
 		Watcher:             editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
 		WatchBiller:         credits.NewActionBiller(creditService, credits.ActionEditorWatch),
 		AutofillBiller:      credits.NewActionBiller(creditService, credits.ActionAutofill),
-		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block),
+		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)),
 		WeekPlanBiller:      credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),
 		Scenes:              editorScenes{generate: generateService, credits: creditService},
 		LongPlans:           longplan.New(geminiClient),
 		TalkingScenes:       kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
+		LongVideos:          longVideos,
 		Compose: composer{
 			rewriter: videoedit.Rewriter{Model: geminiClient, Pictures: mediaService},
 			edits:    editService,
@@ -463,6 +487,20 @@ func run() error {
 					return jobService.Claim(ctx, kietools.JobSpeech, n, transform.Lease)
 				},
 				Handle: transformProcessor.Handle,
+			},
+			&worker.Pool[jobs.Job]{
+				Name: "music", Capacity: 3, Timeout: transform.HandleTimeout,
+				Claim: func(ctx context.Context, n int) ([]jobs.Job, error) {
+					return jobService.Claim(ctx, kietools.JobMusic, n, transform.Lease)
+				},
+				Handle: transformProcessor.Handle,
+			},
+			&worker.Pool[longvideo.Video]{
+				Name: "long_videos", Capacity: 4, Timeout: longvideo.StepTimeout,
+				Claim: func(ctx context.Context, n int) ([]longvideo.Video, error) {
+					return longVideos.Store.Claim(ctx, n, longvideo.Lease)
+				},
+				Handle: longVideos.Handle,
 			},
 			&worker.Pool[publish.Post]{
 				Name: "posts", Capacity: 2, Timeout: publish.HandleTimeout,

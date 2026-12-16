@@ -82,6 +82,27 @@ func schema() *genai.Schema {
 // Check watches the clip at url, made for job. A clip that cannot be fetched
 // or checked returns an error and is passed through as it is.
 func (c Checker) Check(ctx context.Context, job jobs.Job, url string) (Verdict, error) {
+	return c.watch(ctx, url, system, intent(job))
+}
+
+// talkSystem checks a talking clip for what the client saw most: a mouth that
+// does not follow the words.
+const talkSystem = `You check an AI-generated clip of a person talking, with its sound, before a customer sees it.
+Mark the clip broken only for faults a viewer would notice at once:
+- the lips do not follow the words: they open on silence, stay shut while words are heard, or lag behind the speech
+- the mouth, teeth or chin blur, smear, flicker or change shape unnaturally
+- the face changes into someone else, or the eyes stare without ever blinking
+- hands or fingers that are malformed, merge, or have the wrong count
+- the clip freezing, flashing, or being mostly black
+Ordinary head movement, a plain background or soft focus are not faults.
+When in doubt, do not mark it broken.`
+
+// CheckTalk watches a talking clip for lips that do not match the speech.
+func (c Checker) CheckTalk(ctx context.Context, _ jobs.Job, url string) (Verdict, error) {
+	return c.watch(ctx, url, talkSystem, "Watch and listen to this clip of a person talking. Check it.")
+}
+
+func (c Checker) watch(ctx context.Context, url, rules, about string) (Verdict, error) {
 	data, err := c.Fetcher.Fetch(ctx, url, MaxClipBytes)
 	if err != nil {
 		return Verdict{}, fmt.Errorf("fetch clip: %w", err)
@@ -90,7 +111,7 @@ func (c Checker) Check(ctx context.Context, job jobs.Job, url string) (Verdict, 
 	if err != nil {
 		return Verdict{}, fmt.Errorf("clip type: %w", err)
 	}
-	raw, _, err := c.Model.GenerateJSONFromMedia(ctx, system, intent(job), []gemini.Media{{Data: data, MIME: mime}}, schema())
+	raw, _, err := c.Model.GenerateJSONFromMedia(ctx, rules, about, []gemini.Media{{Data: data, MIME: mime}}, schema())
 	if err != nil {
 		return Verdict{}, fmt.Errorf("check clip: %w", err)
 	}

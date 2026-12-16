@@ -153,9 +153,20 @@ export function restyleCaptions(project: Project, style: Readonly<Record<string,
 /** Remembers a file in the project so it can be placed again. A file already known is kept as it was. */
 export function addAsset(project: Project, asset: Asset): Result<Project> {
   const known = project.assets ?? [];
-  if (known.some((a) => a.src === asset.src)) return ok(project);
+  const same = known.find((a) => a.src === asset.src);
+  if (same) {
+    if (asset.speech === undefined || same.speech === asset.speech) return ok(project);
+    return ok({ ...project, assets: known.map((a) => (a === same ? { ...a, speech: asset.speech } : a)) });
+  }
   if (known.length >= 100) return fail("This project already has 100 files.");
   return ok({ ...project, assets: [...known, asset] });
+}
+
+/** Takes a file off the project's list. Clips already on the timeline stay; undo brings the file back. */
+export function removeAsset(project: Project, src: string): Result<Project> {
+  const known = project.assets ?? [];
+  if (!known.some((a) => a.src === src)) return ok(project);
+  return ok({ ...project, assets: known.filter((a) => a.src !== src) });
 }
 
 /** Cuts every clip, sound, picture and text under a time at once, like "split all". Captions are left alone. */

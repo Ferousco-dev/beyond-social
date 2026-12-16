@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail } from "lucide-react";
+import { Mail } from "@/components/icons";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { saveAlertEmail } from "../actions";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Film, ImageIcon, Loader2, Plus, X } from "lucide-react";
+import { Film, ImageIcon, Loader2, Plus, X } from "@/components/icons";
 import Image from "next/image";
 import { useRef, useState, type KeyboardEvent } from "react";
 

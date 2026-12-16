@@ -10,6 +10,12 @@ export interface PartPlacement {
   readonly start: number;
   readonly duration: number;
   readonly volume: number;
+  /** Someone talks in this file. */
+  readonly speech?: boolean;
+  /** The whole source length, when the file runs longer than its slot. */
+  readonly sourceSeconds?: number;
+  /** Where in the source this slot starts, when one file fills several slots. */
+  readonly trimIn?: number;
 }
 
 /**
@@ -21,26 +27,27 @@ export interface PartPlacement {
  */
 export function arrangeParts(project: Project, placements: readonly PartPlacement[], newId: () => string): Result<Project> {
   const sources = new Set(placements.map((placement) => placement.src));
-  const lifted = new Map<string, { trackId: string; item: Item }>();
+  const lifted = new Map<string, { trackId: string; item: Item }[]>();
   let next: Project = {
     ...project,
     tracks: project.tracks.map((track) => ({
       ...track,
       items: track.items.filter((item) => {
         if (!("src" in item) || !sources.has(item.src)) return true;
-        lifted.set(item.src, { trackId: track.id, item });
+        lifted.set(item.src, [...(lifted.get(item.src) ?? []), { trackId: track.id, item }]);
         return false;
       }),
     })),
   };
+  for (const pieces of lifted.values()) pieces.sort((a, b) => a.item.start - b.item.start);
   for (const placement of placements) {
-    const previous = lifted.get(placement.src);
+    const previous = lifted.get(placement.src)?.shift();
     const trackId = previous?.trackId ?? next.tracks.find((track) => track.kind === placement.kind)?.id ?? placement.kind;
-    const withAsset = addAsset(next, { src: placement.src, name: placement.name, kind: placement.kind, duration: placement.duration });
+    const withAsset = addAsset(next, { src: placement.src, name: placement.name, kind: placement.kind, duration: Math.max(placement.duration, placement.sourceSeconds ?? 0), ...(placement.speech ? { speech: true } : {}) });
     if (!withAsset.ok) return withAsset;
     const item: Item = previous
       ? { ...previous.item, start: placement.start }
-      : { kind: placement.kind, id: newId(), start: placement.start, duration: placement.duration, src: placement.src, trimIn: 0, sourceDuration: placement.duration, volume: placement.volume };
+      : { kind: placement.kind, id: newId(), start: placement.start, duration: placement.duration, src: placement.src, trimIn: placement.trimIn ?? 0, sourceDuration: Math.max(placement.duration + (placement.trimIn ?? 0), placement.sourceSeconds ?? 0), volume: placement.volume };
     const placed = addItem(withAsset.value, trackId, item);
     if (!placed.ok) return placed;
     next = placed.value;

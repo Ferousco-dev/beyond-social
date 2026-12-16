@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
-import { type ScrapePlatform } from "@/lib/social-scrape/types";
+import { SCRAPE_PLATFORMS, type ScrapePlatform } from "@/lib/social-scrape/types";
 
 const STORAGE_KEY = "bs:discover-history";
 
@@ -28,7 +28,7 @@ function readStoredHistory(): readonly PastSearch[] {
           typeof entry === "object" &&
           entry !== null &&
           typeof (entry as PastSearch).term === "string" &&
-          ((entry as PastSearch).platform === "tiktok" || (entry as PastSearch).platform === "instagram"),
+          (SCRAPE_PLATFORMS as readonly string[]).includes((entry as PastSearch).platform),
       )
       .slice(0, KEPT);
   } catch {

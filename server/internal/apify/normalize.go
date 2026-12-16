@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,23 @@ type tiktokRow struct {
 	} `json:"hashtags"`
 }
 
+type youtubeRow struct {
+	ID              string   `json:"id"`
+	URL             string   `json:"url"`
+	Title           string   `json:"title"`
+	Text            string   `json:"text"`
+	Type            string   `json:"type"`
+	ChannelName     string   `json:"channelName"`
+	ChannelUsername string   `json:"channelUsername"`
+	ThumbnailURL    string   `json:"thumbnailUrl"`
+	Duration        string   `json:"duration"`
+	ViewCount       *int64   `json:"viewCount"`
+	Likes           *int64   `json:"likes"`
+	CommentsCount   *int64   `json:"commentsCount"`
+	Date            string   `json:"date"`
+	Hashtags        []string `json:"hashtags"`
+}
+
 type instagramRow struct {
 	ID             string   `json:"id"`
 	ShortCode      string   `json:"shortCode"`
@@ -71,9 +89,12 @@ func Normalize(p video.Platform, rows []json.RawMessage, now time.Time) ([]video
 	for _, raw := range rows {
 		var v *video.Video
 		var err error
-		if p == video.TikTok {
+		switch p {
+		case video.TikTok:
 			v, err = normalizeTikTok(raw)
-		} else {
+		case video.YouTube:
+			v, err = normalizeYouTube(raw)
+		default:
 			v, err = normalizeInstagram(raw)
 		}
 		if err != nil {
@@ -122,6 +143,48 @@ func normalizeTikTok(raw json.RawMessage) (*video.Video, error) {
 	return v, nil
 }
 
+// normalizeYouTube keeps Shorts only. YouTube gives no file to download, so a
+// Short has no VideoURL; analysis hands Gemini the page link instead.
+func normalizeYouTube(raw json.RawMessage) (*video.Video, error) {
+	var r youtubeRow
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, err
+	}
+	if r.ID == "" || (r.Type != "" && r.Type != "shorts") || !video.IsPlatformHost(video.YouTube, r.URL) {
+		return nil, nil
+	}
+	caption := strings.TrimSpace(r.Title + "\n" + r.Text)
+	v := &video.Video{
+		Platform: video.YouTube, SourceID: r.ID, PageURL: r.URL, Caption: caption,
+		CreatorHandle: strings.TrimPrefix(r.ChannelUsername, "@"), CreatorName: r.ChannelName,
+		ThumbnailURL: httpsOnly(r.ThumbnailURL), DurationSeconds: clockSeconds(r.Duration),
+		ViewCount: r.ViewCount, LikeCount: r.Likes, CommentCount: r.CommentsCount,
+		Hashtags: []string{}, PublishedAt: parseTime(r.Date),
+	}
+	for _, h := range r.Hashtags {
+		if tag := strings.TrimPrefix(strings.TrimSpace(h), "#"); tag != "" {
+			v.Hashtags = append(v.Hashtags, tag)
+		}
+	}
+	return v, nil
+}
+
+// clockSeconds reads "00:00:58" or "0:58" as seconds, or nil when unreadable.
+func clockSeconds(clock string) *float64 {
+	if clock == "" {
+		return nil
+	}
+	total := 0.0
+	for _, part := range strings.Split(clock, ":") {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 {
+			return nil
+		}
+		total = total*60 + float64(n)
+	}
+	return &total
+}
+
 func normalizeInstagram(raw json.RawMessage) (*video.Video, error) {
 	var r instagramRow
 	if err := json.Unmarshal(raw, &r); err != nil {
@@ -156,9 +219,12 @@ func normalizeInstagram(raw json.RawMessage) (*video.Video, error) {
 // single-video resolve step. Empty means the actor did not host or expose a file.
 func PickVideoURL(p video.Platform, raw json.RawMessage) string {
 	var v *video.Video
-	if p == video.TikTok {
+	switch p {
+	case video.TikTok:
 		v, _ = normalizeTikTok(raw)
-	} else {
+	case video.YouTube:
+		return ""
+	default:
 		v, _ = normalizeInstagram(raw)
 	}
 	if v == nil {

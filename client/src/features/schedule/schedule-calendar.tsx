@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 
 import { type ScheduledPost } from "@/lib/go-api/schemas";
@@ -45,14 +45,14 @@ export function ScheduleCalendar({ posts }: { readonly posts: readonly Scheduled
           type="button"
           onClick={() => setOffset(offset - 1)}
           aria-label="Previous month"
-          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
+          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
         >
           <ChevronLeft className="size-4" aria-hidden />
         </button>
         <button
           type="button"
           onClick={() => setOffset(0)}
-          className="inline-flex h-9 cursor-pointer items-center rounded-lg px-3 text-sm text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
+          className="inline-flex h-9 cursor-pointer items-center rounded-full px-3 text-sm text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
         >
           Today
         </button>
@@ -60,7 +60,7 @@ export function ScheduleCalendar({ posts }: { readonly posts: readonly Scheduled
           type="button"
           onClick={() => setOffset(offset + 1)}
           aria-label="Next month"
-          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
+          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink"
         >
           <ChevronRight className="size-4" aria-hidden />
         </button>

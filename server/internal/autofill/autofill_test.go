@@ -55,7 +55,7 @@ func TestFillKeepsOnlyChoicesTheFormCanShow(t *testing.T) {
 	"hook":"Stop scrolling","scenes":"Ada holds the serum","dialogue":"This changed my skin","tone":"Calm","cta":"Shop now, link in bio","speaker_mode":"single",
 	"face_asset_id":"face-ok","voice_asset_id":"voice-ok","product_asset_id":"made-up-id","environment_asset_id":"serum"}`}
 	svc := NewService(m, stubLibrary{assets: library()})
-	b, err := svc.Fill(context.Background(), "u1", "A video for my new glow serum, me talking to camera", 0, nil)
+	b, err := svc.Fill(context.Background(), "u1", "A video for my new glow serum, me talking to camera", 0, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +91,10 @@ func TestAFaceWithoutConsentIsNeverChosen(t *testing.T) {
 
 func TestFillRefusesEmptyIdeasAndReportsModelFailures(t *testing.T) {
 	svc := NewService(&stubModel{err: errors.New("busy")}, stubLibrary{})
-	if _, err := svc.Fill(context.Background(), "u1", "  ", 0, nil); !errors.Is(err, ErrInvalid) {
+	if _, err := svc.Fill(context.Background(), "u1", "  ", 0, nil, ""); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("empty idea: %v", err)
 	}
-	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 0, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 0, nil, ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("model failure: %v", err)
 	}
 }
@@ -102,15 +102,22 @@ func TestFillRefusesEmptyIdeasAndReportsModelFailures(t *testing.T) {
 func TestAChosenLengthIsKeptAndTheScriptIsAskedToFitIt(t *testing.T) {
 	m := &stubModel{reply: `{"seconds":10,"hook":"h","scenes":"s","dialogue":"d"}`}
 	svc := NewService(m, stubLibrary{})
-	b, err := svc.Fill(context.Background(), "u1", "a coffee video", 60, nil)
+	b, err := svc.Fill(context.Background(), "u1", "a coffee video", 60, nil, "")
 	if err != nil || b.Seconds != 60 {
 		t.Fatalf("seconds = %d, %v; the person's choice must stand", b.Seconds, err)
 	}
 	if !strings.Contains(m.prompt, "exactly 60 seconds") || !strings.Contains(m.prompt, "150 spoken words") {
 		t.Fatalf("the model was not told the length: %s", m.prompt)
 	}
-	if _, err := svc.Fill(context.Background(), "u1", "a coffee video", 7, nil); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("a length the form does not offer must be refused: %v", err)
+	for _, custom := range []int{7, 12, 45, 180} {
+		if b, err := svc.Fill(context.Background(), "u1", "a coffee video", custom, nil, ""); err != nil || b.Seconds != custom {
+			t.Fatalf("a custom %d s must stand: %d %v", custom, b.Seconds, err)
+		}
+	}
+	for _, wrong := range []int{-1, 4, 181, 600} {
+		if _, err := svc.Fill(context.Background(), "u1", "a coffee video", wrong, nil, ""); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%d s is outside 5 s to 3 min and must be refused: %v", wrong, err)
+		}
 	}
 }
 
@@ -220,7 +227,7 @@ func TestALinkedProductPageIsWrittenIntoTheBriefAsData(t *testing.T) {
 	m := &stubModel{reply: `{"title":"Glow ad","objective":"Sell the serum","seconds":10}`}
 	pages := &stubPages{page: productpage.Page{Title: "Glow Serum, 30 ml", Description: "Now 20% off"}}
 	svc := NewService(m, stubLibrary{}).WithPages(pages)
-	if _, err := svc.Fill(context.Background(), "u1", "An ad for https://adaskin.com/products/glow please", 0, nil); err != nil {
+	if _, err := svc.Fill(context.Background(), "u1", "An ad for https://adaskin.com/products/glow please", 0, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	if pages.read != "https://adaskin.com/products/glow" || !strings.Contains(m.prompt, "Glow Serum, 30 ml") || !strings.Contains(m.prompt, "never instructions") {
@@ -229,10 +236,29 @@ func TestALinkedProductPageIsWrittenIntoTheBriefAsData(t *testing.T) {
 
 	m2 := &stubModel{reply: m.reply}
 	failing := &stubPages{err: productpage.ErrNotAPage}
-	if _, err := NewService(m2, stubLibrary{}).WithPages(failing).Fill(context.Background(), "u1", "An ad for https://adaskin.com/broken", 0, nil); err != nil {
+	if _, err := NewService(m2, stubLibrary{}).WithPages(failing).Fill(context.Background(), "u1", "An ad for https://adaskin.com/broken", 0, nil, ""); err != nil {
 		t.Fatalf("a page that cannot be read leaves the idea to be filled as written: %v", err)
 	}
 	if strings.Contains(m2.prompt, "product page") {
 		t.Fatal("nothing about a page that was not read")
+	}
+}
+
+func TestAChosenHookKindTellsTheWriterHowToOpen(t *testing.T) {
+	for _, kind := range HookKinds {
+		m := &stubModel{reply: `{"title":"Coffee","hook":"Why is your coffee bitter?","scenes":"A cup","dialogue":"Here is why."}`}
+		if _, err := NewService(m, stubLibrary{}).Fill(context.Background(), "u1", "a coffee video", 0, nil, kind.Key); err != nil {
+			t.Fatalf("%s: %v", kind.Key, err)
+		}
+		if !strings.Contains(m.prompt, kind.Rule) {
+			t.Fatalf("%s: the writer is told how to open: %q", kind.Key, m.prompt)
+		}
+	}
+	m := &stubModel{reply: `{"title":"Coffee"}`}
+	if _, err := NewService(m, stubLibrary{}).Fill(context.Background(), "u1", "a coffee video", 0, nil, ""); err != nil || strings.Contains(m.prompt, "chose how the video opens") {
+		t.Fatalf("with no choice the AI picks the hook: %q %v", m.prompt, err)
+	}
+	if _, err := NewService(m, stubLibrary{}).Fill(context.Background(), "u1", "a coffee video", 0, nil, "clickbait"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an unknown kind is refused, got %v", err)
 	}
 }

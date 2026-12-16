@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2 } from "@/components/icons";
 import Link from "next/link";
 import { type Route } from "next";
 import dynamic from "next/dynamic";
@@ -16,6 +16,9 @@ import { cn } from "@/lib/utils";
 import { FALLBACK_TITLE, RETRY_SAVE_EVENT } from "../hooks/use-autosave";
 import { useStudio, type SaveStatus } from "../store/editor-store";
 // Only needed once someone exports, so it loads then.
+import { CreditsLeft } from "./credits-left";
+
+import { StrandedDraft } from "./stranded-draft";
 const ExportDialog = dynamic(() => import("./export-dialog").then((m) => m.ExportDialog));
 
 const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
@@ -23,7 +26,7 @@ const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
   pending: { label: "Unsaved changes", tone: "text-ink-soft" },
   saving: { label: "Saving", tone: "text-ink-soft" },
   error: { label: "Could not save. Your changes are kept on this device.", tone: "text-destructive" },
-  conflict: { label: "Changed in another tab. Reload to continue.", tone: "text-destructive" },
+  conflict: { label: "Changed in another tab. Reload to continue; your edits are kept.", tone: "text-destructive" },
 };
 
 const NOTICE_MS = 4000;
@@ -56,7 +59,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
           if (window.history.length > 1) router.back();
           else router.push(backHref as Route);
         }}
-        className="inline-flex size-8 items-center justify-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
       >
         {leaving ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowLeft className="size-4" aria-hidden />}
       </Link>
@@ -85,6 +88,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
           </button>
         ) : null}
       </span>
+      <StrandedDraft />
       {notice ? (
         <p role="alert" className="ml-auto flex items-center gap-2 truncate rounded-md bg-cloud px-3 py-1 text-xs text-ink">
           <span className="truncate">{notice}</span>
@@ -92,6 +96,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
         </p>
       ) : null}
       <div className={cn("flex items-center gap-1.5", !notice && "ml-auto")}>
+        <CreditsLeft />
         <TourButton tour="editor" />
         <div data-tour="studio-export">
           <ExportDialog />

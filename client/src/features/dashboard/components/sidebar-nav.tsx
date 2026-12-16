@@ -7,8 +7,8 @@ import {
   LineChart,
   PenSquare,
   TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { type Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared shape so the search trigger sits flush with the real links. */
 const ITEM =
-  "group flex h-9 w-full cursor-pointer items-center rounded-[10px] text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "group flex h-9 w-full cursor-pointer items-center rounded-full text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /**
  * Each icon moves the way its own metaphor suggests, which keeps the motion
@@ -30,7 +30,7 @@ const MOTION =
 interface NavLink {
   readonly href: Route;
   readonly label: string;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly motion: string;
   /** Home is only active on an exact match, since every route sits under it. */
   readonly exact?: boolean;

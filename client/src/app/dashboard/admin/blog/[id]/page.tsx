@@ -4,22 +4,21 @@ import { type ReactNode } from "react";
 
 import { getAnyPost } from "@/features/blog/admin-actions";
 import { BlogForm } from "@/features/blog/components/blog-form";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Admin · Edit post" };
 
 export default async function AdminBlogEditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
 }): Promise<ReactNode> {
-  const { id } = await params;
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
   const result = await getAnyPost(id);
   if (result.status !== "ok") notFound();
+  const justSaved = saved === "published" || saved === "draft" ? saved : null;
 
-  return (
-    <div>
-      <h1 className="text-xl font-semibold tracking-tight text-ink">Edit post</h1>
-      <BlogForm post={result.post} />
-    </div>
-  );
+  return <BlogForm key={result.post.id} post={result.post} justSaved={justSaved} siteUrl={env.NEXT_PUBLIC_APP_URL} />;
 }

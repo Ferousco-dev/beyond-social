@@ -1,4 +1,4 @@
-import { Clock3 } from "lucide-react";
+import { Clock3 } from "@/components/icons";
 
 import { PageShell, Prose } from "@/components/landing/page-shell";
 import { type LegalDocument } from "@/lib/legal/documents";
