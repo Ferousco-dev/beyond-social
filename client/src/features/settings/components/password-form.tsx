@@ -24,6 +24,7 @@ export function PasswordForm() {
 
   return (
     <form
+      method="post"
       onSubmit={(event) => {
         event.preventDefault();
         setMessage(null);

@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BANNED, countBanned, initialBaseline, overBaseline, tighten } from "./ratchet.mjs";
-import { RULES, appPaths, clientValueImports, routeExists } from "./rules.mjs";
+import { RULES, appPaths, clientValueImports, routeExists, secretFormsWithoutPost } from "./rules.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 
@@ -33,6 +33,15 @@ for (const [file, source] of sources) {
     lines.forEach((text, index) => {
       if (rule.line(text) && !allowed(lines, index, rule.id)) findings.push(`${rel(file)}:${index + 1}  ${rule.id}: ${rule.message}`);
     });
+  }
+}
+
+// Forms with a password or key must send by POST (16 Dec 2026: a sign-in put the password in the address).
+for (const [file, source] of sources) {
+  if (!file.endsWith(".tsx")) continue;
+  const lines = source.split("\n");
+  for (const line of secretFormsWithoutPost(source)) {
+    if (!allowed(lines, line - 1, "secret-forms-post")) findings.push(`${rel(file)}:${line}  secret-forms-post: a form with a password or key needs method="post", or the browser can put it in the address.`);
   }
 }
 
@@ -111,4 +120,4 @@ if (findings.length > 0) {
   process.exit(1);
 }
 const left = BANNED.map((rule) => `${rule.id} ${Object.values(baseline[rule.id] ?? {}).reduce((sum, n) => sum + n, 0)}`).join(", ");
-process.stdout.write(`Guards passed: ${RULES.length + 3} rules and ${BANNED.length} bans over ${files.length} files.\nStill to remove: ${left}.\n`);
+process.stdout.write(`Guards passed: ${RULES.length + 4} rules and ${BANNED.length} bans over ${files.length} files.\nStill to remove: ${left}.\n`);

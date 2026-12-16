@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -102,5 +103,44 @@ func TestInsightSlots(t *testing.T) {
 }
 
 func (f *fakeInsights) Recent(_ context.Context, _ string, _ int) (map[string][]insights.Metrics, error) {
-	return map[string][]insights.Metrics{}, nil
+	if len(f.history) == 0 {
+		return map[string][]insights.Metrics{}, nil
+	}
+	return map[string][]insights.Metrics{f.latest.PostID: f.history}, nil
+}
+
+// The analytics page reads these names; without them it showed 0 views for every post.
+func TestMetricsAreSentWithTheNamesTheSiteReads(t *testing.T) {
+	snapshot := insights.Metrics{PostID: metricPostID, Views: 100, Likes: 10, Comments: 2, Shares: 1, CollectedAt: time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)}
+	h := insightsHarness(t, &fakeInsights{latest: snapshot, history: []insights.Metrics{snapshot}})
+	token := h.token(t, alice)
+	names := []string{"post_id", "views", "likes", "comments", "shares", "collected_at"}
+
+	var one struct {
+		Data struct {
+			Latest  map[string]any   `json:"latest"`
+			History []map[string]any `json:"history"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(h.get("/api/v1/posts/"+metricPostID+"/metrics", token).Body.Bytes(), &one); err != nil || len(one.Data.History) != 1 {
+		t.Fatalf("one post: %v %+v", err, one)
+	}
+	var recent struct {
+		Data map[string]struct {
+			Latest map[string]any `json:"latest"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(h.get("/api/v1/post-metrics", token).Body.Bytes(), &recent); err != nil || len(recent.Data) != 1 {
+		t.Fatalf("recent: %v %+v", err, recent)
+	}
+	for _, sent := range []map[string]any{one.Data.Latest, one.Data.History[0], recent.Data[metricPostID].Latest} {
+		for _, name := range names {
+			if _, ok := sent[name]; !ok {
+				t.Errorf("the site reads %q, but the API does not send it: %v", name, sent)
+			}
+		}
+	}
+	if one.Data.Latest["views"] != float64(100) {
+		t.Errorf("views: got %v", one.Data.Latest["views"])
+	}
 }

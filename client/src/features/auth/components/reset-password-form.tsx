@@ -39,7 +39,7 @@ export function ResetPasswordForm({ tokenHash }: { tokenHash: string }) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
+    <form method="post" noValidate onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
       {result?.status === "error" ? <FormStatus status="error" message={result.message} /> : null}
       <PasswordField
         id="password"

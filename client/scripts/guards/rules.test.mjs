@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { RULES, appPaths, clientValueImports, routeExists } from "./rules.mjs";
+import { RULES, appPaths, clientValueImports, routeExists, secretFormsWithoutPost } from "./rules.mjs";
 
 const rule = (id) => {
   const found = RULES.find((item) => item.id === id);
@@ -150,4 +150,13 @@ test("no-typed-price catches a price typed into a screen but not one read from t
   assert.equal(price.line("Captions cost 1 credit each"), true);
   assert.equal(price.line("{credits} credits"), false);
   assert.equal(price.line('<PaidButton action="ai_music" label="Make music" />'), false);
+});
+
+test("secret-forms-post catches the sign-in form that put the password in the address", () => {
+  const old = '<form noValidate onSubmit={handleSubmit(onSubmit)} className="flex">\n  <PasswordField id="password" />\n</form>';
+  assert.deepEqual(secretFormsWithoutPost(old), [1]);
+  const multiline = '<form\n  onSubmit={(event) => { event.preventDefault(); }}\n>\n  <input type="password" />\n</form>';
+  assert.deepEqual(secretFormsWithoutPost(multiline), [1]);
+  assert.deepEqual(secretFormsWithoutPost('<form method="post" onSubmit={(e) => go(e)}>\n  <PasswordField id="password" />\n</form>'), []);
+  assert.deepEqual(secretFormsWithoutPost('<form onSubmit={search}>\n  <input type="search" />\n</form>'), []);
 });

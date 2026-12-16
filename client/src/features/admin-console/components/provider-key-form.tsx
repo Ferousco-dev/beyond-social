@@ -90,7 +90,7 @@ export function ProviderKeyForm({ credential, writable }: { readonly credential:
         ) : null}
       </div>
       {editing ? (
-        <form onSubmit={submit} className="mt-3 flex gap-2">
+        <form method="post" onSubmit={submit} className="mt-3 flex gap-2">
           <input
             type="password"
             autoComplete="off"
