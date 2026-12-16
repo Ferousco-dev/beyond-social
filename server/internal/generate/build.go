@@ -37,6 +37,9 @@ type Builder struct {
 	// long video's look, or the opening of a clip with no picture. Optional,
 	// and it returns nothing while an admin has them turned off.
 	Hero HeroMaker
+	// avoid is what the check found wrong with this job's first clip, set
+	// while a remake is being built.
+	avoid []string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -46,6 +49,7 @@ const mode = "pro"
 func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, error) {
 	// Workers carry no signed-in user, so the job names who the direction is for.
 	ctx = gemini.TagJob(ctx, "video_direction", job.UserID, job.ID)
+	b.avoid = transform.RemakeProblems(job)
 	req, err := ParseArgs(job.Input)
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}

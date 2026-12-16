@@ -136,7 +136,11 @@ func clip(s string, n int) string {
 func (b Builder) directShot(ctx context.Context, brief string, seconds int, hasPicture bool, maxRunes int) string {
 	brief = look.Brief(brief)
 	if b.Director != nil {
-		if out, err := b.Director.Direct(ctx, brief, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
+		directed := brief
+		if len(b.avoid) > 0 {
+			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
+		}
+		if out, err := b.Director.Direct(ctx, directed, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), maxRunes)
 		}
 	}

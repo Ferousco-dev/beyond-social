@@ -121,6 +121,14 @@ func (c Checker) watch(ctx context.Context, url, rules, about string) (Verdict, 
 // intent tells the model what the clip was meant to show, so it can tell a
 // fault from what was asked for.
 func intent(job jobs.Job) string {
+	if sent := transform.SentPrompts(job); len(sent) > 0 {
+		var b strings.Builder
+		b.WriteString("The clip was made from this direction. Check it.\n")
+		for i, prompt := range sent {
+			fmt.Fprintf(&b, "Shot %d: %s\n", i+1, prompt)
+		}
+		return b.String()
+	}
 	req, err := generate.ParseArgs(job.Input)
 	if err != nil || len(req.Scenes) == 0 {
 		return "Check this clip."

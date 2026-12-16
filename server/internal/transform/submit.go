@@ -159,9 +159,49 @@ func (p *Processor) submitBuilt(ctx context.Context, job jobs.Job, build Builder
 		return
 	}
 	next := p.now().Add(fastPoll)
-	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(generatingStage(job)), Progress: ptr(max(40, progress(job))), NextRun: &next}); err != nil {
+	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(generatingStage(job)), Progress: ptr(max(40, progress(job))), NextRun: &next, Result: withSent(job.Result, prepared.Input)}); err != nil {
 		slog.Error("could not record provider task", "job_id", job.ID, "task_id", taskID, "error", err)
 	}
+}
+
+const resultSent = "sent_prompts"
+
+// withSent keeps the job's result and adds the prompts the model was given,
+// so the quality check judges those and not the person's first words.
+func withSent(result, input map[string]any) map[string]any {
+	var sent []string
+	if prompt, ok := input["prompt"].(string); ok && prompt != "" {
+		sent = append(sent, prompt)
+	}
+	if shots, ok := input["multi_prompt"].([]map[string]any); ok {
+		for _, shot := range shots {
+			if prompt, ok := shot["prompt"].(string); ok {
+				sent = append(sent, prompt)
+			}
+		}
+	}
+	if len(sent) == 0 {
+		return nil
+	}
+	merged := make(map[string]any, len(result)+1)
+	for k, v := range result {
+		merged[k] = v
+	}
+	merged[resultSent] = sent
+	return merged
+}
+
+// SentPrompts are the prompts the model was given for this job, in order.
+func SentPrompts(job jobs.Job) []string { return stringsOf(job.Result[resultSent]) }
+
+// RemakeProblems is what the check found wrong with the first clip, when this
+// job is being made again; the builder tells the model to avoid them.
+func RemakeProblems(job jobs.Job) []string {
+	first, ok := firstOf(job)
+	if !ok {
+		return nil
+	}
+	return first.Problems
 }
 
 // generatingStage names a remake's generation as the remake, so the person

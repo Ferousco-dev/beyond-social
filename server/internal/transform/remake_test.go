@@ -226,3 +226,34 @@ func TestABuilderThatIsNotReadyIsLookedAtAgainWithoutCountingAFailure(t *testing
 		t.Fatalf("waiting on a hero photo is not a failure: %+v", got)
 	}
 }
+
+func TestTheCheckSeesWhatWasSentAndARemakeIsToldWhatWentWrong(t *testing.T) {
+	r := newRig(t)
+	var built []jobs.Job
+	r.proc.Builders = map[string]Builder{JobType: func(_ context.Context, job jobs.Job) (Prepared, error) {
+		built = append(built, job)
+		return Prepared{Model: "kling-3.0/video", Input: map[string]any{"prompt": "A woman lifts a cake, soft window light from the left"}}, nil
+	}}
+	var checked []jobs.Job
+	check := &verdicts{answers: []Verdict{broken, {Score: 8}}}
+	r.proc.Checks = map[string]Checker{JobType: func(c context.Context, job jobs.Job, url string) (Verdict, error) {
+		checked = append(checked, job)
+		return check.check(c, job, url)
+	}}
+	job := r.queued()
+
+	r.finishWith(job, "https://cdn.kie/first.mp4")
+	r.finishWith(job, "https://cdn.kie/second.mp4")
+	if len(checked) != 2 || len(SentPrompts(checked[0])) != 1 || SentPrompts(checked[0])[0] != "A woman lifts a cake, soft window light from the left" {
+		t.Fatalf("the check judges the prompt the model was given: %+v", checked)
+	}
+	if len(built) != 2 || len(RemakeProblems(built[0])) != 0 {
+		t.Fatalf("built %d times; a first try has nothing to avoid", len(built))
+	}
+	if got := RemakeProblems(built[1]); len(got) != 1 || got[0] != broken.Problems[0] {
+		t.Fatalf("a remake is told what went wrong the first time, got %v", got)
+	}
+	if _, again := firstOf(checked[1]); !again {
+		t.Fatal("saving what was sent must not lose the remake record")
+	}
+}

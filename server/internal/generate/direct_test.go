@@ -92,3 +92,16 @@ func TestTheDirectorAsksForOneNamedLight(t *testing.T) {
 		t.Fatal("mismatched light is the most common giveaway of AI video; every shot names one light source and its direction")
 	}
 }
+
+func TestARemakeTellsTheDirectorWhatWentWrongButNeverTheVideoModel(t *testing.T) {
+	d := &fakeDirector{out: "A woman lifts a cake, soft window light from the left"}
+	b := Builder{Director: d, avoid: []string{"six fingers on the left hand at 2 s"}}
+	b.directShot(context.Background(), "A woman lifts a cake", 5, false, MaxShotRunes)
+	if !strings.Contains(d.got, "six fingers on the left hand at 2 s") {
+		t.Fatalf("the director is told what the first clip got wrong: %q", d.got)
+	}
+	failing := Builder{Director: &fakeDirector{err: errors.New("down")}, avoid: b.avoid}
+	if out := failing.directShot(context.Background(), "A woman lifts a cake", 5, false, MaxShotRunes); strings.Contains(out, "fingers") {
+		t.Fatalf("naming a fault to the video model invites it: %q", out)
+	}
+}
