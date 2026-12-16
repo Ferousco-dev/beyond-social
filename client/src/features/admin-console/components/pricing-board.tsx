@@ -60,7 +60,7 @@ export function PricingBoard({ prices }: { readonly prices: readonly PriceRow[] 
     <div className="space-y-6 pb-20">
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hairline bg-paper p-4">
         <p className="text-sm text-ink">
-          <span className="text-lg font-semibold tabular-nums">1 credit = {usd(CREDIT_USD)}</span>
+          <span className="text-lg font-semibold tabular-nums">Each credit is worth {usd(CREDIT_USD)}</span>
         </p>
         {health.losing.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-success">
