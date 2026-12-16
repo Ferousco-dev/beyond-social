@@ -128,6 +128,17 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), real-looking video, part 1 (unverified on a paid run):
+  every clip without a picture now opens on a hidden still, a phone-style
+  photo drawn with Nano Banana Pro and checked by Gemini (redrawn once if it
+  looks fake). Long videos draw one scene photo plus a close-up of the same
+  person and pass both to every Kling 3.0 part as `@person` (kling_elements),
+  so the face stays the same; parts without a look share the first part's
+  direction. Talking parts use the same photo. On by default (admin can turn
+  it off under Pricing). The default remake prompt now asks for real phone
+  footage, not a cinematic look. About $0.20 more per video, not charged to
+  users. Next: pick-a-look menu, ElevenLabs v3/v4 voice with breaths and
+  pauses, room sound and a finishing pass. Research in reports/ (git-ignored).
 - Done (16 Dec 2026), M3 blog: Lumo-style blog (sky header, topic pills,
   featured post, reading column, full SEO data), linked from the footer only.
   New editor with cover and in-text picture uploads, a toolbar, live preview,

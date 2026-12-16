@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -408,5 +409,35 @@ func countState(v Video, state PartState) int {
 func TestALeaseOutlastsOneStep(t *testing.T) {
 	if Lease <= StepTimeout {
 		t.Fatalf("lease %s must outlast a step %s, or two workers could step one video", Lease, StepTimeout)
+	}
+}
+
+func TestEveryPartOfAVideoWithoutALookSharesOnePerson(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(4)...), "k-look")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 4 {
+		t.Fatalf("%d clips made", len(w.scenes))
+	}
+	for _, scene := range w.scenes {
+		if scene.Look != "Shot 1" {
+			t.Fatalf("every part follows the first part's direction, got look %q", scene.Look)
+		}
+	}
+}
+
+func TestAVideosOwnLookIsKept(t *testing.T) {
+	v := video(silent(2)...)
+	v.Look = "Ada, early 30s, sunny bakery"
+	if got := lookOf(v); got != v.Look {
+		t.Fatalf("look = %q", got)
+	}
+	v.Look = ""
+	v.Parts[0].Prompt = strings.Repeat("a", generate.MaxLookRunes+50)
+	if got := lookOf(v); len([]rune(got)) != generate.MaxLookRunes {
+		t.Fatalf("a long first direction is cut to the look's limit, got %d", len([]rune(got)))
 	}
 }

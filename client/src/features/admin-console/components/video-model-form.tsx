@@ -68,9 +68,9 @@ export function VideoModelForm({ engine, heroPhotos }: { readonly engine: Engine
           className="mt-0.5 size-4"
         />
         <span>
-          Same person in every part of a long video
+          Real-looking first picture
           <span className="block text-xs text-ink-soft">
-            A long video is made in parts, and the face can change between them. This makes one picture first, so every part shows the same person. About $0.09 more per video. Newer model only.
+            Draws and checks a real-looking photo before each video, so the same person appears in every part. About $0.20 more per video.
           </span>
         </span>
       </label>

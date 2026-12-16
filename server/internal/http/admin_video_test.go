@@ -39,3 +39,19 @@ func TestKling4CannotBeTurnedOnWithoutItsPriceAndStaysHiddenWhileOff(t *testing.
 		t.Fatalf("only an admin switches models: %d", res.Code)
 	}
 }
+
+func TestHiddenStillsAreOnUntilAnAdminTurnsThemOff(t *testing.T) {
+	settings := &memEmail{values: map[string]string{}}
+	on := HeroPhotosOn(settings)
+	if !on(t.Context()) {
+		t.Fatal("hidden stills start on")
+	}
+	settings.values[HeroPhotosKey] = "off"
+	if on(t.Context()) {
+		t.Fatal("an admin can turn them off")
+	}
+	settings.values[HeroPhotosKey] = "on"
+	if !on(t.Context()) {
+		t.Fatal("and on again")
+	}
+}

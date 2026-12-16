@@ -95,7 +95,8 @@ func (f *fakes) kieCreate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"code": 200, "msg": "success", "data": map[string]any{"taskId": task}})
 }
 
-// kieRecord answers every task as finished, with a sound for speech models and a video for the rest.
+// kieRecord answers every task as finished, with a sound for speech models, a
+// photo for picture models and a video for the rest.
 func (f *fakes) kieRecord(w http.ResponseWriter, r *http.Request) {
 	task := r.URL.Query().Get("taskId")
 	f.mu.Lock()
@@ -106,8 +107,11 @@ func (f *fakes) kieRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	file := "sample.mp4"
-	if strings.Contains(model, "speech") {
+	switch {
+	case strings.Contains(model, "speech"):
 		file = "sample.mp3"
+	case strings.Contains(model, "banana"):
+		file = "sample.jpg"
 	}
 	result, _ := json.Marshal(map[string]any{"resultUrls": []string{mediaBase + file}})
 	writeJSON(w, map[string]any{"code": 200, "msg": "success", "data": map[string]any{

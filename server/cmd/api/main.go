@@ -180,6 +180,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
 	transformProcessor.Checks = map[string]transform.Checker{generate.JobType: quality.Checker{Model: geminiClient, Fetcher: fetcher}.Check}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build

@@ -246,13 +246,32 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		AspectRatio:  v.AspectRatio,
 		Sound:        sound,
 		ImageMediaID: image,
-		Look:         v.Look,
+		Look:         lookOf(v),
 	}, p.Key)
 	if err != nil {
 		return err
 	}
 	p.JobID, p.State = job.ID, PartRunning
 	return nil
+}
+
+// lookOf is who is on camera and where, the same for every part. A video
+// planned without one takes its first part's direction, so its parts still
+// share one person instead of each drawing their own.
+func lookOf(v Video) string {
+	if v.Look != "" {
+		return v.Look
+	}
+	for _, p := range v.Parts {
+		if text := strings.TrimSpace(p.Prompt); text != "" {
+			runes := []rune(text)
+			if len(runes) > generate.MaxLookRunes {
+				runes = runes[:generate.MaxLookRunes]
+			}
+			return strings.TrimSpace(string(runes))
+		}
+	}
+	return ""
 }
 
 // check moves a running part on: a finished voice is lip-synced or copied in,
@@ -273,7 +292,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 				image = v.ImageMediaID
 			}
 			clip, _, err := s.Talking.Submit(ctx, v.UserID, kietools.TalkingScene{
-				VoiceJobID: p.VoiceJobID, ImageMediaID: image, Look: v.Look, AspectRatio: v.AspectRatio, Prompt: p.Prompt,
+				VoiceJobID: p.VoiceJobID, ImageMediaID: image, Look: lookOf(v), AspectRatio: v.AspectRatio, Prompt: p.Prompt,
 			}, p.Key)
 			if err == nil {
 				p.JobID = clip.ID

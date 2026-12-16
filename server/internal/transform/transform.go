@@ -21,7 +21,7 @@ const (
 
 	// KIE requires a prompt of at least two characters, so an omitted one gets a
 	// neutral default rather than failing the request.
-	defaultPrompt    = "Restyle this video with a polished, cinematic look while keeping its subject, framing and motion."
+	defaultPrompt    = "Remake this video so it looks like real phone footage: ordinary available light, true colours, visible skin texture, a little natural camera shake, no cinematic grading, while keeping its subject, framing and motion."
 	maxPromptRunes   = 2000
 	minPromptRunes   = 2
 	maxKeyLength     = 128

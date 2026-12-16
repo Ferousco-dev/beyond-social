@@ -9,8 +9,10 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 )
 
-// Video settings an admin switches. Both start off: Kling 4.0 costs more than
-// Kling 3.0, and neither it nor hero photos has been tried on a paid run yet.
+// Video settings an admin switches. Kling 4.0 starts off: it costs more than
+// Kling 3.0 and has not been tried on a paid run. Hidden stills start on: they
+// keep the person the same across a long video and give every clip without a
+// picture a real-looking first frame, for about $0.20 a video.
 const (
 	VideoEngineKey = "video.engine"
 	HeroPhotosKey  = "video.hero_photos"
@@ -28,11 +30,12 @@ func VideoEngine(settings EmailSettings) func(context.Context) string {
 	}
 }
 
-// HeroPhotosOn reads whether long videos on Kling 4.0 get a hero photo.
+// HeroPhotosOn reads whether clips are made from hidden stills. They are on
+// unless an admin turned them off; a setting that cannot be read keeps them on.
 func HeroPhotosOn(settings EmailSettings) func(context.Context) bool {
 	return func(ctx context.Context) bool {
 		value, found, err := settings.Get(ctx, HeroPhotosKey)
-		return err == nil && found && value == "on"
+		return err != nil || !found || value != "off"
 	}
 }
 

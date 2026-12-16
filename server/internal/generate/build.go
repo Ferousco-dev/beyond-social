@@ -3,8 +3,12 @@ package generate
 import (
 	"context"
 	"errors"
-	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
+	"log/slog"
 	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
@@ -29,8 +33,9 @@ type Builder struct {
 	// Director rewrites each shot's brief into a realistic shot description. Optional:
 	// without it, or when it fails, a fixed realism treatment is applied instead.
 	Director Director
-	// Hero draws one photo of a long video's look for Kling 4.0 to follow.
-	// Optional, and it returns no photo while an admin has them turned off.
+	// Hero draws the hidden still a clip follows: the person and place of a
+	// long video's look, or the opening of a clip with no picture. Optional,
+	// and it returns nothing while an admin has them turned off.
 	Hero HeroMaker
 }
 
@@ -48,37 +53,111 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 	if req.Engine == EngineKling4 {
 		return b.buildKling4(ctx, job, req)
 	}
+	refs, err := b.references(ctx, job, req)
+	if err != nil {
+		return transform.Prepared{}, err
+	}
 	input := map[string]any{
 		"sound":    req.Sound,
 		"mode":     mode,
 		"duration": strconv.Itoa(req.TotalSeconds()),
 	}
+	opens := refs.FirstFrame != ""
+	keep := refs.keepsPerson()
+	shot := func(s Scene, cap int) string {
+		if !keep {
+			return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap)
+		}
+		return PersonTag + " " + b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost)
+	}
 	if len(req.Scenes) == 1 {
 		input["multi_shots"] = false
-		input["prompt"] = b.directShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, req.ImageMediaID != "", MaxSingleRunes)
+		input["prompt"] = shot(req.Scenes[0], MaxSingleRunes)
 	} else {
 		shots := make([]map[string]any, len(req.Scenes))
 		for i, s := range req.Scenes {
-			shots[i] = map[string]any{"prompt": b.directShot(ctx, s.Prompt, s.Seconds, req.ImageMediaID != "", MaxShotRunes), "duration": s.Seconds}
+			shots[i] = map[string]any{"prompt": shot(s, MaxShotRunes), "duration": s.Seconds}
 		}
 		input["multi_shots"] = true
 		input["multi_prompt"] = shots
 	}
+	if keep {
+		input["kling_elements"] = []map[string]any{{
+			"name":               PersonElement,
+			"description":        "the person on camera and the place, the same in every shot",
+			"element_input_urls": []string{refs.Sheet.Portrait, refs.Sheet.Scene},
+		}}
+	}
+	if opens {
+		// With a picture the clip follows its shape, so no aspect ratio is sent.
+		input["image_urls"] = []string{refs.FirstFrame}
+	} else {
+		input["aspect_ratio"] = ratioOf(req)
+	}
+	return transform.Prepared{Model: Model, Input: input}, nil
+}
+
+// PersonElement names the person a long video keeps. Kling counts each
+// @element in a prompt as 37 characters.
+const (
+	PersonElement  = "person"
+	PersonTag      = "@" + PersonElement
+	personTagCost  = 40
+	maxStillPrompt = MaxLookRunes
+)
+
+// References are the pictures a clip follows: a first frame it opens on, and
+// a sheet that keeps the person of a long video the same in every part.
+type References struct {
+	FirstFrame string
+	Sheet      Sheet
+}
+
+func (r References) keepsPerson() bool {
+	return r.Sheet.Scene != "" && r.Sheet.Portrait != ""
+}
+
+// references finds what a clip follows. A picture the person attached comes
+// first. Otherwise a long video's look is drawn once and every part keeps its
+// person, and a clip on its own opens on a still drawn from its first shot
+// and checked before any video is made. A still still being drawn asks for
+// the clip to be prepared again shortly; one that cannot be drawn leaves the
+// clip to be made from words alone.
+func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (References, error) {
 	if req.ImageMediaID != "" {
 		url, err := b.picture(ctx, job.UserID, req.ImageMediaID)
 		if err != nil {
-			return transform.Prepared{}, err
+			return References{}, err
 		}
-		// With a picture the clip follows its shape, so no aspect ratio is sent.
-		input["image_urls"] = []string{url}
-	} else {
-		ratio := req.AspectRatio
-		if ratio == "" {
-			ratio = "9:16" // social video is vertical by default
-		}
-		input["aspect_ratio"] = ratio
+		return References{FirstFrame: url}, nil
 	}
-	return transform.Prepared{Model: Model, Input: input}, nil
+	if b.Hero == nil {
+		return References{}, nil
+	}
+	look, own := req.Look, false
+	if look == "" {
+		look, own = clipRunes(req.Scenes[0].Prompt, maxStillPrompt), true
+	}
+	sheet, err := b.Hero.Sheet(ctx, job.UserID, look, ratioOf(req))
+	if errors.Is(err, ErrHeroDrawing) {
+		return References{}, transform.ErrNotReady
+	}
+	if err != nil {
+		slog.Warn("hidden still failed, making the clip from words alone", "job_id", job.ID, "error", err)
+		return References{}, nil
+	}
+	if own {
+		return References{FirstFrame: sheet.Scene}, nil
+	}
+	return References{Sheet: sheet}, nil
+}
+
+func clipRunes(text string, n int) string {
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) <= n {
+		return text
+	}
+	return strings.TrimSpace(string([]rune(text)[:n]))
 }
 
 // picture uploads the person's attached picture, wording a picture that cannot
