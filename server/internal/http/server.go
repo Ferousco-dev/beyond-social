@@ -140,6 +140,8 @@ type App struct {
 	drafts *rewriteGate
 	// autofills caps free form filling.
 	autofills *rewriteGate
+	// blogDeliveries caps calls to the blog webhook, right key or wrong, so its key cannot be guessed.
+	blogDeliveries *rewriteGate
 	// longPlans caps free long video plans.
 	longPlans *rewriteGate
 	// pageErrors caps page error reports per person, allPageErrors for everyone together.
@@ -148,7 +150,7 @@ type App struct {
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), longPlans: newHourlyGate(longPlansPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 

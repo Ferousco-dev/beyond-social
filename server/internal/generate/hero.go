@@ -15,7 +15,7 @@ import (
 // every clip that asks for it, and returns where KIE keeps them. An empty
 // sheet means none is made.
 type HeroMaker interface {
-	Sheet(ctx context.Context, userID, look, aspectRatio string) (Sheet, error)
+	Sheet(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (Sheet, error)
 }
 
 // Sheet is who is on camera and where: a photo of the scene, and a close-up of
@@ -87,11 +87,13 @@ var errHeroTimedOut = errors.New("hero photo took too long")
 // Sheet returns the look's pictures, starts drawing them, or says they are
 // still being drawn. It never waits, so a clip's preparation does not hold a
 // worker.
-func (h *HeroPhotos) Sheet(ctx context.Context, userID, look, aspectRatio string) (Sheet, error) {
+// A clip on its own only opens on the scene, so it asks for no portrait and
+// pays for one photo, not two.
+func (h *HeroPhotos) Sheet(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (Sheet, error) {
 	if h == nil || h.Enabled == nil || !h.Enabled(ctx) {
 		return Sheet{}, nil
 	}
-	entry, err := h.entry(ctx, userID, look, aspectRatio)
+	entry, err := h.entry(ctx, userID, look, aspectRatio, withPortrait)
 	if err != nil || entry == nil {
 		return Sheet{}, err
 	}
@@ -103,18 +105,21 @@ func (h *HeroPhotos) Sheet(ctx context.Context, userID, look, aspectRatio string
 // sheet holds for the same look, so scene clips and talking parts show the
 // same person.
 func (h *HeroPhotos) Face(ctx context.Context, userID, look, aspectRatio string) (string, error) {
-	entry, err := h.entry(ctx, userID, look, aspectRatio)
+	entry, err := h.entry(ctx, userID, look, aspectRatio, true)
 	if err != nil || entry == nil {
 		return "", err
 	}
 	return entry.url, nil
 }
 
-func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string) (*hero, error) {
+func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (*hero, error) {
 	if h == nil || look == "" {
 		return nil, nil
 	}
 	key := userID + "\x00" + aspectRatio + "\x00" + look
+	if !withPortrait {
+		key += "\x00scene"
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.drawn == nil {
@@ -152,7 +157,7 @@ func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string
 	h.started[userID] = append(recent, now)
 	entry := &hero{done: make(chan struct{}), at: now}
 	h.drawn[key] = entry
-	go h.draw(context.WithoutCancel(ctx), entry, look, aspectRatio)
+	go h.draw(context.WithoutCancel(ctx), entry, look, aspectRatio, withPortrait)
 	return nil, ErrHeroDrawing
 }
 
@@ -181,7 +186,7 @@ const PortraitPrompt = "A close-up phone photo of the same person as in the refe
 	"head and shoulders, with exactly the same face, hair, skin and clothes, in the same light and place. " +
 	"If there is no person, a close-up of the main subject instead. Nothing written anywhere, no logos."
 
-func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string) {
+func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string, withPortrait bool) {
 	defer close(e.done)
 	defer func() {
 		h.mu.Lock()
@@ -207,6 +212,9 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 		}
 	}
 	e.url = scene
+	if !withPortrait {
+		return
+	}
 	portrait, err := h.drawOne(ctx, PortraitPrompt, []string{scene}, aspectRatio)
 	if err != nil {
 		slog.Warn("hero portrait failed, the look keeps its scene photo only", "error", err)

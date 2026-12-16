@@ -19,7 +19,7 @@ import { useTimeout } from "@/lib/hooks/use-timers";
 
 import { toAudience } from "./audience";
 import { autofillVideo } from "./autofill-actions";
-import { hookKindOf } from "./hook-kinds";
+import { hookKindOf, type HookKind } from "./hook-kinds";
 import { valuesFromBrief } from "./autofill";
 import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
@@ -81,6 +81,7 @@ export function GenerateFormShell({
   const [filling, setFilling] = useState<"idle" | "working" | "failed">("idle");
   // The length the script was last written for, so changing it rewrites the script to fit.
   const filledFor = useRef<number | null>(null);
+  const hookNow = useRef<HookKind>("");
   const [refitting, setRefitting] = useState(false);
   const [refitFailed, setRefitFailed] = useState(false);
 
@@ -129,6 +130,7 @@ export function GenerateFormShell({
       readDraft<GenerateFormValues>(DRAFT_KEY) ??
       readJSON<GenerateFormValues>(DRAFT_KEY);
     if (saved) {
+      hookNow.current = hookKindOf(saved.hookKind);
       setValues({
         ...EMPTY_FORM,
         ...saved,
@@ -168,9 +170,12 @@ export function GenerateFormShell({
       files: attachmentKey(files),
       hookKind: "",
     };
-    void autofillVideo(ideaText, 0, attachmentIds(files)).then((result) => {
+    const kindAtStart = hookNow.current;
+    void autofillVideo(ideaText, 0, attachmentIds(files), kindAtStart).then((result) => {
       creditsChanged();
       if (result.ok) {
+        if (hookNow.current !== kindAtStart)
+          setRefitFor(result.brief.seconds > 0 ? result.brief.seconds : values.seconds);
         setValues((current) => {
           const chosen = person.current;
           const next = {
@@ -195,7 +200,7 @@ export function GenerateFormShell({
           ]
             .map((id) => assets.find((asset) => asset.id === id))
             .find((asset) => asset?.file_kind === "image");
-          filledFor.current = next.seconds;
+          if (current.hookKind === kindAtStart) filledFor.current = next.seconds;
           return {
             ...next,
             firstFrameId:
@@ -238,7 +243,6 @@ export function GenerateFormShell({
           setRefitFailed(true);
           return;
         }
-        filledFor.current = seconds;
         const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
         rememberScript(scriptStore(), cacheSource(source, kind), seconds, {
           hook: result.brief.hook,
@@ -248,19 +252,19 @@ export function GenerateFormShell({
           continuity: result.brief.continuity,
           openings: shots ? result.brief.openings : [],
         });
-        setValues((current) =>
-          current.seconds !== seconds || current.hookKind !== kind
-            ? current
-            : {
-                ...current,
-                hook: result.brief.hook || current.hook,
-                scenes: result.brief.scenes || current.scenes,
-                dialogue: result.brief.dialogue || current.dialogue,
-                shots,
-                continuity: result.brief.continuity || current.continuity,
-                openings: shots ? result.brief.openings : [],
-              },
-        );
+        setValues((current) => {
+          if (current.seconds !== seconds || current.hookKind !== kind) return current;
+          filledFor.current = seconds;
+          return {
+            ...current,
+            hook: result.brief.hook || current.hook,
+            scenes: result.brief.scenes || current.scenes,
+            dialogue: result.brief.dialogue || current.dialogue,
+            shots,
+            continuity: result.brief.continuity || current.continuity,
+            openings: shots ? result.brief.openings : [],
+          };
+        });
       },
     );
   }
@@ -312,6 +316,7 @@ export function GenerateFormShell({
       setRefitFor(next.seconds);
     }
     if (next.hookKind !== undefined && next.hookKind !== values.hookKind) {
+      hookNow.current = next.hookKind;
       const source = scriptSource(values);
       if (filledFor.current === values.seconds)
         rememberScript(scriptStore(), cacheSource(source, values.hookKind), values.seconds, {

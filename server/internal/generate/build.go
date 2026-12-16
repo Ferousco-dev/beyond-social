@@ -138,7 +138,7 @@ func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (Ref
 	if look == "" {
 		look, own = clipRunes(req.Scenes[0].Prompt, maxStillPrompt), true
 	}
-	sheet, err := b.Hero.Sheet(ctx, job.UserID, look, ratioOf(req))
+	sheet, err := b.Hero.Sheet(ctx, job.UserID, look, ratioOf(req), !own)
 	if errors.Is(err, ErrHeroDrawing) {
 		return References{}, transform.ErrNotReady
 	}

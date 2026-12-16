@@ -140,6 +140,9 @@ func SlugFrom(text string) string {
 	var b strings.Builder
 	dash := false
 	for _, r := range strings.ToLower(text) {
+		if b.Len() >= 120 {
+			break
+		}
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
 			if dash && b.Len() > 0 {
@@ -149,9 +152,6 @@ func SlugFrom(text string) string {
 			b.WriteRune(r)
 		default:
 			dash = true
-		}
-		if b.Len() >= 120 {
-			break
 		}
 	}
 	slug := b.String()

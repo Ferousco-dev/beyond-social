@@ -110,11 +110,20 @@ func (o outsideArticle) toPost() blog.Input {
 	return in
 }
 
+// blogDeliveriesPerHour is far more than a writing tool sends, and far too few to guess a key.
+const blogDeliveriesPerHour = 120
+
 // receiveArticle publishes an article pushed by an AI writing tool. The tool
 // signs in with the key an admin saved under Provider keys, sent as a bearer
 // token or X-API-Key. Replies are always JSON with success and, when live, the
 // post's address, because that is what such tools read.
 func (a *App) receiveArticle(w http.ResponseWriter, r *http.Request) {
+	if allowed, _ := a.blogDeliveries.allow("blog-webhook"); !allowed {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"success":false,"error":"too many deliveries this hour"}`))
+		return
+	}
 	reply := func(status int, body map[string]any) { writeJSON(w, status, body) }
 	secret := ""
 	if a.deps.BlogWebhookSecret != nil {
@@ -146,6 +155,8 @@ func (a *App) receiveArticle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, blog.ErrInvalid):
 		reply(http.StatusBadRequest, map[string]any{"success": false, "error": "the article is missing a title or slug"})
+	case errors.Is(err, blog.ErrSlugTaken):
+		reply(http.StatusConflict, map[string]any{"success": false, "error": "a post written on the site already uses this slug; change the slug and send it again"})
 	case err != nil:
 		slog.Error("publish outside article", "error", err)
 		reply(http.StatusInternalServerError, map[string]any{"success": false, "error": "the article could not be saved"})

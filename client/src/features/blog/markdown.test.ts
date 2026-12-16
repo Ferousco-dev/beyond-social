@@ -43,7 +43,7 @@ test("nothing in a post becomes raw HTML", () => {
 });
 
 test("only safe links and pictures survive", () => {
-  for (const bad of ["javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,x", "//evil.example", "vbscript:x"]) {
+  for (const bad of ["javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,x", "//evil.example", "/\\evil.example", "/a\\b", "vbscript:x"]) {
     assert.equal(safeHref(bad), null, bad);
   }
   for (const good of ["https://beyond.social", "/pricing", "#start", "mailto:hi@example.com"]) {

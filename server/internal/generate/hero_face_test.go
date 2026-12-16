@@ -10,7 +10,7 @@ import (
 func TestATalkingPartGetsAFaceEvenWithHeroPhotosSwitchedOff(t *testing.T) {
 	tasks := &heroTasks{}
 	h := &HeroPhotos{Tasks: tasks, Enabled: func(context.Context) bool { return false }, PollEvery: time.Millisecond, Wait: time.Second}
-	if sheet, _ := h.Sheet(context.Background(), "u1", "Ada in her bakery", "9:16"); sheet != (Sheet{}) {
+	if sheet, _ := h.Sheet(context.Background(), "u1", "Ada in her bakery", "9:16", true); sheet != (Sheet{}) {
 		t.Fatal("scene clips still follow the admin switch")
 	}
 	var url string

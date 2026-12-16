@@ -29,7 +29,7 @@ export const BLOG_IMAGE_PATH = "/blog/images/";
 export function safeHref(href: string): string | null {
   const value = href.trim();
   if (/^https?:\/\/[^\s"<>]+$/i.test(value) || /^mailto:[^\s"<>]+$/i.test(value)) return value;
-  if (/^\/(?!\/)[^\s"<>]*$/.test(value) || /^#[\w-]+$/.test(value)) return value;
+  if (/^\/(?![/\\])[^\s"<>\\]*$/.test(value) || /^#[\w-]+$/.test(value)) return value;
   return null;
 }
 

@@ -145,3 +145,21 @@ func TestOnlyAdminsGetABlogPictureUploadPass(t *testing.T) {
 		}
 	}
 }
+
+func TestTheBlogWebhookIsCappedSoItsKeyCannotBeGuessed(t *testing.T) {
+	svc := &fakeBlogService{}
+	h := outsideHarness(t, svc, blogKey)
+	for range blogDeliveriesPerHour {
+		h.post("/api/v1/callbacks/blog", "wrong", article)
+	}
+	if res := h.post("/api/v1/callbacks/blog", blogKey, article); res.Code != http.StatusTooManyRequests || len(svc.posts) != 0 {
+		t.Fatalf("past the cap even the right key waits: %d", res.Code)
+	}
+}
+
+func TestAnOutsideArticleOnAnAdminsSlugIsRefused(t *testing.T) {
+	h := outsideHarness(t, &fakeBlogService{err: blog.ErrSlugTaken}, blogKey)
+	if res := h.post("/api/v1/callbacks/blog", blogKey, article); res.Code != http.StatusConflict {
+		t.Fatalf("a hand-written post's slug is a conflict, got %d %s", res.Code, res.Body)
+	}
+}

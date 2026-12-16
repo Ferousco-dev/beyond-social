@@ -1,6 +1,7 @@
 package database
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -88,5 +89,22 @@ func TestAResentArticleStaysOnePost(t *testing.T) {
 	}
 	if all[0].Content != "v2" || !all[0].PublishedAt.Equal(*first.PublishedAt) {
 		t.Fatalf("a resend replaces the words and keeps the first published date: %+v", all[0])
+	}
+}
+
+func TestAnOutsideArticleNeverReplacesAnAdminsPost(t *testing.T) {
+	pool := testPool(t)
+	ctx := t.Context()
+	store := NewBlogStore(pool)
+	mine, err := store.Create(ctx, blog.Input{Slug: "my-draft", Title: "Mine", Content: "written by hand", Status: blog.StatusDraft, Tags: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.UpsertBySlug(ctx, blog.Input{Slug: "my-draft", Title: "Theirs", Content: "from the tool", Tags: []string{}}); !errors.Is(err, blog.ErrSlugTaken) {
+		t.Fatalf("an admin's slug is taken, got %v", err)
+	}
+	kept, err := store.Get(ctx, mine.ID)
+	if err != nil || kept.Content != "written by hand" || kept.Status != blog.StatusDraft {
+		t.Fatalf("the admin's draft is untouched: %+v %v", kept, err)
 	}
 }

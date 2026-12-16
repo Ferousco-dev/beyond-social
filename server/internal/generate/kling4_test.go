@@ -172,7 +172,7 @@ func TestOnePersonCannotHaveManyHeroPhotosDrawn(t *testing.T) {
 	tasks := &heroTasks{}
 	h := &HeroPhotos{Tasks: tasks, Enabled: func(context.Context) bool { return true }, PollEvery: time.Millisecond}
 	for i := range heroesPerHour + 3 {
-		_, _ = h.Sheet(context.Background(), "u1", fmt.Sprintf("look %d", i), "9:16")
+		_, _ = h.Sheet(context.Background(), "u1", fmt.Sprintf("look %d", i), "9:16", true)
 	}
 	time.Sleep(50 * time.Millisecond)
 	if n := tasks.scenes(); n > heroesPerHour {

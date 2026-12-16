@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/blog"
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -104,21 +105,26 @@ func (s *BlogStore) Update(ctx context.Context, id string, in blog.Input) (blog.
 
 // UpsertBySlug publishes the post with this slug in one statement, so two
 // deliveries of the same article at once still leave one post. A post already
-// live keeps its first published date.
+// live keeps its first published date. Only a post that came in this way is
+// replaced: a slug an admin's post holds is ErrSlugTaken.
 func (s *BlogStore) UpsertBySlug(ctx context.Context, in blog.Input) (blog.Post, bool, error) {
 	var inserted bool
 	post, err := scanBlogPost(s.pool.QueryRow(ctx, `
-		insert into public.blog_posts (slug, title, excerpt, content, featured_image, category, tags, seo_title, seo_description, status, published_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'published', now())
+		insert into public.blog_posts (slug, title, excerpt, content, featured_image, category, tags, seo_title, seo_description, status, published_at, from_webhook)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'published', now(), true)
 		on conflict (slug) do update set
 			title = excluded.title, excerpt = excluded.excerpt, content = excluded.content,
 			featured_image = excluded.featured_image, tags = excluded.tags,
 			category = case when excluded.category = '' then blog_posts.category else excluded.category end,
 			seo_title = excluded.seo_title, seo_description = excluded.seo_description,
 			status = 'published', published_at = coalesce(blog_posts.published_at, now()), updated_at = now()
+		where blog_posts.from_webhook
 		returning `+blogColumns+`, (xmax = 0)`,
 		in.Slug, in.Title, in.Excerpt, in.Content, in.FeaturedImage, in.Category, in.Tags,
 		in.SEOTitle, in.SEODescription), &inserted)
+	if errors.Is(err, jobs.ErrNotFound) {
+		return blog.Post{}, false, blog.ErrSlugTaken
+	}
 	if err != nil {
 		return blog.Post{}, false, blogErr(err)
 	}

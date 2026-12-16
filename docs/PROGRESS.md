@@ -128,6 +128,11 @@ Chat-first creation is retired; structured forms are the interface.
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Done (16 Dec 2026), review fixes before merge: a single clip draws one hidden
+  photo, not two; the blog webhook can no longer overwrite or publish a post an
+  admin wrote (migration 066) and is capped at 120 calls an hour; blog links
+  starting "/\" are refused; switching hook type quickly no longer leaves the
+  old script.
 - Done (16 Dec 2026), M12 hook type and lip sync prep: users pick a hook kind
   (question, bold claim, problem, before and after, story, number list, myth
   buster, or AI picks) and the script is rewritten to open that way. Admins can

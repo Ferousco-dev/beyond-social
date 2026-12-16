@@ -63,6 +63,9 @@ func TestAClipOnItsOwnOpensOnAStillDrawnFromIt(t *testing.T) {
 	if !strings.Contains(drawnFrom, "A woman unboxes trainers on her bed") || !strings.Contains(drawnFrom, "phone") {
 		t.Fatalf("the still is a phone photo of the clip: %q", drawnFrom)
 	}
+	if n := tasks.created.Load(); n != 1 {
+		t.Fatalf("a clip on its own pays for one photo, no close-up; drew %d", n)
+	}
 }
 
 func TestAnAttachedPictureIsUsedAndNothingIsDrawn(t *testing.T) {
