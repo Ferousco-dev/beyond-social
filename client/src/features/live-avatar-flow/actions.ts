@@ -13,6 +13,7 @@ const requestSchema = z.object({
   script: z.string().trim().min(1).max(5000),
   prompt: z.string().trim().min(1).max(2000),
   idempotencyKey: z.string().min(8).max(128),
+  notifyEmail: z.boolean().default(false),
 }).refine((value) => Boolean(value.groupId) || (Boolean(value.faceAssetId) && Boolean(value.voiceAssetId)));
 
 export type LiveAvatarResult =
@@ -31,6 +32,7 @@ export async function createLiveAvatar(input: z.input<typeof requestSchema>): Pr
       ...(parsed.data.faceAssetId ? { face_asset_id: parsed.data.faceAssetId, voice_asset_id: parsed.data.voiceAssetId } : { group_id: parsed.data.groupId }),
       script: parsed.data.script,
       prompt: parsed.data.prompt,
+      notify_email: parsed.data.notifyEmail,
     },
   });
   return result.ok ? { status: "ok", job: result.data.data } : { status: "error", message: result.message, code: result.code };

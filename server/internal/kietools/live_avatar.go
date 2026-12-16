@@ -18,6 +18,8 @@ type LiveAvatarInput struct {
 	FaceAssetID, VoiceAssetID      string
 	GroupID                        string
 	Script, Prompt, IdempotencyKey string
+	// NotifyEmail emails the owner when the video is ready, if they asked.
+	NotifyEmail bool
 }
 
 // AssetLibrary reads library assets for a video. *assetlib.Service satisfies it.
@@ -66,6 +68,9 @@ func (s *LiveAvatarService) Submit(ctx context.Context, userID string, in LiveAv
 	input, err := s.input(ctx, userID, chosen, in.Script, in.Prompt)
 	if err != nil {
 		return jobs.Job{}, false, err
+	}
+	if in.NotifyEmail {
+		input["notify_email"] = true
 	}
 	return s.create(ctx, userID, input, in.IdempotencyKey)
 }

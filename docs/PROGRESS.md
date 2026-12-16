@@ -123,6 +123,11 @@ Chat-first creation is retired; structured forms are the interface.
   open, and again each time a flickering provider closed and reopened its
   alert. Now each problem emails at most once a day, with one reminder a day
   if it is still open.
+- Done (16 Dec 2026): the logo is one word, with the "B" mark as the first
+  letter of "Beyond Social", on the site and in every email. Emails use the
+  brand blue and a pill button. Talking videos now send "your video is ready"
+  when the person ticked "email me" (short clips and long videos already did).
+  Conversations still send none: each speaker is its own video.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the

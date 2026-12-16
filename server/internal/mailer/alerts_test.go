@@ -16,7 +16,7 @@ func TestAlertLetterSaysWhatIsWrongAndWhatToDo(t *testing.T) {
 		t.Fatalf("auth letter = %+v", auth)
 	}
 	html := quota.render("https://app.example.com")
-	if !strings.Contains(html, "/brand/email-logo.png") || !strings.Contains(html, "/dashboard/admin/alerts") {
+	if !strings.Contains(html, "/brand/logo-b-navy.png") || !strings.Contains(html, "/dashboard/admin/alerts") {
 		t.Fatal("the email is missing the logo or the link to alerts")
 	}
 }

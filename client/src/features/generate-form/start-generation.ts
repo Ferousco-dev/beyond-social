@@ -142,7 +142,7 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
       };
     }
     case "talking": {
-      const result = await createLiveAvatar({ faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, script, prompt: direction, idempotencyKey: key });
+      const result = await createLiveAvatar({ faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, script, prompt: direction, idempotencyKey: key, notifyEmail: values.notifyEmail });
       if (result.status === "unconfigured") return { ok: false, message: "Talking videos are not available right now." };
       if (result.status !== "ok") return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {

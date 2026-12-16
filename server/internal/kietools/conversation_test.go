@@ -127,3 +127,17 @@ func TestABusyAccountWaitsAndAPartialStartIsReported(t *testing.T) {
 		t.Fatalf("partial: %d started, err %v", len(started), err)
 	}
 }
+
+func TestATalkingVideoCarriesTheEmailMeChoice(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		j := &countingJobs{}
+		in := LiveAvatarInput{FaceAssetID: "ada", VoiceAssetID: "ada-voice", Script: "Hello", Prompt: "Calm", IdempotencyKey: "key-12345678", NotifyEmail: want}
+		if _, _, err := newConversation(j).Submit(context.Background(), "u", in); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := j.created[0]["notify_email"].(bool)
+		if got != want {
+			t.Fatalf("asked for email %v, the job says %v", want, got)
+		}
+	}
+}

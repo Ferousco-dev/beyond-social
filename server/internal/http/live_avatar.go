@@ -27,6 +27,7 @@ type liveAvatarRequest struct {
 	GroupID      string `json:"group_id"`
 	Script       string `json:"script"`
 	Prompt       string `json:"prompt"`
+	NotifyEmail  bool   `json:"notify_email"`
 }
 
 func (a *App) createLiveAvatarVideo(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +41,7 @@ func (a *App) createLiveAvatarVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job, isNew, err := a.deps.LiveAvatar.Submit(r.Context(), identity.UserID, kietools.LiveAvatarInput{
-		FaceAssetID: req.FaceAssetID, VoiceAssetID: req.VoiceAssetID, GroupID: req.GroupID, Script: req.Script, Prompt: req.Prompt, IdempotencyKey: r.Header.Get("Idempotency-Key"),
+		FaceAssetID: req.FaceAssetID, VoiceAssetID: req.VoiceAssetID, GroupID: req.GroupID, Script: req.Script, Prompt: req.Prompt, IdempotencyKey: r.Header.Get("Idempotency-Key"), NotifyEmail: req.NotifyEmail,
 	})
 	switch {
 	case err == nil && isNew:
