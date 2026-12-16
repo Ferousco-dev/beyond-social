@@ -29,6 +29,12 @@ const (
 	// at 18 MB until large files go through the Files API.
 	MaxInlineBytes = 18 << 20
 
+	// MaxVideoBytes is the largest video we fetch to watch. Anything over
+	// Gemini's inline size goes up through its Files API straight from this
+	// buffer, so a phone video of a few minutes in HD fits. Three analyses at
+	// once stay near 150 MB, inside the server's memory.
+	MaxVideoBytes = 50 << 20
+
 	stageFetching = "fetching"
 	stageWatching = "watching"
 
@@ -148,7 +154,7 @@ func (p *Processor) load(ctx context.Context, link Link) (gemini.Media, error) {
 		return gemini.Media{}, err
 	}
 	resolved := p.now()
-	data, err := p.Fetcher.Fetch(ctx, fileURL, MaxInlineBytes)
+	data, err := p.Fetcher.Fetch(ctx, fileURL, MaxVideoBytes)
 	if err != nil {
 		return gemini.Media{}, err
 	}
@@ -259,7 +265,7 @@ func (p *Processor) loadUpload(ctx context.Context, userID, id string) (gemini.M
 	if p.Uploads == nil {
 		return gemini.Media{}, video.ErrNoVideoFile
 	}
-	data, mime, err := p.Uploads.Load(ctx, userID, id, MaxInlineBytes)
+	data, mime, err := p.Uploads.Load(ctx, userID, id, MaxVideoBytes)
 	if err != nil {
 		return gemini.Media{}, err
 	}

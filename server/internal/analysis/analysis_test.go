@@ -130,11 +130,17 @@ func (f fakeResolver) Resolve(context.Context, video.Platform, string) (string, 
 }
 
 type fakeFetcher struct {
-	data []byte
-	err  error
+	limit *int64
+	data  []byte
+	err   error
 }
 
-func (f fakeFetcher) Fetch(context.Context, string, int64) ([]byte, error) { return f.data, f.err }
+func (f fakeFetcher) Fetch(_ context.Context, _ string, maxBytes int64) ([]byte, error) {
+	if f.limit != nil {
+		*f.limit = maxBytes
+	}
+	return f.data, f.err
+}
 
 type recorder struct{ errs []error }
 
@@ -317,5 +323,15 @@ func TestAnAdminAlertNeverCarriesASignedDownloadLink(t *testing.T) {
 	got := withoutLinks(`fetch https://v16.tiktokcdn.com/abc.mp4?token=SECRET&x=1: status 403`)
 	if strings.Contains(got, "SECRET") || !strings.Contains(got, "<link>") {
 		t.Fatalf("links are removed: %q", got)
+	}
+}
+
+func TestAnHDPhoneVideoIsNotTooLargeToWatch(t *testing.T) {
+	var limit int64
+	r := newRig(&fakeWatcher{reply: goodReply}, fakeResolver{url: "https://cdn.example/v.mp4"}, fakeFetcher{data: mp4, limit: &limit})
+	j := r.job(t, "https://www.tiktok.com/@a/video/7301234567890123456")
+	r.p.Handle(context.Background(), j)
+	if limit < 40<<20 {
+		t.Fatalf("a few minutes of HD phone video is 20 to 50 MB; the fetch allowed only %d MB", limit>>20)
 	}
 }

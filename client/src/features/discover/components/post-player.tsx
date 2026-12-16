@@ -3,6 +3,8 @@
 import { Play, RotateCw } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 
+import { isTikTokFile } from "@/lib/tiktok/url";
+
 interface Props {
   readonly embedUrl: string | null;
   readonly title: string;
@@ -27,7 +29,7 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
   const [attempt, setAttempt] = useState(0);
   const [videoFailed, setVideoFailed] = useState(false);
 
-  if (videoUrl && !videoFailed) {
+  if (videoUrl && !videoFailed && !(platformName === "TikTok" && isTikTokFile(videoUrl))) {
     return (
       <video
         src={videoUrl}
@@ -42,15 +44,15 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
     );
   }
 
-  if (videoFailed || !embedUrl || platformName === "TikTok") {
+  if (!embedUrl) {
     return (
       <div className="relative flex aspect-[9/16] w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
         {posterUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- third-party poster used as a fallback
           <img src={posterUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover opacity-30" />
         ) : null}
-        <p role={videoFailed ? "status" : undefined} className="relative text-sm text-paper">
-          {videoFailed ? "This video could not play here." : "TikTok blocks in-page playback for this post."}
+        <p role="status" className="relative text-sm text-paper">
+          This video could not play here.
         </p>
         <a href={postUrl} target="_blank" rel="noopener noreferrer" className="relative inline-flex min-h-10 items-center rounded-full bg-paper px-3 text-sm font-medium text-ink hover:bg-cloud">
           Open on {platformName}
@@ -109,3 +111,4 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
     </div>
   );
 }
+

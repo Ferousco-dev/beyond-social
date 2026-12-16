@@ -68,3 +68,6 @@ supabase/.temp/
 # Research reports and notes (local only)
 reports/
 research_notes/
+
+# Client PDFs and their sources (shared by hand, never in the repo)
+docs/client-comments-dec-2026/pdf/

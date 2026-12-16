@@ -163,3 +163,16 @@ func TestAnOutsideArticleOnAnAdminsSlugIsRefused(t *testing.T) {
 		t.Fatalf("a hand-written post's slug is a conflict, got %d %s", res.Code, res.Body)
 	}
 }
+
+func TestASavedCoverIsServedAndAnUnsafeOneIsNot(t *testing.T) {
+	h := outsideHarness(t, &fakeBlogService{}, blogKey)
+	res := h.get("/api/v1/covers/tiktok/7301234567890123456", "")
+	if res.Code != http.StatusFound || !strings.HasPrefix(res.Header().Get("Location"), "https://files.example/covers/tiktok/7301234567890123456") {
+		t.Fatalf("got %d %q", res.Code, res.Header().Get("Location"))
+	}
+	for _, bad := range []string{"/api/v1/covers/youtube/abc", "/api/v1/covers/tiktok/..%2Fsecret"} {
+		if res := h.get(bad, ""); res.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", bad, res.Code)
+		}
+	}
+}

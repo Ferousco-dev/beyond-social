@@ -18,9 +18,12 @@ export function OptionSheet({
   title,
   description,
   onClose,
+  wide = false,
   children,
 }: {
   open: boolean;
+  /** Room for a grid of results beside a player, as finding trending videos needs. */
+  wide?: boolean;
   title: string;
   /** A short line under the title. Omit it when the title says enough. */
   description?: string;
@@ -62,7 +65,7 @@ export function OptionSheet({
           className={cn(
             "fixed z-50 flex flex-col border border-hairline bg-paper text-ink shadow-2xl focus:outline-none",
             desktop
-              ? "left-1/2 top-1/2 max-h-[85vh] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-3xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+              ? cn("left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-3xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95", wide ? "max-h-[92vh] w-[min(1040px,calc(100vw-2rem))]" : "max-h-[85vh] w-[min(640px,calc(100vw-2rem))]")
               : "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom",
           )}
         >

@@ -1,6 +1,8 @@
 "use client";
 
+import { PlatformLogo } from "@/components/brand/platform-logo";
 import { Eye, Play } from "@/components/icons";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -28,6 +30,7 @@ export function PostTile({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const [pictureFailed, setPictureFailed] = useState(false);
   return (
     <li>
       <button
@@ -47,13 +50,22 @@ export function PostTile({
             "group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-primary",
           )}
         >
-          {post.thumbnailUrl ? (
+          {post.thumbnailUrl && !pictureFailed ? (
             // Plain img: these are third-party CDNs that are not configured
             // image-optimiser hosts, on URLs we do not control.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={post.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
+            <img
+              src={post.thumbnailUrl}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setPictureFailed(true)}
+              className="size-full object-cover"
+            />
           ) : (
-            <div className="size-full bg-gradient-to-br from-neutral-800 to-neutral-950" />
+            <div className="flex size-full items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950 text-white/70">
+              <PlatformLogo platform={post.platform} colour={false} className="size-6" />
+            </div>
           )}
 
           {/* Only on hover and focus. A permanent play badge on every tile is
