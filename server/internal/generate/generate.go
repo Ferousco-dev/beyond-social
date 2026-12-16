@@ -65,9 +65,27 @@ type Request struct {
 
 // Engines.
 const (
-	EngineKling3 = ""
-	EngineKling4 = "kling-4.0"
+	EngineKling3   = ""
+	EngineKling4   = "kling-4.0"
+	EngineSeedance = "seedance-2.5"
+	EngineHappyWan = "happywan"
+	// EngineAuto is an admin setting, never a clip's engine: Gemini picks one
+	// of the models switched on for automatic choice, per clip.
+	EngineAuto = "auto"
 )
+
+// Engines lists every model a clip can be made with, Kling 3.0 first.
+var Engines = []string{EngineKling3, EngineKling4, EngineSeedance, EngineHappyWan}
+
+// KnownEngine says whether a clip can be made with this model.
+func KnownEngine(engine string) bool {
+	for _, known := range Engines {
+		if engine == known {
+			return true
+		}
+	}
+	return false
+}
 
 // MaxLookRunes bounds the look line, as the form's continuity field does.
 const MaxLookRunes = 300
@@ -103,7 +121,7 @@ func (r Request) Validate() error {
 			return fmt.Errorf("%w: scene %d must run 1 to %d seconds", ErrInvalid, i+1, MaxShotSeconds)
 		}
 	}
-	if r.Engine != EngineKling3 && r.Engine != EngineKling4 {
+	if !KnownEngine(r.Engine) {
 		return fmt.Errorf("%w: unknown video model", ErrInvalid)
 	}
 	if utf8.RuneCountInString(r.Look) > MaxLookRunes {
@@ -206,8 +224,10 @@ type Jobs interface {
 }
 
 type Service struct {
-	jobs   Jobs
-	engine func(context.Context) string
+	jobs    Jobs
+	engine  func(context.Context) string
+	allowed func(context.Context) []string
+	picker  Picker
 }
 
 func NewService(j Jobs) *Service {
@@ -220,12 +240,41 @@ func (s *Service) WithEngine(engine func(context.Context) string) *Service {
 	return s
 }
 
-// Engine is the video model new clips are made with now.
+// WithAutomatic reads the models Gemini may choose from when an admin set the
+// engine to automatic, and the picker that chooses.
+func (s *Service) WithAutomatic(allowed func(context.Context) []string, picker Picker) *Service {
+	s.allowed, s.picker = allowed, picker
+	return s
+}
+
+// Engine is the video model new clips are made with now: a model, or
+// EngineAuto when Gemini chooses per clip.
 func (s *Service) Engine(ctx context.Context) string {
-	if engine := s.engine(ctx); engine == EngineKling4 {
+	if engine := s.engine(ctx); engine == EngineAuto || KnownEngine(engine) {
 		return engine
 	}
 	return EngineKling3
+}
+
+// Candidates are the models a new clip may be made with: the admin's choice,
+// or every model switched on for automatic choice. Never empty.
+func (s *Service) Candidates(ctx context.Context) []string {
+	engine := s.Engine(ctx)
+	if engine != EngineAuto {
+		return []string{engine}
+	}
+	var out []string
+	if s.allowed != nil {
+		for _, e := range s.allowed(ctx) {
+			if KnownEngine(e) {
+				out = append(out, e)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return []string{EngineKling3}
+	}
+	return out
 }
 
 // Submit queues one clip. Credits are held by the job service before anything
@@ -241,6 +290,6 @@ func (s *Service) Submit(ctx context.Context, userID string, r Request, key stri
 	if active >= maxActivePerUser {
 		return jobs.Job{}, false, ErrTooManyBusy
 	}
-	r.Engine = s.Engine(ctx)
+	r.Engine = s.choose(ctx, r)
 	return s.jobs.Create(ctx, userID, JobType, r.Args(), key)
 }

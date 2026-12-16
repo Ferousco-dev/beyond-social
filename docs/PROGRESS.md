@@ -199,3 +199,11 @@ Found by clicking through the live site as the admin, without generating anythin
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
   plan is fewer trips and background work, not a move.
+
+## More video models, Gemini picks (16 Dec 2026)
+
+- Seedance 2.5 and HappyWan on kie.ai can now make clips, next to Kling 3.0 and 4.0. Each takes a first picture or the person's reference pictures, never both, and can be silent.
+- Admin pricing page: choose one model, or "Gemini picks" with at least two models ticked. Gemini only ever chooses a ticked model with an enabled price; a failed or odd answer falls back to Kling 3.0. Seedance is skipped for clips under 4 seconds. Every part of a long video gets the same model (HappyWan when ticked, else Kling 3.0) without asking Gemini, so the person does not change between parts.
+- The price shown before making a clip is the dearest model Gemini may choose, so no one pays more than shown.
+- Both new prices start switched off at 0 credits (migration 067). Set the real kie.ai price before switching either on.
+- Not yet checked: a real render on either model, and Gemini's real choices. Both need the paid comparison test.

@@ -172,7 +172,8 @@ export const alertEmailResponse = z.object({ data: z.object({ email: z.string() 
 
 export const videoSettingsResponse = z.object({
   data: z.object({
-    engine: z.enum(["", "kling-4.0"]),
+    engine: z.enum(["", "kling-4.0", "seedance-2.5", "happywan", "auto"]).catch(""),
+    auto_engines: z.array(z.enum(["kling-3.0", "kling-4.0", "seedance-2.5", "happywan"])).catch([]),
     hero_photos: z.boolean(),
     lip_sync: z.enum(["", "omnihuman-1-5", "omnihuman-2-0"]).catch(""),
     voice_model: z.enum(["", "v4"]).catch(""),

@@ -59,6 +59,8 @@ Paid fixes (need one test render each, owner approves the credits first):
 
 First paid test to run, when approved: HappyWan against Seedance 2.5 against our Kling 3.0, all from the same picture of one person, 30 seconds, talking to a phone. HappyWan and Seedance 2.5 can make 30 to 45 seconds in one go with the same face, which would remove stitched parts.
 
+Built for that test (16 Dec 2026): both models can be switched on from the admin pricing page, alone or as "Gemini picks", once each has a real price. Clips are still at most 15 seconds; making a whole long video in one 30 to 45 second clip is the next step after the test picks a winner.
+
 ## Ideas from open source (to fold into the paid fixes)
 
 - When a picture opens the clip, the prompt describes motion and camera only, under about 100 words (Wan's own rewrite rule).

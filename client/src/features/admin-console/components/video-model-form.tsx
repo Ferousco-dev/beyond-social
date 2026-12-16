@@ -6,6 +6,21 @@ import { Select } from "@/components/ui/select";
 
 import { saveVideoSettings, type VideoSettings } from "../actions";
 
+const ENGINES = [
+  { value: "", label: "Kling 3.0" },
+  { value: "kling-4.0", label: "Kling 4.0" },
+  { value: "seedance-2.5", label: "Seedance 2.5" },
+  { value: "happywan", label: "HappyWan" },
+  { value: "auto", label: "Gemini picks" },
+] as const;
+
+const AUTO_CHOICES = [
+  { value: "kling-3.0", label: "Kling 3.0" },
+  { value: "kling-4.0", label: "Kling 4.0" },
+  { value: "seedance-2.5", label: "Seedance 2.5" },
+  { value: "happywan", label: "HappyWan" },
+] as const;
+
 const LIP_SYNCS = [
   { value: "", label: "Kling avatar (current)" },
   { value: "omnihuman-1-5", label: "OmniHuman 1.5" },
@@ -43,16 +58,10 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
   return (
     <section className="rounded-xl border border-hairline bg-paper p-4">
       <h2 className="text-sm font-semibold text-ink">Which model makes new videos</h2>
-      <p className="mt-1 text-xs text-ink-soft">
-        The newer model looks better and always has sound, but each second costs us about twice as much. Customers pay the &ldquo;Video, newer model&rdquo; price below while it is on.
-      </p>
       <fieldset className="mt-3" disabled={pending}>
         <legend className="sr-only">Which model makes new videos</legend>
         <div className="flex flex-wrap gap-4">
-          {([
-            { value: "", label: "Standard (cheaper)" },
-            { value: "kling-4.0", label: "Newer, with sound" },
-          ] as const).map((option) => (
+          {ENGINES.map((option) => (
             <label key={option.label} className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
@@ -60,7 +69,12 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
                 value={option.value}
                 checked={current.engine === option.value}
                 onChange={() => {
-                  if (option.value === "kling-4.0" && !window.confirm("Make every new video with the newer model? Each second costs more, and a long video being made right now may mix both.")) return;
+                  if (option.value === "auto") {
+                    setCurrent({ ...current, engine: "auto" });
+                    if (current.autoEngines.length >= 2) void save({ ...current, engine: "auto" });
+                    return;
+                  }
+                  if (option.value !== "" && !window.confirm(`Make every new video with ${option.label}? Each second may cost more, and a long video being made right now may mix models.`)) return;
                   void save({ ...current, engine: option.value });
                 }}
                 className="size-4"
@@ -70,6 +84,32 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
           ))}
         </div>
       </fieldset>
+      {current.engine === "auto" ? (
+        <fieldset className="mt-3 rounded-lg border border-hairline p-3" disabled={pending}>
+          <legend className="px-1 text-xs text-ink-soft">Gemini chooses from</legend>
+          <div className="flex flex-wrap gap-4">
+            {AUTO_CHOICES.map((option) => (
+              <label key={option.value} className="flex items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={current.autoEngines.includes(option.value)}
+                  onChange={(event) => {
+                    const autoEngines = event.target.checked
+                      ? [...current.autoEngines, option.value]
+                      : current.autoEngines.filter((engine) => engine !== option.value);
+                    const next = { ...current, autoEngines };
+                    setCurrent(next);
+                    if (autoEngines.length >= 2) void save(next);
+                  }}
+                  className="size-4"
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          {current.autoEngines.length < 2 ? <p className="mt-2 text-xs text-ink-soft">Tick at least two.</p> : null}
+        </fieldset>
+      ) : null}
       <label className="mt-4 flex items-start gap-2 text-sm text-ink">
         <input
           type="checkbox"

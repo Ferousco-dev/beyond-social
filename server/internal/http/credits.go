@@ -112,9 +112,9 @@ func (a *App) listMyPrices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	list := make([]pricedAction, 0, len(rows))
-	kling4 := a.deps.EmailSettings != nil && VideoEngine(a.deps.EmailSettings)(r.Context()) == generate.EngineKling4
+	inUse := a.enginesInUse(r.Context())
 	for _, row := range rows {
-		if !row.Enabled || (row.Action == credits.ActionKling4Second && !kling4) {
+		if !row.Enabled || (isEngineAction(row.Action) && !inUse[row.Action]) {
 			continue
 		}
 		mine, err := a.priceFor(r.Context(), identity.UserID, row.Credits)
@@ -125,4 +125,32 @@ func (a *App) listMyPrices(w http.ResponseWriter, r *http.Request) {
 		list = append(list, pricedAction{Action: row.Action, Unit: row.Unit, Credits: mine})
 	}
 	writeData(w, http.StatusOK, list)
+}
+
+// enginesInUse are the priced actions of the models new clips may be made
+// with now, so a person sees only the prices that can apply to them.
+func (a *App) enginesInUse(ctx context.Context) map[string]bool {
+	out := map[string]bool{}
+	if a.deps.EmailSettings == nil {
+		return out
+	}
+	engines := []string{VideoEngine(a.deps.EmailSettings)(ctx)}
+	if engines[0] == generate.EngineAuto {
+		engines = a.savedAutoEngines(ctx)
+	}
+	for _, engine := range engines {
+		if action := credits.EngineAction(engine); action != "" {
+			out[action] = true
+		}
+	}
+	return out
+}
+
+func isEngineAction(action string) bool {
+	for _, engine := range generate.Engines {
+		if credits.EngineAction(engine) == action && action != "" {
+			return true
+		}
+	}
+	return false
 }

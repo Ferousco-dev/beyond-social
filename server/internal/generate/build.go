@@ -57,8 +57,11 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
 	b.shared = sharedLook(req)
-	if req.Engine == EngineKling4 {
+	switch req.Engine {
+	case EngineKling4:
 		return b.buildKling4(ctx, job, req)
+	case EngineSeedance, EngineHappyWan:
+		return b.buildOmni(ctx, job, req)
 	}
 	refs, err := b.references(ctx, job, req)
 	if err != nil {

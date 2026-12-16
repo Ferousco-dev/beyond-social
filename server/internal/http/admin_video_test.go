@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -79,5 +80,52 @@ func TestAnAdminChoosesTheLipSyncAndVoiceFromTheListOnly(t *testing.T) {
 	}
 	if res := send(h, http.MethodPut, "/api/v1/admin/video-settings", h.token(t, alice), `{"engine":"","lip_sync":"omnihuman-1-5"}`); res.Code == http.StatusOK || settings.values[LipSyncKey] != "omnihuman-2-0" {
 		t.Fatal("only an admin changes it")
+	}
+}
+
+func TestAutomaticChoiceNeedsTwoPricedModelsAndDropsOneWhosePriceIsOff(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	settings := &memEmail{values: map[string]string{}}
+	prices := &fakeCreditAdmin{rows: []credits.PriceRow{
+		{Action: "video_generate_second", Unit: "second", Credits: 6, Enabled: true},
+		{Action: credits.ActionSeedanceSecond, Unit: "second", Credits: 0, Enabled: false},
+		{Action: credits.ActionHappyWanSecond, Unit: "second", Credits: 20, Enabled: true},
+	}}
+	h.deps.EmailSettings, h.deps.CreditAdmin = settings, prices
+	h.rebuild()
+	h.profiles.rows[bob] = accounts.Profile{ID: bob, Role: accounts.RoleAdmin}
+	adm := h.token(t, bob)
+	put := func(body string) int {
+		return send(h, http.MethodPut, "/api/v1/admin/video-settings", adm, body).Code
+	}
+
+	if code := put(`{"engine":"auto","auto_engines":["happywan"]}`); code != http.StatusBadRequest {
+		t.Fatalf("one model is not a choice: %d", code)
+	}
+	if code := put(`{"engine":"auto","auto_engines":["kling-3.0","sora-9"]}`); code != http.StatusBadRequest {
+		t.Fatalf("an unknown model is refused: %d", code)
+	}
+	if code := put(`{"engine":"auto","auto_engines":["kling-3.0","seedance-2.5"]}`); code != http.StatusConflict || settings.values[VideoEngineKey] != "" {
+		t.Fatalf("Seedance has no price yet, so it cannot be switched on: %d %v", code, settings.values)
+	}
+	if code := put(`{"engine":"auto","auto_engines":["kling-3.0","happywan"]}`); code != http.StatusOK {
+		t.Fatalf("two priced models: %d", code)
+	}
+	if settings.values[VideoEngineKey] != "auto" || settings.values[AutoEnginesKey] != "kling-3.0,happywan" {
+		t.Fatalf("saved: %v", settings.values)
+	}
+	if res := send(h, http.MethodGet, "/api/v1/credits/prices", h.token(t, alice), ""); !strings.Contains(res.Body.String(), credits.ActionHappyWanSecond) {
+		t.Fatalf("a model Gemini may choose shows its price: %s", res.Body)
+	}
+
+	priced := func(_ context.Context, engine string) bool {
+		return NewApp(h.deps).enginePriced(t.Context(), engine)
+	}
+	if got := AutoEngines(settings, priced)(t.Context()); len(got) != 2 {
+		t.Fatalf("both are offered while priced: %v", got)
+	}
+	prices.rows[2].Enabled = false
+	if got := AutoEngines(settings, priced)(t.Context()); len(got) != 1 || got[0] != "" {
+		t.Fatalf("switching HappyWan's price off takes it out of the choice at once: %v", got)
 	}
 }
