@@ -19,6 +19,7 @@ import { useTimeout } from "@/lib/hooks/use-timers";
 
 import { toAudience } from "./audience";
 import { autofillVideo } from "./autofill-actions";
+import { cameraKindOf } from "./camera-kinds";
 import { hookKindOf, type HookKind } from "./hook-kinds";
 import { valuesFromBrief } from "./autofill";
 import { attachmentIds, attachmentKey } from "./attachments.ts";
@@ -136,6 +137,7 @@ export function GenerateFormShell({
         ...saved,
         purpose: saved.purpose || EMPTY_FORM.purpose,
         hookKind: hookKindOf(saved.hookKind),
+        camera: cameraKindOf(saved.camera),
         audience: toAudience(saved.audience),
         seconds: clampLength(saved.seconds),
         contentKind:

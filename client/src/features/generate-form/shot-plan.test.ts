@@ -17,6 +17,7 @@ const form: ShotPlanSource = {
   dialogue: "Dry skin by noon? Two drops every morning fixes it.",
   cta: "Shop now, link in bio",
   visualStyle: "Warm and natural",
+  camera: "",
   environment: "Home",
   language: "English",
   product: "Vitamin C serum",
@@ -57,4 +58,13 @@ test("no cut is ever longer than the model takes: shared details give way first"
 test("a cut whose own words do not fit makes the clip one shot instead of failing", () => {
   const long = shots.map((shot, i) => (i === 1 ? { ...shot, says: "word ".repeat(120).trim() } : shot));
   assert.equal(shotBriefs(form, long), null);
+});
+
+test("the picked camera goes in every cut, ahead of the look", () => {
+  const briefs = shotBriefs({ ...form, camera: "selfie" }, shots)!;
+  for (const brief of briefs) {
+    assert.ok(brief.prompt.includes("Camera: selfie"), brief.prompt);
+    assert.ok(brief.prompt.indexOf("Camera: selfie") < brief.prompt.indexOf("Warm and natural"), brief.prompt);
+  }
+  assert.ok(!shotBriefs(form, shots)!.some((brief) => brief.prompt.includes("Camera:")), "the usual phone adds no line");
 });

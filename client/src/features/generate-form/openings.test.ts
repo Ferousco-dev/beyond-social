@@ -16,6 +16,7 @@ const values: OpeningSource = {
   dialogue: "Dry skin by noon? Two drops every morning fixes it.",
   cta: "",
   visualStyle: "",
+  camera: "",
   environment: "",
   language: "",
   product: "",

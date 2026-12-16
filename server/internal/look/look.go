@@ -20,6 +20,15 @@ var styles = map[string]string{
 	"bold and high energy": "Quick handheld moves and the bright real colours of the place itself; lively but real, no neon, no flashing effects.",
 }
 
+// Cameras says who holds the camera, so the person picks a way of filming
+// instead of typing camera words. The keys match the form's camera-kinds.ts.
+var Cameras = map[string]string{
+	"selfie":    "a selfie on the phone's front camera, held at arm's length by the person on screen, a little arm sway, face close and slightly off centre, eyes on the screen just under the lens",
+	"friend":    "a friend films on a phone from a few steps away, following casually with small shakes and reframing, the person sometimes glancing at them",
+	"tripod":    "a phone on a small tripod at chest height, locked off and steady, the person framed from the waist up in a real room, nobody behind the camera",
+	"camcorder": "an old home camcorder held at eye level: soft detail, slightly washed colour, visible video noise, exposure that hunts a little, no date stamp or on-screen text",
+}
+
 // settings maps settings that invite a produced look to a real place.
 var settings = map[string]string{
 	"studio": "a small real studio or spare room with a plain wall and everyday clutter just out of frame",
@@ -75,6 +84,11 @@ func rewrite(line string) string {
 	}
 	if value, found := cutPrefixFold(trimmed, "setting:"); found {
 		return "Setting: " + Setting(value)
+	}
+	if value, found := cutPrefixFold(trimmed, "camera:"); found {
+		if real, ok := Cameras[normalise(value)]; ok {
+			return "Camera: " + real
+		}
 	}
 	return line
 }

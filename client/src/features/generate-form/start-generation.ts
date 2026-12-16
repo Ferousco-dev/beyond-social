@@ -1,3 +1,4 @@
+import { cameraLine } from "./camera-kinds.ts";
 import { createConversation, createLiveAvatar, quoteLiveAvatar } from "@/features/live-avatar-flow/actions";
 import { planLong, startScene, startVoice } from "@/features/studio/assist-actions";
 import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
@@ -57,6 +58,7 @@ export function longSetting(values: GenerateFormValues): string {
   return [
     values.objective !== "" ? `Objective: ${values.objective}` : "",
     values.visualStyle,
+    cameraLine(values.camera),
     values.environment !== "" ? `Setting: ${values.environment}` : "",
     values.contentKind !== "" ? `${values.contentKind} video` : "",
     values.product !== "" ? `Featuring: ${values.product}` : "",

@@ -1,4 +1,5 @@
 import { audienceLabel } from "./audience";
+import { cameraLine } from "./camera-kinds.ts";
 import { spokenText } from "./pacing";
 import { purposeLabel, type GenerateFormValues } from "./types";
 
@@ -11,6 +12,7 @@ export function buildPrompt(values: GenerateFormValues): string {
     values.platform !== "" ? `Format for ${values.platform}` : "",
     values.country !== "" ? `Market: ${values.country}` : "",
     values.visualStyle,
+    cameraLine(values.camera),
     values.environment !== "" ? `Setting: ${values.environment}` : "",
     values.contentKind !== "" ? `${values.contentKind} video` : "",
     values.hook !== "" ? `Opens with: ${values.hook}` : "",

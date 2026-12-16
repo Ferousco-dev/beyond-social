@@ -58,3 +58,13 @@ func TestAnAvatarKeepsItsPhotosBackgroundAndGetsARealLook(t *testing.T) {
 		t.Fatalf("the delivery direction must stay first: %s", got)
 	}
 }
+
+func TestAPickedCameraBecomesHowItIsFilmed(t *testing.T) {
+	out := Brief("Setting: kitchen\nCamera: selfie\nSays: Hi, camera: selfie")
+	if !strings.Contains(out, "Camera: a selfie on the phone's front camera") || !strings.HasSuffix(out, "Says: Hi, camera: selfie") {
+		t.Fatalf("the camera line is translated and spoken words are kept: %q", out)
+	}
+	if Brief("Camera: drone") != "Camera: drone" {
+		t.Fatal("an unknown camera is left as typed")
+	}
+}
