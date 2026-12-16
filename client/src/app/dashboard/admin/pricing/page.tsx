@@ -1,10 +1,10 @@
 import { type Metadata } from "next";
 import { type ReactNode } from "react";
 
-import { PriceForm } from "@/features/admin-console/components/price-form";
+import { PricingBoard } from "@/features/admin-console/components/pricing-board";
 import { SettingForm } from "@/features/admin-console/components/setting-form";
 import { VideoModelForm } from "@/features/admin-console/components/video-model-form";
-import { CREDIT_USD, SETTING_GROUPS } from "@/features/admin-console/pricing-config";
+import { SETTING_GROUPS } from "@/features/admin-console/pricing-config";
 import { pricesResponse, settingsResponse, videoSettingsResponse } from "@/lib/go-api/admin-schemas";
 import { goApi } from "@/lib/go-api/client";
 
@@ -28,23 +28,16 @@ export default async function AdminPricingPage(): Promise<ReactNode> {
     <div className="space-y-6">
       <header>
         <h1 className="text-xl font-semibold tracking-tight text-ink">Pricing</h1>
-        <p className="mt-1 text-sm text-ink-soft">One credit is ${CREDIT_USD.toFixed(2)}.</p>
+        <p className="mt-1 text-sm text-ink-soft">What customers pay for each thing they do, and what you keep.</p>
       </header>
 
       {video.ok ? <VideoModelForm engine={video.data.data.engine} heroPhotos={video.data.data.hero_photos} /> : null}
 
-      <section>
-        <h2 className="text-sm font-semibold text-ink">Actions</h2>
-        {prices.ok ? (
-          <ul className="mt-3 divide-y divide-hairline rounded-xl border border-hairline bg-paper">
-            {prices.data.data.filter((price) => price.provider !== "heygen").map((price) => (
-              <PriceForm key={price.action} price={price} />
-            ))}
-          </ul>
-        ) : (
-          <p role="alert" className="mt-2 text-sm text-destructive">{prices.message}</p>
-        )}
-      </section>
+      {prices.ok ? (
+        <PricingBoard prices={prices.data.data.filter((price) => price.provider !== "heygen")} />
+      ) : (
+        <p role="alert" className="text-sm text-destructive">{prices.message}</p>
+      )}
 
       {!settings.ok ? <p role="alert" className="text-sm text-destructive">{settings.message}</p> : null}
       {groups.map((group) => (

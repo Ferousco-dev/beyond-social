@@ -108,6 +108,10 @@ Chat-first creation is retired; structured forms are the interface.
   being skipped, including the price label test).
 - Not yet seen live: none of M8 was clicked through in a browser (no browser
   could be driven that day), and the phone QR needs migration 065 deployed.
+- Done (M10 pricing page, 16 Dec 2026): grouped by what the customer does,
+  plain names, and Customer pays / It costs us / We keep on every row, with
+  one save bar. A test reads the server migrations so every priced action
+  must have a plain name.
 - Geography: users in Singapore and Nigeria are each about 0.16 s from the
   Frankfurt API. Moving the API to Singapore would need the database moved
   from Stockholm and Gemini routed elsewhere (it refused Singapore), so the
