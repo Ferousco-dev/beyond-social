@@ -36,7 +36,7 @@ const IDEAS = [
 
 function IdeasArt(): ReactNode {
   return (
-    <div className="bs-ft-art bs-sky" aria-hidden>
+    <div className="bs-ft-art" aria-hidden>
       <Desk url="ideas">
         <AppRail active="ideas" initials="AK" tone="green" />
         <main className="flex-1 px-8 pt-6">
@@ -52,7 +52,7 @@ function IdeasArt(): ReactNode {
             <span className="pb-2 text-[#71717a]">Trending</span>
             <span className="pb-2 text-[#71717a]">Saved 4</span>
           </div>
-          <div className="mt-4 grid grid-cols-[210px_210px_210px_210px] gap-4">
+          <div className="mt-4 grid grid-cols-[repeat(4,minmax(0,210px))] gap-4">
             {IDEAS.map((idea) => (
               <div key={idea.title} className="overflow-hidden rounded-[14px] bg-white shadow-[0_0_0_1px_#ececef,0_4px_12px_-6px_rgb(0_0_0/0.12)]">
                 <span className="relative block">
@@ -119,10 +119,10 @@ function TrendingArt(): ReactNode {
               </span>
             ))}
           </div>
-          <div className="mt-4 grid grid-cols-[140px_140px_140px_140px] gap-3">
+          <div className="mt-4 grid grid-cols-[repeat(4,minmax(0,140px))] gap-3">
             {TRENDS.map((item) => (
               <div key={item.handle}>
-                <span className="relative block h-[249px] overflow-hidden rounded-[10px]">
+                <span className="relative block aspect-[9/16] overflow-hidden rounded-[10px]">
                   <Photo src={item.src} sizes="170px" className="!absolute inset-0" />
                   <span className="absolute left-2 top-2 grid size-6 place-items-center rounded-full bg-white">
                     <PlatformLogo platform={item.platform} className="size-3.5" />
@@ -283,7 +283,7 @@ const WEEK = [
 
 function PlanArt(): ReactNode {
   return (
-    <div className="bs-ft-art bs-sky" style={{ backgroundPosition: "right 65%" }} aria-hidden>
+    <div className="bs-ft-art" aria-hidden>
       <Desk url="calendar">
         <AppRail active="calendar" initials="GL" />
         <main className="flex-1 px-8 pt-6">
@@ -296,7 +296,7 @@ function PlanArt(): ReactNode {
             <span className="ml-3 rounded-[8px] px-2.5 py-1 text-[13px] font-medium shadow-[0_0_0_1px_#e4e4e7]">Today</span>
             <span className="text-[13px] text-[#71717a]">5 posts queued</span>
           </div>
-          <div className="mt-5 grid grid-cols-[repeat(7,128px)] gap-2.5">
+          <div className="mt-5 grid grid-cols-[repeat(7,minmax(0,128px))] gap-2.5">
             {WEEK.map((slot) => (
               <div key={slot.day} className="flex flex-col gap-2">
                 <span className="flex items-center gap-1.5 text-[13px] text-[#71717a]">
@@ -361,7 +361,7 @@ function ResultsArt(): ReactNode {
               Last 28 days <ChevronDown className="size-3.5" />
             </span>
           </div>
-          <div className="mt-4 grid w-[620px] grid-cols-3 gap-3">
+          <div className="mt-4 grid w-full max-w-[620px] grid-cols-3 gap-3">
             {STATS.map((stat) => (
               <div key={stat.label} className="rounded-[12px] p-3 shadow-[0_0_0_1px_#ececef]">
                 <span className="text-[12.5px] text-[#71717a]">{stat.label}</span>
@@ -375,7 +375,7 @@ function ResultsArt(): ReactNode {
             ))}
           </div>
           <p className="mt-5 text-[13px] font-semibold">Top videos</p>
-          <ul className="mt-2 flex w-[620px] flex-col gap-2">
+          <ul className="mt-2 flex w-full max-w-[620px] flex-col gap-2">
             {BEST.map((video, index) => (
               <li key={video.title} className="flex items-center gap-3 text-[13.5px]">
                 <span className="w-3 text-[12.5px] text-[#a1a1aa]">{index + 1}</span>
