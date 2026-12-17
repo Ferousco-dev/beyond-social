@@ -322,8 +322,9 @@
 .bs-safari-url { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; width: min(46%, 520px); height: 30px; border-radius: 8px; background: #e8e8eb; font-size: 13px; color: #3c3c43; white-space: nowrap; }
 .bs-desk-body { flex: 1; min-height: 0; display: flex; }
 .bs-desk.why { --dw: 900; --dh: 640; --ds: 0.58; left: 28px; top: 30px; }
-.bs-ft-art .bs-desk { --dw: 1180; --dh: 760; --ds: 0.56; left: 32px; top: 32px; }
-.bs-ft-art .bs-desk.narrow { --dw: 860; --ds: 0.6; }
+.bs-ft-art .bs-desk { --dh: 760; --ds: 0.56; left: 32px; top: 32px; width: calc(100cqw - 64px); }
+.bs-ft-art .bs-desk.narrow { --ds: 0.6; }
+.bs-ft-art .bs-desk .bs-desk-real { width: calc((100cqw - 64px) / var(--ds)); }
 
 /* The app's sidebar, collapsed to icons */
 .bs-rail { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0 16px; border-right: 1px solid #efeff1; background: #fbfbfc; color: #71717a; }
@@ -374,14 +375,14 @@
 .bs-span-4 { grid-column: span 4; }
 .bs-span-12 { grid-column: span 12; }
 .bs-ft-card { display: flex; flex-direction: column; border-radius: 26px; overflow: hidden; background: #edf2f9; }
-.bs-ft-art { position: relative; height: 300px; overflow: hidden; }
-.bs-ft-art .bs-iphone { --w: 214; top: 26px; }
+.bs-ft-art { position: relative; height: 300px; overflow: hidden; container-type: inline-size; }
+.bs-ft-art .bs-iphone { --w: 214; top: 32px; }
 .bs-ft-copy { padding: 20px 26px 24px; }
 .bs-ft-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--bs-ink); }
 .bs-ft-line { margin: 5px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--bs-ink-mute); }
 
 /* A real-size app panel, scaled down and cropped by the bottom of its card */
-.bs-float { --fs: 0.78; position: absolute; left: 50%; top: 26px; width: 420px; transform: translateX(-50%) scale(var(--fs)); transform-origin: top center; border-radius: 16px; background: #fff; color: #18181b; font-size: 14px; line-height: 1.4; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 28px 50px -24px rgb(0 25 70 / 0.5); }
+.bs-float { --fs: 0.78; position: absolute; left: 50%; top: 50%; width: 420px; transform: translate(-50%, -50%) scale(var(--fs)); transform-origin: center; border-radius: 16px; background: #fff; color: #18181b; font-size: 14px; line-height: 1.4; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 28px 50px -24px rgb(0 25 70 / 0.5); }
 .bs-pop { position: absolute; z-index: 3; border-radius: 14px; background: #fff; color: #18181b; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 20px 40px -16px rgb(0 25 70 / 0.5); }
 
 /* Pricing */
@@ -425,7 +426,8 @@
   .bs-tile { height: 340px; border-radius: 22px; }
   .bs-desk { --ds: 0.56; left: 18px; top: 44px; }
   .bs-desk.why { --ds: 0.52; left: 16px; top: 22px; }
-  .bs-ft-art .bs-desk { --ds: 0.5; left: 18px; top: 24px; }
+  .bs-ft-art .bs-desk { --ds: 0.5; left: 18px; top: 24px; width: calc(100cqw - 36px); }
+  .bs-ft-art .bs-desk .bs-desk-real { width: calc((100cqw - 36px) / var(--ds)); }
   .bs-ft-art .bs-desk.narrow { --ds: 0.54; }
   .bs-iphone { --w: 240; top: 44px; }
   .bs-iphone.mid { top: -84px; }
