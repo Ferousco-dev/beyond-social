@@ -37,9 +37,7 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
   const known = new Set(groups.map((g) => g.id));
   const ungrouped = shown.filter((asset) => !asset.group_id || !known.has(asset.group_id));
 
-  const tiles = (list: readonly ShownAsset[]): ReactNode => (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-      {list.map((asset) => (
+  const tile = (asset: ShownAsset): ReactNode => (
         <AssetTile
           key={asset.id}
           asset={asset}
@@ -50,9 +48,17 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
           onMove={(groupId) => void library.move(asset, groupId)}
           onRemove={() => library.remove(asset)}
         />
-      ))}
-    </ul>
   );
+  const tiles = (list: readonly ShownAsset[]): ReactNode => {
+    const sounds = list.filter((asset) => asset.file_kind === "audio");
+    const pictures = list.filter((asset) => asset.file_kind !== "audio");
+    return (
+      <div className="flex flex-col gap-3">
+        {pictures.length > 0 ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">{pictures.map(tile)}</ul> : null}
+        {sounds.length > 0 ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{sounds.map(tile)}</ul> : null}
+      </div>
+    );
+  };
 
   return (
     <div className="mt-6 flex flex-col gap-5">

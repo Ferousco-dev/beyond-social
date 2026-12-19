@@ -1,8 +1,8 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useState } from "react";
-import { AudioLines, Check, FolderInput, MoreHorizontal, ShieldCheck, Trash2 } from "@/components/icons";
+import { useRef, useState } from "react";
+import { AudioLines, Check, FolderInput, MoreHorizontal, Pause, Play, ShieldCheck, Trash2 } from "@/components/icons";
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,10 @@ export function AssetTile({
     const label = draft.trim();
     if (label !== "" && label !== asset.label) onRelabel(label);
     else setDraft(asset.label);
+  }
+
+  if (asset.file_kind === "audio") {
+    return <AudioTile asset={asset} showKind={showKind} groups={groups} onMove={onMove} onRemove={onRemove} />;
   }
 
   return (
@@ -107,6 +111,51 @@ export function AssetTile({
   );
 }
 
+/** A sound is a slim row: play, name, menu. A big picture card has nothing to show for it. */
+function AudioTile({
+  asset,
+  showKind,
+  groups,
+  onMove,
+  onRemove,
+}: {
+  asset: ShownAsset;
+  showKind: boolean;
+  groups: readonly LibraryGroup[];
+  onMove: (groupId: string | null) => void;
+  onRemove: () => void;
+}) {
+  const player = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const toggle = (): void => {
+    const audio = player.current;
+    if (!audio) return;
+    if (audio.paused) void audio.play().catch(() => setPlaying(false));
+    else audio.pause();
+  };
+  return (
+    <li className={cn("flex items-center gap-3 rounded-xl border border-hairline bg-paper p-2.5", asset.pending && "opacity-70")}>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={!asset.url || asset.pending}
+        aria-label={playing ? `Pause ${asset.label}` : `Play ${asset.label}`}
+        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cloud text-ink hover:bg-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+      >
+        {asset.pending ? <Spinner className="size-4" /> : playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+      </button>
+      {asset.url ? (
+        <audio ref={player} src={asset.url} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">{asset.label}</p>
+        <p className="text-xs capitalize text-ink-soft">{showKind ? KIND_META[asset.kind].singular : "Track"}</p>
+      </div>
+      {asset.pending ? null : <TileMenu asset={asset} groups={groups} onMove={onMove} onRemove={onRemove} inline />}
+    </li>
+  );
+}
+
 function Preview({ asset }: { asset: ShownAsset }) {
   if (!asset.url) return <Placeholder />;
   if (asset.file_kind === "audio") {
@@ -137,18 +186,26 @@ function TileMenu({
   groups,
   onMove,
   onRemove,
+  inline = false,
 }: {
   asset: ShownAsset;
   groups: readonly LibraryGroup[];
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
+  /** Sits in a row and always shows, instead of floating over a picture on hover. */
+  inline?: boolean;
 }) {
   const current = asset.group_id ?? null;
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Options for ${asset.label}`}
-        className="absolute right-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-paper/90 text-ink-soft opacity-0 shadow-sm transition-opacity hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+        className={cn(
+          "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary",
+          inline
+            ? "hover:bg-cloud"
+            : "absolute right-2 top-2 bg-paper/90 opacity-0 shadow-sm transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100",
+        )}
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </DropdownMenu.Trigger>

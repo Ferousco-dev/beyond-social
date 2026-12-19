@@ -31,6 +31,9 @@ const SAVE: Record<SaveStatus, { label: string; tone: string }> = {
 
 const NOTICE_MS = 4000;
 
+/** A page change that has not happened by now has stalled, so the page is loaded plainly instead. */
+const LEAVE_FALLBACK_MS = 4_000;
+
 export function StudioHeader({ backHref }: { backHref: string }) {
   // Leaving loads the dashboard, which can take a moment; show that the click registered.
   const router = useRouter();
@@ -59,6 +62,10 @@ export function StudioHeader({ backHref }: { backHref: string }) {
           // Going back uses the page the browser already holds, so it appears at once.
           if (window.history.length > 1) router.back();
           else router.push(backHref as Route);
+          const from = window.location.pathname;
+          window.setTimeout(() => {
+            if (window.location.pathname === from) window.location.assign(backHref);
+          }, LEAVE_FALLBACK_MS);
         }}
         className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
       >

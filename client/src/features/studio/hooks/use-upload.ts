@@ -1,11 +1,9 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { useCallback } from "react";
 
-import { confirmAttachment, requestAttachmentUpload } from "@/features/conversation/media-actions";
-import { env } from "@/lib/env";
-import { standardType, withStandardType } from "@/lib/file-type";
+import { uploadGroupFile } from "@/features/asset-groups/upload";
+import { standardType } from "@/lib/file-type";
 
 import { type Asset } from "../core/types.ts";
 import { addAsset } from "../core/ops.ts";
@@ -29,16 +27,10 @@ async function sendInBackground(file: File, stand: string, local: string): Promi
     URL.revokeObjectURL(local);
   };
   try {
-    const type = standardType(file.type, file.name);
-    const slot = await requestAttachmentUpload({ name: file.name || "upload", mimeType: type, size: file.size });
-    if (slot.status !== "ok") return fail(slot.message);
-    const storage = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-    const { error } = await storage.storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, withStandardType(file), { contentType: type });
-    if (error) return fail(`${file.name || "Your file"} did not upload, so it was taken off. Try again.`);
-    const confirmed = await confirmAttachment(slot.id);
-    if (confirmed.status !== "ok") return fail(confirmed.message);
-    useStudio.getState().setMediaUrls({ [slot.id]: local });
-    useStudio.getState().swapMedia(stand, mediaRef(slot.id));
+    const stored = await uploadGroupFile(file);
+    if (stored.status !== "ok") return fail(`${file.name || "Your file"} did not upload, so it was taken off. ${stored.message}`);
+    useStudio.getState().setMediaUrls({ [stored.mediaId]: local });
+    useStudio.getState().swapMedia(stand, mediaRef(stored.mediaId));
   } catch {
     fail(`${file.name || "Your file"} did not upload, so it was taken off. Check your connection and try again.`);
   } finally {

@@ -3,7 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 import { listLibraryAssets, listLibraryGroups } from "./actions";
+import { withTimeout } from "@/lib/with-timeout";
+
 import type { LibraryAsset, LibraryGroup } from "./types";
+
+const LIBRARY_LIMIT_MS = 20_000;
 
 type LibraryState =
   | { readonly status: "loading" }
@@ -16,7 +20,7 @@ let pending: Promise<LibraryState> | null = null;
 let version = 0;
 
 function load(): Promise<LibraryState> {
-  pending ??= Promise.all([listLibraryAssets(), listLibraryGroups()])
+  pending ??= withTimeout(Promise.all([listLibraryAssets(), listLibraryGroups()]), LIBRARY_LIMIT_MS)
     .then(([result, groups]): LibraryState => {
       if (result.status === "ok") return { status: "ready", assets: result.assets, groups };
       pending = null;
@@ -24,7 +28,7 @@ function load(): Promise<LibraryState> {
     })
     .catch((): LibraryState => {
       pending = null;
-      return { status: "error", message: "Your videos could not be loaded. Try again." };
+      return { status: "error", message: "Your saved files did not load. Check your connection and try again." };
     });
   return pending;
 }

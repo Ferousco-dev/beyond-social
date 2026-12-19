@@ -68,6 +68,15 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 - Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
 - Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
+## Music: instant, shared, deletable (19 Dec 2026)
+
+- Uploading music in the editor plays it under the video at once and saves it to your music in the background. It then shows under "Your music" in every project.
+- Each track in "Your music" has a delete button, which asks once. Videos already using the track keep it.
+- In the library, sounds are slim rows (play, name, menu) instead of tall picture cards.
+- Uploads and the library read now give up after a time limit (`with-timeout.test.ts`), so a bad connection shows a message instead of spinning for good.
+- The editor's back button loads the page plainly if the quick page change stalls for 4 seconds.
+- Not checked in the browser: these screens need a sign-in.
+
 ## Editor uploads show at once (19 Dec 2026)
 
 - A file added in the editor (panel button or dropped on the timeline) shows and plays at once from the device's own copy, and uploads in the background. The header says "Uploading 1 file" until it lands.

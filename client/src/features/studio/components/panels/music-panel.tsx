@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Music2, Upload, X } from "@/components/icons";
+import { Music2, Trash2, Upload, X } from "@/components/icons";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
+import { deleteLibraryAsset } from "@/features/asset-library/actions";
 import { createLibraryAsset } from "@/lib/parallel-calls/calls";
 import { KIND_META } from "@/features/asset-library/types";
 import { invalidateLibrary, useLibrary } from "@/features/asset-library/use-library";
@@ -11,12 +12,16 @@ import { standardType } from "@/lib/file-type";
 import { cn } from "@/lib/utils";
 
 import { contentLength, currentMusic, DEFAULT_MUSIC_VOLUME, setBackgroundMusic } from "../../core/music.ts";
+import { pendingId } from "../../core/pending-media.ts";
 import { makeId } from "../../lib/format";
 import { MakeMusic } from "./make-music";
 import { mediaRef } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
 
 interface Track {
+  /** The library entry, for deleting. Absent while the track is still uploading. */
+  readonly assetId?: string;
+  readonly uploading?: boolean;
   readonly mediaId: string;
   readonly src: string;
   readonly name: string;
@@ -54,7 +59,8 @@ export function MusicPanel() {
   const project = useStudio(selectProject);
   const library = useLibrary();
   const [busy, setBusy] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [sending, setSending] = useState<readonly Track[]>([]);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const picker = useRef<HTMLInputElement>(null);
   const music = currentMusic(project);
   const length = contentLength(project);
@@ -62,9 +68,10 @@ export function MusicPanel() {
     library.status === "ready"
       ? library.assets
           .filter((asset) => asset.kind === "music")
-          .map((asset) => ({ mediaId: asset.media_id, src: mediaRef(asset.media_id), name: asset.label, url: asset.url }))
+          .map((asset) => ({ assetId: asset.id, mediaId: asset.media_id, src: mediaRef(asset.media_id), name: asset.label, url: asset.url }))
       : [];
-  const name = music ? (own.find((track) => track.src === music.src)?.name ?? "Background music") : null;
+  const tracks: Track[] = [...sending, ...own.filter((track) => !hidden.has(track.src))];
+  const name = music ? (tracks.find((track) => track.src === music.src)?.name ?? "Background music") : null;
 
   const apply = (next: { src: string; seconds: number; volume: number } | null): void => {
     const failure = useStudio.getState().edit((p) => setBackgroundMusic(p, next, makeId), "music");
@@ -86,36 +93,60 @@ export function MusicPanel() {
     }
   }
 
-  /** Saves a track to the library, so it is there next time, and puts it under this video when clips exist. */
+  /**
+   * Plays the track under the video at once from this device, and saves it to
+   * the library in the background so every project can use it.
+   */
   async function upload(file: File | undefined): Promise<void> {
     if (!file) return;
     const type = standardType(file.type, file.name);
     if (!type.startsWith("audio/")) return useStudio.getState().setNotice("Pick an audio file.");
-    setUploading(true);
-    try {
-      const url = URL.createObjectURL(file);
-      const seconds = await lengthOf(url).catch(() => 0);
-      URL.revokeObjectURL(url);
-      if (seconds <= 0) return useStudio.getState().setNotice("That file could not be read as audio.");
-      const stored = await uploadGroupFile(file);
-      if (stored.status !== "ok") return useStudio.getState().setNotice(stored.message);
-      const created = await createLibraryAsset({ kind: "music", label: uniqueLabel(file.name, own), mediaId: stored.mediaId });
-      if (created.status !== "ok") {
-        return useStudio.getState().setNotice(
-          created.status === "unconfigured" ? "The service is not available right now. Try again in a few minutes." : created.message,
-        );
-      }
-      invalidateLibrary();
-      if (created.asset.url) useStudio.getState().setMediaUrls({ [stored.mediaId]: created.asset.url });
-      const current = useStudio.getState().history.present;
-      if (contentLength(current) > 0) {
-        apply({ src: mediaRef(stored.mediaId), seconds, volume: currentMusic(current)?.volume ?? DEFAULT_MUSIC_VOLUME });
-      } else {
-        useStudio.getState().setNotice("Saved to your music. Add a clip first to play it under your video.");
-      }
-    } finally {
-      setUploading(false);
+    const local = URL.createObjectURL(file);
+    const seconds = await lengthOf(local).catch(() => 0);
+    if (seconds <= 0) {
+      URL.revokeObjectURL(local);
+      return useStudio.getState().setNotice("That file could not be read as audio.");
     }
+    const id = pendingId(crypto.randomUUID());
+    const stand = mediaRef(id);
+    const label = uniqueLabel(file.name, tracks);
+    const store = useStudio.getState();
+    store.setMediaUrls({ [id]: local });
+    setSending((list) => [{ mediaId: id, src: stand, name: label, uploading: true }, ...list]);
+    const current = store.history.present;
+    if (contentLength(current) > 0) apply({ src: stand, seconds, volume: currentMusic(current)?.volume ?? DEFAULT_MUSIC_VOLUME });
+    store.countUpload(1);
+    const done = (): void => setSending((list) => list.filter((track) => track.src !== stand));
+    try {
+      const stored = await uploadGroupFile(file);
+      const created = stored.status === "ok" ? await createLibraryAsset({ kind: "music", label, mediaId: stored.mediaId }).catch(() => null) : null;
+      if (stored.status !== "ok" || created?.status !== "ok") {
+        useStudio.getState().swapMedia(stand, null);
+        useStudio.getState().setNotice(`${label} did not upload, so it was taken off. Check your connection and try again.`);
+        URL.revokeObjectURL(local);
+        return;
+      }
+      useStudio.getState().setMediaUrls({ [stored.mediaId]: local });
+      useStudio.getState().swapMedia(stand, mediaRef(stored.mediaId));
+      invalidateLibrary();
+    } finally {
+      done();
+      useStudio.getState().countUpload(-1);
+    }
+  }
+
+  /** Takes a track out of the person's music for every project. Videos already using it keep it. */
+  async function remove(track: Track): Promise<void> {
+    if (!track.assetId) return;
+    setHidden((set) => new Set(set).add(track.src));
+    const result = await deleteLibraryAsset(track.assetId).catch(() => null);
+    if (result?.status === "ok") return invalidateLibrary();
+    setHidden((set) => {
+      const next = new Set(set);
+      next.delete(track.src);
+      return next;
+    });
+    useStudio.getState().setNotice(`${track.name} could not be deleted. Try again.`);
   }
 
   return (
@@ -130,14 +161,9 @@ export function MusicPanel() {
           event.target.value = "";
         }}
       />
-      <button
-        type="button"
-        disabled={uploading}
-        onClick={() => picker.current?.click()}
-        className="btn btn-secondary btn-md w-full"
-      >
+      <button type="button" onClick={() => picker.current?.click()} className="btn btn-secondary btn-md w-full">
         <Upload className="size-4" aria-hidden />
-        {uploading ? "Uploading…" : "Upload music"}
+        Upload music
       </button>
       <p className="-mt-3 text-xs text-ink-soft">MP3, M4A, WAV, or OGG (up to 25 MB).</p>
 
@@ -178,14 +204,14 @@ export function MusicPanel() {
         }}
       />
 
-      <TrackList title="Your music" tracks={own} current={music?.src} busy={busy} onChoose={(track) => void choose(track)}>
+      <TrackList title="Your music" tracks={tracks} current={music?.src} busy={busy} onChoose={(track) => void choose(track)} onRemove={(track) => void remove(track)}>
         {library.status === "loading" ? <p className="text-xs text-ink-soft">Loading your music…</p> : null}
         {library.status === "error" ? (
           <p role="alert" className="text-xs text-destructive">
             {library.message}
           </p>
         ) : null}
-        {library.status === "ready" && own.length === 0 ? (
+        {library.status === "ready" && tracks.length === 0 ? (
           <p className="text-xs text-ink-soft">No saved tracks yet.</p>
         ) : null}
       </TrackList>
@@ -199,6 +225,7 @@ function TrackList({
   current,
   busy,
   onChoose,
+  onRemove,
   children,
 }: {
   title: string;
@@ -206,6 +233,7 @@ function TrackList({
   current: string | undefined;
   busy: string | null;
   onChoose: (track: Track) => void;
+  onRemove: (track: Track) => void;
   children?: React.ReactNode;
 }) {
   return (
@@ -214,23 +242,56 @@ function TrackList({
       {children}
       <ul className="space-y-1">
         {tracks.map((track) => (
-          <li key={track.src}>
-            <button
-              type="button"
-              onClick={() => onChoose(track)}
-              disabled={busy !== null}
-              aria-pressed={current === track.src}
-              className={cn(
-                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-wait",
-                current === track.src ? "border-primary text-ink" : "border-hairline text-ink hover:bg-cloud",
-              )}
-            >
-              <span className="truncate">{track.name}</span>
-              <span className="shrink-0 text-xs text-ink-soft">{busy === track.src ? "Adding…" : current === track.src ? "Playing under video" : "Use"}</span>
-            </button>
-          </li>
+          <TrackRow key={track.src} track={track} current={current === track.src} busy={busy} onChoose={onChoose} onRemove={onRemove} />
         ))}
       </ul>
     </section>
+  );
+}
+
+function TrackRow({
+  track,
+  current,
+  busy,
+  onChoose,
+  onRemove,
+}: {
+  track: Track;
+  current: boolean;
+  busy: string | null;
+  onChoose: (track: Track) => void;
+  onRemove: (track: Track) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const status = track.uploading ? "Uploading…" : busy === track.src ? "Adding…" : current ? "Playing under video" : "Use";
+  return (
+    <li className={cn("flex items-center gap-1 rounded-md border pr-1 transition-colors", current ? "border-primary" : "border-hairline hover:bg-cloud")}>
+      <button
+        type="button"
+        onClick={() => onChoose(track)}
+        disabled={busy !== null || track.uploading === true}
+        aria-pressed={current}
+        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+      >
+        <span className="truncate">{track.name}</span>
+        <span className="shrink-0 text-xs text-ink-soft">{status}</span>
+      </button>
+      {track.assetId ? (
+        asking ? (
+          <span className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => onRemove(track)} className="rounded-full px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10">
+              Delete
+            </button>
+            <button type="button" aria-label="Keep it" onClick={() => setAsking(false)} className="inline-flex size-7 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
+              <X className="size-4" aria-hidden />
+            </button>
+          </span>
+        ) : (
+          <button type="button" aria-label={`Delete ${track.name}`} onClick={() => setAsking(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-destructive">
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        )
+      ) : null}
+    </li>
   );
 }
