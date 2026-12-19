@@ -72,7 +72,8 @@ export function PlanPicker({ plans, free }: { plans: readonly PaidPlan[]; free: 
               <ul className="bs-pr-list">
                 <Feature>{plan.credits_per_month.toLocaleString("en-US")} credits a month</Feature>
                 {interval === "year" ? <Feature>All {credits.toLocaleString("en-US")} credits up front</Feature> : null}
-                <Feature>Credit packs when you need more</Feature>
+                <Feature>Top up any time</Feature>
+                <Feature>Card or PayNow</Feature>
               </ul>
               <Link href={`/dashboard/settings/billing/checkout/${plan.id}/${interval}` as Route} className={plan.id === POPULAR ? "home-btn-brand bs-pr-btn" : "bs-btn-outline bs-pr-btn"}>
                 Get {plan.name}

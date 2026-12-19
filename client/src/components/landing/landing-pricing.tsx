@@ -23,10 +23,9 @@ function Feature({ children }: { children: ReactNode }): ReactNode {
 function freeFeatures(plan: PlanInfo | null): string[] {
   const credits = plan?.free_credits || FREE_SIGNUP_CREDITS;
   const searches = plan?.free_searches_per_day ?? 3;
-  const results = plan?.free_search_results ?? 10;
-  return [
+    return [
     `${credits} credits to start`,
-    `${searches} searches a day, ${results} results each`,
+    `${searches} searches a day`,
     "Every action uses credits",
   ];
 }
@@ -63,7 +62,7 @@ export async function LandingPricing(): Promise<ReactNode> {
   );
 
   return (
-    <section id="pricing" aria-labelledby="pricing-title" className="bs-section">
+    <section id="pricing" aria-labelledby="pricing-title" className="bs-section bs-section-wide">
       <header className="bs-center-head">
         <span className="bs-tag">Pricing</span>
         <h2 id="pricing-title" className="bs-title">
