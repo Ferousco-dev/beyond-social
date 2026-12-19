@@ -15,6 +15,7 @@ const CRASHES: Readonly<Record<string, string>> = { server_error: "Server error"
 function alertTitle(alert: { readonly kind: string; readonly provider: string }): string {
   const crash = CRASHES[alert.kind];
   if (crash) return `${crash} · ${alert.provider}`;
+  if (alert.kind === "ledger_mismatch") return "Credits · balance does not match its history";
   return `${NAMES[alert.provider] ?? alert.provider} · ${alert.kind === "quota" ? "running out of credit" : "key refused"}`;
 }
 
@@ -47,7 +48,7 @@ export default async function AdminAlertsPage(): Promise<ReactNode> {
                 <p className="text-sm font-medium text-ink">
                   {alertTitle(alert)}
                 </p>
-                {alert.kind in CRASHES ? <p className="mt-0.5 break-words font-mono text-xs text-ink-soft">{alert.message}</p> : null}
+                {alert.kind in CRASHES || alert.kind === "ledger_mismatch" ? <p className="mt-0.5 break-words font-mono text-xs text-ink-soft">{alert.message}</p> : null}
                 <p className="mt-0.5 text-xs text-ink-soft">
                   {alert.count} {alert.count === 1 ? "time" : "times"} · last {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(alert.last_seen))}
                 </p>

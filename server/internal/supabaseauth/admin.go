@@ -25,13 +25,16 @@ func NewAdmin(supabaseURL, serviceRoleKey string) *Admin {
 	return &Admin{base: strings.TrimRight(supabaseURL, "/") + "/auth/v1", key: serviceRoleKey, http: &http.Client{Timeout: 15 * time.Second}}
 }
 
-// RemoveUser deletes a sign-in, so the person can no longer log in. A user that
-// is already gone counts as removed.
+// RemoveUser ends a sign-in, so the person can no longer log in. A user that
+// is already gone counts as removed. It is a soft delete: Supabase keeps the
+// user row (with the address scrambled), so the profile that references it, and
+// with it the credit ledger and payments, are not deleted along with it.
 func (a *Admin) RemoveUser(ctx context.Context, id string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, a.base+"/admin/users/"+id, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, a.base+"/admin/users/"+id, strings.NewReader(`{"should_soft_delete":true}`))
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+a.key)
 	req.Header.Set("apikey", a.key)
 	resp, err := a.http.Do(req)

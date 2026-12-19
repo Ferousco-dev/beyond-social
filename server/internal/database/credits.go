@@ -198,3 +198,31 @@ func (s *CreditStore) DailyUsage(ctx context.Context, userID, limitKey string, s
 	}
 	return spent, *limit, true, nil
 }
+
+// LedgerMismatches lists members whose balance differs from the sum of their
+// ledger rows, including a ledger with no balance row and the reverse.
+func (s *CreditStore) LedgerMismatches(ctx context.Context, limit int) ([]credits.Mismatch, error) {
+	rows, err := s.pool.Query(ctx, `
+		with sums as (
+			select user_id, sum(amount)::bigint as total from public.credit_ledger group by user_id
+		)
+		select coalesce(b.user_id, s.user_id)::text, coalesce(b.balance, 0), coalesce(s.total, 0)::int
+		from public.credit_balances b
+		full join sums s on s.user_id = b.user_id
+		where coalesce(b.balance, 0) <> coalesce(s.total, 0)
+		order by 1
+		limit $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []credits.Mismatch
+	for rows.Next() {
+		var m credits.Mismatch
+		if err := rows.Scan(&m.UserID, &m.Balance, &m.LedgerSum); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}

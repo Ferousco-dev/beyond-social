@@ -429,6 +429,14 @@ func run() error {
 	go purger.Run(ctx, 10*time.Minute)
 	go assetStore.RunPruner(ctx, time.Minute)
 	go monitor.Run(ctx)
+	ledgerCheck := &credits.LedgerCheck{
+		Find: creditStore.LedgerMismatches,
+		Report: func(ctx context.Context, found []credits.Mismatch) {
+			alertService.LedgerMismatch(ctx, len(found), found[0].UserID)
+		},
+		Healthy: func(ctx context.Context) { alertService.Clear(ctx, alerts.LedgerProvider) },
+	}
+	go ledgerCheck.Run(ctx)
 
 	workers := make(chan struct{})
 	go func() {

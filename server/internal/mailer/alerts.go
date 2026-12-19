@@ -33,6 +33,11 @@ func alertLetter(providerKey, kind string, count int) letter {
 	switch kind {
 	case "server_error", "page_error":
 		return crashLetter(kind, count)
+	case "ledger_mismatch":
+		l.subject = "A credit balance does not match its history"
+		l.heading = "A credit balance does not match its history"
+		l.body = []string{"The nightly check found a member whose balance is not the total of their credit history.", "The alerts page gives the first member's user id. Put it right with a credit adjustment on that member, which adds a correcting line."}
+		return l
 	}
 	if kind == "quota" {
 		l.subject = name + " is running out of credit"

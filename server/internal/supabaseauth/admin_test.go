@@ -59,3 +59,19 @@ func TestRecoveryTokenAsksForARecoveryLinkAndReadsTheToken(t *testing.T) {
 		t.Fatal("a server failure was reported as success")
 	}
 }
+
+func TestRemoveUserSoftDeletesSoTheProfileAndCreditHistoryStay(t *testing.T) {
+	var body, contentType string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body, contentType = string(b), r.Header.Get("Content-Type")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	if err := NewAdmin(server.URL, "service-key").RemoveUser(context.Background(), "u1"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.ReplaceAll(body, " ", "") != `{"should_soft_delete":true}` || contentType != "application/json" {
+		t.Fatalf("a hard delete would cascade to the profile and its ledger: body %q type %q", body, contentType)
+	}
+}

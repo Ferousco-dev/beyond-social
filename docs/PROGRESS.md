@@ -68,6 +68,20 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 - Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
 - Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
+## Credit ledger locked (19 Dec 2026)
+
+- Done: ledger rows can no longer be edited or deleted, even from the SQL editor; fixes go in as a new correcting row (migration `068_ledger_guards.sql`).
+- Done: a profile with credit history cannot be hard-deleted.
+- Fixed: closing an account removed the Supabase sign-in, which deleted the profile and, with it, the member's balance, ledger and payments. It is now a soft delete, so they are kept and the purge job can run as designed. Accounts closed before this fix have already lost those rows.
+- Done: a check once a day compares every balance with the sum of its ledger and raises an admin alert and email naming the first member if any differ. It clears itself when they agree.
+- Not checked live: Supabase's soft delete on the real project.
+
+## Bugs from the 16 Dec live test, rechecked 19 Dec
+
+Fixed: sign-in form, black project cards, analytics names (Gemini C1), blog names (Gemini C2).
+Still open, worst first: other devices stay signed in after a password change; editor "Rendered fewer hooks" crash (untraced); AI scripts can still invent promises; editor tour pops up late; Projects shows fewer projects than the sidebar; the link dialog accepts any text; no feedback on "Make this" and Search hides its 5-credit cost; editor header and zoom cut off on phones; raw names like "Video transform:10:1080p"; mixed number and date formats; repeated text in two dialogs; Monitoring labels crashes as "refused our key" (Gemini M24).
+Gemini's full report was not saved, so items beyond these were not rechecked.
+
 ## Real-looking video, first fixes (16 Dec 2026)
 
 - Research across Higgsfield, the big video companies, our providers, news and our own code is combined in `docs/real-video-plan-dec-2026.md`.

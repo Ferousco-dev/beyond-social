@@ -27,14 +27,12 @@ func TestWelcomeCreditsAreNotGivenAgainToTheSameEmailOnANewAccount(t *testing.T)
 	if balance, _ := svc.Balance(ctx, first); balance != 300 {
 		t.Fatalf("first account balance = %d, want 300", balance)
 	}
-	// Deleting the account removes the profile and, with it, the ledger that used to be the only record.
-	if _, err := pool.Exec(ctx, `delete from public.credit_ledger where user_id = $1`, first); err != nil {
+	// Closing the account marks the profile and the purge scrambles its address, so
+	// nothing ties the old ledger to this email any more.
+	if _, err := pool.Exec(ctx, `update public.profiles set deleted_at = now() where id = $1`, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `delete from public.credit_balances where user_id = $1`, first); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(ctx, `delete from public.profiles where id = $1`, first); err != nil {
+	if err := NewPurgeStore(pool).Erase(ctx, first); err != nil {
 		t.Fatal(err)
 	}
 
