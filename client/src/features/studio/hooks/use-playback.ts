@@ -12,10 +12,8 @@ import { firstGap, stopsAt } from "../lib/long-schedule.ts";
 import { FrameDecoder } from "../lib/frame-decoder";
 import { retryWithoutCors } from "../lib/cors-retry";
 import { resolveSrc } from "../lib/media-ref";
+import { driftAllowed, holdsClock } from "../lib/playback-rules.ts";
 import { useStudio } from "../store/editor-store";
-
-/** How far a media element may drift from the clock before it is pulled back. */
-const DRIFT_SECONDS = 0.25;
 
 type Media = Extract<Item, { kind: "video" | "audio" }>;
 
@@ -152,7 +150,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
           if (inside && (stale(element, wanted) || (!element.seeking && Math.abs(element.currentTime - seekTarget(element, wanted)) > 0.04))) seekTo(element, wanted);
           continue;
         }
-        if (stale(element, wanted) || (!element.seeking && element.readyState >= 2 && Math.abs(element.currentTime - seekTarget(element, wanted)) > DRIFT_SECONDS)) {
+        if (stale(element, wanted) || (!element.seeking && element.readyState >= 2 && Math.abs(element.currentTime - seekTarget(element, wanted)) > driftAllowed(item.kind))) {
           seekTo(element, wanted);
         }
         if (element.paused) void element.play().catch(() => undefined);
@@ -189,7 +187,10 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
       mediaItems(project).some((item) => {
         if (time < item.start || time >= endOf(item)) return false;
         const element = elements.current.get(item.id);
-        return element !== undefined && element.getAttribute("src") !== null && (element.seeking || element.readyState < 3) && !element.error;
+        return (
+          element !== undefined &&
+          holdsClock({ kind: item.kind, hasSource: element.getAttribute("src") !== null, seeking: element.seeking, readyState: element.readyState, failed: element.error !== null })
+        );
       });
     /** A video under the playhead that has no picture yet: drawing now would flash black. */
     const pictureMissing = (time: number): boolean =>
@@ -220,7 +221,8 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
       const hold = state.playing && waiting(state.currentTime);
       if (!hold) waitingSince = 0;
       else if (waitingSince === 0) waitingSince = now;
-      if (hold && now - waitingSince < 2500) {
+      const holding = hold && now - waitingSince < 2500;
+      if (holding) {
         dirty.current = true;
       } else if (state.playing) {
         const next = state.currentTime + (now - last) / 1000;
@@ -238,7 +240,8 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
         dirty.current = true;
       }
       last = now;
-      steer(project, useStudio.getState().currentTime, state.playing);
+      const everythingWaitsForTheVideo = holding;
+      steer(project, useStudio.getState().currentTime, state.playing && !everythingWaitsForTheVideo);
       // Where the element is still seeking or buffering, decode the wanted frame directly.
       const at = useStudio.getState().currentTime;
       for (const item of mediaItems(project)) {

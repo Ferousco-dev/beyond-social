@@ -68,6 +68,12 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 - Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
 - Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
+## Music no longer stutters in the preview (19 Dec 2026)
+
+- Cause: while a sound file was still loading, the preview paused its clock but the sound kept playing, ran ahead, and was pulled back again and again.
+- Now only a video with no picture yet pauses the clock, and while it does, its sound and the music wait with it. Sound may drift 0.5s before it is moved (picture 0.25s), so it is not clipped by small corrections.
+- Test: `playback-rules.test.ts`. Not heard in a real browser yet: the editor needs a sign-in.
+
 ## Music: instant, shared, deletable (19 Dec 2026)
 
 - Uploading music in the editor plays it under the video at once and saves it to your music in the background. It then shows under "Your music" in every project.
