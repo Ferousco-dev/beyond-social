@@ -4,6 +4,7 @@ import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { useRef } from "react";
 
 import { saveProject, saveProjectPoster } from "@/lib/parallel-calls/calls";
+import { hasPending } from "../core/pending-media.ts";
 import { posterSource } from "../core/poster.ts";
 import { type Project } from "../core/types.ts";
 import { capturePoster } from "../lib/video-thumbnails";
@@ -53,6 +54,7 @@ export function useAutosave(): void {
       const { projectId, history, saved, saveStatus } = state;
       if (!projectId || saveStatus === "conflict" || inFlight.current) return;
       if (history.present === saved && saveStatus !== "pending" && saveStatus !== "error") return;
+      if (hasPending(history.present)) return;
       const snapshot = history.present;
       const title = state.title.trim() || FALLBACK_TITLE;
       inFlight.current = true;
@@ -120,7 +122,11 @@ export function useAutosave(): void {
     };
     // Closing the tab cannot wait for a reply, so warn when something is still unsaved.
     const onUnload = (event: BeforeUnloadEvent): void => {
-      const { saveStatus, history, saved } = useStudio.getState();
+      const { saveStatus, history, saved, uploads } = useStudio.getState();
+      if (uploads > 0) {
+        event.preventDefault();
+        return;
+      }
       if (saveStatus === "conflict") return;
       if (saveStatus !== "saved" || history.present !== saved) {
         leave();

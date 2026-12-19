@@ -37,6 +37,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
   const [leaving, setLeaving] = useState(false);
   const title = useStudio((s) => s.title);
   const status = useStudio((s) => s.saveStatus);
+  const uploads = useStudio((s) => s.uploads);
   const notice = useStudio((s) => s.notice);
   const noticeCode = useStudio((s) => s.noticeCode);
   const look = SAVE[status];
@@ -75,9 +76,9 @@ export function StudioHeader({ backHref }: { backHref: string }) {
         className="h-8 w-0 min-w-16 max-w-64 flex-1 truncate rounded-md bg-transparent px-2 text-sm font-medium text-ink hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none"
       />
       <span role="status" className={cn("flex items-center gap-1 text-xs", look.tone)}>
-        {status === "saving" || status === "pending" ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+        {uploads > 0 || status === "saving" || status === "pending" ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {status === "error" || status === "conflict" ? <AlertCircle className="size-3.5" aria-hidden /> : null}
-        <span className="hidden sm:inline">{look.label}</span>
+        <span className="hidden sm:inline">{uploads > 0 && status !== "error" && status !== "conflict" ? `Uploading ${uploads === 1 ? "1 file" : `${uploads} files`}` : look.label}</span>
         {status === "error" ? (
           <button
             type="button"

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { swapInHistory, swapSrc } from "../core/pending-media.ts";
 import { commit, createHistory, redo, replacePresent, undo, type History } from "../core/history.ts";
 import { projectDuration } from "../core/find.ts";
 import { fitToFootage } from "../core/footage.ts";
@@ -29,6 +30,12 @@ interface StudioState {
   selection: string | null;
   /** Playable links for uploaded files, by media id. They expire, so they are refreshed. */
   mediaUrls: Record<string, string>;
+  /** Files uploading in the background. They show at once from the device's copy. */
+  uploads: number;
+  /** Counts a background upload in (+1) or out (-1). */
+  countUpload: (step: 1 | -1) => void;
+  /** Points every use of a stand-in file at its uploaded copy, or takes it out when the upload failed. */
+  swapMedia: (from: string, to: string | null) => void;
   /** What the assistant learned from watching a clip, by item id. Only set when the user asked it to watch. */
   clipNotes: Record<string, string>;
   /** A short message about the last action that could not be done. */
@@ -85,6 +92,16 @@ export const useStudio = create<StudioState>((set, get) => ({
   lastEdit: null,
   selection: null,
   mediaUrls: {},
+  uploads: 0,
+  countUpload: (step) => set((s) => ({ uploads: Math.max(0, s.uploads + step) })),
+  swapMedia: (from, to) => {
+    const { history, gestureBase } = get();
+    set({
+      history: swapInHistory(history, from, to),
+      gestureBase: gestureBase ? swapSrc(gestureBase, from, to) : null,
+      saveStatus: "pending",
+    });
+  },
   clipNotes: {},
   notice: null,
   stranded: null,

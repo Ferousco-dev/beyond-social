@@ -20,7 +20,7 @@ const COPY = {
 /** The files of one kind in this project, with an upload button and a way to put each on the timeline. */
 export function AssetsPanel({ kind }: { kind: Asset["kind"] }) {
   const project = useStudio(selectProject);
-  const { upload, busy } = useUpload();
+  const { upload } = useUpload();
   const input = useRef<HTMLInputElement>(null);
   const copy = COPY[kind];
   const assets = (project.assets ?? []).filter((a) => a.kind === kind);
@@ -34,9 +34,9 @@ export function AssetsPanel({ kind }: { kind: Asset["kind"] }) {
   return (
     <div className="space-y-3 p-3">
       <input ref={input} type="file" accept={copy.accept} hidden onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-      <Button variant="outline" size="sm" className="w-full" disabled={busy} onClick={() => input.current?.click()}>
+      <Button variant="outline" size="sm" className="w-full" onClick={() => input.current?.click()}>
         <Upload aria-hidden />
-        {busy ? "Uploading" : `Upload ${copy.noun}`}
+        {`Upload ${copy.noun}`}
       </Button>
       {assets.length > 0 ? (
         <ul className="space-y-1.5">

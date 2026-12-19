@@ -3,6 +3,7 @@
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { resolveMediaUrls } from "@/lib/parallel-calls/calls";
+import { isPendingId } from "../core/pending-media.ts";
 import { mediaId } from "../lib/media-ref";
 import { soundId, soundUrl } from "../lib/sounds";
 import { heldVideoUrl, localVideoUrl, pruneVideoCache } from "../lib/video-cache";
@@ -18,14 +19,17 @@ const expiries = new Map<string, number>();
 /** Takes links that arrived with the page (or a batch) into the store. Held videos keep their local copy. */
 export function rememberLinks(links: Readonly<Record<string, { url: string; expiresAt: number }>>): void {
   const urls: Record<string, string> = {};
+  const held = useStudio.getState().mediaUrls;
   for (const [id, link] of Object.entries(links)) {
     expiries.set(id, link.expiresAt);
+    if (held[id]?.startsWith("blob:")) continue;
     urls[id] = heldVideoUrl(id) ?? link.url;
   }
   if (Object.keys(urls).length > 0) useStudio.getState().setMediaUrls(urls);
 }
 
 const needsLink = (id: string): boolean => {
+  if (useStudio.getState().mediaUrls[id]?.startsWith("blob:")) return false;
   const expires = expiries.get(id);
   return expires === undefined || expires - Date.now() < RENEW_WITHIN_MS;
 };
@@ -50,7 +54,7 @@ function referencedIds(): string[] {
   }
   for (const asset of history.present.assets ?? []) ids.add(mediaId(asset.src) ?? "");
   ids.delete("");
-  return [...ids];
+  return [...ids].filter((id) => !isPendingId(id));
 }
 
 /** The ids of uploaded videos the project plays: the files worth keeping on the device. */
@@ -60,6 +64,7 @@ function videoIds(): Set<string> {
     for (const item of track.items) if (item.kind === "video") ids.add(mediaId(item.src) ?? "");
   }
   ids.delete("");
+  for (const id of ids) if (isPendingId(id)) ids.delete(id);
   return ids;
 }
 

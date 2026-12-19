@@ -68,6 +68,15 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 - Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
 - Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
+## Editor uploads show at once (19 Dec 2026)
+
+- A file added in the editor (panel button or dropped on the timeline) shows and plays at once from the device's own copy, and uploads in the background. The header says "Uploading 1 file" until it lands.
+- While a file is uploading, the project is not saved, so a stand-in is never stored; it saves as soon as the upload lands. Closing the tab while uploading asks first.
+- A failed upload takes the file back off, from every undo step too, and says so plainly.
+- More than one file can upload at the same time. Export works during an upload, since it renders on the device.
+- Test: `pending-media.test.ts` (save held while uploading; failed upload removed from undo).
+- Not checked in the browser: the editor needs a sign-in, which a local site must not submit (COST-3).
+
 ## Credit ledger locked (19 Dec 2026)
 
 - Done: ledger rows can no longer be edited or deleted, even from the SQL editor; fixes go in as a new correcting row (migration `068_ledger_guards.sql`).
