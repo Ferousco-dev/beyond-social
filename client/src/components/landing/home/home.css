@@ -396,6 +396,10 @@
 .bs-pr-grid.four .bs-pr-item, .bs-pr-grid.four .bs-pr-line { font-size: 15.5px; }
 .bs-pr-grid.four .bs-pr-list { gap: 14px; margin: 26px 0 30px; padding-top: 24px; }
 .bs-pr-grid.four .bs-pr-btn { height: 54px; font-size: 16px; }
+.bs-roll { display: inline-block; height: 1em; overflow: hidden; vertical-align: top; }
+.bs-roll-col { display: flex; flex-direction: column; transform: translateY(calc(var(--roll) * -10%)); transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.bs-roll-col > span { height: 1em; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .bs-roll-col { transition: none; } }
 .bs-pr-switch { display: flex; width: max-content; margin: 36px auto 0; padding: 4px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--bs-line); }
 .bs-pr-switch button { min-width: 96px; height: 36px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--bs-ink-mute); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bs-pr-switch button.on { background: var(--bs-ink, #0a1a38); color: #fff; }

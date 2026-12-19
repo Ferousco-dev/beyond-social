@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { type PaidPlan } from "@/lib/go-api/schemas";
 
 import { formatPrice } from "./format";
+import { RollingNumber } from "./rolling-number";
 
 type Interval = "month" | "year";
 
@@ -63,7 +64,7 @@ export function PlanPicker({ plans, free }: { plans: readonly PaidPlan[]; free: 
                 {plan.id === POPULAR ? <span className="bs-pr-pill live">Most popular</span> : null}
               </div>
               <div className="bs-pr-price">
-                <span className="bs-pr-amount">{formatPrice(perMonth(plan, interval), plan.currency)}</span>
+                <RollingNumber className="bs-pr-amount" value={formatPrice(perMonth(plan, interval), plan.currency)} />
                 <span className="bs-pr-period">/ month</span>
               </div>
               <p className="bs-pr-line">
