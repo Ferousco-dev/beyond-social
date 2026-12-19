@@ -40,6 +40,7 @@ export function NewVideoOptions({
   useOnMount(preloadLibrary);
   const [active, setActive] = useState<NewVideoOptionId | null>(initialOption);
   const [seen, setSeen] = useState<NewVideoOptionId | null>(initialOption);
+  const [showingVideos, setShowingVideos] = useState(false);
   if (initialOption !== seen) {
     setSeen(initialOption);
     setActive(optionAfter(seen, initialOption, active));
@@ -53,6 +54,7 @@ export function NewVideoOptions({
     }
     const next = active === id ? null : id;
     setActive(next);
+    setShowingVideos(false);
     window.history.pushState(null, "", next ? `/dashboard/new?option=${next}` : "/dashboard/new");
   }
 
@@ -86,9 +88,9 @@ export function NewVideoOptions({
         title={current?.title ?? ""}
         description={current?.body ?? ""}
         onClose={() => choose(active as NewVideoOptionId)}
-        wide={active === "trending"}
+        wide={active === "trending" && showingVideos}
       >
-        {active === "trending" ? <TrendingPanel signupIndustry={signupIndustry} plan={plan} /> : null}
+        {active === "trending" ? <TrendingPanel signupIndustry={signupIndustry} plan={plan} onResults={setShowingVideos} /> : null}
         {active === "link" ? <LinkPanel initialUrl={initialUrl} resumeJobId={resumeJobId} resumeStage={resumeStage} /> : null}
         {active === "idea" ? <OwnIdeaPanel /> : null}
         {active === "avatar" ? <AvatarPackPanel /> : null}

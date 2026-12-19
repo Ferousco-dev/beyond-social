@@ -55,6 +55,7 @@ export function TrendingPanel({
   plan,
   note = "",
   withTransform = false,
+  onResults,
 }: {
   signupIndustry: string;
   plan: string;
@@ -62,6 +63,8 @@ export function TrendingPanel({
   note?: string;
   /** Discover also offers turning a found video into a new one. */
   withTransform?: boolean;
+  /** Told whether videos are showing, so a sheet can widen for them. */
+  onResults?: (showing: boolean) => void;
 }) {
   const router = useRouter();
   // Start from the industry chosen at sign-up; one outside the list reopens as Other.
@@ -83,7 +86,11 @@ export function TrendingPanel({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [posts, setPosts] = useState<readonly DiscoverPost[] | null>(null);
+  const [posts, setPostsState] = useState<readonly DiscoverPost[] | null>(null);
+  const setPosts = (next: readonly DiscoverPost[] | null): void => {
+    setPostsState(next);
+    onResults?.(next !== null && next.length > 0);
+  };
   const [selectedPost, setSelectedPost] = useState<DiscoverPost | null>(null);
   const { history, remember, clear } = useSearchHistory();
 
