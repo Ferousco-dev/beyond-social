@@ -14,9 +14,11 @@ import (
 )
 
 type fakeBilling struct {
-	handled  []string
-	checkout error
-	saved    billing.Pack
+	handled   []string
+	checkout  error
+	saved     billing.Pack
+	savedPlan billing.Plan
+	request   billing.PlanRequest
 }
 
 func (f *fakeBilling) Packs(_ context.Context, enabledOnly bool) ([]billing.Pack, error) {
@@ -44,8 +46,22 @@ func (f *fakeBilling) Payments(context.Context, string) ([]billing.Payment, erro
 func (f *fakeBilling) Checkout(context.Context, string, string, string) (string, error) {
 	return "https://checkout.stripe.com/c/pay/cs_1", f.checkout
 }
-func (f *fakeBilling) Subscribe(context.Context, string, string) (string, error) {
+func (f *fakeBilling) Subscribe(_ context.Context, _, _ string, req billing.PlanRequest) (string, error) {
+	f.request = req
 	return "https://checkout.stripe.com/c/pay/sub_1", f.checkout
+}
+func (f *fakeBilling) Plans(context.Context, bool) ([]billing.Plan, error) {
+	return []billing.Plan{{ID: "starter", Name: "Starter", CreditsPerMonth: 600, MonthCents: 12900, YearCents: 142800, Currency: "sgd", Enabled: true}}, nil
+}
+func (f *fakeBilling) SavePlan(_ context.Context, p billing.Plan, _ string) (billing.Plan, error) {
+	if err := p.Validate(); err != nil {
+		return billing.Plan{}, err
+	}
+	f.savedPlan = p
+	return p, nil
+}
+func (f *fakeBilling) PlanPayments(context.Context, string) ([]billing.PlanPayment, error) {
+	return []billing.PlanPayment{}, nil
 }
 func (f *fakeBilling) Portal(context.Context, string) (string, error) {
 	return "https://billing.stripe.com/p/session_1", f.checkout
@@ -76,11 +92,26 @@ func TestBillingEndpoints(t *testing.T) {
 	}
 	h.deps.Usage = &fakeUsage{plan: credits.PlanPro}
 	h.rebuild()
-	if res := send(h, http.MethodGet, "/api/v1/plans", "", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"pro_price_cents":2000`) {
+	if res := send(h, http.MethodGet, "/api/v1/plans", "", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"month_cents":12900`) || !strings.Contains(res.Body.String(), `"free_searches_per_day"`) {
 		t.Fatalf("plans: %d %s", res.Code, res.Body)
 	}
-	if res := send(h, http.MethodPost, "/api/v1/subscription/checkout", user, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "sub_1") {
-		t.Fatalf("subscribe: %d %s", res.Code, res.Body)
+	if res := send(h, http.MethodPost, "/api/v1/subscription/checkout", user, `{"plan":"starter","interval":"month","method":"paynow"}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "sub_1") ||
+		fake.request != (billing.PlanRequest{Plan: "starter", Interval: "month", Method: "paynow"}) {
+		t.Fatalf("subscribe: %d %s %+v", res.Code, res.Body, fake.request)
+	}
+	// The browser names a plan, never a price: a body that tries to set one is refused before anything starts.
+	fake.request = billing.PlanRequest{}
+	if res := send(h, http.MethodPost, "/api/v1/subscription/checkout", user, `{"plan":"starter","interval":"month","method":"card","price_cents":1}`); res.Code != http.StatusBadRequest || fake.request != (billing.PlanRequest{}) {
+		t.Fatalf("a price from the browser was accepted: %d %s", res.Code, res.Body)
+	}
+	if res := send(h, http.MethodPost, "/api/v1/subscription/checkout", "", `{"plan":"starter","interval":"month","method":"card"}`); res.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous subscribe: %d", res.Code)
+	}
+	if res := send(h, http.MethodPut, "/api/v1/admin/plans/starter", user, `{"name":"Starter","credits_per_month":1,"month_cents":50,"year_cents":50,"currency":"sgd"}`); res.Code != http.StatusNotFound || fake.savedPlan.ID != "" {
+		t.Fatalf("a member changed a plan price: %d", res.Code)
+	}
+	if res := send(h, http.MethodPut, "/api/v1/admin/plans/starter", admin, `{"name":"Starter","credits_per_month":700,"month_cents":13900,"year_cents":150000,"currency":"sgd","enabled":true}`); res.Code != http.StatusOK || fake.savedPlan.ID != "starter" || fake.savedPlan.CreditsPerMonth != 700 {
+		t.Fatalf("admin plan save: %d %s %+v", res.Code, res.Body, fake.savedPlan)
 	}
 	if res := send(h, http.MethodPost, "/api/v1/subscription/portal", user, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "billing.stripe.com") {
 		t.Fatalf("portal: %d %s", res.Code, res.Body)

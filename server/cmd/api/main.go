@@ -226,7 +226,7 @@ func run() error {
 	transformProcessor.IsAdmin = profileStore.IsAdmin
 	billingStore := database.NewBillingStore(pool)
 	billingService := billing.NewService(billingStore, creditService, billing.NewStripe(vault.Key(secrets.NameStripeKey)), cfg.AppURL()).
-		WithPrices(creditService).WithNotifier(emails).WithTax(creditService.TaxEnabled)
+		WithPlans(billingStore).WithNotifier(emails).WithTax(creditService.TaxEnabled)
 	purger := purge.New(database.NewPurgeStore(pool), footage, media.Bucket, "avatar-footage")
 	registry := orchestrator.DefaultRegistry()
 	planner := orchestrator.NewPlanner(geminiClient, registry)

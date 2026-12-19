@@ -2,7 +2,7 @@
 
 Source of truth: `BEYOND SOCIAL — FULL PROJECT REQUIREMENTS` (PDF, 9 sections).
 Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
-Supabase Storage, Go worker pools, Stripe billing. No PayNow for v1.
+Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
 ## Credit policy (server-side, verified)
@@ -53,6 +53,20 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b voices switched HeyGen to ElevenLabs; full Go suite green.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
+
+## Paid plans in S$, card and PayNow (19 Dec 2026)
+
+Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
+
+- Done: three plans, Starter S$129, Creator S$249 and Studio S$499 a month (S$1,428, S$2,628 and S$5,388 a year), with 600, 1,500 and 3,500 credits a month. Prices and credits are edited by an admin on Plans and packs (migration `067_paid_plans.sql`).
+- Done: a card plan is a Stripe subscription that renews by itself. Each paid invoice adds that month's credits; a yearly payment adds all twelve months at once.
+- Done: PayNow cannot renew by itself in Stripe, so a PayNow member pays for one month or year at a time. Paying again early adds the new period after the current one. The plan ends when the paid period ends.
+- Done: packs are S$ (Small 200 for S$49, Medium 600 for S$129, Large 1,500 for S$299) and open to every paid plan. Paid plans spend credits at the normal price; Free still pays more.
+- Done: security (SEC-10). The price is read on the server only. A payment counts only if the amount and currency match, once however often Stripe repeats it (20-racer test). Failed or expired checkouts close. A full refund takes back the credits, and for PayNow the time too. Each guard was broken on purpose and its test failed.
+- Done: the pricing page has one button per plan (Get Starter, Get Creator, Get Studio). It opens a payment page, `/dashboard/settings/billing/checkout/<plan>/<month|year>`, where the member picks card or PayNow. Signed out, it goes through sign-in and back.
+- Not checked: a real Stripe checkout. It needs Stripe test keys from the client's Singapore Stripe account (PayNow only works there). Checked locally with no Stripe key: plans, prices, the yearly switch, phone width, and signed-out buttons going to sign-up.
+- Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
+- Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
 ## Real-looking video, first fixes (16 Dec 2026)
 

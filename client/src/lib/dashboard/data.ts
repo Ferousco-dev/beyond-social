@@ -5,7 +5,7 @@ export interface DashboardUser {
   readonly avatarUrl: string | null;
   /** Credits left, or null when the balance could not be read just now. */
   readonly credits: number | null;
-  readonly plan: "free" | "pro";
+  readonly plan: string;
   /** The industry chosen at sign-up, or "" when there is none. */
   readonly industry: string;
   /** Whether the admin console link belongs in this person's account menu. */
@@ -24,7 +24,7 @@ export interface SidebarProject {
 
 export interface Credits {
   readonly balance: number;
-  readonly plan: "free" | "pro";
+  readonly plan: string;
   /** Where a Pro member stands in the two limits. Null for Free. */
   readonly usage: UsageBars | null;
 }

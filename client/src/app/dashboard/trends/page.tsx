@@ -4,6 +4,7 @@ import { TrendingPanel } from "@/features/new-video/components/trending-panel";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { goApi } from "@/lib/go-api/client";
 import { plansResponse } from "@/lib/go-api/schemas";
+import { isPaidPlan } from "@/features/billing/format";
 
 export const metadata: Metadata = { title: "Discover" };
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function TrendsPage() {
   const [user, plans] = await Promise.all([getCurrentUser(), goApi("/api/v1/plans", plansResponse, { anonymous: true })]);
   const free = plans.ok ? plans.data.data : null;
-  const note = user.plan === "pro" || !free ? "" : `${free.free_searches_per_day} free searches a day`;
+  const note = isPaidPlan(user.plan) || !free ? "" : `${free.free_searches_per_day} free searches a day`;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">

@@ -19,7 +19,7 @@ const (
 	stripeBase = "https://api.stripe.com/v1"
 )
 
-// Stripe is a small client for the two calls billing needs. It speaks Stripe's
+// Stripe is a small client for the few calls billing needs. It speaks Stripe's
 // form-encoded API directly, so there is no SDK to keep up to date.
 type Stripe struct {
 	key  provider.KeyFunc
@@ -122,21 +122,39 @@ func (s *Stripe) CreateCheckout(ctx context.Context, in CheckoutInput) (string, 
 	return out.ID, out.URL, nil
 }
 
-// CreateSubscription opens a monthly membership payment page. As with packs the
-// price is sent inline, so nothing has to exist in the Stripe dashboard first.
+// CreateSubscription opens a card payment page for a plan that renews by itself.
+// As with packs the price is sent inline, so nothing has to exist in the Stripe
+// dashboard first. The plan, interval and credits go in the subscription's
+// metadata, where each renewal invoice finds them.
 func (s *Stripe) CreateSubscription(ctx context.Context, in SubscribeInput) (string, string, error) {
+	name := "Beyond Social Pro"
+	if in.PlanName != "" {
+		name = "Beyond Social " + in.PlanName
+	}
+	interval := in.Interval
+	if interval == "" {
+		interval = IntervalMonth
+	}
 	form := url.Values{
 		"mode":                                           {"subscription"},
 		"success_url":                                    {in.SuccessURL},
 		"cancel_url":                                     {in.CancelURL},
 		"client_reference_id":                            {in.UserID},
+		"payment_method_types[0]":                        {"card"},
 		"metadata[user_id]":                              {in.UserID},
 		"subscription_data[metadata][user_id]":           {in.UserID},
 		"line_items[0][quantity]":                        {"1"},
 		"line_items[0][price_data][currency]":            {in.Currency},
 		"line_items[0][price_data][unit_amount]":         {strconv.Itoa(in.PriceCents)},
-		"line_items[0][price_data][recurring][interval]": {"month"},
-		"line_items[0][price_data][product_data][name]":  {"Beyond Social Pro"},
+		"line_items[0][price_data][recurring][interval]": {interval},
+		"line_items[0][price_data][product_data][name]":  {name},
+	}
+	if in.Plan != "" {
+		for _, prefix := range []string{"metadata", "subscription_data[metadata]"} {
+			form.Set(prefix+"[plan]", in.Plan)
+			form.Set(prefix+"[interval]", interval)
+			form.Set(prefix+"[credits]", strconv.Itoa(in.Credits))
+		}
 	}
 	if in.Tax {
 		form.Set("automatic_tax[enabled]", "true")
@@ -148,7 +166,42 @@ func (s *Stripe) CreateSubscription(ctx context.Context, in SubscribeInput) (str
 		form.Set("customer_email", in.Email)
 	}
 	// Two quick clicks within the same five minutes get the same payment page back, not two.
-	key := fmt.Sprintf("subscribe:%s:%d:%d", in.UserID, in.PriceCents, time.Now().Unix()/300)
+	key := fmt.Sprintf("subscribe:%s:%s:%s:%d:%d", in.UserID, in.Plan, interval, in.PriceCents, time.Now().Unix()/300)
+	return s.session(ctx, form, key)
+}
+
+// CreatePlanCheckout opens a PayNow page for one month or one year of a plan.
+// PayNow cannot renew by itself, so this is a one-time payment.
+func (s *Stripe) CreatePlanCheckout(ctx context.Context, in PlanCheckoutInput) (string, string, error) {
+	period := "1 month"
+	if in.Interval == IntervalYear {
+		period = "1 year"
+	}
+	form := url.Values{
+		"mode":                      {"payment"},
+		"success_url":               {in.SuccessURL},
+		"cancel_url":                {in.CancelURL},
+		"client_reference_id":       {in.PaymentID},
+		"payment_method_types[0]":   {"paynow"},
+		"customer_email":            {in.Email},
+		"metadata[plan_payment_id]": {in.PaymentID},
+		"metadata[user_id]":         {in.UserID},
+		"payment_intent_data[metadata][plan_payment_id]": {in.PaymentID},
+		"line_items[0][quantity]":                        {"1"},
+		"line_items[0][price_data][currency]":            {in.Currency},
+		"line_items[0][price_data][unit_amount]":         {strconv.Itoa(in.AmountCents)},
+		"line_items[0][price_data][product_data][name]":  {fmt.Sprintf("Beyond Social %s, %s", in.PlanName, period)},
+	}
+	if in.Email == "" {
+		form.Del("customer_email")
+	}
+	if in.Tax {
+		form.Set("automatic_tax[enabled]", "true")
+	}
+	return s.session(ctx, form, "planpay:"+in.PaymentID)
+}
+
+func (s *Stripe) session(ctx context.Context, form url.Values, key string) (string, string, error) {
 	raw, err := s.do(ctx, http.MethodPost, "/checkout/sessions", form, key)
 	if err != nil {
 		return "", "", err

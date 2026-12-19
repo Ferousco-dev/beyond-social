@@ -108,6 +108,11 @@ type Subscription struct {
 	StripeCustomer     string
 	StripeSubscription string
 	PeriodEnd          *time.Time
+	// Plan is empty for the old single Pro plan.
+	Plan     string
+	Interval string
+	// Method is how the plan is paid: card (renews by itself) or paynow.
+	Method string
 }
 
 // Credits is the part of the credit system billing uses.
@@ -126,6 +131,8 @@ type CheckoutInput struct {
 
 type SubscribeInput struct {
 	UserID, Email, Customer         string
+	Plan, PlanName, Interval        string
+	Credits                         int
 	PriceCents                      int
 	Currency, SuccessURL, CancelURL string
 	Tax                             bool
@@ -135,18 +142,14 @@ type Gateway interface {
 	CreateCheckout(ctx context.Context, in CheckoutInput) (sessionID, url string, err error)
 	CreateSubscription(ctx context.Context, in SubscribeInput) (sessionID, url string, err error)
 	CreatePortal(ctx context.Context, customer, returnURL string) (url string, err error)
-}
-
-// Prices reads what Pro costs, which an admin can change.
-type Prices interface {
-	ProPriceCents(ctx context.Context) int
+	CreatePlanCheckout(ctx context.Context, in PlanCheckoutInput) (sessionID, url string, err error)
 }
 
 type Service struct {
 	store      Store
 	credits    Credits
 	gateway    Gateway
-	prices     Prices
+	plans      PlanStore
 	notify     Notifier
 	tax        func(ctx context.Context) bool
 	appURL     string
@@ -168,12 +171,6 @@ func (s *Service) WithTax(enabled func(ctx context.Context) bool) *Service {
 
 func (s *Service) taxOn(ctx context.Context) bool { return s.tax != nil && s.tax(ctx) }
 
-// WithPrices lets the Pro price come from admin settings.
-func (s *Service) WithPrices(p Prices) *Service {
-	s.prices = p
-	return s
-}
-
 func NewService(store Store, credits Credits, gateway Gateway, appURL string) *Service {
 	base := strings.TrimRight(appURL, "/")
 	return &Service{store: store, credits: credits, gateway: gateway, appURL: base, successURL: base + "/welcome?purchase=credits", cancelURL: base + "/dashboard/credits?cancelled=1"}
@@ -186,7 +183,7 @@ func (s *Service) Packs(ctx context.Context, enabledOnly bool) ([]Pack, error) {
 func (s *Service) SavePack(ctx context.Context, p Pack, actor string) (Pack, error) {
 	p.Name, p.Currency = strings.TrimSpace(p.Name), strings.ToLower(strings.TrimSpace(p.Currency))
 	if p.Currency == "" {
-		p.Currency = "usd"
+		p.Currency = "sgd"
 	}
 	if err := p.Validate(); err != nil {
 		return Pack{}, err
@@ -235,6 +232,19 @@ func (s *Service) Checkout(ctx context.Context, userID, email, packID string) (s
 	return url, nil
 }
 
+// packAmountMatches refuses a paid pack checkout whose amount or currency is not
+// what was asked for, so credits are only ever added for the right price.
+func (s *Service) packAmountMatches(ctx context.Context, sessionID string, amountCents int, currency string) error {
+	payment, err := s.store.PaymentBySession(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if payment.AmountCents != amountCents || !strings.EqualFold(payment.Currency, currency) {
+		return fmt.Errorf("%w: pack payment %s", ErrMismatch, payment.ID)
+	}
+	return nil
+}
+
 // Paid credits a payment once Stripe says it succeeded. Any number of repeats
 // of the same message add the credits only once.
 func (s *Service) Paid(ctx context.Context, sessionID, intent string) error {
@@ -264,6 +274,9 @@ func (s *Service) Refunded(ctx context.Context, intent string, amount, refunded 
 		return nil
 	}
 	payment, err := s.store.PaymentByIntent(ctx, intent)
+	if errors.Is(err, ErrNotFound) {
+		return s.planRefunded(ctx, intent, amount, refunded)
+	}
 	if err != nil {
 		return err
 	}

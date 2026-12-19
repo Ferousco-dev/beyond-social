@@ -25,7 +25,7 @@ var (
 	}
 	// signup_grants holds no address, only a hash: it is what stops welcome credits being
 	// handed out again when someone deletes their account and signs up with the same email.
-	KeptTables = []string{"admin_audit_log", "credit_balances", "credit_ledger", "invoices", "payments", "subscriptions", "subscription_events", "signup_grants"}
+	KeptTables = []string{"admin_audit_log", "credit_balances", "credit_ledger", "invoices", "payments", "plan_payments", "subscriptions", "subscription_events", "signup_grants"}
 )
 
 func (s *PurgeStore) Pending(ctx context.Context, limit int) ([]string, error) {

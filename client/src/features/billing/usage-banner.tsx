@@ -27,9 +27,15 @@ export function UsageBanner({ credits }: { credits: Credits | null }): ReactNode
     return (
       <div role="status" className={STRIP}>
         <span>{credits.balance === 0 ? "You are out of credits." : `You have ${credits.balance} credits left.`}</span>
-        <Link href={"/pricing" as Route} className={LINK}>
-          Upgrade to Pro to keep going
-        </Link>
+        {credits.plan === "free" ? (
+          <Link href={"/pricing#pricing" as Route} className={LINK}>
+            See plans to keep going
+          </Link>
+        ) : (
+          <Link href={"/dashboard/settings/billing" as Route} className={LINK}>
+            Buy more credits
+          </Link>
+        )}
       </div>
     );
   }

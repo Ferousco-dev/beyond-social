@@ -52,7 +52,7 @@ export const meResponse = z.object({
     name: z.string(),
     role: z.enum(["user", "admin"]),
     credits: z.number().int(),
-    plan: z.enum(["free", "pro"]),
+    plan: z.string(),
     industry: z.string().optional(),
     /** True while a renewal payment has failed and Stripe is retrying. */
     payment_failing: z.boolean().optional(),
@@ -186,7 +186,7 @@ export const mediaLinksResponse = z.object({ data: z.record(z.string(), z.object
 export const editorProjectResponse = z.object({ data: editorProjectSchema });
 
 const usageSnapshotSchema = z.object({
-  plan: z.enum(["free", "pro"]),
+  plan: z.string(),
   five_hour_used: z.number(),
   five_hour_limit: z.number(),
   five_hour_resets_at: z.string().nullable(),
@@ -200,6 +200,19 @@ const usageSnapshotSchema = z.object({
 export type UsageSnapshot = z.infer<typeof usageSnapshotSchema>;
 export const usageResponse = z.object({ data: z.object({ usage: usageSnapshotSchema, credits: z.number() }) });
 
+const paidPlanSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  credits_per_month: z.number().int(),
+  month_cents: z.number().int(),
+  year_cents: z.number().int(),
+  currency: z.string(),
+  enabled: z.boolean(),
+  sort: z.number().int(),
+});
+export type PaidPlan = z.infer<typeof paidPlanSchema>;
+export const adminPlansResponse = z.object({ data: z.array(paidPlanSchema) });
+
 export const plansResponse = z.object({
   data: z.object({
     pro_price_cents: z.number(),
@@ -209,9 +222,26 @@ export const plansResponse = z.object({
     free_search_results: z.number(),
     pro_five_hour_limit: z.number(),
     pro_week_limit: z.number(),
+    plans: z.array(paidPlanSchema).default([]),
   }),
 });
 export type PlanInfo = z.infer<typeof plansResponse>["data"];
+
+const planPaymentSchema = z.object({
+  id: z.string(),
+  plan: z.string(),
+  plan_name: z.string(),
+  interval: z.enum(["month", "year"]),
+  method: z.enum(["card", "paynow"]),
+  credits: z.number().int(),
+  amount_cents: z.number().int(),
+  currency: z.string(),
+  status: z.string(),
+  period_end: z.string().nullable().optional(),
+  created_at: z.string(),
+});
+export type PlanPayment = z.infer<typeof planPaymentSchema>;
+export const planPaymentsResponse = z.object({ data: z.array(planPaymentSchema) });
 
 const packSchema = z.object({
   id: z.string(),

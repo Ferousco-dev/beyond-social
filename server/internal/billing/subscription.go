@@ -12,38 +12,6 @@ import (
 // ErrAlreadyPro means the user already has an active membership.
 var ErrAlreadyPro = errors.New("billing: already subscribed")
 
-const defaultProPriceCents = 2000
-
-// Subscribe starts a Pro membership and returns the Stripe page to pay on.
-func (s *Service) Subscribe(ctx context.Context, userID, email string) (string, error) {
-	if s.gateway == nil {
-		return "", ErrUnavailable
-	}
-	existing, err := s.store.SubscriptionOf(ctx, userID)
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		return "", err
-	}
-	// A member whose card failed (past_due) still has a Stripe subscription that is retrying;
-	// a second checkout would bill them twice. They fix the card in the portal instead.
-	if existing.Status == "active" || existing.Status == "trialing" || existing.Status == "past_due" {
-		return "", ErrAlreadyPro
-	}
-	price := defaultProPriceCents
-	if s.prices != nil {
-		if p := s.prices.ProPriceCents(ctx); p > 0 {
-			price = p
-		}
-	}
-	_, url, err := s.gateway.CreateSubscription(ctx, SubscribeInput{
-		UserID: userID, Email: email, Customer: existing.StripeCustomer, PriceCents: price, Currency: "usd",
-		SuccessURL: s.appURL + "/welcome?purchase=pro", CancelURL: s.appURL + "/pricing", Tax: s.taxOn(ctx),
-	})
-	if provider.Code(err) == provider.CodeNotConfigured {
-		return "", ErrUnavailable
-	}
-	return url, err
-}
-
 // Portal opens Stripe's page for changing a card or cancelling.
 func (s *Service) Portal(ctx context.Context, userID string) (string, error) {
 	if s.gateway == nil {
@@ -80,7 +48,9 @@ type subscriptionObject struct {
 	Status           string `json:"status"`
 	CurrentPeriodEnd int64  `json:"current_period_end"`
 	Metadata         struct {
-		UserID string `json:"user_id"`
+		UserID   string `json:"user_id"`
+		Plan     string `json:"plan"`
+		Interval string `json:"interval"`
 	} `json:"metadata"`
 	Items struct {
 		Data []struct {
@@ -124,6 +94,11 @@ func (s *Service) subscriptionChanged(ctx context.Context, o subscriptionObject)
 		return fmt.Errorf("%w: a subscription with no owner", ErrNotFound)
 	}
 	previous, _ := s.store.SubscriptionOf(ctx, userID)
+	// A PayNow member's plan is not a Stripe subscription. Late news about a card
+	// subscription they had before must not end or change it.
+	if previous.Method == MethodPayNow && previous.activeAt(time.Now()) {
+		return nil
+	}
 	status := stripeStatus(o.Status)
 	// Stripe does not promise to deliver messages in order. The end of an old membership must not
 	// cancel the new one that replaced it.
@@ -136,6 +111,7 @@ func (s *Service) subscriptionChanged(ctx context.Context, o subscriptionObject)
 	}
 	if err := s.store.SaveSubscription(ctx, Subscription{
 		UserID: userID, Status: status, StripeCustomer: o.Customer, StripeSubscription: o.ID, PeriodEnd: o.periodEnd(),
+		Plan: o.Metadata.Plan, Interval: o.Metadata.Interval, Method: MethodCard,
 	}); err != nil {
 		return err
 	}
@@ -152,7 +128,7 @@ func (s *Service) subscriptionChanged(ctx context.Context, o subscriptionObject)
 
 // subscriptionStarted records a finished subscription checkout, so Pro starts
 // before Stripe's separate subscription message arrives.
-func (s *Service) subscriptionStarted(ctx context.Context, userID, customer, subscriptionID string) error {
+func (s *Service) subscriptionStarted(ctx context.Context, userID, customer, subscriptionID, plan, interval string) error {
 	if userID == "" || subscriptionID == "" {
 		return fmt.Errorf("%w: a subscription checkout with no owner", ErrNotFound)
 	}
@@ -160,7 +136,10 @@ func (s *Service) subscriptionStarted(ctx context.Context, userID, customer, sub
 	if ended(previous, subscriptionID) {
 		return nil
 	}
-	if err := s.store.SaveSubscription(ctx, Subscription{UserID: userID, Status: "active", StripeCustomer: customer, StripeSubscription: subscriptionID}); err != nil {
+	if err := s.store.SaveSubscription(ctx, Subscription{
+		UserID: userID, Status: "active", StripeCustomer: customer, StripeSubscription: subscriptionID,
+		Plan: plan, Interval: interval, Method: MethodCard,
+	}); err != nil {
 		return err
 	}
 	if s.notify != nil && previous.Status != "active" && previous.Status != "trialing" {
@@ -169,13 +148,51 @@ func (s *Service) subscriptionStarted(ctx context.Context, userID, customer, sub
 	return nil
 }
 
+type planMetadata struct {
+	UserID   string `json:"user_id"`
+	Plan     string `json:"plan"`
+	Interval string `json:"interval"`
+	Credits  string `json:"credits"`
+}
+
 type invoiceObject struct {
-	ID           string `json:"id"`
-	Customer     string `json:"customer"`
-	AmountPaid   int    `json:"amount_paid"`
-	AmountDue    int    `json:"amount_due"`
-	AttemptCount int    `json:"attempt_count"`
-	Currency     string `json:"currency"`
+	ID            string `json:"id"`
+	Customer      string `json:"customer"`
+	AmountPaid    int    `json:"amount_paid"`
+	AmountDue     int    `json:"amount_due"`
+	AttemptCount  int    `json:"attempt_count"`
+	Currency      string `json:"currency"`
+	BillingReason string `json:"billing_reason"`
+	PaymentIntent string `json:"payment_intent"`
+	// Stripe has moved the subscription's metadata between API versions, so each place is read.
+	Parent struct {
+		SubscriptionDetails struct {
+			Metadata planMetadata `json:"metadata"`
+		} `json:"subscription_details"`
+	} `json:"parent"`
+	SubscriptionDetails struct {
+		Metadata planMetadata `json:"metadata"`
+	} `json:"subscription_details"`
+	Lines struct {
+		Data []struct {
+			Metadata planMetadata `json:"metadata"`
+		} `json:"data"`
+	} `json:"lines"`
+}
+
+// planMetadata finds the plan our server put on the subscription.
+func (o invoiceObject) planMetadata() planMetadata {
+	for _, m := range []planMetadata{o.Parent.SubscriptionDetails.Metadata, o.SubscriptionDetails.Metadata} {
+		if m.Plan != "" {
+			return m
+		}
+	}
+	for _, line := range o.Lines.Data {
+		if line.Metadata.Plan != "" {
+			return line.Metadata
+		}
+	}
+	return planMetadata{}
 }
 
 // invoicePaid records a paid subscription invoice for the revenue view.
@@ -184,10 +201,19 @@ func (s *Service) invoicePaid(ctx context.Context, o invoiceObject) error {
 		return nil
 	}
 	userID, err := s.store.UserOfCustomer(ctx, o.Customer)
-	if err != nil {
+	if errors.Is(err, ErrNotFound) {
+		// The first invoice can arrive before the checkout message that links the customer to a member.
+		userID = o.planMetadata().UserID
+		if userID == "" {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
-	return s.store.SaveInvoice(ctx, Invoice{ID: o.ID, UserID: userID, AmountCents: o.AmountPaid, Currency: o.Currency})
+	if err := s.store.SaveInvoice(ctx, Invoice{ID: o.ID, UserID: userID, AmountCents: o.AmountPaid, Currency: o.Currency}); err != nil {
+		return err
+	}
+	return s.planInvoicePaid(ctx, o, userID)
 }
 
 func (s *Service) invoiceFailed(ctx context.Context, o invoiceObject) error {

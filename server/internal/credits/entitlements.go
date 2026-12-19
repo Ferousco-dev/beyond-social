@@ -41,7 +41,7 @@ func (e *Entitlements) setting(ctx context.Context, key string, fallback int) in
 
 func (e *Entitlements) free(ctx context.Context, userID string) (bool, error) {
 	plan, err := e.svc.PlanOf(ctx, userID)
-	return plan != PlanPro, err
+	return !plan.Paid(), err
 }
 
 // SearchAllowance says how many results a search may return, or refuses it when

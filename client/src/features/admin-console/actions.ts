@@ -79,7 +79,29 @@ export async function saveCreditPack(id: string | null, input: z.input<typeof pa
   const parsed = packSchema.safeParse(input);
   if (!parsed.success || (id !== null && !z.string().uuid().safeParse(id).success)) return invalid;
   const { priceCents, ...rest } = parsed.data;
-  return send(id ? `/api/v1/admin/packs/${id}` : "/api/v1/admin/packs", id ? "PUT" : "POST", { ...rest, price_cents: priceCents, currency: "usd" }, "/dashboard/admin/packs");
+  return send(id ? `/api/v1/admin/packs/${id}` : "/api/v1/admin/packs", id ? "PUT" : "POST", { ...rest, price_cents: priceCents, currency: "sgd" }, "/dashboard/admin/packs");
+}
+
+const paidPlanSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  creditsPerMonth: z.number().int().min(1).max(1_000_000),
+  monthCents: z.number().int().min(50).max(10_000_000),
+  yearCents: z.number().int().min(50).max(100_000_000),
+  enabled: z.boolean(),
+  sort: z.number().int().min(0).max(1000),
+});
+
+/** Changes a paid plan's name, credits or prices. New payments use them; earlier ones keep theirs. */
+export async function savePaidPlan(id: string, input: z.input<typeof paidPlanSchema>): Promise<AdminResult> {
+  const parsed = paidPlanSchema.safeParse(input);
+  if (!parsed.success || !/^[a-z]{3,20}$/.test(id)) return invalid;
+  const { creditsPerMonth, monthCents, yearCents, ...rest } = parsed.data;
+  return send(
+    `/api/v1/admin/plans/${id}`,
+    "PUT",
+    { ...rest, credits_per_month: creditsPerMonth, month_cents: monthCents, year_cents: yearCents, currency: "sgd" },
+    "/dashboard/admin/packs",
+  );
 }
 
 export async function deleteCreditPack(id: string): Promise<AdminResult> {

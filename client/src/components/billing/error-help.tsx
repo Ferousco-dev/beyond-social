@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 /** Where to send someone whose request was stopped by a limit, by the reason the server gave. */
 const HELP: Readonly<Record<string, { readonly href: string; readonly label: string }>> = {
   usage_limit: { href: "/dashboard/usage", label: "See your usage" },
-  upgrade_required: { href: "/pricing", label: "Upgrade to Pro" },
+  upgrade_required: { href: "/pricing#pricing", label: "See plans" },
   insufficient_credits: { href: "/dashboard/settings/billing", label: "Get more credits" },
   daily_limit: { href: "/dashboard/usage", label: "See your usage" },
 };

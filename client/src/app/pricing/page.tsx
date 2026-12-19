@@ -9,7 +9,7 @@ import { LandingPricing } from "@/components/landing/landing-pricing";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Start free with credits to try everything. Upgrade to Pro for usage limits that refill, and cancel any time.",
+    "Start free with credits to try everything. Plans in Singapore dollars, paid by card or PayNow.",
 };
 
 /**

@@ -160,10 +160,16 @@ func (c *memCredits) Clawback(_ context.Context, _ string, amount int, key, _ st
 }
 
 type fakeGateway struct {
-	in   CheckoutInput
-	sub  SubscribeInput
-	err  error
-	page string
+	in     CheckoutInput
+	sub    SubscribeInput
+	planIn PlanCheckoutInput
+	err    error
+	page   string
+}
+
+func (g *fakeGateway) CreatePlanCheckout(_ context.Context, in PlanCheckoutInput) (string, string, error) {
+	g.planIn = in
+	return "cs_plan_" + in.PaymentID, "https://checkout.stripe.com/c/pay/cs_plan_" + in.PaymentID, g.err
 }
 
 func (g *fakeGateway) CreateCheckout(_ context.Context, in CheckoutInput) (string, string, error) {
@@ -184,8 +190,10 @@ func setup() (*Service, *memStore, *memCredits, *fakeGateway) {
 	store, credits, gateway := newMem(), &memCredits{keys: map[string]bool{}}, &fakeGateway{}
 	store.packs["p1"] = Pack{ID: "p1", Name: "Starter", Credits: 200, PriceCents: 1000, Currency: "usd", Enabled: true}
 	store.packs["off"] = Pack{ID: "off", Name: "Old", Credits: 10, PriceCents: 100, Currency: "usd"}
-	return NewService(store, credits, gateway, "https://app.example/"), store, credits, gateway
+	return NewService(store, credits, gateway, "https://app.example/").WithPlans(newMemPlans()), store, credits, gateway
 }
+
+var starterMonthByCard = PlanRequest{Plan: "starter", Interval: IntervalMonth, Method: MethodCard}
 
 func TestCheckoutSendsTheSnapshotAndReturnsStripesPage(t *testing.T) {
 	svc, store, _, gateway := setup()
@@ -363,28 +371,25 @@ func TestStripeErrorsAreClassified(t *testing.T) {
 	}
 }
 
-type fixedPrice int
-
-func (p fixedPrice) ProPriceCents(context.Context) int { return int(p) }
-
-func TestSubscribingUsesTheAdminsPriceAndRefusesAMemberWhoAlreadyHasPro(t *testing.T) {
+func TestSubscribingUsesThePlansOwnPriceAndRefusesAMemberWhoAlreadyHasAPlan(t *testing.T) {
 	svc, store, _, gateway := setup()
-	svc.WithPrices(fixedPrice(2500))
 	ctx := context.Background()
-	url, err := svc.Subscribe(ctx, "u1", "a@example.com")
+	url, err := svc.Subscribe(ctx, "u1", "a@example.com", PlanRequest{Plan: "creator", Interval: IntervalYear, Method: MethodCard})
 	if err != nil || !strings.HasPrefix(url, "https://checkout.stripe.com/") {
 		t.Fatalf("%q %v", url, err)
 	}
-	if gateway.sub.PriceCents != 2500 || gateway.sub.UserID != "u1" || gateway.sub.SuccessURL != "https://app.example/welcome?purchase=pro" {
-		t.Fatalf("input = %+v", gateway.sub)
+	in := gateway.sub
+	if in.PriceCents != 262800 || in.Currency != "sgd" || in.Plan != "creator" || in.Interval != IntervalYear || in.Credits != 18000 ||
+		in.UserID != "u1" || in.SuccessURL != "https://app.example/welcome?purchase=plan" {
+		t.Fatalf("input = %+v", in)
 	}
-	store.subs["u1"] = Subscription{UserID: "u1", Status: "active", StripeCustomer: "cus_1"}
-	if _, err := svc.Subscribe(ctx, "u1", ""); !errors.Is(err, ErrAlreadyPro) {
+	store.subs["u1"] = Subscription{UserID: "u1", Status: "active", StripeCustomer: "cus_1", Method: MethodCard}
+	if _, err := svc.Subscribe(ctx, "u1", "", starterMonthByCard); !errors.Is(err, ErrAlreadyPro) {
 		t.Fatalf("a second membership: %v", err)
 	}
 	// Someone whose membership ended can start again, under the same Stripe customer.
 	store.subs["u1"] = Subscription{UserID: "u1", Status: "canceled", StripeCustomer: "cus_1"}
-	if _, err := svc.Subscribe(ctx, "u1", ""); err != nil || gateway.sub.Customer != "cus_1" {
+	if _, err := svc.Subscribe(ctx, "u1", "", starterMonthByCard); err != nil || gateway.sub.Customer != "cus_1" {
 		t.Fatalf("resubscribe: %v %+v", err, gateway.sub)
 	}
 }
@@ -525,7 +530,7 @@ func TestTaxIsRequestedOnlyWhenTheAdminTurnsItOn(t *testing.T) {
 	}
 	on = true
 	_, _ = svc.Checkout(ctx, "u1", "", "p1")
-	_, _ = svc.Subscribe(ctx, "u2", "")
+	_, _ = svc.Subscribe(ctx, "u2", "", starterMonthByCard)
 	if !gateway.in.Tax || !gateway.sub.Tax {
 		t.Fatalf("tax was not requested: %+v %+v", gateway.in, gateway.sub)
 	}
@@ -554,7 +559,7 @@ func TestStripeFormCarriesAutomaticTax(t *testing.T) {
 func TestAMemberWithAFailedCardCannotStartASecondMembership(t *testing.T) {
 	svc, store, _, _ := setup()
 	store.subs["u1"] = Subscription{UserID: "u1", Status: "past_due", StripeCustomer: "cus_1", StripeSubscription: "sub_1"}
-	if _, err := svc.Subscribe(context.Background(), "u1", ""); !errors.Is(err, ErrAlreadyPro) {
+	if _, err := svc.Subscribe(context.Background(), "u1", "", starterMonthByCard); !errors.Is(err, ErrAlreadyPro) {
 		t.Fatalf("a second membership while the first is retrying: %v", err)
 	}
 }

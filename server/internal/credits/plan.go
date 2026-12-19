@@ -11,8 +11,13 @@ type Plan string
 
 const (
 	PlanFree Plan = "free"
-	PlanPro  Plan = "pro"
+	// PlanPro is the old single plan metered by usage windows. The paid plans
+	// (starter, creator, studio) spend credits their payments add instead.
+	PlanPro Plan = "pro"
 )
+
+// Paid says whether this is any paid plan.
+func (p Plan) Paid() bool { return p != PlanFree && p != "" }
 
 // Windows a usage limit can be reached in.
 const (
@@ -154,7 +159,7 @@ func (s *Service) PriceFor(ctx context.Context, userID string, amount int) (int,
 	if err != nil {
 		return 0, err
 	}
-	if plan == PlanPro {
+	if plan.Paid() {
 		return amount, nil
 	}
 	return ceilPct(amount, s.multiplierPct(ctx)), nil

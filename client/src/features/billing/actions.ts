@@ -15,9 +15,24 @@ export async function startCheckout(packId: string): Promise<CheckoutResult> {
   return result.ok ? { ok: true, url: result.data.data.url } : { ok: false, message: result.message };
 }
 
-/** Starts a Pro membership and returns the Stripe page to pay on. */
-export async function startSubscription(): Promise<CheckoutResult> {
-  const result = await goApi("/api/v1/subscription/checkout", checkoutResponse, { method: "POST" });
+const planRequest = z
+  .object({
+    plan: z.string().regex(/^[a-z]{3,20}$/),
+    interval: z.enum(["month", "year"]),
+    method: z.enum(["card", "paynow"]),
+  })
+  .strict();
+
+export type PlanChoice = z.infer<typeof planRequest>;
+
+/**
+ * Opens the Stripe page for a plan. Only the plan, interval and method are sent:
+ * the price is always read on the server.
+ */
+export async function startSubscription(choice: PlanChoice): Promise<CheckoutResult> {
+  const parsed = planRequest.safeParse(choice);
+  if (!parsed.success) return { ok: false, message: "Pick a plan, monthly or yearly, and card or PayNow." };
+  const result = await goApi("/api/v1/subscription/checkout", checkoutResponse, { method: "POST", body: parsed.data });
   return result.ok ? { ok: true, url: result.data.data.url } : { ok: false, message: result.message };
 }
 

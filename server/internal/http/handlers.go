@@ -79,7 +79,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) {
 	}
 	// A failed read must not hide the rest of the account, so it reads as "not failing".
 	paymentFailing := false
-	if a.deps.PaymentFailing != nil && plan == credits.PlanPro {
+	if a.deps.PaymentFailing != nil && plan.Paid() {
 		var err error
 		if paymentFailing, err = a.deps.PaymentFailing(r.Context(), profile.ID); err != nil {
 			slog.Warn("read payment status", "error", err)

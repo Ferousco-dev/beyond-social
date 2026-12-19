@@ -89,6 +89,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-7** A form with a password or key says `method="post"`, and its submit button stays disabled until the page script runs. Before that, the browser sends the form itself and would put every field in the address. Checked by the `secret-forms-post` guard.
 - **SEC-8** Every page and route the app ships is on the served list in `client/src/lib/availability.ts`. Checked by `availability.test.ts`.
 - **SEC-9** Every Go struct the API sends has `json:"snake_case"` names matching the site's schema, held by a test that reads the sent field names.
+- **SEC-10** A payment adds credits or plan time only when Stripe's signed message shows exactly the amount and currency we asked for, and only once however often it arrives. The browser names a plan, an interval and a method, never a price. Held by `TestAPlanPaymentForTheWrongAmountAddsNothing`, `TestAPackPaidForTheWrongAmountAddsNothing`, `TestManyCopiesOfOnePaidMessageAddCreditsAndTimeExactlyOnce` and `TestBillingEndpoints`.
 
 ## COST: Paid services
 

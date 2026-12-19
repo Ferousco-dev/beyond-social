@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
@@ -22,8 +23,11 @@ type BillingService interface {
 	Payments(ctx context.Context, userID string) ([]billing.Payment, error)
 	Checkout(ctx context.Context, userID, email, packID string) (string, error)
 	Handle(ctx context.Context, payload []byte) error
-	Subscribe(ctx context.Context, userID, email string) (string, error)
+	Subscribe(ctx context.Context, userID, email string, req billing.PlanRequest) (string, error)
 	Portal(ctx context.Context, userID string) (string, error)
+	Plans(ctx context.Context, enabledOnly bool) ([]billing.Plan, error)
+	SavePlan(ctx context.Context, p billing.Plan, actor string) (billing.Plan, error)
+	PlanPayments(ctx context.Context, userID string) ([]billing.PlanPayment, error)
 }
 
 const maxStripeBody = 256 << 10
@@ -79,8 +83,8 @@ func (a *App) checkout(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	if plan != credits.PlanPro {
-		writeError(w, http.StatusForbidden, "upgrade_required", "credit packs are for Pro members. Upgrade to Pro to buy more credits")
+	if !plan.Paid() {
+		writeError(w, http.StatusForbidden, "upgrade_required", "credit packs are for members on a paid plan. Pick a plan to buy more credits")
 		return
 	}
 	url, err := a.deps.Billing.Checkout(r.Context(), identity.UserID, profile.Email, req.PackID)
@@ -117,6 +121,9 @@ func (a *App) stripeCallback(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, billing.ErrNotFound):
 		// A payment this app never started (another product on the same Stripe account). Nothing to do, and a retry would not help.
 		slog.Info("stripe event for an unknown payment ignored")
+	case errors.Is(err, billing.ErrMismatch):
+		// Money arrived for the wrong amount. Nothing was granted and a retry would not help: a person must look.
+		slog.Error("stripe payment needs review: the amount does not match the order", "error", err)
 	case err != nil:
 		// A failure here is ours, so Stripe is asked to try again later.
 		slog.Error("handle stripe event", "error", err)
@@ -186,20 +193,49 @@ func (a *App) deletePack(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// plans is public: the pricing page shows what each plan allows before sign-in.
+// plans is public: the pricing page shows each plan's price and credits before sign-in.
 func (a *App) plans(w http.ResponseWriter, r *http.Request) {
 	info, err := a.deps.Usage.Info(r.Context())
 	if err != nil {
 		writeInternal(w, r, err)
 		return
 	}
-	writeData(w, http.StatusOK, info)
+	plans, err := a.deps.Billing.Plans(r.Context(), true)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, struct {
+		credits.PlanInfo
+		Plans []billing.Plan `json:"plans"`
+	}{info, plans})
 }
 
+func (a *App) myPlanPayments(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	payments, err := a.deps.Billing.PlanPayments(r.Context(), identity.UserID)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, payments)
+}
+
+// subscribe opens the payment page for a plan. The body names a plan, an
+// interval and a method only: any other field is refused, and the price is read
+// from our own table.
 func (a *App) subscribe(w http.ResponseWriter, r *http.Request) {
 	identity, ok := auth.IdentityFromContext(r.Context())
 	if !ok {
 		writeUnauthorized(w)
+		return
+	}
+	var req billing.PlanRequest
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	profile, err := a.deps.Accounts.Active(r.Context(), identity.UserID, identity.Email, identity.Name)
@@ -207,8 +243,49 @@ func (a *App) subscribe(w http.ResponseWriter, r *http.Request) {
 		a.accountError(w, r, err)
 		return
 	}
-	url, err := a.deps.Billing.Subscribe(r.Context(), identity.UserID, profile.Email)
+	url, err := a.deps.Billing.Subscribe(r.Context(), identity.UserID, profile.Email, req)
+	if errors.Is(err, billing.ErrInvalid) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "pick a plan, monthly or yearly, and card or PayNow")
+		return
+	}
 	a.sendToStripe(w, r, url, err)
+}
+
+func (a *App) adminPlans(w http.ResponseWriter, r *http.Request) {
+	plans, err := a.deps.Billing.Plans(r.Context(), false)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, plans)
+}
+
+func (a *App) savePlan(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	var plan billing.Plan
+	if !decodeAdminBody(w, r, &plan) {
+		return
+	}
+	// The id comes from the address, never from the body.
+	plan.ID = r.PathValue("id")
+	saved, err := a.deps.Billing.SavePlan(r.Context(), plan, identity.UserID)
+	switch {
+	case errors.Is(err, billing.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), "billing: invalid: "))
+	case errors.Is(err, billing.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; refresh the page")
+	case err != nil:
+		writeInternal(w, r, err)
+	default:
+		a.audit(r, identity.UserID, "plan.save", saved.ID, map[string]any{
+			"credits_per_month": saved.CreditsPerMonth, "month_cents": saved.MonthCents, "year_cents": saved.YearCents, "enabled": saved.Enabled,
+		})
+		writeData(w, http.StatusOK, saved)
+	}
 }
 
 func (a *App) billingPortal(w http.ResponseWriter, r *http.Request) {
@@ -225,9 +302,9 @@ func (a *App) billingPortal(w http.ResponseWriter, r *http.Request) {
 func (a *App) sendToStripe(w http.ResponseWriter, r *http.Request, url string, err error) {
 	switch {
 	case errors.Is(err, billing.ErrAlreadyPro):
-		writeError(w, http.StatusConflict, "already_subscribed", "you already have Pro")
+		writeError(w, http.StatusConflict, "already_subscribed", "you already have a plan. Manage it from your billing page")
 	case errors.Is(err, billing.ErrNotFound):
-		writeError(w, http.StatusNotFound, "not_found", "there is no membership to manage")
+		writeError(w, http.StatusNotFound, "not_found", "there is no plan to manage")
 	case errors.Is(err, billing.ErrUnavailable):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "payments are not available right now; you were not charged")
 	case err != nil:

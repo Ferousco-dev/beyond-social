@@ -16,7 +16,6 @@ const LABELS: Readonly<Record<string, readonly [string, string]>> = {
   pro_limit_week: ["Pro use allowed each week", "points"],
   free_searches_per_day: ["Searches per day", "searches"],
   free_search_results: ["Results per search", "results"],
-  pro_price_cents: ["Pro monthly price", "cents, 1900 = $19"],
   stripe_tax_enabled: ["Collect sales tax", "1 = yes, 0 = no"],
   overage_default_cap: ["Suggested extra-credit cap", "credits a month"],
   alert_kie_credits: ["Warn when KIE credits drop below", "credits"],

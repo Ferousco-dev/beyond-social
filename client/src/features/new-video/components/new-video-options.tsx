@@ -31,7 +31,7 @@ export function NewVideoOptions({
 }: {
   initialOption: NewVideoOptionId | null;
   signupIndustry: string;
-  plan: "free" | "pro";
+  plan: string;
   initialUrl: string;
   resumeJobId?: string;
   resumeStage?: "preview" | "analysis";

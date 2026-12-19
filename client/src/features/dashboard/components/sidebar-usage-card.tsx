@@ -56,8 +56,8 @@ function FreeCredits({ balance: initial }: { balance: number }): ReactNode {
         <span className={cn("text-3xl font-semibold tracking-tight tabular-nums", low ? "text-warning" : "text-primary")}>{balance}</span>
         <span className="text-sm text-ink-soft">available</span>
       </p>
-      <Link href={"/pricing" as Route} className="btn btn-primary btn-md mt-3 flex">
-        Upgrade to Pro
+      <Link href={"/pricing#pricing" as Route} className="btn btn-primary btn-md mt-3 flex">
+        See plans
       </Link>
       <Link href={"/dashboard/settings/billing" as Route} className={LINK}>
         Credit history

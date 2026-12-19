@@ -167,6 +167,9 @@ func (s *Service) Reserve(ctx context.Context, userID, jobID string, amount int,
 	if plan == PlanPro {
 		return s.reservePro(ctx, userID, jobID, amount, reason)
 	}
+	if plan.Paid() {
+		return s.reserveCredits(ctx, userID, jobID, amount, reason, 100, false)
+	}
 	// Free users pay more for the same work, which is what makes upgrading worth it.
 	pct := s.multiplierPct(ctx)
 	return s.reserveCredits(ctx, userID, jobID, ceilPct(amount, pct), reason, pct, false)

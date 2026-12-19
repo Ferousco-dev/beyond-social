@@ -35,7 +35,7 @@ export function PackForm({ pack }: { readonly pack: CreditPack | null }): ReactN
         <Input className="mt-1 h-8 text-[13px]" inputMode="numeric" value={credits} onChange={(e) => setCredits(e.target.value)} />
       </label>
       <label className="w-28 text-xs text-ink-soft">
-        Price (USD)
+        Price (S$)
         <Input className="mt-1 h-8 text-[13px]" inputMode="decimal" value={dollars} onChange={(e) => setDollars(e.target.value)} />
       </label>
       <label className="flex h-8 items-center gap-2 text-[13px] text-ink">

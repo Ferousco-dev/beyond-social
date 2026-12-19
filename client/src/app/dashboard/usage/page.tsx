@@ -3,13 +3,13 @@ import { type Route } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
 
-import { openBillingPortal, startSubscription } from "@/features/billing/actions";
-import { formatPrice } from "@/features/billing/format";
+import { openBillingPortal } from "@/features/billing/actions";
+import { planLabel } from "@/features/billing/format";
 import { OverageForm } from "@/features/billing/overage-form";
 import { RedirectButton } from "@/features/billing/redirect-button";
 import { ResetTime } from "@/features/billing/reset-time";
 import { goApi } from "@/lib/go-api/client";
-import { plansResponse, usageResponse, type UsageSnapshot } from "@/lib/go-api/schemas";
+import { usageResponse, type UsageSnapshot } from "@/lib/go-api/schemas";
 
 export const metadata: Metadata = { title: "Usage" };
 export const dynamic = "force-dynamic";
@@ -70,7 +70,7 @@ function ProView({ usage, balance }: { usage: UsageSnapshot; balance: number }):
 
 export default async function UsagePage({ searchParams }: { searchParams: Promise<{ upgraded?: string }> }): Promise<ReactNode> {
   const { upgraded } = await searchParams;
-  const [usage, plans] = await Promise.all([goApi("/api/v1/usage", usageResponse), goApi("/api/v1/plans", plansResponse, { anonymous: true })]);
+  const usage = await goApi("/api/v1/usage", usageResponse);
   if (!usage.ok) {
     return (
       <p role="alert" className="mx-auto max-w-2xl px-4 py-10 text-sm text-destructive">
@@ -79,15 +79,14 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
     );
   }
   const { usage: snapshot, credits } = usage.data.data;
-  const price = plans.ok ? formatPrice(plans.data.data.pro_price_cents, "usd") : null;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-ink">Usage</h1>
-      <p className="mt-1 text-sm text-ink-soft">{snapshot.plan === "pro" ? "You are on Pro." : "You are on the Free plan."}</p>
+      <p className="mt-1 text-sm text-ink-soft">{`You are on the ${planLabel(snapshot.plan)} plan.`}</p>
       {upgraded ? (
         <p role="status" className="mt-4 rounded-lg border border-hairline bg-paper p-3 text-sm text-ink">
-          Thank you. Pro starts as soon as the payment is confirmed, which is usually a few seconds. Refresh if you still see the Free plan.
+          Thank you. Your plan starts as soon as the payment is confirmed, which is usually a few seconds. Refresh if you still see the Free plan.
         </p>
       ) : null}
 
@@ -99,10 +98,15 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             <span className="text-5xl font-semibold tabular-nums text-ink">{credits}</span>
             <span className="text-sm text-ink-soft">credits left</span>
           </p>
-          <p className="text-sm text-ink-soft">On Free, every action uses credits. Pro replaces them with a session limit and a weekly limit.</p>
-          <RedirectButton action={startSubscription} signedOutHref="/login">
-            Upgrade to Pro{price ? ` · ${price} a month` : ""}
-          </RedirectButton>
+          {snapshot.plan === "free" ? (
+            <Link href={"/pricing#pricing" as Route} className="btn btn-primary btn-md inline-flex">
+              See plans
+            </Link>
+          ) : (
+            <Link href={"/dashboard/settings/billing" as Route} className="btn btn-outline btn-md inline-flex">
+              Buy more credits
+            </Link>
+          )}
         </div>
       )}
     </div>

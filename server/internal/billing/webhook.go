@@ -89,6 +89,14 @@ func (s *Service) Handle(ctx context.Context, payload []byte) error {
 			Customer      string `json:"customer"`
 			Subscription  string `json:"subscription"`
 			Reference     string `json:"client_reference_id"`
+			// The subtotal is before tax, which is what our price is.
+			AmountSubtotal *int   `json:"amount_subtotal"`
+			Currency       string `json:"currency"`
+			Metadata       struct {
+				PlanPaymentID string `json:"plan_payment_id"`
+				Plan          string `json:"plan"`
+				Interval      string `json:"interval"`
+			} `json:"metadata"`
 		}
 		if err := json.Unmarshal(e.Data.Object, &o); err != nil {
 			return fmt.Errorf("billing: unreadable session: %w", err)
@@ -97,10 +105,29 @@ func (s *Service) Handle(ctx context.Context, payload []byte) error {
 		if o.PaymentStatus != "paid" {
 			return nil
 		}
-		if o.Mode == "subscription" {
-			return s.subscriptionStarted(ctx, o.Reference, o.Customer, o.Subscription)
+		switch {
+		case o.Mode == "subscription":
+			return s.subscriptionStarted(ctx, o.Reference, o.Customer, o.Subscription, o.Metadata.Plan, o.Metadata.Interval)
+		case o.Metadata.PlanPaymentID != "":
+			if o.AmountSubtotal == nil {
+				return fmt.Errorf("%w: a plan payment with no amount", ErrMismatch)
+			}
+			return s.planPaid(ctx, o.ID, o.PaymentIntent, *o.AmountSubtotal, o.Currency)
+		}
+		if o.AmountSubtotal != nil {
+			if err := s.packAmountMatches(ctx, o.ID, *o.AmountSubtotal, o.Currency); err != nil {
+				return err
+			}
 		}
 		return s.Paid(ctx, o.ID, o.PaymentIntent)
+	case "checkout.session.async_payment_failed", "checkout.session.expired":
+		var o struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(e.Data.Object, &o); err != nil {
+			return fmt.Errorf("billing: unreadable session: %w", err)
+		}
+		return s.checkoutClosed(ctx, o.ID)
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		var o subscriptionObject
 		if err := json.Unmarshal(e.Data.Object, &o); err != nil {

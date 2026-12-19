@@ -1,16 +1,14 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { Coins, RefreshCw, Search, X } from "@/components/icons";
+import { Coins, CreditCard, RefreshCw, X } from "@/components/icons";
 import Link from "next/link";
 import { type ReactNode } from "react";
 
-import { startSubscription } from "@/features/billing/actions";
-import { RedirectButton } from "@/features/billing/redirect-button";
 
 const METER_WIDTH = 180;
 
-/** A flat picture of the gap: what the video needs against what you have, and the refill that Pro adds. */
+/** A flat picture of the gap: what the video needs against what you have, and the monthly credits a plan adds. */
 function Artwork({ cost, balance, pro }: { cost: number; balance: number; pro: boolean }): ReactNode {
   const filled = Math.round(METER_WIDTH * Math.min(Math.max(balance / cost, 0), 1));
   return (
@@ -27,7 +25,7 @@ function Artwork({ cost, balance, pro }: { cost: number; balance: number; pro: b
           <circle cx="298" cy="58" r="22" fill="none" strokeWidth="5" strokeLinecap="round" strokeDasharray="104 34" transform="rotate(-100 298 58)" className="stroke-primary" />
           <line x1="298" y1="58" x2="298" y2="44" strokeWidth="2" strokeLinecap="round" className="stroke-ink" />
           <line x1="298" y1="58" x2="308" y2="64" strokeWidth="2" strokeLinecap="round" className="stroke-ink" />
-          <text x="298" y="108" fontSize="12" textAnchor="middle" className="fill-ink-soft">Refills every 5 hours</text>
+          <text x="298" y="108" fontSize="12" textAnchor="middle" className="fill-ink-soft">Credits every month</text>
         </>
       )}
     </svg>
@@ -95,28 +93,29 @@ export function CreditShortfallDialog({
               <>
                 <div className="mt-5 rounded-xl border border-hairline p-4">
                   <div className="flex items-baseline justify-between">
-                    <span className="text-sm font-medium">Pro</span>
+                    <span className="text-sm font-medium">Plans</span>
                     <span className="text-sm">
+                      <span className="text-ink-soft">from </span>
                       <span className="font-medium">{proPrice}</span>
                       <span className="text-ink-soft"> a month</span>
                     </span>
                   </div>
                   <ul className="mt-3 flex flex-col gap-2.5">
-                    <Benefit icon={RefreshCw}>No credits to count. Limits refill every five hours and every week.</Benefit>
-                    <Benefit icon={Search}>No daily search limits.</Benefit>
-                    <Benefit icon={Coins}>Buy credits to keep going when a limit is full.</Benefit>
+                    <Benefit icon={RefreshCw}>New credits every month.</Benefit>
+                    <Benefit icon={Coins}>Credit packs when you need more.</Benefit>
+                    <Benefit icon={CreditCard}>Pay by card or PayNow.</Benefit>
                   </ul>
                 </div>
-                <RedirectButton action={startSubscription} className="mt-5 h-11 w-full">
-                  Upgrade to Pro
-                </RedirectButton>
+                <Link href="/pricing#pricing" className="btn btn-primary btn-lg mt-5 w-full">
+                  See plans
+                </Link>
               </>
             )}
 
             <button type="button" onClick={onClose} className="mt-1.5 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-full text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
               Shorten the video instead
             </button>
-            {pro ? null : <p className="mt-1 text-center text-xs text-ink-soft">Cancel any time from your billing page.</p>}
+            
           </div>
         </Dialog.Content>
       </Dialog.Portal>

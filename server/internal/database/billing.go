@@ -157,15 +157,22 @@ func (s *BillingStore) SaveSubscription(ctx context.Context, sub billing.Subscri
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
+	method := sub.Method
+	if method == "" {
+		method = billing.MethodCard
+	}
 	_, err = tx.Exec(ctx, `
-		insert into public.subscriptions (user_id, status, stripe_customer, stripe_subscription, current_period_end)
-		values ($1, $2, nullif($3, ''), nullif($4, ''), $5)
+		insert into public.subscriptions (user_id, status, stripe_customer, stripe_subscription, current_period_end, plan, billing_interval, method)
+		values ($1, $2, nullif($3, ''), nullif($4, ''), $5, nullif($6, ''), nullif($7, ''), $8)
 		on conflict (user_id) do update set
 			status = excluded.status,
 			stripe_customer = coalesce(excluded.stripe_customer, public.subscriptions.stripe_customer),
 			stripe_subscription = coalesce(excluded.stripe_subscription, public.subscriptions.stripe_subscription),
 			current_period_end = coalesce(excluded.current_period_end, public.subscriptions.current_period_end),
-			updated_at = now()`, sub.UserID, sub.Status, sub.StripeCustomer, sub.StripeSubscription, sub.PeriodEnd)
+			plan = coalesce(excluded.plan, public.subscriptions.plan),
+			billing_interval = coalesce(excluded.billing_interval, public.subscriptions.billing_interval),
+			method = excluded.method,
+			updated_at = now()`, sub.UserID, sub.Status, sub.StripeCustomer, sub.StripeSubscription, sub.PeriodEnd, sub.Plan, sub.Interval, method)
 	if err != nil {
 		return err
 	}
@@ -204,9 +211,10 @@ func (s *BillingStore) PaymentFailing(ctx context.Context, userID string) (bool,
 func (s *BillingStore) SubscriptionOf(ctx context.Context, userID string) (billing.Subscription, error) {
 	var sub billing.Subscription
 	err := s.pool.QueryRow(ctx, `
-		select user_id::text, status, coalesce(stripe_customer, ''), coalesce(stripe_subscription, ''), current_period_end
+		select user_id::text, status, coalesce(stripe_customer, ''), coalesce(stripe_subscription, ''), current_period_end,
+			coalesce(plan, ''), coalesce(billing_interval, ''), method
 		from public.subscriptions where user_id = $1`, userID).
-		Scan(&sub.UserID, &sub.Status, &sub.StripeCustomer, &sub.StripeSubscription, &sub.PeriodEnd)
+		Scan(&sub.UserID, &sub.Status, &sub.StripeCustomer, &sub.StripeSubscription, &sub.PeriodEnd, &sub.Plan, &sub.Interval, &sub.Method)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sub, billing.ErrNotFound
 	}

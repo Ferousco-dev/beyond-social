@@ -57,7 +57,7 @@ export function TrendingPanel({
   withTransform = false,
 }: {
   signupIndustry: string;
-  plan: "free" | "pro";
+  plan: string;
   /** What searching allows on this plan, for free accounts only. */
   note?: string;
   /** Discover also offers turning a found video into a new one. */

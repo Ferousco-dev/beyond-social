@@ -24,21 +24,23 @@ func WeekStart(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day()-back, 0, 0, 0, 0, time.UTC)
 }
 
+// Plan says which plan is in force. A card plan lasts while Stripe keeps it
+// active, with three days of grace while a failed card is retried. A PayNow plan
+// lasts until the end of the period paid for. A row with no plan is the old Pro.
 func (s *UsageStore) Plan(ctx context.Context, userID string) (credits.Plan, error) {
-	var pro bool
+	var plan string
 	err := s.pool.QueryRow(ctx, `
-		select exists (
-			select 1 from public.subscriptions
-			where user_id = $1
-			  and (status in ('active', 'trialing')
-			       or (status = 'past_due' and current_period_end + interval '3 days' > now())))`, userID).Scan(&pro)
+		select coalesce(plan, 'pro') from public.subscriptions
+		where user_id = $1
+		  and ((status in ('active', 'trialing') and (method = 'card' or current_period_end > now()))
+		       or (status = 'past_due' and current_period_end + interval '3 days' > now()))`, userID).Scan(&plan)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return credits.PlanFree, nil
+	}
 	if err != nil {
 		return credits.PlanFree, err
 	}
-	if pro {
-		return credits.PlanPro, nil
-	}
-	return credits.PlanFree, nil
+	return credits.Plan(plan), nil
 }
 
 type state struct {

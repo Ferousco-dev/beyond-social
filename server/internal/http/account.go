@@ -9,7 +9,6 @@ import (
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/accounts"
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
-	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
 )
 
 func (a *App) renameMe(w http.ResponseWriter, r *http.Request) {
@@ -59,8 +58,8 @@ func (a *App) deleteMe(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	if plan == credits.PlanPro {
-		writeError(w, http.StatusConflict, "subscription_active", "cancel your Pro subscription before deleting your account")
+	if plan.Paid() {
+		writeError(w, http.StatusConflict, "subscription_active", "your plan is still active. Cancel it, or wait for it to end, before deleting your account")
 		return
 	}
 	switch err := a.deps.Accounts.Delete(r.Context(), profile.ID, profile.Email, req.ConfirmEmail, a.deps.SignIns); {

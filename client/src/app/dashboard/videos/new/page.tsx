@@ -24,7 +24,8 @@ export default async function VideosNewPage(): Promise<ReactNode> {
     goApi("/api/v1/plans", plansResponse, { anonymous: true }),
   ]);
   // Only a Free member is shown the Pro offer, and only when the price is known.
-  const proPrice = user.plan === "free" && plans.ok ? formatPrice(plans.data.data.pro_price_cents, "usd") : null;
+  const cheapest = plans.ok ? plans.data.data.plans.reduce<{ cents: number; currency: string } | null>((low, p) => (low && low.cents <= p.month_cents ? low : { cents: p.month_cents, currency: p.currency }), null) : null;
+  const proPrice = user.plan === "free" && cheapest ? formatPrice(cheapest.cents, cheapest.currency) : null;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10">

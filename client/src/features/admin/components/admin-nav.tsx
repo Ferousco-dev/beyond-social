@@ -12,7 +12,7 @@ const SECTIONS: ReadonlyArray<{ href: Route; label: string; icon: typeof Users }
   // Revenue is hidden until its costs come from real provider bills; the page is kept for then.
   // { href: "/dashboard/admin/revenue" as Route, label: "Revenue", icon: LineChart },
   { href: "/dashboard/admin/spend" as Route, label: "AI spend", icon: Cpu },
-  { href: "/dashboard/admin/packs" as Route, label: "Credit packs", icon: CreditCard },
+  { href: "/dashboard/admin/packs" as Route, label: "Plans and packs", icon: CreditCard },
   { href: "/dashboard/admin/providers" as Route, label: "Provider keys", icon: KeyRound },
   { href: "/dashboard/admin/alerts" as Route, label: "Alerts", icon: AlertTriangle },
   { href: "/dashboard/admin/monitoring" as Route, label: "Monitoring", icon: Activity },

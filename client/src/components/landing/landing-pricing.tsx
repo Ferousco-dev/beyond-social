@@ -1,9 +1,8 @@
 import { Check } from "@/components/icons";
 import { type ReactNode } from "react";
 
-import { startSubscription } from "@/features/billing/actions";
 import { formatPrice, perCredit } from "@/features/billing/format";
-import { RedirectButton } from "@/features/billing/redirect-button";
+import { PlanPicker } from "@/features/billing/plan-picker";
 import { goApi } from "@/lib/go-api/client";
 import { packsResponse, plansResponse, type PlanInfo } from "@/lib/go-api/schemas";
 import { FREE_SIGNUP_CREDITS } from "@/lib/marketing/credits";
@@ -33,14 +32,35 @@ function freeFeatures(plan: PlanInfo | null): string[] {
 }
 
 /**
- * Pricing: a Free plan paid in credits and a Pro plan paid by the month. The
- * prices and limits are read from the server, so the admin's numbers are what show.
+ * Pricing: Free, then the paid plans in Singapore dollars. Prices and credits are
+ * read from the server, so the admin's numbers are what show.
  */
 export async function LandingPricing(): Promise<ReactNode> {
   const [plans, packs] = await Promise.all([goApi("/api/v1/plans", plansResponse, { anonymous: true }), goApi("/api/v1/packs", packsResponse, { anonymous: true })]);
   const plan = plans.ok ? plans.data.data : null;
   const list = packs.ok ? packs.data.data : [];
-  const price = formatPrice(plan?.pro_price_cents ?? 2000, "usd");
+
+  const free = (
+    <article className="bs-pr-card">
+      <div className="bs-pr-head">
+        <h3 className="bs-pr-name">Free</h3>
+        <span className="bs-pr-pill">No card needed</span>
+      </div>
+      <div className="bs-pr-price">
+        <span className="bs-pr-amount">S$0</span>
+        <span className="bs-pr-period">/ forever</span>
+      </div>
+      <p className="bs-pr-line">Try everything once.</p>
+      <ul className="bs-pr-list">
+        {freeFeatures(plan).map((text) => (
+          <Feature key={text}>{text}</Feature>
+        ))}
+      </ul>
+      <Link href="/signup" className="bs-btn-outline bs-pr-btn">
+        Start free
+      </Link>
+    </article>
+  );
 
   return (
     <section id="pricing" aria-labelledby="pricing-title" className="bs-section">
@@ -53,57 +73,12 @@ export async function LandingPricing(): Promise<ReactNode> {
         </h2>
       </header>
 
-      <div className="bs-pr-grid two">
-        <article className="bs-pr-card">
-          <div className="bs-pr-head">
-            <h3 className="bs-pr-name">Free</h3>
-            <span className="bs-pr-pill">No card needed</span>
-          </div>
-          <div className="bs-pr-price">
-            <span className="bs-pr-amount">$0</span>
-            <span className="bs-pr-period">/ forever</span>
-          </div>
-          <p className="bs-pr-line">Credits to try everything once.</p>
-          <ul className="bs-pr-list">
-            {freeFeatures(plan).map((text) => (
-              <Feature key={text}>{text}</Feature>
-            ))}
-          </ul>
-          <Link href="/signup" className="bs-btn-outline bs-pr-btn">
-            Start free
-          </Link>
-        </article>
-
-        <article className="bs-pr-card main">
-          <div className="bs-pr-head">
-            <h3 className="bs-pr-name">Pro</h3>
-            <span className="bs-pr-pill live">Most popular</span>
-          </div>
-          <div className="bs-pr-price">
-            <span className="bs-pr-amount">{price}</span>
-            <span className="bs-pr-period">/ month</span>
-          </div>
-          <p className="bs-pr-line">For posting every day without counting credits.</p>
-          <ul className="bs-pr-list">
-            <Feature>No credits to count</Feature>
-            <Feature>A usage limit that refills every five hours, plus a weekly limit</Feature>
-            <Feature>No daily search limits</Feature>
-            <Feature>Buy credits to keep going when a limit is full</Feature>
-          </ul>
-          <div className="bs-pr-btn">
-            <RedirectButton action={startSubscription} signedOutHref="/signup" className="home-btn-brand w-full">
-              Upgrade to Pro
-            </RedirectButton>
-          </div>
-        </article>
-      </div>
-
-      <p className="bs-pr-note">Cancel any time from your billing page.</p>
+      <PlanPicker plans={plan?.plans ?? []} free={free} />
 
       {list.length > 0 ? (
         <div className="mx-auto mt-16 max-w-[1080px]">
-          <h3 className="text-center text-[17px] font-bold tracking-[-0.02em] text-[#0a1a38]">Credit packs for Pro members</h3>
-          <p className="mt-1 text-center text-[14.5px] text-[#516283]">When a limit is full, wait for it to refill or use credits to keep working.</p>
+          <h3 className="text-center text-[17px] font-bold tracking-[-0.02em] text-[#0a1a38]">Credit packs for members</h3>
+          <p className="mt-1 text-center text-[14.5px] text-[#516283]">Run out before the month ends? Top up.</p>
           <ul aria-label="Credit packs" className="mx-auto mt-6 grid max-w-[760px] gap-4 sm:grid-cols-3">
             {list.map((pack) => (
               <li key={pack.id} className="bs-pr-card items-center !p-6 text-center">
