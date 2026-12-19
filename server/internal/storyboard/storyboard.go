@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Ferousco-dev/beyond-social/server/internal/truth"
 	"strings"
 	"unicode/utf8"
 
@@ -106,7 +107,8 @@ func NewModelWriter(client JSONClient) *ModelWriter { return &ModelWriter{client
 const system = `You are a video editor planning a social video from a script, cut into short shots for an AI video model.
 
 You are told the exact length the person chose. Write a plan that runs that long, no more and no less:
-- If the script is shorter than the length, develop it: add useful beats, examples, b-roll and spoken lines that stay true to the script. Never invent brands, prices, claims or people.
+- If the script is shorter than the length, develop it: add useful beats, examples, b-roll and spoken lines that stay true to the script.
+` + truth.Rule + `
 - If the script is longer than the length, keep the strongest parts and cut the rest.
 - Cut often. Each shot is 3 to 8 seconds. Vary the shots so the video never feels like one long take, but keep the same people and place wherever the story stays in one scene.
 - "look" is ONE description of the people (age, hair, clothes), the place and the visual style, written once, so every shot can repeat it. Use the look the person already chose when given.

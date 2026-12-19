@@ -103,9 +103,9 @@ export default async function AnalyticsPage(): Promise<ReactNode> {
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(
           [
-            ["Views", totals.views.toLocaleString()],
-            ["Likes", totals.likes.toLocaleString()],
-            ["Comments", totals.comments.toLocaleString()],
+            ["Views", totals.views.toLocaleString("en-US")],
+            ["Likes", totals.likes.toLocaleString("en-US")],
+            ["Comments", totals.comments.toLocaleString("en-US")],
             ["Engagement", engagement === null ? "-" : `${engagement.toFixed(1)}%`],
           ] as const
         ).map(([label, value]) => (
@@ -168,8 +168,8 @@ export default async function AnalyticsPage(): Promise<ReactNode> {
                 <p className="mt-0.5 truncate text-sm text-ink-soft">{post.title || post.caption || "Untitled video"}</p>
                 {latest ? (
                   <p className="mt-1.5 text-xs tabular-nums text-ink-soft">
-                    {latest.views.toLocaleString()} views · {latest.likes.toLocaleString()} likes ·{" "}
-                    {latest.comments.toLocaleString()} comments
+                    {latest.views.toLocaleString("en-US")} views · {latest.likes.toLocaleString("en-US")} likes ·{" "}
+                    {latest.comments.toLocaleString("en-US")} comments
                     {rate !== null ? ` · ${rate.toFixed(1)}% engaged` : null}
                   </p>
                 ) : (

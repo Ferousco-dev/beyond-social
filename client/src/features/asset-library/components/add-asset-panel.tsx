@@ -267,10 +267,6 @@ export function AddAssetPanel({
             placeholder={meta.example}
             className="h-11 rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
           />
-          <p className="text-xs leading-relaxed text-ink-soft">
-            Name it so you can tell it apart later. For example, “{meta.example}
-            ”.
-          </p>
           {groups.length > 0 && !byPhone ? (
             <div className="mt-1 flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">Group</span>

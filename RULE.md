@@ -57,6 +57,8 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **TEXT-1** Text people read is plain, warm and short. No em dashes (`no-em-dash`), no hype words, no filler. Run it through the humanizer skill.
 - **TEXT-2** Never name the AI providers or say how the product works inside (`no-provider-names-in-copy`, `no-our-ai-copy`).
 - **TEXT-3** Same word for the same thing everywhere.
+- **TEXT-4** Every prompt that writes words for a business (scripts, captions, week plans, storyboards) carries `truth.Rule`: no invented prices, results, reply or delivery times, guarantees or names. Held by `TestPromptsForbidInventedPromisesAndTimes` in each package.
+- **TEXT-5** Numbers and dates are written one way on every page: name the locale, never a bare `toLocaleString()` (`fixed-number-format`).
 
 ## ERR: Error messages
 
@@ -89,6 +91,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-7** A form with a password or key says `method="post"`, and its submit button stays disabled until the page script runs. Before that, the browser sends the form itself and would put every field in the address. Checked by the `secret-forms-post` guard.
 - **SEC-8** Every page and route the app ships is on the served list in `client/src/lib/availability.ts`. Checked by `availability.test.ts`.
 - **SEC-9** Every Go struct the API sends has `json:"snake_case"` names matching the site's schema, held by a test that reads the sent field names.
+- **SEC-12** A password change signs every other device out at once. Held by `a new password signs every other device out at once` (`change-password.test.ts`).
 - **SEC-11** The credit ledger only gains rows. The database refuses edits and deletes, and refuses deleting a profile that has credit history; a mistake is fixed with a correcting row (a credit adjustment). Closing an account soft-deletes the sign-in so nothing cascades. A nightly check alerts an admin if any balance is not the sum of its ledger. Held by `TestTheCreditLedgerRefusesEditsAndDeletes`, `TestAProfileWithCreditHistoryCannotBeHardDeleted`, `TestTheLedgerCheckFindsABalanceThatDoesNotMatchItsHistory` and `TestRemoveUserSoftDeletesSoTheProfileAndCreditHistoryStay`.
 - **SEC-10** A payment adds credits or plan time only when Stripe's signed message shows exactly the amount and currency we asked for, and only once however often it arrives. The browser names a plan, an interval and a method, never a price. Held by `TestAPlanPaymentForTheWrongAmountAddsNothing`, `TestAPackPaidForTheWrongAmountAddsNothing`, `TestManyCopiesOfOnePaidMessageAddCreditsAndTimeExactlyOnce` and `TestBillingEndpoints`.
 

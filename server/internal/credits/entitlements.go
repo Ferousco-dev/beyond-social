@@ -58,7 +58,7 @@ func (e *Entitlements) SearchAllowance(ctx context.Context, userID string) (int,
 		return 0, err
 	}
 	if used >= perDay {
-		return 0, &UpgradeError{Reason: fmt.Sprintf("The Free plan includes %d searches a day. Upgrade to Pro for unlimited searching.", perDay)}
+		return 0, &UpgradeError{Reason: fmt.Sprintf("The Free plan includes %d searches a day. Choose a plan for unlimited searching.", perDay)}
 	}
 	return e.setting(ctx, SettingFreeSearchResults, 10), nil
 }

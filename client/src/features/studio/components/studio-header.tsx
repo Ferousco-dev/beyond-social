@@ -72,7 +72,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
         onBlur={(event) => {
           if (event.target.value.trim() === "") useStudio.getState().setTitle(FALLBACK_TITLE);
         }}
-        className="h-8 min-w-0 max-w-64 rounded-md bg-transparent px-2 text-sm font-medium text-ink hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none"
+        className="h-8 w-0 min-w-16 max-w-64 flex-1 truncate rounded-md bg-transparent px-2 text-sm font-medium text-ink hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none"
       />
       <span role="status" className={cn("flex items-center gap-1 text-xs", look.tone)}>
         {status === "saving" || status === "pending" ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
@@ -90,13 +90,15 @@ export function StudioHeader({ backHref }: { backHref: string }) {
       </span>
       <StrandedDraft />
       {notice ? (
-        <p role="alert" className="ml-auto flex items-center gap-2 truncate rounded-md bg-cloud px-3 py-1 text-xs text-ink">
+        <p role="alert" className="ml-auto flex min-w-0 items-center gap-2 truncate rounded-md bg-cloud px-3 py-1 text-xs text-ink">
           <span className="truncate">{notice}</span>
           <ErrorHelp code={noticeCode} className="shrink-0 underline underline-offset-2" />
         </p>
       ) : null}
-      <div className={cn("flex items-center gap-1.5", !notice && "ml-auto")}>
-        <CreditsLeft />
+      <div className={cn("flex shrink-0 items-center gap-1.5", !notice && "ml-auto")}>
+        <span className="hidden sm:contents">
+          <CreditsLeft />
+        </span>
         <TourButton tour="editor" />
         <div data-tour="studio-export">
           <ExportDialog />

@@ -22,6 +22,13 @@ export const RULES = [
     line: (text) => !/\b(logger|console)\./u.test(text) && literals(text).some((value) => /\b(something went wrong|the server|request failed|that did not work|been told|the team|our logs|internal error|on our side)\b/iu.test(value)),
   },
   {
+    id: "fixed-number-format",
+    fix: "16 Dec 2026 live test: analytics wrote numbers in the browser's own style while other pages used 1,234, so the same count looked different from page to page.",
+    message: "Name the locale: toLocaleString(\"en-US\") for counts, or a shared formatter. A bare toLocaleString() follows each browser and mixes formats.",
+    files: /\.(tsx?)$/u,
+    line: (text) => /\.toLocale(Date|Time)?String\(\s*\)/u.test(text),
+  },
+  {
     id: "no-em-dash",
     fix: "Owner rule, broken on 26 Nov 2026: placeholders used an em dash.",
     message: "Em dashes are not used anywhere. Use a colon, a comma, or a hyphen.",

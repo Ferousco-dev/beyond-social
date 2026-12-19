@@ -77,7 +77,7 @@ export function ViewsChart({ days }: { days: readonly DayPoint[] }): ReactNode {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs text-ink-soft">{metric === "views" ? "Views" : "Likes"}, last {range} days</p>
-          <p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{total.toLocaleString()}</p>
+          <p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{total.toLocaleString("en-US")}</p>
         </div>
         <div className="flex gap-2">
           <Segmented label="Metric" value={metric} options={["views", "likes"] as const} onChange={setMetric} format={(m) => (m === "views" ? "Views" : "Likes")} />
@@ -86,7 +86,7 @@ export function ViewsChart({ days }: { days: readonly DayPoint[] }): ReactNode {
       </div>
 
       <div className="relative mt-3">
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full touch-pan-y" role="img" aria-label={`${metric} per day, ${total.toLocaleString()} in total`} onPointerMove={move} onPointerLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full touch-pan-y" role="img" aria-label={`${metric} per day, ${total.toLocaleString("en-US")} in total`} onPointerMove={move} onPointerLeave={() => setHover(null)}>
           <defs>
             <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor={colour} stopOpacity="0.28" />
@@ -123,7 +123,7 @@ export function ViewsChart({ days }: { days: readonly DayPoint[] }): ReactNode {
             style={{ left: `${Math.min(88, Math.max(12, (x(hover) / WIDTH) * 100))}%` }}
           >
             <p className="text-ink-soft">{active.label}</p>
-            <p className="font-semibold tabular-nums text-ink">{active[metric].toLocaleString()}</p>
+            <p className="font-semibold tabular-nums text-ink">{active[metric].toLocaleString("en-US")}</p>
           </div>
         ) : null}
       </div>
@@ -141,7 +141,7 @@ export function BarList({ items, unit }: { items: readonly { readonly label: str
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate text-ink">{item.label}</span>
             <span className="shrink-0 tabular-nums text-ink-soft">
-              {item.value.toLocaleString()} {unit}
+              {item.value.toLocaleString("en-US")} {unit}
             </span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-cloud" role="presentation">

@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -63,6 +64,9 @@ func (a *App) withCrashReports(next http.Handler) http.Handler {
 		noted := note.message != ""
 		note.mu.Unlock()
 		if rec.status != http.StatusInternalServerError && !noted {
+			return
+		}
+		if errors.Is(r.Context().Err(), context.Canceled) {
 			return
 		}
 		note.mu.Lock()

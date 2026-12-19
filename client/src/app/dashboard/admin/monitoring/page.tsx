@@ -1,4 +1,5 @@
 import { AlertTriangle, CircleCheck } from "@/components/icons";
+import { alertTitle } from "@/features/admin-console/alert-title";
 import { type Metadata, type Route } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
@@ -37,7 +38,6 @@ function when(value: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-const PROVIDER_NAMES: Readonly<Record<string, string>> = { kie: "The video AI", apify: "The trend search", gemini: "The writing AI", resend: "Email", stripe: "Payments" };
 
 function Figure({ label, value, bad = false }: { readonly label: string; readonly value: number; readonly bad?: boolean }): ReactNode {
   return (
@@ -198,7 +198,7 @@ export default async function AdminMonitoringPage(): Promise<ReactNode> {
               <li key={alert.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
                 <div className="min-w-0">
                   <p className="text-[13px] font-medium text-ink">
-                    {PROVIDER_NAMES[alert.provider] ?? alert.provider} {alert.kind === "quota" ? "is running out of credit. Top it up." : "refused our key. Check Provider keys."}
+                    {alertTitle(alert)}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-soft">
                     Happened {alert.count} {alert.count === 1 ? "time" : "times"}

@@ -43,7 +43,7 @@ export function PasswordForm() {
     >
       <h2 className="text-sm font-semibold text-ink">Password</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        You stay signed in on this device. Other devices keep their session until it expires.
+        You stay signed in here. Other devices are signed out.
       </p>
 
       <div className="mt-4">

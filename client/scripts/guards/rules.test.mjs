@@ -11,6 +11,11 @@ const rule = (id) => {
   return found;
 };
 
+test("fixed-number-format catches a count written in the browser's own style", () => {
+  assert.equal(rule("fixed-number-format").line('["Views", totals.views.toLocaleString()],'), true);
+  assert.equal(rule("fixed-number-format").line('["Views", totals.views.toLocaleString("en-US")],'), false);
+});
+
 test("no-em-dash catches an em dash and passes a hyphen", () => {
   assert.equal(rule("no-em-dash").line('value={ok ? count : "—"}'), true);
   assert.equal(rule("no-em-dash").line('value={ok ? count : "-"}'), false);

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -59,6 +60,25 @@ func TestAServerErrorRaisesAnAlertForItsRoute(t *testing.T) {
 	if got.Kind != alerts.KindServerError || got.Provider != "GET /api/v1/jobs/{id}" || got.Message != "connection reset" || got.UserID != alice {
 		t.Fatalf("alert %+v: want server_error on the route pattern with the cause and the person", got)
 	}
+}
+
+func TestARequestThePersonLeftRaisesNoAlert(t *testing.T) {
+	store := newCrashStore()
+	app := &App{deps: Deps{Alerts: alerts.NewService(store, nil)}}
+	failing := app.withCrashReports(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	failing.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/jobs", nil).WithContext(ctx))
+	time.Sleep(50 * time.Millisecond)
+	if n := len(store.alerts()); n != 0 {
+		t.Fatalf("a closed page is not a server error, got %d alerts", n)
+	}
+
+	failing.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/jobs", nil))
+	store.wait(t)
 }
 
 func TestARequestThatSucceedsRaisesNoAlert(t *testing.T) {

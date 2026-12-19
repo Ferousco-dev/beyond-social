@@ -1,5 +1,6 @@
 "use server";
 
+import { changePassword } from "./change-password";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -47,9 +48,11 @@ export async function updatePassword(input: z.input<typeof passwordSchema>): Pro
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Check those passwords" };
   }
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return { status: "error", message: passwordProblem(error.code) };
-  return { status: "ok", message: "Password changed." };
+  const result = await changePassword(supabase.auth, parsed.data.password);
+  if (!result.ok) return { status: "error", message: passwordProblem(result.code) };
+  return result.othersSignedOut
+    ? { status: "ok", message: "Password changed. Other devices are signed out." }
+    : { status: "ok", message: "Password changed. Other devices could not be signed out, so sign out of them yourself." };
 }
 
 /** Our own words for why a new password was refused; the sign-in service's text never reaches the person. */

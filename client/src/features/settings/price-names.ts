@@ -29,7 +29,20 @@ export const PRICE_NAMES: Readonly<Record<string, { readonly name: string; reado
   discovery_search: { name: "Search what is trending", per: "each search", group: "Discover" },
 };
 
-/** A readable name for an action the list does not know yet, so a new price still shows. */
+/**
+ * Actions priced per variant, written "base:seconds:quality", such as
+ * video_transform:10:1080p. One name covers every variant.
+ */
+const VARIANT_NAMES: Readonly<Record<string, { readonly name: string; readonly group: string }>> = {
+  video_transform: { name: "Remake a found video", group: "Discover" },
+};
+
+/** A readable name for an action, including priced variants, so no raw key reaches the screen. */
 export function priceName(action: string): { name: string; per: string; group: string } {
+  const [base, seconds, quality] = action.split(":");
+  const variant = base ? VARIANT_NAMES[base] : undefined;
+  if (variant && seconds) {
+    return { name: variant.name, per: `each ${seconds} second clip${quality ? `, ${quality}` : ""}`, group: variant.group };
+  }
   return PRICE_NAMES[action] ?? { name: action.replaceAll("_", " ").replace(/^./u, (c) => c.toUpperCase()), per: "each use", group: "Other" };
 }

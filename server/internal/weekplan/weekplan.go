@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Ferousco-dev/beyond-social/server/internal/truth"
 	"strings"
 	"time"
 
@@ -189,7 +190,8 @@ Write five ideas they could film or have made this week, each different: for exa
 - "format": the kind of video, one of the allowed values. Use at least four different formats.
 - "seconds": how long it should run.
 - "platform": where it should go out first. Spread them across the platforms.
-Use what they saved about their business. When they list videos they made, do not repeat them; build on their subjects. When they list their best posts, make more like the most viewed ones and say so in "why". Never invent prices, discounts, names or facts they did not give; when an idea needs one, say "your offer" or similar.`
+Use what they saved about their business. When they list videos they made, do not repeat them; build on their subjects. When they list their best posts, make more like the most viewed ones and say so in "why".
+` + truth.Rule
 
 func (s *Service) brief(ctx context.Context, userID, industry string, made []string, posted []Posted) string {
 	var b strings.Builder

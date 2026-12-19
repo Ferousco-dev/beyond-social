@@ -2,7 +2,7 @@
 
 import { type Route } from "next";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Lightbulb } from "@/components/icons";
@@ -46,6 +46,8 @@ const FORMAT_TONE: Readonly<Record<string, string>> = {
  */
 export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null }) {
   const router = useRouter();
+  const [opening, startOpening] = useTransition();
+  const [openingTitle, setOpeningTitle] = useState<string | null>(null);
   const [plan, setPlan] = useState(initial);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -89,7 +91,8 @@ export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null })
       window.sessionStorage.removeItem("bs:quick-start");
       const own: OwnIdea = { title: idea.title, objective: ideaBrief(idea), attachments: [] };
       window.sessionStorage.setItem(OWN_IDEA_KEY, JSON.stringify(own));
-      router.push("/dashboard/videos/new" as Route);
+      setOpeningTitle(idea.title);
+      startOpening(() => router.push("/dashboard/videos/new" as Route));
     } catch {
       setProblem("This browser could not save the idea. Check its storage settings and try again.");
     }
@@ -140,7 +143,7 @@ export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null })
             className="-mx-4 mt-4 grid snap-x snap-mandatory scroll-px-4 auto-cols-[min(78%,17.5rem)] grid-flow-col grid-rows-[repeat(6,auto)] gap-x-3 overflow-x-auto px-4 pb-1 sm:auto-cols-[17rem] [scrollbar-width:none] sm:-mx-5 sm:scroll-px-5 sm:px-5 [&::-webkit-scrollbar]:hidden"
           >
             {orderIdeas(ideas.ideas, ideas.week, now).map((dated) => (
-              <IdeaCard key={`${dated.idea.day}-${dated.idea.title}`} dated={dated} onMake={make} />
+              <IdeaCard key={`${dated.idea.day}-${dated.idea.title}`} dated={dated} onMake={make} busy={opening} opening={opening && openingTitle === dated.idea.title} />
             ))}
           </ol>
         ) : locked ? (
@@ -159,7 +162,7 @@ export function WeekPlanCard({ initial }: { readonly initial: WeekPlan | null })
   );
 }
 
-function IdeaCard({ dated, onMake }: { readonly dated: DatedIdea<Idea>; readonly onMake: (idea: Idea) => void }) {
+function IdeaCard({ dated, onMake, busy, opening }: { readonly dated: DatedIdea<Idea>; readonly onMake: (idea: Idea) => void; readonly busy: boolean; readonly opening: boolean }) {
   const { idea, when, date } = dated;
   const length = lengthLabel(idea.seconds);
   const platform = platformName(idea.platform);
@@ -222,10 +225,12 @@ function IdeaCard({ dated, onMake }: { readonly dated: DatedIdea<Idea>; readonly
         <button
           type="button"
           onClick={() => onMake(idea)}
-          aria-label={`Make this: ${idea.title}`}
+          disabled={busy}
+          aria-busy={opening}
+          aria-label={opening ? `Opening: ${idea.title}` : `Make this: ${idea.title}`}
           className={cn("btn btn-md w-full", today ? "btn-primary" : "btn-secondary")}
         >
-          Make this
+          {opening ? "Opening…" : "Make this"}
         </button>
       </div>
     </li>

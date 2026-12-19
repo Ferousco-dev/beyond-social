@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { reportPageError } from "@/lib/errors/report-action";
+import { firstFrames } from "@/lib/errors/stack";
 
 /** Stops the page behind from scrolling while `locked` is true, and always lets go. */
 export function useBodyScrollLock(locked: boolean): void {
@@ -24,7 +25,7 @@ export function useReportError(error: unknown): void {
     const digest = "digest" in details && typeof details.digest === "string" ? details.digest : "";
     void reportPageError({
       page: window.location.pathname.slice(0, 300),
-      message: `${details.name}: ${details.message}`.slice(0, 1000),
+      message: `${details.name}: ${details.message}${firstFrames(details.stack)}`.slice(0, 1000),
       digest: digest.slice(0, 100),
     }).catch(() => undefined);
   }, [error]);

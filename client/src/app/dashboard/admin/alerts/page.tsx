@@ -2,22 +2,12 @@ import { type Metadata } from "next";
 import { type ReactNode } from "react";
 
 import { AlertEmailForm } from "@/features/admin-console/components/alert-email-form";
+import { alertTitle, showsMessage } from "@/features/admin-console/alert-title";
 import { ResolveAlertButton } from "@/features/admin-console/components/resolve-alert-button";
 import { alertEmailResponse, alertsResponse } from "@/lib/go-api/admin-schemas";
 import { goApi } from "@/lib/go-api/client";
 
 export const metadata: Metadata = { title: "Admin · Alerts" };
-
-const NAMES: Readonly<Record<string, string>> = { kie: "KIE", apify: "Apify", gemini: "Gemini", resend: "Resend", stripe: "Stripe" };
-
-const CRASHES: Readonly<Record<string, string>> = { server_error: "Server error", page_error: "Page crashed" };
-
-function alertTitle(alert: { readonly kind: string; readonly provider: string }): string {
-  const crash = CRASHES[alert.kind];
-  if (crash) return `${crash} · ${alert.provider}`;
-  if (alert.kind === "ledger_mismatch") return "Credits · balance does not match its history";
-  return `${NAMES[alert.provider] ?? alert.provider} · ${alert.kind === "quota" ? "running out of credit" : "key refused"}`;
-}
 
 export default async function AdminAlertsPage(): Promise<ReactNode> {
   const [result, email] = await Promise.all([
@@ -48,7 +38,7 @@ export default async function AdminAlertsPage(): Promise<ReactNode> {
                 <p className="text-sm font-medium text-ink">
                   {alertTitle(alert)}
                 </p>
-                {alert.kind in CRASHES || alert.kind === "ledger_mismatch" ? <p className="mt-0.5 break-words font-mono text-xs text-ink-soft">{alert.message}</p> : null}
+                {showsMessage(alert.kind) ? <p className="mt-0.5 break-words font-mono text-xs text-ink-soft">{alert.message}</p> : null}
                 <p className="mt-0.5 text-xs text-ink-soft">
                   {alert.count} {alert.count === 1 ? "time" : "times"} · last {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(alert.last_seen))}
                 </p>

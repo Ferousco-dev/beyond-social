@@ -17,8 +17,6 @@ export default async function ProjectsPage(): Promise<ReactNode> {
   const result = await goApi("/api/v1/editor/projects?limit=60", projectsResponse);
   const projects = result.ok
     ? [...result.data.data]
-        // Only projects that hold a video. An older API that does not say is trusted.
-        .filter((item) => item.has_video !== false)
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
         .map((item) => ({
           id: item.id,

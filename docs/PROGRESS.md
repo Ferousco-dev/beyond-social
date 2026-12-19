@@ -79,7 +79,21 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 ## Bugs from the 16 Dec live test, rechecked 19 Dec
 
 Fixed: sign-in form, black project cards, analytics names (Gemini C1), blog names (Gemini C2).
-Still open, worst first: other devices stay signed in after a password change; editor "Rendered fewer hooks" crash (untraced); AI scripts can still invent promises; editor tour pops up late; Projects shows fewer projects than the sidebar; the link dialog accepts any text; no feedback on "Make this" and Search hides its 5-credit cost; editor header and zoom cut off on phones; raw names like "Video transform:10:1080p"; mixed number and date formats; repeated text in two dialogs; Monitoring labels crashes as "refused our key" (Gemini M24).
+Fixed the same day (19 Dec):
+- A password change signs every other device out at once (SEC-12).
+- Every prompt that writes for a business shares one rule against invented prices, times, promises and names (TEXT-4).
+- The editor tour opens only in the first 3 seconds, and never after the person has clicked or typed.
+- Projects lists every project, the same as the sidebar.
+- "Use an existing video" checks the link first: only TikTok, Instagram or YouTube video links pass.
+- "Make this" shows "Opening…" while it loads. Search shows its price from the server.
+- On phones the editor header lets the project name shrink and hides the credit count; the zoom slider hides and the +/- buttons stay.
+- Priced variants such as "video_transform:10:1080p" show as "Remake a found video, each 10 second clip, 1080p".
+- Counts on analytics use one format; guard `fixed-number-format` (TEXT-5).
+- The link dialog's repeated line and the Label hint that repeated its placeholder are gone.
+- Monitoring and Alerts share one set of alert titles, so a crash is no longer called a refused key. A request the person left (closed the page) no longer counts as a server error.
+- Free search limit says "Choose a plan" instead of the old "Upgrade to Pro".
+
+Still open: the editor "Rendered fewer hooks" crash. Crash reports now carry the top 4 lines of the stack, so the next one can be traced. Dates still mix "19 Dec" and "19 December" styles between pages. Not checked in the browser: these screens need a sign-in.
 Gemini's full report was not saved, so items beyond these were not rechecked.
 
 ## Real-looking video, first fixes (16 Dec 2026)

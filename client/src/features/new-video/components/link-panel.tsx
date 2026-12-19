@@ -1,5 +1,6 @@
 "use client";
 
+import { videoLinkProblem } from "../video-link";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";
 import { useRef, useState } from "react";
@@ -53,7 +54,12 @@ export function LinkPanel({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (url.trim() !== "") open({ url: url.trim(), key: crypto.randomUUID() });
+        const problem = videoLinkProblem(url);
+        if (problem) {
+          setError(problem);
+          return;
+        }
+        open({ url: url.trim(), key: crypto.randomUUID() });
       }}
       className="flex flex-col gap-3"
     >
@@ -62,7 +68,10 @@ export function LinkPanel({
         <span className="flex flex-col gap-2 sm:flex-row">
           <input
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setError(null);
+            }}
             placeholder="https://…"
             inputMode="url"
             aria-label="Video link"
@@ -81,9 +90,7 @@ export function LinkPanel({
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
-      ) : (
-        <p className="text-xs text-ink-soft">We write you a fresh script from it. The video itself is never copied or changed.</p>
-      )}
+      ) : null}
     </form>
   );
 }

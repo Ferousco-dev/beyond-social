@@ -20,6 +20,7 @@ export function PaidButton({
   onClick,
   className,
   icon,
+  submit = false,
 }: {
   readonly action: string;
   /** How many of the action's units this press buys, e.g. 2 for a voiceover of 1,500 characters. */
@@ -31,6 +32,8 @@ export function PaidButton({
   readonly onClick: () => void;
   readonly className: string;
   readonly icon?: ReactNode;
+  /** Sends the form it sits in, so Enter in a field presses it too. */
+  readonly submit?: boolean;
 }) {
   const price = usePrice(action);
   if (busy) {
@@ -49,7 +52,7 @@ export function PaidButton({
     );
   }
   return (
-    <button type="button" disabled={disabled || price.state === "loading"} onClick={onClick} className={className}>
+    <button type={submit ? "submit" : "button"} disabled={disabled || price.state === "loading"} onClick={submit ? undefined : onClick} className={className}>
       {price.state === "ready" ? priceLabel(label, price.credits * units) : label}
     </button>
   );

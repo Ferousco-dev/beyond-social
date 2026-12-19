@@ -1,5 +1,6 @@
 "use client";
 
+import { PaidButton } from "@/components/billing/paid-button";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";
 import Link from "next/link";
@@ -271,13 +272,16 @@ export function TrendingPanel({
               aria-label="Search trending videos"
               className={cn(fieldClass, "min-w-0 flex-1")}
             />
-            <button
-              type="submit"
-              disabled={busy || query.trim() === ""}
+            <PaidButton
+              action="discovery_search"
+              label="Search"
+              busy={busy}
+              busyLabel="Searching…"
+              disabled={query.trim() === ""}
+              submit
+              onClick={() => undefined}
               className="btn btn-primary btn-md shrink-0"
-            >
-              {busy ? "Searching…" : "Search"}
-            </button>
+            />
           </span>
         </label>
       </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { mayStartTour } from "./start-gate";
 import "driver.js/dist/driver.css";
 import "./tour.css";
 
@@ -165,19 +166,28 @@ function TourOnPage({ tour, pathname, replayed }: { tour: TourId; pathname: stri
     active.current = instance;
     // Spotlighting changes the element's attributes, so wait until React owns it:
     // touching server HTML that is still waiting to hydrate makes the two disagree.
-    // React marks a hydrated node with a "__reactFiber" key. Gives up after 10s.
+    // React marks a hydrated node with a "__reactFiber" key.
     const selector = `[data-tour="${steps[first]!.target}"]`;
     const startedAt = Date.now();
     let timer = 0;
+    let interacted = false;
+    const touched = (): void => {
+      interacted = true;
+    };
+    window.addEventListener("pointerdown", touched, { capture: true, once: true });
+    window.addEventListener("keydown", touched, { capture: true, once: true });
     const start = (): void => {
+      if (!mayStartTour(Date.now() - startedAt, interacted)) return;
       const element = document.querySelector(selector);
       const hydrated = element !== null && Object.keys(element).some((name) => name.startsWith("__reactFiber"));
-      if (hydrated) timer = window.setTimeout(() => instance.drive(), 400);
-      else if (Date.now() - startedAt < 10_000) timer = window.setTimeout(start, 150);
+      if (hydrated) timer = window.setTimeout(() => (mayStartTour(Date.now() - startedAt, interacted) ? instance.drive() : undefined), 400);
+      else timer = window.setTimeout(start, 150);
     };
     start();
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", touched, { capture: true });
+      window.removeEventListener("keydown", touched, { capture: true });
       if (active.current === instance) {
         // Leaving the page mid-tour: keep the place, do not mark it done.
         skipped = false;

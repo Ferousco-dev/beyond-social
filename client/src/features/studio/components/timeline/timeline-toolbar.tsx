@@ -61,7 +61,7 @@ export function TimelineToolbar() {
         <span className="mx-1 h-4 w-px bg-hairline" />
         <ToolButton label="Snap to edges" active={snapping} onClick={toggleSnapping}><Magnet /></ToolButton>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         <ToolButton label="Zoom out" onClick={() => zoomBy(1 / STUDIO_ZOOM.STEP)}><ZoomOut /></ToolButton>
         <input
           type="range"
@@ -70,7 +70,7 @@ export function TimelineToolbar() {
           max={STUDIO_ZOOM.MAX}
           value={zoom}
           onChange={(event) => setZoom(Number(event.target.value))}
-          className="h-1 w-16 cursor-pointer accent-primary sm:w-24"
+          className="hidden h-1 w-24 cursor-pointer accent-primary sm:block"
         />
         <ToolButton label="Zoom in" onClick={() => zoomBy(STUDIO_ZOOM.STEP)}><ZoomIn /></ToolButton>
       </div>
