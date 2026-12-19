@@ -68,6 +68,12 @@ Client approved the pricing on 18 Dec and asked for Stripe with PayNow.
 - Not built: a reminder email before a PayNow period ends, carrying unused credits over (proposal said up to one month), and showing the right minutes per plan once the client settles them.
 - Next: the client's minutes request (Starter at least 4 videos of 3 minutes) does not fit S$129 with S$100 kept; settle the price, then change it in admin. Deploying needs the database backup set up, because this adds a migration.
 
+## Editor loads ahead, no loading labels (19 Dec 2026)
+
+- A moment after the editor opens, it loads in the background every side panel, the export engine, your saved music and your connected accounts, so opening any of them shows what is there at once.
+- The "Loading video…" label over the preview is gone; the last picture stays until the next is ready. "Loading your music…" is gone too.
+- Not checked in the browser: the editor needs a sign-in. No test: this is load timing, which the unit tests cannot see.
+
 ## Music no longer stutters in the preview (19 Dec 2026)
 
 - Cause: while a sound file was still loading, the preview paused its clock but the sound kept playing, ran ahead, and was pulled back again and again.

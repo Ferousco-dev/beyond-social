@@ -7,7 +7,8 @@ import { useId, useMemo, useState, type FormEvent } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { Button } from "@/components/ui/button";
-import { listConnections, startConnect } from "@/features/connections/actions";
+import { startConnect } from "@/features/connections/actions";
+import { takeAccounts } from "../lib/warm-accounts";
 import { type SocialStatus } from "@/lib/go-api/schemas";
 import { useLoad } from "@/lib/hooks/use-load";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ export function ExportDialog() {
   /** Loads the accounts, picks the first usable one, and has the AI write its caption, so the person only checks it. */
   const loadAccounts = (): void => {
     setAccounts({ status: "loading" });
-    void listConnections().then((result) => {
+    void takeAccounts().then((result) => {
       if (!result.ok) return setAccounts({ status: "error", message: result.message });
       setAccounts({ status: "ready", list: result.list });
       const usable = result.list.filter((a) => a.connected && !a.needs_reconnect).map((a) => a.platform as Platform);

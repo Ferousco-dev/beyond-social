@@ -1,5 +1,6 @@
 "use client";
 
+import { useWarmEditor } from "../hooks/use-warm-editor";
 import { useMemo, useState } from "react";
 
 import { useOnMount } from "@/lib/hooks/use-page-effects";
@@ -83,6 +84,7 @@ export function StudioScreen({ id, title, version, document, backHref, generatio
   });
   useAutosave();
   useMediaUrls();
+  useWarmEditor();
   useShortcuts();
 
   if (opened.error !== null) {

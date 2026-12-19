@@ -205,7 +205,6 @@ export function MusicPanel() {
       />
 
       <TrackList title="Your music" tracks={tracks} current={music?.src} busy={busy} onChoose={(track) => void choose(track)} onRemove={(track) => void remove(track)}>
-        {library.status === "loading" ? <p className="text-xs text-ink-soft">Loading your music…</p> : null}
         {library.status === "error" ? (
           <p role="alert" className="text-xs text-destructive">
             {library.message}
