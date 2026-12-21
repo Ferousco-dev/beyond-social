@@ -41,12 +41,14 @@ export interface DiscoverPost {
 }
 
 export type DiscoverResult =
-  | {
-      status: "ok";
-      posts: readonly DiscoverPost[];
-      /** The country the search was biased to, or null for an unbiased, global search. */
-      countryCode: string | null;
-    }
+  /** The search is running on the API; wait for it with waitForDiscovery. */
+  | { status: "started"; id: string }
   /** No search credentials, which is a different problem from finding nothing. */
   | { status: "unconfigured" }
   | { status: "error"; message: string; code?: string };
+
+/** Where a started search is, as the browser reads it. */
+export type DiscoverProgress =
+  | { status: "running" }
+  | { status: "ok"; posts: readonly DiscoverPost[] }
+  | { status: "error"; message: string };

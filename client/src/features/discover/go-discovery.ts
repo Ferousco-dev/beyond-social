@@ -6,46 +6,46 @@ import { discoveryResponse, videosResponse, type GoVideo } from "@/lib/go-api/sc
 import { type DiscoverPost } from "./types";
 
 /**
- * Running a discovery on the Go API and waiting for it.
+ * Starting a discovery on the Go API and reading where it is.
  *
- * The API answers at once and does the scrape in the background. A server
- * action cannot hold a socket for the browser, so this polls briefly and hands
- * back the finished list, which is what the scroller already expects.
+ * The API answers at once and does the scrape in the background, which can
+ * take minutes when the platform is slow. Waiting happens in the browser (see
+ * wait-for-discovery), so no server action is held open while Apify works.
  */
 
-const POLL_INTERVAL_MS = 2_000;
-const MAX_WAIT_MS = 150_000;
 /** The API's own cap on videos per discovery. */
 const DISCOVERY_LIMIT = 30;
 
-export type DiscoveryOutcome =
+export type DiscoveryFailure = { readonly status: "failed"; readonly message: string; readonly code?: string };
+
+export type DiscoveryStart = { readonly status: "started"; readonly id: string } | DiscoveryFailure;
+
+export type DiscoveryState =
+  | { readonly status: "running" }
   | { readonly status: "ok"; readonly posts: readonly DiscoverPost[] }
-  | { readonly status: "failed"; readonly message: string; readonly code?: string };
+  | DiscoveryFailure;
 
 type Request =
   | { readonly platform: string; readonly query: string; readonly country?: string; readonly industry?: string }
   | { readonly url: string };
 
-export async function runDiscovery(request: Request): Promise<DiscoveryOutcome> {
+export async function startDiscovery(request: Request): Promise<DiscoveryStart> {
   const created = await goApi("/api/v1/discover", discoveryResponse, {
     method: "POST",
     body: "url" in request ? { url: request.url } : { ...request, limit: DISCOVERY_LIMIT },
   });
   if (!created.ok) return { status: "failed", message: created.message, code: created.code };
+  return { status: "started", id: created.data.data.id };
+}
 
-  const id = created.data.data.id;
-  const deadline = Date.now() + MAX_WAIT_MS;
-  for (;;) {
-    const current = await goApi(`/api/v1/discover/${id}`, discoveryResponse);
-    if (!current.ok) return { status: "failed", message: current.message };
-    const { status, error } = current.data.data;
-    if (status === "failed") return { status: "failed", message: error ?? "The search failed." };
-    if (status === "completed") break;
-    if (Date.now() > deadline) return { status: "failed", message: "The search took too long." };
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-  }
+export async function readDiscovery(id: string): Promise<DiscoveryState> {
+  const current = await goApi(`/api/v1/discover/${encodeURIComponent(id)}`, discoveryResponse);
+  if (!current.ok) return { status: "failed", message: current.message };
+  const { status, error } = current.data.data;
+  if (status === "failed") return { status: "failed", message: error ?? "The search failed." };
+  if (status !== "completed") return { status: "running" };
 
-  const videos = await goApi(`/api/v1/discover/${id}/videos?limit=${DISCOVERY_LIMIT}`, videosResponse);
+  const videos = await goApi(`/api/v1/discover/${encodeURIComponent(id)}/videos?limit=${DISCOVERY_LIMIT}`, videosResponse);
   if (!videos.ok) return { status: "failed", message: videos.message };
   return { status: "ok", posts: videos.data.data.map(toPost) };
 }
