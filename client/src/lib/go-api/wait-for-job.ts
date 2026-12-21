@@ -14,6 +14,8 @@ interface Options<T> {
   readonly timeoutMs: number;
   /** False once the screen that asked has gone away. */
   readonly alive: () => boolean;
+  /** Which pushes are about this resource; jobs by default, "discovery." for searches. */
+  readonly events?: string;
 }
 
 /**
@@ -22,7 +24,7 @@ interface Options<T> {
  * A slow check runs as well, so a missed push only delays the answer. Resolves
  * with the final state, or null if the screen went away or the time ran out.
  */
-export function waitForJob<T>({ jobId, check, isDone, timeoutMs, alive }: Options<T>): Promise<T | null> {
+export function waitForJob<T>({ jobId, check, isDone, timeoutMs, alive, events = "job." }: Options<T>): Promise<T | null> {
   return new Promise((resolve) => {
     let socket: WebSocket | null = null;
     let settled = false;
@@ -59,7 +61,7 @@ export function waitForJob<T>({ jobId, check, isDone, timeoutMs, alive }: Option
         socket.onmessage = (message: MessageEvent<string>) => {
           try {
             const event = JSON.parse(message.data) as { type?: unknown; resource_id?: unknown };
-            if (event.type === "connection.ready" || (typeof event.type === "string" && event.type.startsWith("job.") && event.resource_id === jobId)) {
+            if (event.type === "connection.ready" || (typeof event.type === "string" && event.type.startsWith(events) && event.resource_id === jobId)) {
               void look();
             }
           } catch {

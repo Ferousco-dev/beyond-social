@@ -7,22 +7,20 @@ import { createClient } from "@/lib/supabase/server";
 import { isGoApiConfigured } from "@/lib/go-api/client";
 import { parseShortLink, parseSocialUrl } from "@/lib/social-scrape/url";
 
-import { runDiscovery } from "./go-discovery";
-import { type DiscoverPost } from "./types";
+import { startDiscovery } from "./go-discovery";
 
 /**
  * Looking up the one post someone pastes a link to, rather than searching for
  * it. Runs through the Go API like a search, so the post is stored and can be
- * transformed.
+ * transformed, and is waited for the same way (searchProgress).
  */
 
 const schema = z.object({ url: z.string().trim().url().max(2000) });
 
 export type ScrapeUrlResult =
-  | { status: "ok"; post: DiscoverPost }
+  | { status: "started"; id: string }
   /** Not a TikTok or Instagram post link, short or full. */
   | { status: "unrecognised" }
-  | { status: "not_found" }
   | { status: "unconfigured" }
   | { status: "error"; message: string };
 
@@ -41,11 +39,10 @@ export async function scrapePostFromUrl(input: z.input<typeof schema>): Promise<
 
   if (!isGoApiConfigured()) return { status: "unconfigured" };
 
-  const outcome = await runDiscovery({ url: target.url });
-  if (outcome.status === "failed") {
-    logger.warn("post url discovery failed", { platform: target.platform, message: outcome.message });
+  const started = await startDiscovery({ url: target.url });
+  if (started.status === "failed") {
+    logger.warn("post url discovery failed", { platform: target.platform, message: started.message });
     return { status: "error", message: "Could not reach that post just now." };
   }
-  const [post] = outcome.posts;
-  return post ? { status: "ok", post } : { status: "not_found" };
+  return { status: "started", id: started.id };
 }

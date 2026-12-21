@@ -4,7 +4,7 @@ import { PaidButton } from "@/components/billing/paid-button";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   INDUSTRIES,
@@ -18,6 +18,10 @@ import { useSearchHistory } from "@/features/discover/hooks/use-search-history";
 import { PLATFORM_NAME } from "@/features/discover/lib/platforms";
 import { searchSocial } from "@/features/discover/search-actions";
 import { scrapePostFromUrl } from "@/features/discover/url-actions";
+import {
+  SLOW_SEARCH_MS,
+  waitForDiscovery,
+} from "@/features/discover/wait-for-discovery";
 import {
   isYouTubeLink,
   looksLikeUrl,
@@ -87,6 +91,8 @@ export function TrendingPanel({
     useState<(typeof PLATFORMS)[number]["id"]>("tiktok");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const latestSearch = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [posts, setPostsState] = useState<readonly DiscoverPost[] | null>(null);
   const setPosts = (next: readonly DiscoverPost[] | null): void => {
@@ -96,7 +102,7 @@ export function TrendingPanel({
   const [selectedPost, setSelectedPost] = useState<DiscoverPost | null>(null);
   const { history, remember, clear } = useSearchHistory();
 
-  async function openLink(text: string) {
+  async function openLink(text: string, run: number) {
     if (isYouTubeLink(text)) {
       router.push(
         `/dashboard/new?option=link&link=${encodeURIComponent(text)}` as Route,
@@ -111,33 +117,50 @@ export function TrendingPanel({
       return;
     }
     const result = await scrapePostFromUrl({ url: social.url });
-    creditsChanged();
-    if (result.status !== "ok") {
+    if (result.status !== "started") {
       setError(
         result.status === "unconfigured"
           ? "Search is not available right now."
-          : result.status === "not_found"
-            ? "Could not find that post. It may be private or removed."
-            : result.status === "unrecognised"
-              ? "That link is not a TikTok, Instagram or YouTube video."
-              : result.message,
+          : result.status === "unrecognised"
+            ? "That link is not a TikTok, Instagram or YouTube video."
+            : result.message,
       );
       return;
     }
-    setPosts([result.post]);
-    setSelectedPost(result.post);
+    const done = await waitForDiscovery(result.id, isLatest(run));
+    creditsChanged();
+    if (done === null) return;
+    if (done.status !== "ok") {
+      setError("Could not reach that post just now.");
+      return;
+    }
+    const [post] = done.posts;
+    if (!post) {
+      setError("Could not find that post. It may be private or removed.");
+      return;
+    }
+    setPosts([post]);
+    setSelectedPost(post);
+  }
+
+  function isLatest(run: number): () => boolean {
+    return () => latestSearch.current === run;
   }
 
   async function search(term = query, on = platform) {
     const text = term.trim();
     if (text === "" || busy) return;
+    const run = latestSearch.current + 1;
+    latestSearch.current = run;
     setBusy(true);
+    setSlow(false);
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_SEARCH_MS);
     setError(null);
     setPosts(null);
     setSelectedPost(null);
     try {
       if (looksLikeUrl(text)) {
-        await openLink(text);
+        await openLink(text, run);
         return;
       }
       const industry = (
@@ -155,7 +178,7 @@ export function TrendingPanel({
         ...(country ? { country } : {}),
         ...(industry ? { industry } : {}),
       });
-      if (result.status !== "ok") {
+      if (result.status !== "started") {
         setError(
           result.status === "unconfigured"
             ? "Search is not available right now."
@@ -163,14 +186,24 @@ export function TrendingPanel({
         );
         return;
       }
-      remember(text, on);
+      const done = await waitForDiscovery(result.id, isLatest(run));
       creditsChanged();
-      setPosts(result.posts);
-      setSelectedPost(result.posts[0] ?? null);
+      if (done === null) return;
+      if (done.status !== "ok") {
+        setError(done.message);
+        return;
+      }
+      remember(text, on);
+      setPosts(done.posts);
+      setSelectedPost(done.posts[0] ?? null);
     } catch {
       setError("The search failed. Try again.");
     } finally {
-      setBusy(false);
+      clearTimeout(slowTimer);
+      if (latestSearch.current === run) {
+        setBusy(false);
+        setSlow(false);
+      }
     }
   }
 
@@ -277,7 +310,7 @@ export function TrendingPanel({
               action="discovery_search"
               label="Search"
               busy={busy}
-              busyLabel="Searching…"
+              busyLabel={slow ? "Still searching…" : "Searching…"}
               disabled={query.trim() === ""}
               submit
               onClick={() => undefined}

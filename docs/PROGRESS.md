@@ -54,6 +54,14 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Trending search no longer gives up early (21 Dec 2026)
+
+- Cause: the page stopped waiting after 2.5 minutes, but the server lets a search run for up to 5 (Apify is often slow on TikTok and Instagram). The 15:40 search on 21 Dec hit exactly that: polled for 151 seconds, no server error.
+- Now the search starts and answers at once, and the browser waits for the result over the live connection (with a 15-second safety check) for up to 6 minutes, longer than the server allows. After 45 seconds the button says "Still searching…". Pasted post links work the same way.
+- No server action is held open while Apify works.
+- Check: `search-timing.test.ts` fails if the page ever waits less than the server's maxAge (shown failing on the old 150 s).
+- Not yet checked: a live search in the browser (needs the local stack or a deploy), and whether turning off TikTok cover downloads makes searches faster (needs a paid search).
+
 ## Pro retired: every plan spends credits (21 Dec 2026)
 
 - Migration `069_retire_pro.sql` moves every account still on Pro to Studio.
