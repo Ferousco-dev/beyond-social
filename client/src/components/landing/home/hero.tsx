@@ -16,8 +16,6 @@ export function HomeHero(): ReactNode {
     <section className="relative isolate overflow-hidden px-4 pt-32 sm:pt-40">
       <div className="home-sky" aria-hidden>
         <div className="home-stars" />
-        <div className="home-beam left" />
-        <div className="home-beam right" />
       </div>
 
       <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
