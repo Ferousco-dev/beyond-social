@@ -417,11 +417,13 @@ export function GenerateFormShell({
   }
 
   // A reference video chosen on New Video: its script is written here in the background, and lands in the form.
-  const script = useReferenceScript((analysis) => {
-    const next = { ...values, ...valuesFromAnalysis(values, analysis) };
+  const script = useReferenceScript((analysis, seconds) => {
+    const asked = seconds === null ? {} : { seconds: clampLength(seconds) };
+    const next = { ...values, ...valuesFromAnalysis(values, analysis), ...asked };
     setValues((current) => ({
       ...current,
       ...valuesFromAnalysis(current, analysis),
+      ...asked,
     }));
     const wordsCameFromReference = values.dialogue.trim() === "";
     if (wordsCameFromReference && needsRewrite(next)) {

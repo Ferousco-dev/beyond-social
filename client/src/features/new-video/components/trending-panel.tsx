@@ -31,10 +31,11 @@ import { Select } from "@/components/ui/select";
 import { CountryPicker } from "./country-picker";
 import { countryCode, OTHER_COUNTRY } from "../countries";
 import { ReferencePreview } from "./reference-preview";
+import { type ReferenceChoice } from "../reference-choice";
 import { ResultGroup } from "./result-group";
 import { splitPosts } from "../lib";
 
-/** The most a search returns on Pro; the server caps every search at this. */
+/** The most a search returns on a paid plan; the server caps every search at this. */
 const PRO_RESULTS = 60;
 
 const PLATFORMS = [
@@ -173,7 +174,7 @@ export function TrendingPanel({
     }
   }
 
-  function use(url: string): void {
+  function use(choice: ReferenceChoice): void {
     try {
       clearDraft();
       for (const key of [
@@ -185,7 +186,7 @@ export function TrendingPanel({
         window.sessionStorage.removeItem(key);
       window.sessionStorage.setItem(
         REFERENCE_KEY,
-        JSON.stringify({ url, key: crypto.randomUUID() }),
+        JSON.stringify({ ...choice, key: crypto.randomUUID() }),
       );
     } catch {
       setError(
@@ -270,7 +271,7 @@ export function TrendingPanel({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="skincare routine, or paste a link"
               aria-label="Search trending videos"
-              className={cn(fieldClass, "min-w-0 flex-1")}
+              className="h-11 min-w-0 flex-1 rounded-full border border-hairline bg-paper px-4 text-sm text-ink transition-colors placeholder:text-ink-soft focus:border-primary/60 focus:outline-none"
             />
             <PaidButton
               action="discovery_search"
@@ -280,7 +281,7 @@ export function TrendingPanel({
               disabled={query.trim() === ""}
               submit
               onClick={() => undefined}
-              className="btn btn-primary btn-md shrink-0"
+              className="btn btn-primary btn-md h-11 shrink-0 px-5"
             />
           </span>
         </label>
@@ -325,6 +326,7 @@ export function TrendingPanel({
           <aside className="order-first w-full shrink-0 lg:order-last lg:w-[380px]">
             {selectedPost ? (
               <ReferencePreview
+                key={`${selectedPost.platform}:${selectedPost.videoId}`}
                 post={selectedPost}
                 onUse={use}
                 withTransform={withTransform}
@@ -346,7 +348,7 @@ export function TrendingPanel({
                     href="/dashboard/settings/billing"
                     className="font-medium text-primary underline-offset-2 hover:underline"
                   >
-                    Pro
+                    A paid plan
                   </Link>{" "}
                   shows up to {PRO_RESULTS} per search.
                 </>

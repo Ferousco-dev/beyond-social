@@ -90,7 +90,7 @@
   --popover: #141418;
   --popover-foreground: #f4f4f5;
 
-  --primary: #3b82f6; /* restrained, slightly brighter blue for dark surfaces */
+  --primary: #1f6fff; /* the brand blue, a touch lighter so it holds on dark surfaces */
   --primary-foreground: #ffffff;
 
   --secondary: #1a1a1f;
@@ -518,7 +518,7 @@
 
   .btn-primary {
     color: #fff;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 88%, white) 0%, var(--primary) 100%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 95%, white) 0%, var(--primary) 100%);
     border-color: color-mix(in srgb, var(--primary) 82%, black);
     font-weight: 600;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.18);
@@ -725,4 +725,47 @@ textarea:not([aria-invalid="true"]):focus {
     height: 44px;
     font-size: 15px;
   }
+}
+
+/* The two handles of the trimmer: one track, two thumbs, no browser blue. */
+.bs-trim-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+  outline: none;
+}
+.bs-trim-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--primary);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
+  cursor: grab;
+}
+.bs-trim-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--primary);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
+  cursor: grab;
+}
+.bs-trim-input::-moz-range-track {
+  background: transparent;
+}
+.bs-trim-input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+.bs-trim-input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 30%, transparent);
 }

@@ -32,6 +32,7 @@ var (
 	ErrDailyLimit   = errors.New("daily link limit reached")
 	ErrBadLink      = errors.New("not a supported video link")
 	ErrNotesTooLong = errors.New("notes are too long")
+	ErrBadClip      = errors.New("the chosen part of the video is not valid")
 )
 
 // Jobs is the part of the job service analyses use.
@@ -66,6 +67,25 @@ type Request struct {
 	MediaID        string
 	Notes          string
 	ConversationID string
+	// Clip limits the analysis to one part of the video. Zero means all of it.
+	Clip Clip
+}
+
+// Clip is the part of a video someone chose, in seconds from its start.
+type Clip struct{ Start, End float64 }
+
+// MaxClipSeconds bounds a chosen part: no video made here runs longer.
+const MaxClipSeconds = 600
+
+// minClipSeconds is the shortest part worth writing a script from.
+const minClipSeconds = 1
+
+// Valid reports whether the clip is unset or a sensible part of a video.
+func (c Clip) Valid() bool {
+	if c == (Clip{}) {
+		return true
+	}
+	return c.Start >= 0 && c.End <= MaxClipSeconds && c.End-c.Start >= minClipSeconds
 }
 
 // Start queues an analysis of one linked video. conversationID, when set, is
@@ -87,7 +107,13 @@ func (s *Service) Queue(ctx context.Context, userID string, req Request, key str
 	if utf8.RuneCountInString(notes) > MaxNotesRunes {
 		return jobs.Job{}, false, ErrNotesTooLong
 	}
+	if !req.Clip.Valid() {
+		return jobs.Job{}, false, ErrBadClip
+	}
 	input := map[string]any{}
+	if req.Clip != (Clip{}) {
+		input["clip_start"], input["clip_end"] = req.Clip.Start, req.Clip.End
+	}
 	if req.MediaID != "" {
 		input["media_id"], input["kind"] = req.MediaID, "upload"
 	} else {

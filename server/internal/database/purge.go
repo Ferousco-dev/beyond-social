@@ -109,3 +109,37 @@ func (s *PurgeStore) PruneLogs(ctx context.Context, before time.Time) (int64, er
 	}
 	return total, nil
 }
+
+// fetchJobType is the job that copies a linked video for watching and trimming.
+// It matches analysis.FetchJobType; a test keeps the two equal.
+const fetchJobType = "video_fetch"
+
+// ExpiredCopies lists stored copies of linked videos made before the cut-off.
+func (s *PurgeStore) ExpiredCopies(ctx context.Context, before time.Time, limit int) ([]purge.Copy, error) {
+	rows, err := s.pool.Query(ctx, `
+		select m.id::text, m.path from public.media m
+		join public.jobs j on j.id = m.source_job_id
+		where j.job_type = $1 and m.created_at < $2
+		order by m.created_at limit $3`, fetchJobType, before, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list expired copies: %w", err)
+	}
+	defer rows.Close()
+	var out []purge.Copy
+	for rows.Next() {
+		var c purge.Copy
+		if err := rows.Scan(&c.ID, &c.Path); err != nil {
+			return nil, fmt.Errorf("scan expired copy: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// RemoveCopy forgets one stored copy whose file has been deleted.
+func (s *PurgeStore) RemoveCopy(ctx context.Context, id string) error {
+	if _, err := s.pool.Exec(ctx, `delete from public.media where id = $1`, id); err != nil {
+		return fmt.Errorf("remove copy: %w", err)
+	}
+	return nil
+}

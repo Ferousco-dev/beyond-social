@@ -19,7 +19,16 @@ export interface ReferenceRequest {
   readonly key?: string;
   /** An analysis already started, for a draft reopened from the sidebar. */
   readonly jobId?: string;
+  /** Our stored copy of the video, so it is not downloaded a second time. */
+  readonly mediaId?: string;
+  /** The part of the video chosen, in seconds. Absent means all of it. */
+  readonly clipStart?: number;
+  readonly clipEnd?: number;
+  /** The length asked for. Absent means the script decides it. */
+  readonly seconds?: number;
 }
+
+const num = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 
 export type ReferenceState =
   | { readonly phase: "idle" }
@@ -32,7 +41,7 @@ export type ReferenceState =
  * `setState`. `cancelled` turns true once the form closes or a retry starts a
  * newer run, and from then on nothing is reported.
  */
-function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent) => void }): void {
+function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void }): void {
   let request: ReferenceRequest | null = null;
   try {
     const raw = window.sessionStorage.getItem(REFERENCE_KEY);
@@ -42,6 +51,10 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
   }
   if (!request) return;
   const { url, key, jobId } = request;
+  const mediaId = typeof request.mediaId === "string" ? request.mediaId : undefined;
+  const clipStart = num(request.clipStart);
+  const clipEnd = num(request.clipEnd);
+  const seconds = num(request.seconds) ?? null;
   if (typeof jobId !== "string" && (typeof url !== "string" || typeof key !== "string")) return;
   setState({ phase: "working", progress: 0 });
 
@@ -55,11 +68,11 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
     } catch {
       // Nothing to clear.
     }
-    ready.current(analysis);
+    ready.current(analysis, seconds);
     setState({ phase: "ready" });
   };
 
-  void (typeof jobId === "string" ? readAnalysis(jobId) : startAnalysis({ url: url ?? "", idempotencyKey: key ?? "" }))
+  void (typeof jobId === "string" ? readAnalysis(jobId) : startAnalysis({ url: url ?? "", mediaId, clipStart, clipEnd, idempotencyKey: key ?? "" }))
     .then(async (started) => {
       if (cancelled()) return;
       if (started.status !== "ok") return fail(started.status === "unconfigured" ? "Script writing is not available right now." : started.message);
@@ -90,7 +103,7 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
  * the form, so nobody waits on a loading screen. The request is kept in storage
  * until it finishes, so a reload carries on instead of losing it.
  */
-export function useReferenceScript(onReady: (analysis: AnalysisContent) => void): { state: ReferenceState; retry: () => void; dismiss: () => void } {
+export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds: number | null) => void): { state: ReferenceState; retry: () => void; dismiss: () => void } {
   const [state, setState] = useState<ReferenceState>({ phase: "idle" });
   const ready = useRef(onReady);
   ready.current = onReady;

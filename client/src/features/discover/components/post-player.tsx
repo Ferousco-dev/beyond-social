@@ -3,6 +3,7 @@
 import { Play, RotateCw } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 
+import { Spinner } from "@/components/ui/spinner";
 import { isTikTokFile } from "@/lib/tiktok/url";
 
 interface Props {
@@ -62,24 +63,7 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
   }
 
   if (!started) {
-    return (
-      <button
-        type="button"
-        onClick={() => setStarted(true)}
-        aria-label={`Play ${title}`}
-        className="group relative block aspect-[9/16] w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-      >
-        {posterUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a third party thumbnail shown as a still
-          <img src={posterUrl} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-        ) : null}
-        <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/35">
-          <span className="inline-flex size-14 items-center justify-center rounded-full bg-white/90 text-black">
-            <Play className="size-6 translate-x-0.5" aria-hidden />
-          </span>
-        </span>
-      </button>
-    );
+    return <PosterButton posterUrl={posterUrl} title={title} onPlay={() => setStarted(true)} />;
   }
 
   return (
@@ -112,3 +96,27 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
   );
 }
 
+
+/** A post's still picture with a play button, shown until the video is wanted. */
+export function PosterButton({ posterUrl, title, onPlay, busy = false }: { posterUrl: string | null; title: string; onPlay: () => void; busy?: boolean }): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      disabled={busy}
+      aria-label={busy ? "Getting the video" : `Play ${title}`}
+      className="group relative block aspect-[9/16] w-full cursor-pointer disabled:cursor-progress focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+    >
+      {posterUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a third party thumbnail shown as a still
+        <img src={posterUrl} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+      ) : null}
+      <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/25 text-sm text-white transition-colors group-hover:bg-black/35">
+        <span className="inline-flex size-14 items-center justify-center rounded-full bg-white/90 text-black">
+          {busy ? <Spinner className="size-6" /> : <Play className="size-6 translate-x-0.5" aria-hidden />}
+        </span>
+        {busy ? "Getting the video" : null}
+      </span>
+    </button>
+  );
+}

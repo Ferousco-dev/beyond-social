@@ -24,6 +24,9 @@ type analysisRequest struct {
 	URL     string `json:"url"`
 	MediaID string `json:"media_id"`
 	Notes   string `json:"notes"`
+	// ClipStart and ClipEnd, in seconds, limit the analysis to one part of the video.
+	ClipStart float64 `json:"clip_start"`
+	ClipEnd   float64 `json:"clip_end"`
 }
 
 // submitAnalysis queues an analysis of one TikTok, Instagram, or YouTube link
@@ -38,7 +41,7 @@ func (a *App) submitAnalysis(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	queued := analysis.Request{Notes: req.Notes}
+	queued := analysis.Request{Notes: req.Notes, Clip: analysis.Clip{Start: req.ClipStart, End: req.ClipEnd}}
 	if req.MediaID != "" {
 		if _, err := uuid.Parse(req.MediaID); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_request", "we could not find that; refresh the page and try again")
@@ -77,6 +80,8 @@ func (a *App) writeAnalysisJob(w http.ResponseWriter, r *http.Request, job jobs.
 	switch {
 	case errors.Is(err, analysis.ErrBadLink):
 		writeError(w, http.StatusBadRequest, "invalid_request", "send a TikTok, Instagram, or YouTube video link")
+	case errors.Is(err, analysis.ErrBadClip):
+		writeError(w, http.StatusBadRequest, "invalid_request", "pick a part of the video at least one second long")
 	case errors.Is(err, analysis.ErrNotesTooLong):
 		writeError(w, http.StatusBadRequest, "invalid_request", "the notes are too long; shorten them")
 	case errors.Is(err, analysis.ErrDailyLimit):

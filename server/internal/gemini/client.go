@@ -147,6 +147,20 @@ type Media struct {
 	Data []byte
 	MIME string
 	URI  string
+	// Start and End limit a video to one part of it. Both zero means all of it.
+	Start, End time.Duration
+}
+
+// part turns one piece of media into what the API reads, limited to its part.
+func (m Media) part() *genai.Part {
+	part := genai.NewPartFromBytes(m.Data, m.MIME)
+	if m.URI != "" {
+		part = genai.NewPartFromURI(m.URI, m.MIME)
+	}
+	if m.End > m.Start {
+		part.VideoMetadata = &genai.VideoMetadata{StartOffset: m.Start, EndOffset: m.End}
+	}
+	return part
 }
 
 // Output limits. The model's thinking counts toward them as well as the answer,
@@ -195,11 +209,7 @@ func (c *Client) generate(ctx context.Context, system, user string, media []Medi
 	defer cleanup()
 	parts := make([]*genai.Part, 0, len(media)+1)
 	for _, m := range media {
-		if m.URI != "" {
-			parts = append(parts, genai.NewPartFromURI(m.URI, m.MIME))
-		} else {
-			parts = append(parts, genai.NewPartFromBytes(m.Data, m.MIME))
-		}
+		parts = append(parts, m.part())
 	}
 	parts = append(parts, genai.NewPartFromText(user))
 	contents := []*genai.Content{genai.NewContentFromParts(parts, "user")}
@@ -378,7 +388,7 @@ func (c *Client) uploadLarge(ctx context.Context, media []Media) ([]Media, func(
 			cleanup()
 			return nil, func() {}, err
 		}
-		out[i] = Media{URI: file.URI, MIME: m.MIME}
+		out[i] = Media{URI: file.URI, MIME: m.MIME, Start: m.Start, End: m.End}
 	}
 	return out, cleanup, nil
 }

@@ -72,6 +72,8 @@ const startSchema = z
     url: z.string().trim().max(2000).optional(),
     mediaId: z.string().uuid().optional(),
     notes: z.string().trim().max(1000).optional(),
+    clipStart: z.number().min(0).max(600).optional(),
+    clipEnd: z.number().min(0).max(600).optional(),
     idempotencyKey: z.string().min(8).max(128),
   })
   .refine((value) => Boolean(value.url) || Boolean(value.mediaId));
@@ -86,10 +88,11 @@ export async function startAnalysis(input: z.input<typeof startSchema>): Promise
   if (!parsed.success) return { status: "error", message: "Paste a video link first." };
   if (!isGoApiConfigured()) return { status: "unconfigured" };
 
-  const { url, mediaId, notes, idempotencyKey } = parsed.data;
+  const { url, mediaId, notes, clipStart, clipEnd, idempotencyKey } = parsed.data;
+  const clip = clipStart !== undefined && clipEnd !== undefined ? { clip_start: clipStart, clip_end: clipEnd } : {};
   const created = await goApi("/api/v1/analyses", jobResponse, {
     method: "POST",
-    body: mediaId ? { media_id: mediaId, notes } : { url, notes },
+    body: mediaId ? { media_id: mediaId, notes, ...clip } : { url, notes, ...clip },
     headers: { "Idempotency-Key": idempotencyKey },
   });
   if (!created.ok) return { status: "error", message: created.message };

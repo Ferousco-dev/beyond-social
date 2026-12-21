@@ -121,6 +121,7 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 		p.failed(ctx, job, err)
 		return
 	}
+	media.Start, media.End = clipOf(job.Input)
 	p.advance(ctx, job, jobs.Update{Stage: ptr(stageWatching), Progress: ptr(40)})
 
 	watchStart := p.now()
@@ -260,6 +261,17 @@ func str(m map[string]any, key string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// clipOf reads the chosen part of the video from a job's input. A job without
+// one, or with one that is not sensible, watches the whole video.
+func clipOf(input map[string]any) (time.Duration, time.Duration) {
+	start, okStart := input["clip_start"].(float64)
+	end, okEnd := input["clip_end"].(float64)
+	if !okStart || !okEnd || !(Clip{Start: start, End: end}).Valid() {
+		return 0, 0
+	}
+	return time.Duration(start * float64(time.Second)), time.Duration(end * float64(time.Second))
+}
 
 func (p *Processor) loadUpload(ctx context.Context, userID, id string) (gemini.Media, error) {
 	if p.Uploads == nil {
