@@ -30,7 +30,8 @@ function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
-function useDraft(): DraftSummary | null {
+/** The unfinished video saved in this browser, kept current as it changes. */
+export function useDraft(): DraftSummary | null {
   return useSyncExternalStore(subscribe, draftSummary, () => null);
 }
 

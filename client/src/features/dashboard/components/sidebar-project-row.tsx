@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { CheckCircle2, Clock, FileVideo, Loader2, MoreHorizontal } from "@/components/icons";
+import { CheckCircle2, CircleDashed, FileVideo, Loader2, MoreHorizontal } from "@/components/icons";
 import { type Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -34,7 +34,7 @@ export function SidebarProjectRow({
   const [removed, setRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const descriptionId = useId();
-  const Icon = item.kind === "video" ? FileVideo : Clock;
+  const Icon = item.kind === "video" ? FileVideo : CircleDashed;
 
   async function rename(event: FormEvent<HTMLFormElement>): Promise<void> {
     if (item.kind === "draft") return;
@@ -91,7 +91,7 @@ export function SidebarProjectRow({
         ) : status?.kind === "done" ? (
           <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-label="Ready" />
         ) : (
-          <Icon className="size-3.5 shrink-0" aria-hidden />
+          <Icon className="size-3.5 shrink-0" aria-label={item.kind === "draft" ? "Unfinished" : undefined} aria-hidden={item.kind !== "draft"} />
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate">{shownTitle}</span>

@@ -9,6 +9,9 @@ import { usePolling } from "@/lib/hooks/use-timers";
 
 import { recentLongVideos } from "../generating-actions";
 
+import { useDraft } from "@/features/generate-form/continue-draft";
+
+import { SidebarDraftRow } from "./sidebar-draft-row";
 import { SidebarProjectRow } from "./sidebar-project-row";
 
 export function SidebarProjects({
@@ -64,10 +67,12 @@ function useRowStatuses(): ReadonlyMap<string, RowStatus> {
 function ProjectList({ items, onNavigate }: { items: Promise<readonly SidebarProject[]>; onNavigate?: () => void }): ReactNode {
   const list = use(items);
   const statuses = useRowStatuses();
-  return list.length === 0 ? (
+  const draft = useDraft();
+  return list.length === 0 && !draft ? (
     <p className="px-2 py-1 text-xs text-ink-soft">Videos you make will appear here.</p>
   ) : (
     <ul className="space-y-0.5">
+      <SidebarDraftRow onNavigate={onNavigate} />
       {list.map((item) => (
         <SidebarProjectRow key={`${item.kind}:${item.id}`} item={item} status={statuses.get(item.id)} onNavigate={onNavigate} />
       ))}
