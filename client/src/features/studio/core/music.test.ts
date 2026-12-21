@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { contentLength, currentMusic, followMusic, MUSIC_TRACK_ID, setBackgroundMusic } from "./music.ts";
+import { projectDuration, timelineEnd } from "./find.ts";
+import { contentLength, currentMusic, MUSIC_TRACK_ID, setBackgroundMusic } from "./music.ts";
 import { addItem } from "./ops.ts";
 import { type Item, type Project, type Result } from "./types.ts";
 import { emptyProject, parseProject } from "./validate.ts";
@@ -16,20 +17,23 @@ let counter = 0;
 const id = (): string => `m${(counter += 1)}`;
 const music = (project: Project): Item[] => project.tracks.find((t) => t.id === MUSIC_TRACK_ID)?.items ?? [];
 
-test("music repeats under the whole video and the last play ends with it", () => {
-  const project = must(setBackgroundMusic(must(addItem(emptyProject(), "video", clip)), { src: "lib:calm", seconds: 4, volume: 0.25 }, id));
-  const plays = music(project);
-  assert.deepEqual(plays.map((p) => [p.start, p.duration]), [[0, 4], [4, 4], [8, 2]]);
+test("a song goes on whole, from the start, even when the video is shorter", () => {
+  const project = must(setBackgroundMusic(must(addItem(emptyProject(), "video", clip)), { src: "lib:calm", seconds: 30, volume: 0.25 }, id));
+  assert.deepEqual(music(project).map((p) => [p.start, p.duration, p.kind === "audio" ? p.trimIn : -1]), [[0, 30, 0]]);
   assert.ok(parseProject(project).ok, "the project stays valid");
   assert.equal(currentMusic(project)?.volume, 0.25);
 });
 
-test("music never makes the video longer, and choosing again replaces it", () => {
-  const withClip = must(addItem(emptyProject(), "video", clip));
-  const first = must(setBackgroundMusic(withClip, { src: "lib:a", seconds: 30, volume: 0.25 }, id));
-  assert.equal(contentLength(first), 10);
-  assert.equal(music(first)[0]?.duration, 10);
-  const second = must(setBackgroundMusic(first, { src: "lib:b", seconds: 30, volume: 0.5 }, id));
+test("music past the last clip never makes the video longer, but the timeline shows all of it", () => {
+  const project = must(setBackgroundMusic(must(addItem(emptyProject(), "video", clip)), { src: "lib:a", seconds: 30, volume: 0.25 }, id));
+  assert.equal(projectDuration(project), 10);
+  assert.equal(contentLength(project), 10);
+  assert.equal(timelineEnd(project), 30);
+});
+
+test("choosing another song replaces the music", () => {
+  const first = must(setBackgroundMusic(must(addItem(emptyProject(), "video", clip)), { src: "lib:a", seconds: 30, volume: 0.25 }, id));
+  const second = must(setBackgroundMusic(first, { src: "lib:b", seconds: 12, volume: 0.5 }, id));
   assert.equal(music(second).length, 1);
   assert.equal(currentMusic(second)?.src, "lib:b");
 });
@@ -47,14 +51,4 @@ test("changing the volume keeps the same music pieces, so playing music is not r
   assert.equal(currentMusic(louder)?.volume, 0.6);
   const other = must(setBackgroundMusic(louder, { src: "lib:other", seconds: 4, volume: 0.6 }, id));
   assert.notEqual(music(other)[0]?.id, music(louder)[0]?.id);
-});
-
-test("music follows the video when clips are trimmed or added", () => {
-  const withMusic = must(setBackgroundMusic(must(addItem(emptyProject(), "video", clip)), { src: "lib:calm", seconds: 4, volume: 0.25 }, id));
-  const trimmed: Project = { ...withMusic, tracks: withMusic.tracks.map((t) => (t.id === MUSIC_TRACK_ID ? t : { ...t, items: t.items.map((i) => ({ ...i, duration: 6 })) })) };
-  assert.deepEqual(music(followMusic(trimmed, id)).map((p) => [p.start, p.duration]), [[0, 4], [4, 2]]);
-  const longer = must(addItem(withMusic, "video", { ...clip, id: "b", start: 10 }));
-  const ends = music(followMusic(longer, id)).reduce((m, p) => Math.max(m, p.start + p.duration), 0);
-  assert.equal(ends, 20);
-  assert.equal(followMusic(withMusic, id), withMusic, "nothing changes when the music already fits");
 });

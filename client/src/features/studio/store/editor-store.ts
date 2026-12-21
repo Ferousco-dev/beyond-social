@@ -2,12 +2,11 @@ import { create } from "zustand";
 
 import { swapInHistory, swapSrc } from "../core/pending-media.ts";
 import { commit, createHistory, redo, replacePresent, undo, type History } from "../core/history.ts";
-import { projectDuration } from "../core/find.ts";
+import { projectDuration, timelineEnd } from "../core/find.ts";
 import { fitToFootage } from "../core/footage.ts";
-import { followMusic } from "../core/music.ts";
 import { type Project, type Result } from "../core/types.ts";
 import { STUDIO_ZOOM } from "../config";
-import { clamp, makeId } from "../lib/format";
+import { clamp } from "../lib/format";
 
 export type ToolTab = "media" | "captions" | "text" | "images" | "music" | "voice";
 export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
@@ -129,7 +128,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const now = Date.now();
     const merge = key !== undefined && lastEdit?.key === key && now - lastEdit.at < COALESCE_MS;
     set({
-      history: merge ? replacePresent(history, followMusic(result.value, makeId)) : commit(history, followMusic(result.value, makeId)),
+      history: merge ? replacePresent(history, result.value) : commit(history, result.value),
       gestureBase: null,
       lastEdit: key === undefined ? null : { key, at: now },
       saveStatus: "pending",
@@ -156,7 +155,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const { history, gestureBase } = get();
     if (!gestureBase) return;
     if (history.present === gestureBase) return set({ gestureBase: null });
-    set({ gestureBase: null, history: commit({ ...history, present: gestureBase }, followMusic(history.present, makeId)), saveStatus: "pending" });
+    set({ gestureBase: null, history: commit({ ...history, present: gestureBase }, history.present), saveStatus: "pending" });
   },
 
   // Stepping through history ends any run of merged edits, so the next change is its own step.
@@ -175,7 +174,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   setClipNote: (itemId, note) => set((s) => ({ clipNotes: { ...s.clipNotes, [itemId]: note } })),
   setMediaUrls: (urls) => set((s) => ({ mediaUrls: { ...s.mediaUrls, ...urls } })),
   setNotice: (notice, noticeCode) => set({ notice, noticeCode }),
-  seek: (time) => set({ currentTime: clamp(time, 0, projectDuration(get().history.present) + 30) }),
+  seek: (time) => set({ currentTime: clamp(time, 0, timelineEnd(get().history.present) + 30) }),
   setPlaying: (playing) => set({ playing }),
   togglePlay: () => {
     const { playing, currentTime, history } = get();

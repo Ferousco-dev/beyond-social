@@ -39,7 +39,7 @@ export function AssetsPanel({ kind }: { kind: Asset["kind"] }) {
         {`Upload ${copy.noun}`}
       </Button>
       {assets.length > 0 ? (
-        <ul className="space-y-1.5">
+        <ul className="-mx-1.5 space-y-0.5">
           {assets.map((asset) => (
             <AssetRow key={asset.src} asset={asset} />
           ))}

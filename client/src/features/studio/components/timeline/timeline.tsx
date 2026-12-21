@@ -3,14 +3,13 @@
 import { AudioLines, Captions, Film, Image as ImageIcon, Mic, Music, Type, type IconComponent } from "@/components/icons";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 
-import { endOf, locate, speedOf } from "../../core/find.ts";
+import { endOf, locate, projectDuration, speedOf, timelineEnd } from "../../core/find.ts";
 import { moveItem, trimItem } from "../../core/ops.ts";
 import { type Item, type Project, type Track, type TrackKind } from "../../core/types.ts";
 import { MUSIC_TRACK_ID } from "../../core/music.ts";
 import { audioRole, speaks, type AudioRole } from "../../core/voices.ts";
 import { STUDIO_TIMELINE } from "../../config";
 import { clamp, snapTo } from "../../lib/format";
-import { projectDuration } from "../../core/find.ts";
 import { soundFor, soundId } from "../../lib/sounds";
 import { useUpload } from "../../hooks/use-upload";
 import { ASSET_DRAG_TYPE, placeAsset, readDraggedAsset } from "../../lib/place-asset";
@@ -54,7 +53,9 @@ export function Timeline() {
   const content = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const { upload } = useUpload();
-  const span = projectDuration(project) + STUDIO_TIMELINE.TAIL_SECONDS;
+  const videoEnd = projectDuration(project);
+  const songRunsOver = videoEnd > 0 && timelineEnd(project) > videoEnd + 1e-3;
+  const span = timelineEnd(project) + STUDIO_TIMELINE.TAIL_SECONDS;
 
   const scrub = useCallback((clientX: number): void => {
     const box = content.current?.getBoundingClientRect();
@@ -156,6 +157,13 @@ export function Timeline() {
                 <TrackRow key={track.id} track={track} project={project} zoom={zoom} selection={selection} onDrag={drag} />
               ))}
             </div>
+            {songRunsOver ? (
+              <div
+                title="Not heard: the video ends here"
+                className="pointer-events-none absolute bottom-0 right-0 z-10 border-l border-dashed border-ink-soft/50 bg-canvas/55"
+                style={{ left: videoEnd * zoom, top: STUDIO_TIMELINE.RULER_HEIGHT }}
+              />
+            ) : null}
             <div className="pointer-events-none absolute inset-y-0 z-20 w-px bg-primary" style={{ left: currentTime * zoom }}>
               <span className="absolute -left-[5px] top-0 size-[11px] rounded-b-sm bg-primary" />
             </div>

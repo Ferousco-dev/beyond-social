@@ -19,9 +19,19 @@ export function locate(project: Project, itemId: string): { track: Track; item: 
   return null;
 }
 
-/** Finish time of the whole project: the end of its last item. */
+/** Background music lives on its own track, so it never collides with sounds placed by hand. */
+export const MUSIC_TRACK_ID = "music";
+
+const lastEnd = (tracks: readonly Track[]): number => tracks.reduce((latest, track) => track.items.reduce((m, item) => Math.max(m, endOf(item)), latest), 0);
+
+/** How long the video runs. Music past the last clip is not heard, so it never makes the video longer. */
 export function projectDuration(project: Project): number {
-  return project.tracks.reduce((latest, track) => track.items.reduce((m, item) => Math.max(m, endOf(item)), latest), 0);
+  return lastEnd(project.tracks.filter((track) => track.id !== MUSIC_TRACK_ID));
+}
+
+/** Where the timeline has to reach: the video, or a song running past it. */
+export function timelineEnd(project: Project): number {
+  return lastEnd(project.tracks);
 }
 
 export function acceptsItem(track: Track, item: Item): boolean {

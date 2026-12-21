@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Music2, Trash2, Upload, X } from "@/components/icons";
+import { Check, Music2, Pause, Play, Trash2, Upload, X } from "@/components/icons";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { deleteLibraryAsset } from "@/features/asset-library/actions";
@@ -9,7 +9,6 @@ import { createLibraryAsset } from "@/lib/parallel-calls/calls";
 import { KIND_META } from "@/features/asset-library/types";
 import { invalidateLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { standardType } from "@/lib/file-type";
-import { cn } from "@/lib/utils";
 
 import { contentLength, currentMusic, DEFAULT_MUSIC_VOLUME, setBackgroundMusic } from "../../core/music.ts";
 import { pendingId } from "../../core/pending-media.ts";
@@ -17,6 +16,7 @@ import { makeId } from "../../lib/format";
 import { MakeMusic } from "./make-music";
 import { mediaRef } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
+import { cn } from "@/lib/utils";
 
 interface Track {
   /** The library entry, for deleting. Absent while the track is still uploading. */
@@ -71,7 +71,6 @@ export function MusicPanel() {
           .map((asset) => ({ assetId: asset.id, mediaId: asset.media_id, src: mediaRef(asset.media_id), name: asset.label, url: asset.url }))
       : [];
   const tracks: Track[] = [...sending, ...own.filter((track) => !hidden.has(track.src))];
-  const name = music ? (tracks.find((track) => track.src === music.src)?.name ?? "Background music") : null;
 
   const apply = (next: { src: string; seconds: number; volume: number } | null): void => {
     const failure = useStudio.getState().edit((p) => setBackgroundMusic(p, next, makeId), "music");
@@ -167,36 +166,6 @@ export function MusicPanel() {
       </button>
       <p className="-mt-3 text-xs text-ink-soft">MP3, M4A, WAV, or OGG (up to 25 MB).</p>
 
-      {music ? (
-        <section aria-label="Background music" className="space-y-3 rounded-lg border border-hairline p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink">
-              <Music2 className="size-4 shrink-0 text-primary" aria-hidden />
-              <span className="truncate">{name}</span>
-            </p>
-            <button type="button" aria-label="Remove the music" onClick={() => apply(null)} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
-              <X className="size-4" aria-hidden />
-            </button>
-          </div>
-          <label className="flex items-center gap-3 text-xs text-ink-soft">
-            Volume
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={music.volume}
-              onChange={(event) => apply({ ...music, volume: Number(event.target.value) })}
-              className="flex-1 accent-primary"
-            />
-            <span className="w-9 text-right tabular-nums">{Math.round(music.volume * 100)}%</span>
-          </label>
-          <button type="button" onClick={() => apply(music)} className="text-xs font-medium text-primary hover:underline">
-            Fit to the video again
-          </button>
-        </section>
-      ) : null}
-
       <MakeMusic
         videoSeconds={length}
         onMade={(track) => {
@@ -235,13 +204,48 @@ function TrackList({
   onRemove: (track: Track) => void;
   children?: React.ReactNode;
 }) {
+  const player = useRef<HTMLAudioElement | null>(null);
+  const [hearing, setHearing] = useState<string | null>(null);
+
+  const stop = (): void => {
+    player.current?.pause();
+    setHearing(null);
+  };
+
+  const listen = (track: Track): void => {
+    if (hearing === track.src) return stop();
+    const url = track.url ?? useStudio.getState().mediaUrls[track.mediaId];
+    if (!url) return;
+    useStudio.getState().setPlaying(false);
+    const audio = player.current ?? new Audio();
+    player.current = audio;
+    audio.onended = () => setHearing(null);
+    audio.src = url;
+    void audio.play().then(
+      () => setHearing(track.src),
+      () => setHearing(null),
+    );
+  };
+
   return (
-    <section aria-label={title} className="space-y-1.5">
+    <section aria-label={title} className="space-y-2">
       <h3 className="text-xs text-ink-soft">{title}</h3>
       {children}
-      <ul className="space-y-1">
+      <ul ref={() => () => player.current?.pause()} className="-mx-1.5 space-y-0.5">
         {tracks.map((track) => (
-          <TrackRow key={track.src} track={track} current={current === track.src} busy={busy} onChoose={onChoose} onRemove={onRemove} />
+          <TrackRow
+            key={track.src}
+            track={track}
+            current={current === track.src}
+            hearing={hearing === track.src}
+            busy={busy}
+            onListen={listen}
+            onChoose={(chosen) => {
+              stop();
+              onChoose(chosen);
+            }}
+            onRemove={onRemove}
+          />
         ))}
       </ul>
     </section>
@@ -251,42 +255,69 @@ function TrackList({
 function TrackRow({
   track,
   current,
+  hearing,
   busy,
+  onListen,
   onChoose,
   onRemove,
 }: {
   track: Track;
   current: boolean;
+  hearing: boolean;
   busy: string | null;
+  onListen: (track: Track) => void;
   onChoose: (track: Track) => void;
   onRemove: (track: Track) => void;
 }) {
   const [asking, setAsking] = useState(false);
-  const status = track.uploading ? "Uploading…" : busy === track.src ? "Adding…" : current ? "Playing under video" : "Use";
+  const adding = busy === track.src;
+  const status = track.uploading ? "Uploading" : adding ? "Adding" : null;
   return (
-    <li className={cn("flex items-center gap-1 rounded-md border pr-1 transition-colors", current ? "border-primary" : "border-hairline hover:bg-cloud")}>
+    <li className="group flex items-center gap-3 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-ink/[0.05]">
+      <button
+        type="button"
+        onClick={() => onListen(track)}
+        aria-label={hearing ? `Stop ${track.name}` : `Listen to ${track.name}`}
+        className={cn("group/disc relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink/[0.07] text-ink-soft transition-colors hover:bg-ink/15 hover:text-ink", hearing && "bg-ink/15 text-ink")}
+      >
+        {hearing ? (
+          <Pause className="size-4" aria-hidden />
+        ) : (
+          <>
+            <Music2 className="size-4 group-hover/disc:hidden" aria-hidden />
+            <Play className="hidden size-4 translate-x-px group-hover/disc:block" aria-hidden />
+          </>
+        )}
+      </button>
       <button
         type="button"
         onClick={() => onChoose(track)}
         disabled={busy !== null || track.uploading === true}
         aria-pressed={current}
-        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+        title={current ? "In your video" : "Add to your video"}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 text-left disabled:cursor-default"
       >
-        <span className="truncate">{track.name}</span>
-        <span className="shrink-0 text-xs text-ink-soft">{status}</span>
+        <span className="truncate text-sm text-ink">{track.name}</span>
+        {status ? <span className="shrink-0 text-xs text-ink-soft">{status}</span> : null}
+        {current && !status ? <Check className="size-4 shrink-0 text-ink" aria-label="In your video" /> : null}
       </button>
       {track.assetId ? (
         asking ? (
           <span className="flex shrink-0 items-center gap-1">
-            <button type="button" onClick={() => onRemove(track)} className="rounded-full px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10">
+            <button type="button" onClick={() => onRemove(track)} className="rounded-full px-2.5 py-1 text-xs font-medium text-destructive hover:bg-destructive/10">
               Delete
             </button>
-            <button type="button" aria-label="Keep it" onClick={() => setAsking(false)} className="inline-flex size-7 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink">
+            <button type="button" aria-label="Keep it" onClick={() => setAsking(false)} className="inline-flex size-7 items-center justify-center rounded-full text-ink-soft hover:bg-ink/[0.07] hover:text-ink">
               <X className="size-4" aria-hidden />
             </button>
           </span>
         ) : (
-          <button type="button" aria-label={`Delete ${track.name}`} onClick={() => setAsking(true)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-destructive">
+          <button
+            type="button"
+            aria-label={`Delete ${track.name}`}
+            onClick={() => setAsking(true)}
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-soft opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-ink/[0.07] hover:text-ink"
+          >
             <Trash2 className="size-4" aria-hidden />
           </button>
         )
