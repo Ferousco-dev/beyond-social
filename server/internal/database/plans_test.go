@@ -200,8 +200,8 @@ func TestAPayNowPlanEndsWhenItsPaidPeriodEnds(t *testing.T) {
 	if _, err := w.pool.Exec(ctx, `update public.subscriptions set plan = null where user_id = $1`, w.user); err != nil {
 		t.Fatal(err)
 	}
-	if plan, _ := NewUsageStore(w.pool).Plan(ctx, w.user); plan != credits.PlanPro {
-		t.Fatalf("a row with no plan is the old Pro, got %q", plan)
+	if plan, _ := NewUsageStore(w.pool).Plan(ctx, w.user); plan != credits.PlanFree {
+		t.Fatalf("a row with no plan is not a paid plan now Pro is retired, got %q", plan)
 	}
 }
 

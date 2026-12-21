@@ -61,7 +61,6 @@ export default async function AdminUserPage({ params, searchParams }: { params: 
           ["Renewal / expiry", periodEnd],
           ["Member since", created],
           ["Remaining credits", `${account.creditBalance.toLocaleString("en-US")} credits`],
-          ["Usage points", `${account.fiveHourPoints} in 5 hours · ${account.weeklyPoints} this week`],
         ].map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 border-b border-hairline py-2.5 text-[13px] last:border-b-0 sm:odd:pr-4">
             <dt className="text-ink-soft">{label}</dt>

@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { goApi } from "@/lib/go-api/client";
@@ -42,13 +41,3 @@ export async function openBillingPortal(): Promise<CheckoutResult> {
   return result.ok ? { ok: true, url: result.data.data.url } : { ok: false, message: result.message };
 }
 
-const overageSchema = z.object({ enabled: z.boolean(), cap: z.number().int().min(0).max(100_000) });
-
-export async function saveOverage(input: z.input<typeof overageSchema>): Promise<{ readonly ok: boolean; readonly message?: string }> {
-  const parsed = overageSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: "Choose a cap between 0 and 100000 credits." };
-  const result = await goApi("/api/v1/usage/overage", z.unknown(), { method: "PUT", body: parsed.data });
-  if (!result.ok) return { ok: false, message: result.message };
-  revalidatePath("/dashboard/usage");
-  return { ok: true };
-}

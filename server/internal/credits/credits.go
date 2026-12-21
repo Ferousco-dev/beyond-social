@@ -80,8 +80,6 @@ type Service struct {
 	store Store
 	// usage is set when plans are on.
 	usage UsageStore
-	// notify is told when a Pro member fills a window.
-	notify LimitNotifier
 }
 
 func NewService(store Store) *Service { return &Service{store: store} }
@@ -163,9 +161,6 @@ func (s *Service) Reserve(ctx context.Context, userID, jobID string, amount int,
 	plan, err := s.usage.Plan(ctx, userID)
 	if err != nil {
 		return err
-	}
-	if plan == PlanPro {
-		return s.reservePro(ctx, userID, jobID, amount, reason)
 	}
 	if plan.Paid() {
 		return s.reserveCredits(ctx, userID, jobID, amount, reason, 100, false)

@@ -210,7 +210,7 @@ func kind(err error) refusal {
 		return refusalBusy
 	case errors.Is(err, credits.ErrInsufficient):
 		return refusalCredits
-	case errors.Is(err, credits.ErrLimitReached), errors.Is(err, credits.ErrDailyLimit):
+	case errors.Is(err, credits.ErrDailyLimit):
 		return refusalLimit
 	case errors.Is(err, generate.ErrInvalid), errors.Is(err, kietools.ErrInvalid), errors.Is(err, credits.ErrUpgradeRequired), errors.Is(err, credits.ErrUnavailable):
 		return refusalPermanent

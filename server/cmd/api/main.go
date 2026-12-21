@@ -214,7 +214,6 @@ func run() error {
 		from, _, _ := settingsStore.Get(ctx, httpserver.EmailFromKey)
 		return from
 	}), profileStore, cfg.AppURL())
-	creditService.WithLimitNotifier(emails)
 	alertEmail.To = func(ctx context.Context) string {
 		to, _, _ := settingsStore.Get(ctx, httpserver.AlertEmailKey)
 		return to

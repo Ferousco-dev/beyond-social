@@ -312,8 +312,6 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/admin/users/{id}/credits", protected(a.requireAdmin(a.adjustCredits)))
 	mux.Handle("PATCH /api/v1/me", protected(http.HandlerFunc(a.renameMe)))
 	mux.Handle("DELETE /api/v1/me", protected(http.HandlerFunc(a.deleteMe)))
-	mux.Handle("GET /api/v1/usage", protected(revalidated(http.HandlerFunc(a.myUsage))))
-	mux.Handle("PUT /api/v1/usage/overage", protected(http.HandlerFunc(a.setOverage)))
 	mux.Handle("POST /api/v1/subscription/checkout", protected(http.HandlerFunc(a.subscribe)))
 	mux.Handle("POST /api/v1/subscription/portal", protected(http.HandlerFunc(a.billingPortal)))
 	mux.Handle("POST /api/v1/credits/checkout", protected(http.HandlerFunc(a.checkout)))

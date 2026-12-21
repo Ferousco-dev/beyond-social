@@ -51,7 +51,7 @@ func TestSubscriptionActivityPersistsTransitionsAndRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	overview, err := store.Overview(ctx, 2000)
+	overview, err := store.Overview(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

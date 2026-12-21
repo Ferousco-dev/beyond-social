@@ -25,11 +25,4 @@ export interface SidebarProject {
 export interface Credits {
   readonly balance: number;
   readonly plan: string;
-  /** Where a Pro member stands in the two limits. Null for Free. */
-  readonly usage: UsageBars | null;
-}
-
-export interface UsageBars {
-  readonly fiveHour: { readonly used: number; readonly limit: number; readonly resetsAt: string | null };
-  readonly week: { readonly used: number; readonly limit: number; readonly resetsAt: string };
 }

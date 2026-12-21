@@ -9,7 +9,7 @@ import (
 
 // Overview reads what the admin needs to see how the business is doing. Money is
 // counted from payments and invoices this app recorded; Stripe stays the book of record.
-func (s *BillingStore) Overview(ctx context.Context, proPriceCents int) (billing.Overview, error) {
+func (s *BillingStore) Overview(ctx context.Context) (billing.Overview, error) {
 	var o billing.Overview
 	since := time.Now().AddDate(0, 0, -30)
 	err := s.pool.QueryRow(ctx, `
@@ -22,13 +22,15 @@ func (s *BillingStore) Overview(ctx context.Context, proPriceCents int) (billing
 		  coalesce((select sum(amount_cents) from public.payments where status = 'paid' and paid_at >= $1), 0),
 		  (select count(*) from public.payments where status in ('paid', 'refunded') and paid_at >= $1),
 		  coalesce((select -sum(amount) from public.credit_ledger where kind in ('reserve', 'settle', 'refund') and created_at >= $1), 0),
-		  coalesce((select sum(points) from public.usage_events where created_at >= $1), 0)`, since).
+		  coalesce((select sum(points) from public.usage_events where created_at >= $1), 0),
+		  coalesce((select sum(case when s.billing_interval = 'year' then p.year_cents / 12 else p.month_cents end)
+		            from public.subscriptions s join public.plans p on p.id = s.plan
+		            where s.status in ('active', 'trialing')), 0)`, since).
 		Scan(&o.ActiveSubscribers, &o.PastDueSubscribers, &o.CanceledSubscribers, &o.IncompleteSubscribers,
-			&o.SubscriptionCents, &o.PackCents, &o.PacksSold, &o.CreditsSpent, &o.UsagePoints)
+			&o.SubscriptionCents, &o.PackCents, &o.PacksSold, &o.CreditsSpent, &o.UsagePoints, &o.MonthlyRecurringCents)
 	if err != nil {
 		return o, err
 	}
-	o.MonthlyRecurringCents = o.ActiveSubscribers * proPriceCents
 
 	rows, err := s.pool.Query(ctx, `
 		select p.email, s.status, to_char(s.current_period_end, 'YYYY-MM-DD'), to_char(s.updated_at, 'YYYY-MM-DD')

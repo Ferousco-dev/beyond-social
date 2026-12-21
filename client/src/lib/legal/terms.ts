@@ -3,7 +3,7 @@ import { type LegalDocument } from "./schema";
 export const TERMS: LegalDocument = {
   status: "draft",
   title: "Terms and conditions",
-  updated: "27 November 2026",
+  updated: "21 December 2026",
   summary: "The rules for using Beyond Social, including plans, credits and payments.",
   body: `## Using Beyond Social
 
@@ -13,27 +13,25 @@ You are responsible for your account and for what is done with it. Keep your pas
 
 ## Plans
 
-There are two plans. Free gives you a starting amount of credits, and actions cost Free members more credits than the listed price. Pro is a monthly subscription that replaces credits with usage limits.
+There are four plans: Free, Starter, Creator and Studio. Free gives you a starting amount of credits, and actions cost Free members more credits than the listed price. Starter, Creator and Studio are paid plans that add a set number of credits to your balance for every month you pay for. A yearly payment adds twelve months of credits at once.
 
-Pro usage limits work in two windows. A session limit refills five hours after you start using the service, and a weekly limit refills every Monday at 00:00 UTC. Different actions use different amounts: a chat message uses very little and a generated video uses much more. You can see where you stand on your usage page. When a limit is full you can wait for it to refill or, if you have turned on extra usage, keep going with credits up to the monthly cap you set.
-
-We may change the limits, the credit costs and the features of each plan. We will not change what you have already paid for during a paid period.
+We may change the credit costs and the features of each plan. We will not change what you have already paid for during a paid period.
 
 ## Credits
 
-Credits pay for actions on the Free plan and for extra usage on Pro. Every action our AI or our providers do for you uses credits, from searching what is trending and filling in your video to making it, captioning it and writing your post. The current price of each action, at your plan's rate, is listed under Settings, What things cost. Credits have no cash value, cannot be transferred and do not expire while your account is open.
+Credits pay for every action on every plan. Every action our AI or our providers do for you uses credits, from searching what is trending and filling in your video to making it, captioning it and writing your post. The current price of each action, at your plan's rate, is listed under Settings, What things cost. Credits have no cash value, cannot be transferred and do not expire while your account is open.
 
 If an action fails, the credits it used are returned to your balance automatically. A script our AI already wrote for the same idea and length in the last 30 minutes is shown again at no cost.
 
-Credit packs can only be bought by Pro members.
+Credit packs can only be bought by members of a paid plan.
 
 ## Payments, renewal and cancelling
 
 Payments are handled by Stripe. We never see or store your card number. Prices are shown before you pay, and sales tax is added where it applies.
 
-Pro renews every month until you cancel. You can cancel at any time under Settings, Plan and billing. Your Pro access then continues until the end of the period you have paid for, and you will not be charged again.
+A plan paid by card renews every month or year until you cancel. A plan paid with PayNow lasts for the month or year you paid for and does not renew by itself. You can cancel at any time under Settings, Plan and billing. Your plan then continues until the end of the period you have paid for, and you will not be charged again.
 
-If a renewal payment fails, your Pro plan is paused until the payment goes through. If it is not resolved, your account returns to the Free plan.
+If a renewal payment fails, your plan is paused until the payment goes through. If it is not resolved, your account returns to the Free plan.
 
 ## Refunds
 
@@ -57,7 +55,7 @@ We post only what you approve. When our AI suggests a time, the post is schedule
 
 ## Ending your account
 
-You can delete your account under Settings, Account. If you have a Pro subscription you must cancel it first. Deleting your account signs you out at once and erases what you made, including your videos, recordings and chats. We keep payment, invoice and credit records that the law and our accounts require.
+You can delete your account under Settings, Account. If you have a paid plan you must cancel it first. Deleting your account signs you out at once and erases what you made, including your videos, recordings and chats. We keep payment, invoice and credit records that the law and our accounts require.
 
 We may suspend or close an account that breaks these terms or puts the service or other people at risk.
 

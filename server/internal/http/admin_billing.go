@@ -16,12 +16,7 @@ type RevenueHistoryReader interface {
 }
 
 func (a *App) billingOverview(w http.ResponseWriter, r *http.Request) {
-	info, err := a.deps.Usage.Info(r.Context())
-	if err != nil {
-		writeInternal(w, r, err)
-		return
-	}
-	overview, err := a.deps.BillingAdmin.Overview(r.Context(), info.ProPriceCents)
+	overview, err := a.deps.BillingAdmin.Overview(r.Context())
 	if err != nil {
 		writeInternal(w, r, err)
 		return

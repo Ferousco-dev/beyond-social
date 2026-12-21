@@ -43,7 +43,7 @@ type SubscriptionActivity struct {
 
 // AdminReader reads the figures behind the overview.
 type AdminReader interface {
-	Overview(ctx context.Context, proPriceCents int) (Overview, error)
+	Overview(ctx context.Context) (Overview, error)
 }
 
 type RevenuePoint struct {

@@ -28,12 +28,10 @@ export const adminUserDetailResponse = z.object({
     role: z.string(),
     accountStatus: z.enum(["active", "suspended", "deleted"]),
     createdAt: z.string(),
-    plan: z.enum(["Free", "Pro"]),
+    plan: z.string(),
     subscriptionStatus: z.string(),
     currentPeriodEnd: z.string().nullish(),
     creditBalance: z.number(),
-    fiveHourPoints: z.number(),
-    weeklyPoints: z.number(),
   }),
 });
 

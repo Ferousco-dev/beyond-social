@@ -25,7 +25,7 @@ func TestFreeSearchesAreThreeADayWithTenResults(t *testing.T) {
 	if _, err := entitlements(PlanFree, counts{searches: 3}).SearchAllowance(ctx, "u1"); !errors.Is(err, ErrUpgradeRequired) {
 		t.Fatalf("the fourth search: %v", err)
 	}
-	if capped, err := entitlements(PlanPro, counts{searches: 50}).SearchAllowance(ctx, "u1"); err != nil || capped != 0 {
-		t.Fatalf("Pro: cap %d err %v", capped, err)
+	if capped, err := entitlements(Plan("studio"), counts{searches: 50}).SearchAllowance(ctx, "u1"); err != nil || capped != 0 {
+		t.Fatalf("Studio: cap %d err %v", capped, err)
 	}
 }

@@ -28,7 +28,7 @@ export function DangerZone({ email, subscribed }: { email: string; subscribed: b
         <p className="mt-2 text-xs leading-relaxed text-ink-soft">
           You are signed out at once and can no longer sign in. Your credits and anything you made become unreachable. This cannot be undone.
         </p>
-        {subscribed ? <p className="mt-2 text-xs text-ink">Cancel your Pro subscription first, under Plan and billing, so you are not charged again.</p> : null}
+        {subscribed ? <p className="mt-2 text-xs text-ink">Cancel your plan first, under Plan and billing, so you are not charged again.</p> : null}
 
         {open ? (
           <form

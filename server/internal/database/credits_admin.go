@@ -102,18 +102,17 @@ func (s *AdminCreditStore) UserDetail(ctx context.Context, userID string) (credi
 			case when p.deleted_at is not null then 'deleted'
 			     when p.suspended_at is not null then 'suspended'
 			     else 'active' end,
-			p.created_at, case when s.user_id is null then 'Free' else 'Pro' end,
-			coalesce(s.status, 'none'), s.current_period_end, coalesce(b.balance, 0),
-			coalesce(u.five_points, 0), coalesce(u.week_points, 0)
+			p.created_at, coalesce(pl.name, 'Free'),
+			coalesce(s.status, 'none'), s.current_period_end, coalesce(b.balance, 0)
 		from public.profiles p
 		left join public.subscriptions s on s.user_id = p.id
+		left join public.plans pl on pl.id = s.plan
 		left join public.credit_balances b on b.user_id = p.id
-		left join public.usage_state u on u.user_id = p.id
 		where p.id = $1`, userID).Scan(
 		&detail.ID, &detail.Email, &detail.Name, &detail.Role,
 		&detail.Phone, &detail.BusinessName, &detail.Industry, &detail.AccountStatus,
 		&detail.CreatedAt, &detail.Plan, &detail.SubscriptionStatus, &detail.CurrentPeriodEnd,
-		&detail.CreditBalance, &detail.FiveHourPoints, &detail.WeeklyPoints,
+		&detail.CreditBalance,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return credits.UserDetail{}, credits.ErrUnavailable

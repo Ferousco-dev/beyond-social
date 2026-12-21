@@ -34,7 +34,7 @@ export function StepReview({
 }: {
   values: GenerateFormValues;
   balance: number | null;
-  /** The monthly Pro price, for a Free member only; null hides the offer. */
+  /** The cheapest monthly plan price, for a Free member only; null hides the offer. */
   proPrice: string | null;
   onChange: (patch: Partial<GenerateFormValues>) => void;
 }) {

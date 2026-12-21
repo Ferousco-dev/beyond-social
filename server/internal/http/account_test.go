@@ -106,9 +106,9 @@ func TestAccountRenameAndDelete(t *testing.T) {
 	if res := send(h, http.MethodDelete, "/api/v1/me", a, `{"confirm_email":"nobody@example.com"}`); res.Code != http.StatusBadRequest || len(signIns.removed) != 0 {
 		t.Fatalf("wrong email: %d removed=%v", res.Code, signIns.removed)
 	}
-	usage.plan = credits.PlanPro
+	usage.plan = credits.Plan("studio")
 	if res := send(h, http.MethodDelete, "/api/v1/me", a, `{"confirm_email":"a@example.com"}`); res.Code != http.StatusConflict || len(signIns.removed) != 0 {
-		t.Fatalf("a Pro member deleted while subscribed: %d removed=%v", res.Code, signIns.removed)
+		t.Fatalf("a paid member deleted while subscribed: %d removed=%v", res.Code, signIns.removed)
 	}
 	usage.plan = credits.PlanFree
 	if res := send(h, http.MethodDelete, "/api/v1/me", a, `{"confirm_email":"A@Example.com"}`); res.Code != http.StatusNoContent || len(signIns.removed) != 1 || signIns.removed[0] != alice {
@@ -128,7 +128,7 @@ func TestAccountRenameAndDelete(t *testing.T) {
 	}
 }
 
-func TestMeReportsAFailingPaymentOnlyForAProMember(t *testing.T) {
+func TestMeReportsAFailingPaymentOnlyForAPaidMember(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
 	h.deps.PaymentFailing = func(context.Context, string) (bool, error) { return true, nil }
 
@@ -138,10 +138,10 @@ func TestMeReportsAFailingPaymentOnlyForAProMember(t *testing.T) {
 		t.Fatalf("a free member has no renewal to fail: %s", res.Body)
 	}
 
-	h.deps.Usage = &fakeUsage{plan: credits.PlanPro}
+	h.deps.Usage = &fakeUsage{plan: credits.Plan("studio")}
 	h.rebuild()
 	if res := h.get("/api/v1/me", h.token(t, alice)); !strings.Contains(res.Body.String(), `"payment_failing":true`) {
-		t.Fatalf("a Pro member with a failed renewal should be told: %s", res.Body)
+		t.Fatalf("a paid member with a failed renewal should be told: %s", res.Body)
 	}
 
 	h.deps.PaymentFailing = func(context.Context, string) (bool, error) { return false, context.DeadlineExceeded }

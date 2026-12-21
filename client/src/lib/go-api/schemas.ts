@@ -185,20 +185,6 @@ export const wordsResponse = z.object({
 export const mediaLinksResponse = z.object({ data: z.record(z.string(), z.object({ url: z.string(), expires_at: z.string() })) });
 export const editorProjectResponse = z.object({ data: editorProjectSchema });
 
-const usageSnapshotSchema = z.object({
-  plan: z.string(),
-  five_hour_used: z.number(),
-  five_hour_limit: z.number(),
-  five_hour_resets_at: z.string().nullable(),
-  week_used: z.number(),
-  week_limit: z.number(),
-  week_resets_at: z.string(),
-  overage_enabled: z.boolean(),
-  overage_cap: z.number(),
-  overage_used: z.number(),
-});
-export type UsageSnapshot = z.infer<typeof usageSnapshotSchema>;
-export const usageResponse = z.object({ data: z.object({ usage: usageSnapshotSchema, credits: z.number() }) });
 
 const paidPlanSchema = z.object({
   id: z.string(),
@@ -215,13 +201,10 @@ export const adminPlansResponse = z.object({ data: z.array(paidPlanSchema) });
 
 export const plansResponse = z.object({
   data: z.object({
-    pro_price_cents: z.number(),
     free_credits: z.number(),
     free_price_multiplier_pct: z.number(),
     free_searches_per_day: z.number(),
     free_search_results: z.number(),
-    pro_five_hour_limit: z.number(),
-    pro_week_limit: z.number(),
     plans: z.array(paidPlanSchema).default([]),
   }),
 });

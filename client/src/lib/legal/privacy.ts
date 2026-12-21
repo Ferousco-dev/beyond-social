@@ -13,7 +13,7 @@ What you give the service: the ideas, prompts and messages you write, files you 
 
 Your face and voice, if you make an avatar. A recording of your face and a short recording of your voice are used only to make videos in which your avatar speaks the scripts you choose. They are never used for anything else, never shown to other people, and you can delete them at any time.
 
-How you use it: which actions you run, when, and how many credits or how much of your usage limits they use, so we can charge fairly, refund failed actions and keep the service safe.
+How you use it: which actions you run, when, and how many credits they use, so we can charge fairly, refund failed actions and keep the service safe.
 
 How your posts perform: for posts we publish for you, we read the public numbers the platform makes available, such as views and likes, to suggest the best time for your next post. Today only YouTube provides these numbers. TikTok and Instagram do not, so for them we use general guidance instead.
 

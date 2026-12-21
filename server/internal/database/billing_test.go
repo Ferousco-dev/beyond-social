@@ -131,11 +131,11 @@ func TestOverviewCountsMoneyAndMembers(t *testing.T) {
 	if _, err := NewProfileStore(pool).Ensure(ctx, user, user[:8]+"@example.com", "U"); err != nil {
 		t.Fatal(err)
 	}
-	before, err := store.Overview(ctx, 2000)
+	before, err := store.Overview(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveSubscription(ctx, billing.Subscription{UserID: user, Status: "active", StripeCustomer: "cus_" + user[:8], StripeSubscription: "sub_" + user[:8]}); err != nil {
+	if err := store.SaveSubscription(ctx, billing.Subscription{UserID: user, Status: "active", StripeCustomer: "cus_" + user[:8], StripeSubscription: "sub_" + user[:8], Plan: "studio", Interval: "month"}); err != nil {
 		t.Fatal(err)
 	}
 	canceledUser := uuid.NewString()
@@ -154,11 +154,11 @@ func TestOverviewCountsMoneyAndMembers(t *testing.T) {
 	if owner, err := store.UserOfCustomer(ctx, "cus_"+user[:8]); err != nil || owner != user {
 		t.Fatalf("owner = %q %v", owner, err)
 	}
-	after, err := store.Overview(ctx, 2000)
+	after, err := store.Overview(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.ActiveSubscribers != before.ActiveSubscribers+1 || after.CanceledSubscribers != 1 || after.SubscriptionCents != before.SubscriptionCents+2000 || after.MonthlyRecurringCents != after.ActiveSubscribers*2000 {
+	if after.ActiveSubscribers != before.ActiveSubscribers+1 || after.CanceledSubscribers != 1 || after.SubscriptionCents != before.SubscriptionCents+2000 || after.MonthlyRecurringCents != before.MonthlyRecurringCents+49900 {
 		t.Fatalf("before %+v after %+v", before, after)
 	}
 	found := false

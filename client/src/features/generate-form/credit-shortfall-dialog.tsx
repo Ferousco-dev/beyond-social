@@ -43,7 +43,7 @@ function Benefit({ icon: Icon, children }: { icon: typeof Coins; children: React
 
 /**
  * Shown when someone presses Generate without enough credits. A Free member
- * is offered Pro; a Pro member is pointed at more credits. Either way nothing
+ * is offered a paid plan; a paid member is pointed at more credits. Either way nothing
  * has been charged, and shortening the video is one tap away.
  */
 export function CreditShortfallDialog({
@@ -57,7 +57,7 @@ export function CreditShortfallDialog({
   onClose: () => void;
   cost: number;
   balance: number;
-  /** The monthly Pro price for a Free member; null means they are already on Pro. */
+  /** The cheapest monthly plan price for a Free member; null means they already pay. */
   proPrice: string | null;
 }): ReactNode {
   const short = Math.max(cost - balance, 0);

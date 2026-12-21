@@ -12,12 +12,9 @@ const LABELS: Readonly<Record<string, readonly [string, string]>> = {
   signup_grant: ["Starting credits", "credits"],
   daily_user_limit: ["Daily spend limit per person", "credits, 0 = none"],
   free_price_multiplier_pct: ["Free plan price", "% of normal"],
-  pro_limit_five_hour: ["Pro use allowed every 5 hours", "points"],
-  pro_limit_week: ["Pro use allowed each week", "points"],
   free_searches_per_day: ["Searches per day", "searches"],
   free_search_results: ["Results per search", "results"],
   stripe_tax_enabled: ["Collect sales tax", "1 = yes, 0 = no"],
-  overage_default_cap: ["Suggested extra-credit cap", "credits a month"],
   alert_kie_credits: ["Warn when KIE credits drop below", "credits"],
   alert_apify_usd: ["Warn when Apify drops below", "USD"],
 };

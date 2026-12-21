@@ -54,6 +54,40 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Pro retired: every plan spends credits (21 Dec 2026)
+
+- Migration `069_retire_pro.sql` moves every account still on Pro to Studio.
+  Members whose Pro was in force get one month of Studio credits once, as a
+  `grant` ledger row keyed `retire-pro:<user>`, so balances still match the
+  ledger. Canceled Pro rows move to Studio with no credits. The Pro limit,
+  price and extra-usage settings are deleted.
+- Server: no usage windows, extra usage or limit emails. `/api/v1/usage` and
+  `/api/v1/usage/overage` are gone. A row with no plan now reads as Free. Jobs
+  charged in points before the move still close and refund correctly.
+- Admin revenue counts monthly income from each member's plan price, and the
+  user page shows the plan name instead of usage points.
+- App: the sidebar shows credits for everyone. `/dashboard/usage` redirects to
+  Plan and billing. Help, docs, terms (dated 21 Dec 2026) and emails no longer
+  mention Pro.
+- Sidebar: an unfinished video saved in this browser shows first under Your
+  work, with a dashed-circle icon.
+- Checked: server tests with a local Postgres, including the migration
+  (proven by breaking it), client typecheck, lint, guards, 336 unit tests.
+  Not checked: the migration on the live database, which runs on the next API
+  deploy. Deploy the web app first, then the API.
+
+## Discover plays its own copy, with length and trim (21 Dec 2026)
+
+- Done: Discover plays TikTok and Instagram posts from our own stored copy
+  (`POST /api/v1/analyses/previews`), not TikTok's player, which often stayed blank.
+- Done: "Use this video" opens a step before Configure: length "Same as the
+  video" or "Let AI pick", and a trimmer to choose the part. The analysis
+  watches only that part (`clip_start`, `clip_end`, Gemini video offsets).
+- Done: copies are deleted 24 hours after they are made (`purge.CopyRetention`,
+  every 10 min). Tests prove only old copies go, and a failed file delete is retried.
+- Not yet checked live: needs one Discover search (5 credits) and the API deployed.
+- Next: YouTube keeps its own player and cannot be trimmed.
+
 ## Paid plans in S$, card and PayNow (19 Dec 2026)
 
 Client approved the pricing on 18 Dec and asked for Stripe with PayNow.

@@ -183,7 +183,7 @@ export default async function AdminRevenuePage({
 
       <h2 className="mt-8 text-sm font-semibold text-ink">Subscriptions</h2>
       {overview.subscribers.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">No Pro members yet.</p>
+        <p className="mt-2 text-sm text-ink-soft">No paid members yet.</p>
       ) : (
         <ul className="mt-2 divide-y divide-hairline rounded-xl border border-hairline bg-paper">
           {subscribers.map((s) => (

@@ -34,9 +34,9 @@ export function WorkspaceMenu() {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={MENU_ITEM}>
-            <Link href="/dashboard/usage">
+            <Link href="/dashboard/settings/billing">
               <Gauge className="size-4 text-ink-soft" />
-              Usage
+              Credits
             </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

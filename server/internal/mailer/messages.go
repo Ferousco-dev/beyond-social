@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -27,34 +26,34 @@ func (n *Notifier) PackBought(userID, pack string, credits, cents int, currency 
 	})
 }
 
-// ProStarted welcomes a new Pro member.
+// ProStarted welcomes a new paid member.
 func (n *Notifier) ProStarted(userID string) {
 	n.send(userID, letter{
-		subject: "Welcome to Pro",
-		heading: "Welcome to Pro",
-		body:    []string{"Your Pro plan is active. Everything is unlocked, with no credits to count.", "Your usage refills every five hours and every Monday."},
-		button:  "See your usage",
-		path:    "/dashboard/usage",
+		subject: "Your plan is active",
+		heading: "Your plan is active",
+		body:    []string{"Your plan is active and its credits are added to your balance each month.", "Everything that needs a paid plan is now unlocked."},
+		button:  "See your credits",
+		path:    "/dashboard/settings/billing",
 	})
 }
 
-// PaymentFailed tells a Pro member their renewal did not go through.
+// PaymentFailed tells a paid member their renewal did not go through.
 func (n *Notifier) PaymentFailed(userID string) {
 	n.send(userID, letter{
-		subject: "We could not renew your Pro plan",
+		subject: "We could not renew your plan",
 		heading: "Your payment did not go through",
-		body:    []string{"Your last payment did not go through, so your Pro plan is on hold.", "Update your card to keep it, and we will try again."},
+		body:    []string{"Your last payment did not go through, so your plan is on hold.", "Update your card to keep it, and we will try again."},
 		button:  "Update your card",
 		path:    "/dashboard/settings/billing",
 	})
 }
 
-// ProEnded says Pro has finished.
+// ProEnded says a paid plan has finished.
 func (n *Notifier) ProEnded(userID string) {
 	n.send(userID, letter{
-		subject: "Your Pro plan has ended",
-		heading: "Your Pro plan has ended",
-		body:    []string{"Your account is on the Free plan now. Your work is safe.", "You can upgrade again whenever you like."},
+		subject: "Your plan has ended",
+		heading: "Your plan has ended",
+		body:    []string{"Your account is on the Free plan now. Your work and your credits are safe.", "You can upgrade again whenever you like."},
 		button:  "Upgrade",
 		path:    "/pricing",
 	})
@@ -109,24 +108,6 @@ func (n *Notifier) VideoFailed(userID string) {
 		body:    []string{"Your video could not be finished this time. The credits it used are back in your balance.", "Open the editor to try again."},
 		button:  "Try again",
 		path:    "/dashboard/projects",
-	})
-}
-
-// LimitReached tells a Pro member a usage limit is full and when it refills.
-func (n *Notifier) LimitReached(userID, window string, resetsAt time.Time) {
-	name := "five hour session"
-	if window == "week" {
-		name = "weekly"
-	}
-	n.send(userID, letter{
-		subject: "You have reached your usage limit",
-		heading: "You have reached your limit",
-		body: []string{
-			fmt.Sprintf("You have used your %s limit. It refills %s UTC.", name, resetsAt.UTC().Format("Mon 2 Jan at 15:04")),
-			"You can wait, or turn on extra usage to keep going on credits.",
-		},
-		button: "See your usage",
-		path:   "/dashboard/usage",
 	})
 }
 

@@ -90,7 +90,7 @@ func TestBillingEndpoints(t *testing.T) {
 	if res := send(h, http.MethodPost, "/api/v1/credits/checkout", user, `{"pack_id":"`+postID+`"}`); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "upgrade_required") {
 		t.Fatalf("a Free member bought a pack: %d %s", res.Code, res.Body)
 	}
-	h.deps.Usage = &fakeUsage{plan: credits.PlanPro}
+	h.deps.Usage = &fakeUsage{plan: credits.Plan("studio")}
 	h.rebuild()
 	if res := send(h, http.MethodGet, "/api/v1/plans", "", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"month_cents":12900`) || !strings.Contains(res.Body.String(), `"free_searches_per_day"`) {
 		t.Fatalf("plans: %d %s", res.Code, res.Body)

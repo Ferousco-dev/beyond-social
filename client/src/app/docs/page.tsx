@@ -78,7 +78,7 @@ const SECTIONS: readonly Section[] = [
     steps: [
       "Every action uses credits. Settings, What things cost lists each price at your plan's rate.",
       "Credits are held when an action starts and kept when it finishes. If it fails, they go straight back, and you can see every charge and refund in your credit history.",
-      "Free members pay with credits. Pro is a monthly plan with a session limit that refills five hours after you start and a weekly limit that refills every Monday; past them, extra usage uses credits up to a cap you set.",
+      "Free members pay more credits for each action. Starter, Creator and Studio add a set number of credits to your balance every month you pay for.",
     ],
   },
   {

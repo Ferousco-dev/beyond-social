@@ -16,7 +16,7 @@ export async function deleteAccount(input: z.input<typeof deleteSchema>): Promis
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Type your account email to confirm." };
 
-  // The server checks the email again and refuses while a Pro subscription is running.
+  // The server checks the email again and refuses while a paid plan is running.
   const result = await goApi("/api/v1/me", z.unknown(), { method: "DELETE", body: { confirm_email: parsed.data.confirmEmail } });
   if (!result.ok) return { status: "error", message: result.message };
 

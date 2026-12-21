@@ -11,13 +11,11 @@ import (
 )
 
 type fakeAdminReader struct {
-	price int
-	days  int
+	days int
 }
 
-func (f *fakeAdminReader) Overview(_ context.Context, price int) (billing.Overview, error) {
-	f.price = price
-	return billing.Overview{ActiveSubscribers: 3, MonthlyRecurringCents: 3 * price, Subscribers: []billing.Subscriber{{Email: "pro@example.com", Status: "active"}}}, nil
+func (f *fakeAdminReader) Overview(context.Context) (billing.Overview, error) {
+	return billing.Overview{ActiveSubscribers: 3, MonthlyRecurringCents: 3 * 49900, Subscribers: []billing.Subscriber{{Email: "pro@example.com", Status: "active"}}}, nil
 }
 
 func (f *fakeAdminReader) RevenueHistory(_ context.Context, days int) ([]billing.RevenuePoint, error) {
@@ -47,8 +45,8 @@ func TestAdminBillingOverviewAndEmailFrom(t *testing.T) {
 	if res := send(h, http.MethodGet, "/api/v1/admin/billing", user, ""); res.Code != http.StatusNotFound {
 		t.Fatalf("a normal user reached it: %d", res.Code)
 	}
-	if res := send(h, http.MethodGet, "/api/v1/admin/billing", admin, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "pro@example.com") || reader.price != 2000 {
-		t.Fatalf("overview: %d %s price=%d", res.Code, res.Body, reader.price)
+	if res := send(h, http.MethodGet, "/api/v1/admin/billing", admin, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "pro@example.com") {
+		t.Fatalf("overview: %d %s", res.Code, res.Body)
 	}
 	if res := send(h, http.MethodGet, "/api/v1/admin/billing/history?days=7", admin, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"packCents":500`) || reader.days != 7 {
 		t.Fatalf("revenue history: %d %s days=%d", res.Code, res.Body, reader.days)

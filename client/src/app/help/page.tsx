@@ -35,8 +35,8 @@ export default function Page(): ReactNode {
         </Question>
         <Question q="Why was my request refused before it started?">
           <p>
-            Usually because your balance does not cover it. On Free, upgrading to Pro fixes it; on Pro, a credit pack does. There is also a daily credit limit that protects accounts from runaway spending. On Pro, a full
-            session or weekly limit refuses new work until it refills, unless you have turned on extra usage.
+            Usually because your balance does not cover it. On Free, a paid plan fixes it; on a paid plan, a credit pack does. There is also a daily credit limit that protects accounts from
+            runaway spending.
           </p>
         </Question>
         <Question q="What happens if a video fails?">
@@ -60,7 +60,7 @@ export default function Page(): ReactNode {
         </Question>
         <Question q="What does deleting my account do?">
           <p>
-            If you are on Pro, cancel the subscription first. Then type your account email to confirm. You are signed out at once, and everything you made, including videos, recordings,
+            If you are on a paid plan, cancel it first. Then type your account email to confirm. You are signed out at once, and everything you made, including videos, recordings,
             avatars, assets and chats, is erased within minutes. Payment, invoice and credit records are kept as the law requires, without your name or email. This cannot be undone.
           </p>
         </Question>

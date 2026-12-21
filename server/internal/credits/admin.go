@@ -61,8 +61,6 @@ type UserDetail struct {
 	SubscriptionStatus string     `json:"subscriptionStatus"`
 	CurrentPeriodEnd   *time.Time `json:"currentPeriodEnd,omitempty"`
 	CreditBalance      int        `json:"creditBalance"`
-	FiveHourPoints     int        `json:"fiveHourPoints"`
-	WeeklyPoints       int        `json:"weeklyPoints"`
 }
 
 type LedgerRow struct {

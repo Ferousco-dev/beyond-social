@@ -19,7 +19,7 @@ export function isPaidPlan(plan: string): boolean {
   return plan !== "free" && plan !== "";
 }
 
-/** "starter" becomes "Starter"; the old single plan is "Pro". */
+/** "starter" becomes "Starter". */
 export function planLabel(plan: string): string {
   if (!isPaidPlan(plan)) return "Free";
   return plan.charAt(0).toUpperCase() + plan.slice(1);
