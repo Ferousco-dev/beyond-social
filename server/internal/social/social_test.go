@@ -169,9 +169,9 @@ func TestSignInRoundTripStoresOnlySealedTokensAndTheVerifierMatchesTheChallenge(
 		t.Fatalf("url = %q err=%v", authURL, err)
 	}
 	state, ch := stateOf(t, authURL)
-	user, err := svc.Complete(ctx, YouTube, "the-code", state)
-	if err != nil || user != "u1" {
-		t.Fatalf("complete: %q %v", user, err)
+	err = svc.Complete(ctx, "u1", YouTube, "the-code", state)
+	if err != nil {
+		t.Fatalf("complete: %v", err)
 	}
 	if challenge(prov.gotVerifier) != ch {
 		t.Fatal("the verifier sent at exchange does not match the challenge sent at sign-in")
@@ -193,25 +193,46 @@ func TestAStateWorksOnceExpiresAndBelongsToOnePlatform(t *testing.T) {
 	ctx := context.Background()
 	authURL, _ := svc.Begin(ctx, "u1", YouTube)
 	state, _ := stateOf(t, authURL)
-	if _, err := svc.Complete(ctx, YouTube, "c", state); err != nil {
+	if err := svc.Complete(ctx, "u1", YouTube, "c", state); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Complete(ctx, YouTube, "c", state); !errors.Is(err, ErrBadState) {
+	if err := svc.Complete(ctx, "u1", YouTube, "c", state); !errors.Is(err, ErrBadState) {
 		t.Fatalf("a state was used twice: %v", err)
 	}
-	if _, err := svc.Complete(ctx, YouTube, "c", "made-up"); !errors.Is(err, ErrBadState) {
+	if err := svc.Complete(ctx, "u1", YouTube, "c", "made-up"); !errors.Is(err, ErrBadState) {
 		t.Fatalf("an unknown state: %v", err)
 	}
 	authURL, _ = svc.Begin(ctx, "u1", YouTube)
 	state, _ = stateOf(t, authURL)
-	if _, err := svc.Complete(ctx, TikTok, "c", state); !errors.Is(err, ErrBadState) {
+	if err := svc.Complete(ctx, "u1", TikTok, "c", state); !errors.Is(err, ErrBadState) {
 		t.Fatalf("a state for another platform: %v", err)
 	}
 	authURL, _ = svc.Begin(ctx, "u1", YouTube)
 	state, _ = stateOf(t, authURL)
 	svc.now = func() time.Time { return time.Now().Add(stateTTL + time.Minute) }
-	if _, err := svc.Complete(ctx, YouTube, "c", state); !errors.Is(err, ErrBadState) {
+	if err := svc.Complete(ctx, "u1", YouTube, "c", state); !errors.Is(err, ErrBadState) {
 		t.Fatalf("an expired state: %v", err)
+	}
+}
+
+func TestASignInLinkSomeoneElseStartedCannotAttachYourAccountToTheirs(t *testing.T) {
+	prov, store := &fakeProvider{expires: time.Now().Add(time.Hour)}, newMem()
+	svc := newService(prov, store, true)
+	ctx := context.Background()
+	authURL, _ := svc.Begin(ctx, "attacker", YouTube)
+	state, _ := stateOf(t, authURL)
+
+	if err := svc.Complete(ctx, "victim", YouTube, "victims-code", state); !errors.Is(err, ErrBadState) {
+		t.Fatalf("a victim who approved the attacker's link must not finish it: %v", err)
+	}
+	if _, ok := store.conns["attacker/youtube"]; ok {
+		t.Fatal("the victim's channel was connected to the attacker's account")
+	}
+	if prov.gotVerifier != "" {
+		t.Fatal("the code was exchanged although the sign-in belongs to someone else")
+	}
+	if err := svc.Complete(ctx, "attacker", YouTube, "victims-code", state); !errors.Is(err, ErrBadState) {
+		t.Fatalf("the refused state must be used up: %v", err)
 	}
 }
 
@@ -235,7 +256,7 @@ func TestAFailedExchangeStoresNothing(t *testing.T) {
 	svc := newService(prov, store, true)
 	authURL, _ := svc.Begin(context.Background(), "u1", YouTube)
 	state, _ := stateOf(t, authURL)
-	if _, err := svc.Complete(context.Background(), YouTube, "c", state); err == nil {
+	if err := svc.Complete(context.Background(), "u1", YouTube, "c", state); err == nil {
 		t.Fatal("expected an error")
 	}
 	if len(store.conns) != 0 {
@@ -247,7 +268,7 @@ func connect(t *testing.T, svc *Service) {
 	t.Helper()
 	authURL, _ := svc.Begin(context.Background(), "u1", YouTube)
 	state, _ := stateOf(t, authURL)
-	if _, err := svc.Complete(context.Background(), YouTube, "c", state); err != nil {
+	if err := svc.Complete(context.Background(), "u1", YouTube, "c", state); err != nil {
 		t.Fatal(err)
 	}
 }

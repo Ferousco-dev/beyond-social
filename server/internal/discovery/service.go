@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -45,10 +46,20 @@ var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 
 // Biller charges for searches. Close settles a delivered search and refunds a
 // failed one; it must be safe to repeat.
+//
+// A search is delivered when its owner reads the results, not when it finishes:
+// a person who left the page, or started a newer search first, never sees it.
+// Results nobody reads within UnseenRefundAfter are refunded by the sweeper.
 type Biller interface {
 	Reserve(ctx context.Context, userID, discoveryID string) error
 	Close(ctx context.Context, userID, discoveryID string, delivered bool) error
 }
+
+// UnseenRefundAfter is how long a finished search waits for its owner to read it.
+const UnseenRefundAfter = 30 * time.Minute
+
+// chargeTimeout bounds taking or closing a search's charge.
+const chargeTimeout = 30 * time.Second
 
 type Service struct {
 	repo      Repository
@@ -121,9 +132,12 @@ func (s *Service) Create(ctx context.Context, userID string, p Params) (Discover
 		return Discovery{}, err
 	}
 	if s.biller != nil {
-		if err := s.biller.Reserve(ctx, userID, created.ID); err != nil {
-			// Not charged, so close the search rather than leave it for a worker.
-			if _, failErr := s.repo.Advance(ctx, created.ID, Update{Status: StatusFailed, Error: "not charged"}); failErr != nil {
+		// The row is already there for a worker to claim, so neither step may die
+		// with a caller who hung up: that would leave a search that runs unpaid.
+		fundCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chargeTimeout)
+		defer cancel()
+		if err := s.biller.Reserve(fundCtx, userID, created.ID); err != nil {
+			if _, failErr := s.repo.Advance(fundCtx, created.ID, Update{Status: StatusFailed, Error: "not charged"}); failErr != nil {
 				slog.Error("close unfunded discovery", "discovery_id", created.ID, "error", failErr)
 			}
 			return Discovery{}, err
@@ -141,17 +155,43 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Discovery, error)
 func (s *Service) Videos(ctx context.Context, userID, id string, limit, offset int) ([]video.Video, bool, error) {
 	// Ownership is checked on the discovery itself so a foreign ID is a 404,
 	// not an empty page.
-	if _, err := s.repo.Get(ctx, userID, id); err != nil {
+	d, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
 		return nil, false, err
 	}
 	rows, err := s.repo.ListVideos(ctx, userID, id, limit+1, offset)
 	if err != nil {
 		return nil, false, err
 	}
+	s.keepCharge(ctx, d)
 	if len(rows) > limit {
 		return rows[:limit], true, nil
 	}
 	return rows, false, nil
+}
+
+// Delivered keeps the charge for a finished search whose results reached its
+// owner some other way than Videos, such as a step of a plan reading them.
+func (s *Service) Delivered(ctx context.Context, userID, id string) error {
+	d, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	s.keepCharge(ctx, d)
+	return nil
+}
+
+// keepCharge settles a completed search. Closing is idempotent, so reading the
+// results again costs nothing more. A failure is logged: the sweeper refunds it.
+func (s *Service) keepCharge(ctx context.Context, d Discovery) {
+	if s.biller == nil || d.Status != StatusCompleted {
+		return
+	}
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chargeTimeout)
+	defer cancel()
+	if err := s.biller.Close(closeCtx, d.UserID, d.ID, true); err != nil {
+		slog.Error("keep search charge", "discovery_id", d.ID, "error", err)
+	}
 }
 
 func (s *Service) Video(ctx context.Context, userID, videoID string) (video.Video, error) {

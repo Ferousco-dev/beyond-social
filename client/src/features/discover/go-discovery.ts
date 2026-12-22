@@ -1,6 +1,7 @@
 import "server-only";
 
 import { goApi } from "@/lib/go-api/client";
+import { isPassingReadFailure } from "@/lib/go-api/read-failure";
 import { discoveryResponse, videosResponse, type GoVideo } from "@/lib/go-api/schemas";
 
 import { type DiscoverPost } from "./types";
@@ -40,13 +41,13 @@ export async function startDiscovery(request: Request): Promise<DiscoveryStart> 
 
 export async function readDiscovery(id: string): Promise<DiscoveryState> {
   const current = await goApi(`/api/v1/discover/${encodeURIComponent(id)}`, discoveryResponse);
-  if (!current.ok) return { status: "failed", message: current.message };
+  if (!current.ok) return isPassingReadFailure(current.status) ? { status: "running" } : { status: "failed", message: current.message };
   const { status, error } = current.data.data;
   if (status === "failed") return { status: "failed", message: error ?? "The search failed." };
   if (status !== "completed") return { status: "running" };
 
   const videos = await goApi(`/api/v1/discover/${encodeURIComponent(id)}/videos?limit=${DISCOVERY_LIMIT}`, videosResponse);
-  if (!videos.ok) return { status: "failed", message: videos.message };
+  if (!videos.ok) return isPassingReadFailure(videos.status) ? { status: "running" } : { status: "failed", message: videos.message };
   return { status: "ok", posts: videos.data.data.map(toPost) };
 }
 

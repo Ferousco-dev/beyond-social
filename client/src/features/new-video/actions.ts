@@ -4,12 +4,15 @@ import { z } from "zod";
 
 import type { SuggestedAudience } from "@/features/generate-form/audience";
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
+import { isPassingReadFailure } from "@/lib/go-api/read-failure";
 import { jobResponse } from "@/lib/go-api/schemas";
 
 export type AnalysisResult =
   | { readonly status: "ok"; readonly job: { readonly id: string; readonly state: string; readonly stage: string | null; readonly progress: number; readonly analysis: AnalysisContent | null; readonly error: string | null } }
   | { readonly status: "unconfigured" }
-  | { readonly status: "error"; readonly message: string };
+  | { readonly status: "error"; readonly message: string }
+  /** The read itself failed (the API was slow or asleep); the job carries on and the wait tries again. */
+  | { readonly status: "unread" };
 
 export interface AnalysisContent {
   readonly summary: string;
@@ -96,15 +99,18 @@ export async function startAnalysis(input: z.input<typeof startSchema>): Promise
     headers: { "Idempotency-Key": idempotencyKey },
   });
   if (!created.ok) return { status: "error", message: created.message };
-  return readAnalysis(created.data.data.id);
+  return analysisResult(created.data.data);
 }
 
 export async function readAnalysis(jobId: string): Promise<AnalysisResult> {
   if (!z.string().uuid().safeParse(jobId).success) return { status: "error", message: "That analysis could not be found." };
   if (!isGoApiConfigured()) return { status: "unconfigured" };
   const result = await goApi(`/api/v1/jobs/${jobId}`, jobResponse);
-  if (!result.ok) return { status: "error", message: result.message };
-  const job = result.data.data;
+  if (!result.ok) return isPassingReadFailure(result.status) ? { status: "unread" } : { status: "error", message: result.message };
+  return analysisResult(result.data.data);
+}
+
+function analysisResult(job: z.infer<typeof jobResponse>["data"]): AnalysisResult {
   const raw = (job.result ?? {})["analysis"];
   const parsed = raw === undefined ? null : analysisContentSchema.safeParse(raw);
   const content = parsed && parsed.success ? toContent(parsed.data) : null;

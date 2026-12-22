@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/discovery"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -162,15 +163,18 @@ func (s *CreditStore) OpenJobs(ctx context.Context, olderThan time.Duration, lim
 	return out, rows.Err()
 }
 
-// OpenSearches lists finished searches that hold a reservation nobody closed.
+// OpenSearches lists finished searches that hold a reservation nobody closed:
+// failed ones, and completed ones whose owner never read the results within
+// discovery.UnseenRefundAfter. A read keeps the charge at once, so every search
+// listed here is refunded.
 func (s *CreditStore) OpenSearches(ctx context.Context, olderThan time.Duration, limit int) ([]credits.OpenResource, error) {
 	rows, err := s.pool.Query(ctx, `
-		select d.id::text, d.user_id::text, d.status = 'completed' from public.discoveries d
-		where d.status in ('completed', 'failed')
-		  and d.updated_at < now() - make_interval(secs => $1)
+		select d.id::text, d.user_id::text, false from public.discoveries d
+		where ((d.status = 'failed' and d.updated_at < now() - make_interval(secs => $1))
+		    or (d.status = 'completed' and d.updated_at < now() - make_interval(secs => $3)))
 		  and exists (select 1 from public.credit_ledger where idempotency_key = 'reserve:' || d.id::text)
 		  and not exists (select 1 from public.credit_ledger where idempotency_key = 'close:' || d.id::text)
-		limit $2`, olderThan.Seconds(), limit)
+		limit $2`, olderThan.Seconds(), limit, discovery.UnseenRefundAfter.Seconds())
 	if err != nil {
 		return nil, err
 	}

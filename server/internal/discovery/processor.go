@@ -125,7 +125,11 @@ func (p *Processor) finish(ctx context.Context, d Discovery, run apify.Run) erro
 	if err != nil {
 		return err
 	}
-	p.closeCharge(ctx, d, true)
+	if len(videos) == 0 {
+		// Nothing was found, so nothing was delivered. A search with results is
+		// charged once its owner reads them (Service.Videos).
+		p.closeCharge(ctx, d, false)
+	}
 	publish(p.publisher, done)
 	return nil
 }

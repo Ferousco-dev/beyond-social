@@ -14,6 +14,7 @@ import { adoptVoice, resolveMediaUrls, voiceStatus } from "@/lib/parallel-calls/
 
 import { startVoice } from "../../assist-actions";
 import { jobSettled } from "../../core/job-state.ts";
+import { AUDIO_JOB_WAIT_MS } from "../../core/job-timing.ts";
 import { addAsset } from "../../core/ops.ts";
 import { type Asset } from "../../core/types.ts";
 import { MAX_VOICE_CHARS, voiceChars, voiceLabel, voiceUnits } from "../../core/voiceover.ts";
@@ -29,7 +30,6 @@ type Step =
   | { readonly kind: "done" }
   | { readonly kind: "failed"; readonly message: string; readonly code?: string };
 
-const WAIT_MS = 4 * 60_000;
 
 /** Reads the words aloud, saves the recording and hands it back ready for the timeline. */
 async function makeVoiceover(text: string, voice: string, show: (step: Step) => void): Promise<{ readonly step: Step; readonly asset?: Asset }> {
@@ -40,7 +40,7 @@ async function makeVoiceover(text: string, voice: string, show: (step: Step) => 
     jobId: started.jobId,
     check: () => voiceStatus(started.jobId),
     isDone: (s) => jobSettled(s.state),
-    timeoutMs: WAIT_MS,
+    timeoutMs: AUDIO_JOB_WAIT_MS,
     alive: () => true,
   });
   if (status === null) return { step: { kind: "failed", message: "This is taking longer than usual. Try again in a few minutes." } };

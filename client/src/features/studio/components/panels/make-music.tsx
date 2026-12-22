@@ -12,6 +12,7 @@ import { invalidateLibrary } from "@/features/asset-library/use-library";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 
 import { jobSettled } from "../../core/job-state.ts";
+import { AUDIO_JOB_WAIT_MS } from "../../core/job-timing.ts";
 import { startMusic } from "../../assist-actions";
 import { MAX_MUSIC_WORDS, musicLabel, musicSeconds, musicStyle } from "../../core/ai-music.ts";
 import { mediaRef } from "../../lib/media-ref";
@@ -31,7 +32,6 @@ type Step =
   | { readonly kind: "failed"; readonly message: string; readonly code?: string };
 
 const TRACKS = 2;
-const WAIT_MS = 6 * 60_000;
 
 /** Makes two tracks of background music as long as the video, saves both, and hands back the first. */
 async function makeMusic(words: string, seconds: number, show: (step: Step) => void): Promise<{ readonly step: Step; readonly first?: MadeTrack }> {
@@ -42,7 +42,7 @@ async function makeMusic(words: string, seconds: number, show: (step: Step) => v
     jobId: started.jobId,
     check: () => musicStatus(started.jobId),
     isDone: (s) => jobSettled(s.state),
-    timeoutMs: WAIT_MS,
+    timeoutMs: AUDIO_JOB_WAIT_MS,
     alive: () => true,
   });
   if (status === null) return { step: { kind: "failed", message: "This is taking longer than usual. Try again in a few minutes." } };
