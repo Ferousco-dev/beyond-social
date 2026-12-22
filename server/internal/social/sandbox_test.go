@@ -31,9 +31,9 @@ func TestSandboxConnectsAndPostsWithoutAnyKeys(t *testing.T) {
 	if u.Host != "api.example" || u.Query().Get("code") != "sandbox" {
 		t.Fatalf("sign-in should come straight back to our callback: %s", link)
 	}
-	user, err := svc.Complete(ctx, TikTok, u.Query().Get("code"), u.Query().Get("state"))
-	if err != nil || user != "u1" {
-		t.Fatalf("complete: %q %v", user, err)
+	err = svc.Complete(ctx, "u1", TikTok, u.Query().Get("code"), u.Query().Get("state"))
+	if err != nil {
+		t.Fatalf("complete: %v", err)
 	}
 	if err := svc.Usable(ctx, "u1", TikTok); err != nil {
 		t.Fatalf("the test account should be usable: %v", err)

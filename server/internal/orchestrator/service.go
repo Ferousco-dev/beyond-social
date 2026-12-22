@@ -91,6 +91,8 @@ type Deps struct {
 type DiscoverySubmitter interface {
 	Create(ctx context.Context, userID string, p discovery.Params) (discovery.Discovery, error)
 	Get(ctx context.Context, userID, id string) (discovery.Discovery, error)
+	// Delivered keeps the search's charge once a step has used its results.
+	Delivered(ctx context.Context, userID, id string) error
 }
 
 // TransformSubmitter queues KIE video transforms. Submit is idempotent on the

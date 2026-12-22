@@ -75,22 +75,25 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
   void (typeof jobId === "string" ? readAnalysis(jobId) : startAnalysis({ url: url ?? "", mediaId, clipStart, clipEnd, idempotencyKey: key ?? "" }))
     .then(async (started) => {
       if (cancelled()) return;
-      if (started.status !== "ok") return fail(started.status === "unconfigured" ? "Script writing is not available right now." : started.message);
-      if (started.job.analysis) return finish(started.job.analysis);
-      if (started.job.state === "failed") return fail(started.job.error ?? "The video could not be analysed.");
+      if (started.status === "unconfigured") return fail("Script writing is not available right now.");
+      if (started.status === "error") return fail(started.message);
+      if (started.status === "ok" && started.job.analysis) return finish(started.job.analysis);
+      if (started.status === "ok" && started.job.state === "failed") return fail(started.job.error ?? "The video could not be analysed.");
+      const waitFor = started.status === "ok" ? started.job.id : jobId;
+      if (typeof waitFor !== "string") return fail("The script could not be started. Try again.");
       const done = await waitForJob({
-        jobId: started.job.id,
+        jobId: waitFor,
         check: async () => {
-          const result = await readAnalysis(started.job.id);
+          const result = await readAnalysis(waitFor);
           if (result.status === "ok") setState((current) => (current.phase === "working" ? { phase: "working", progress: result.job.progress } : current));
           return result;
         },
-        isDone: (result) => result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed",
+        isDone: (result) => result.status !== "unread" && (result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed"),
         timeoutMs: MAX_WAIT_MS,
         alive: () => !cancelled(),
       });
       if (cancelled()) return;
-      if (done === null) return fail("Writing the script is taking too long. Try again.");
+      if (done === null || done.status === "unread") return fail("Writing the script is taking too long. Try again.");
       if (done.status !== "ok") return fail(done.status === "unconfigured" ? "Script writing is not available right now." : done.message);
       if (done.job.analysis) return finish(done.job.analysis);
       fail(done.job.error ?? "The video could not be analysed.");

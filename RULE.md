@@ -86,7 +86,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-2** Never put secrets in code, logs, commits or chat. Never print a key in full.
 - **SEC-3** Every request checks sign-in and ownership on the server. Every guard is proven: break it on purpose, show a test fails, put it back.
 - **SEC-4** Single-use and money paths get a concurrency test (many racers, one winner).
-- **SEC-5** After sign-in, only same-site redirects.
+- **SEC-5** After sign-in, only same-site redirects, through `safeRedirect` (`safe-redirect.test.ts`). Connecting a social account is finished only by the signed-in person who started it (`TestASignInLinkSomeoneElseStartedCannotAttachYourAccountToTheirs`).
 - **SEC-6** The owner's email and personal details never go to outside services.
 - **SEC-7** A form with a password or key says `method="post"`, and its submit button stays disabled until the page script runs. Before that, the browser sends the form itself and would put every field in the address. Checked by the `secret-forms-post` guard.
 - **SEC-8** Every page and route the app ships is on the served list in `client/src/lib/availability.ts`. Checked by `availability.test.ts`.
@@ -100,6 +100,8 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **COST-1** Never start a real video, avatar or voice generation while testing without asking. Credits are limited and not refunded.
 - **COST-2** Live Apify (trending) runs cost credits: test with the fake providers first and ask before a live run.
 - **COST-3** `client/.env.local` and `server/.env` point at production. Never submit sign-up, sign-in or payment forms from a local site, and never press buttons that spend credits.
+- **COST-4** A page never gives up on a paid job before the server does, and a status read that failed because the API was slow or asleep never ends a wait. Held by `search-timing.test.ts`, `job-timing.test.ts` and `read-failure.test.ts`.
+- **COST-5** A search is charged only when its owner gets the results. Empty searches are refunded at once, unread ones after 30 minutes. Held by `charge_test.go` (discovery) and `TestASearchNobodyReadIsRefundedOnlyAfterItHasWaitedToBeSeen`.
 
 ## TEST: Testing and done
 

@@ -236,6 +236,9 @@ func (s *Service) reconcileDiscovery(ctx context.Context, workflow Workflow, ste
 	}
 	switch {
 	case found.Status == discovery.StatusCompleted:
+		if err := s.deps.Discovery.Delivered(ctx, workflow.UserID, ref); err != nil {
+			return false, nil, nil, err
+		}
 		return true, map[string]any{"ref": ref, "result_count": found.ResultCount}, nil, nil
 	case found.Status == discovery.StatusFailed:
 		return true, nil, errors.New(firstNonEmpty(found.Error, "discovery failed")), nil
