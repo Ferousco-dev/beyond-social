@@ -399,6 +399,10 @@ Not checked: the workflow itself has not run yet; its first run is the merge of 
 
 Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
 
+## Proof check removed (23 Dec 2026)
+
+- The check that failed a pull request with no screenshot is gone (`.github/workflows/proof.yml`). The owner works on this repository alone. The Proof section stays in the template as optional.
+
 ## Progress carries on after a reload (23 Dec 2026)
 
 - Closing the editor while a video is made and coming back no longer starts the bar and "time left" from zero. Each generation now saves when it started, and the bar counts from that.
