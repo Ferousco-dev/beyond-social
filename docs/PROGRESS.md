@@ -398,3 +398,10 @@ Next: hero video (the owner makes it), end to end run on CI, then the lip-sync s
 Not checked: the workflow itself has not run yet; its first run is the merge of this change.
 
 Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
+
+## Storage note removed (23 Dec 2026)
+
+- The line "We keep a copy for 24 hours to play and trim it, then delete it." is gone from the screen where you set up a video from one you picked. Guard `no-storage-note` keeps it out.
+
+Not checked: the screen in a browser (it needs a sign-in, which the local site cannot do safely).
+

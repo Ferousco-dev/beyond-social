@@ -99,9 +99,6 @@ export function ReferencePreview({
               </Chip>
             </div>
           </div>
-          {canCopy(post) ? (
-            <p className="text-xs text-ink-soft">We keep a copy for 24 hours to play and trim it, then delete it.</p>
-          ) : null}
           <div className="flex gap-2">
             <button type="button" onClick={() => setSetup(false)} className="btn btn-secondary btn-md">
               Back
