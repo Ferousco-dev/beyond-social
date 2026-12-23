@@ -14,6 +14,7 @@ import { LibraryPicker } from "./library-picker";
 import { shortestForShots, type Shot } from "./long-video";
 import { splitsIntoParts } from "./scene-quotes";
 import { MoreShots } from "./more-shots";
+import { tourNote, tourOf } from "./tour";
 import type { GenerateFormValues } from "./types";
 
 /**
@@ -62,7 +63,7 @@ export function StepAssets({
       .filter((asset): asset is LibraryAsset => asset !== undefined && (asset.file_kind === "image" || isPlaceVideo(asset)));
     const shotsNow = (): Shot[] =>
       usable.flatMap((asset) => {
-        if (asset.file_kind === "image") return [{ mediaId: asset.media_id }];
+        if (asset.file_kind === "image") return [asset.kind === "face" ? { mediaId: asset.media_id, person: true } : { mediaId: asset.media_id }];
         const seconds = knownLength(asset.media_id);
         return typeof seconds === "number" ? [{ mediaId: asset.media_id, footageSeconds: seconds }] : [];
       });
@@ -80,11 +81,20 @@ export function StepAssets({
 
   const notes = unusedAssetNotes(values, assets);
   const shots = videoShots(values);
-  const needed = shortestForShots(shots);
+  const tour = tourOf(shots);
+  const needed = tour ? tour.seconds : shortestForShots(shots);
+  const byMedia = (mediaId: string): LibraryAsset | undefined => assets.find((asset) => asset.media_id === mediaId);
+  const tourNotes = tour
+    ? tourNote(tour, {
+        person: byMedia(tour.faceMediaId)?.label ?? "",
+        unused: shots.flatMap((shot) => (shot.footageSeconds === undefined && shot.mediaId !== tour.faceMediaId ? [byMedia(shot.mediaId)?.label ?? "A picture"] : [])),
+      })
+    : [];
   const placeVideos = [values.environmentAssetId, ...values.moreShots.map((shot) => shot.assetId)]
     .map((id) => assets.find((asset) => asset.id === id))
     .filter((asset): asset is LibraryAsset => asset !== undefined && isPlaceVideo(asset));
   const allNotes = [
+    ...tourNotes,
     ...notes,
     ...footageNotes(
       placeVideos.flatMap((asset) => {

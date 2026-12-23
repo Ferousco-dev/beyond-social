@@ -1,4 +1,5 @@
 import { animatedAt, entranceAt } from "../core/animate.ts";
+import { bubbleCircle, bubbleOf, coverRect, type Bubble } from "../core/bubble.ts";
 import { endOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
 import { drawCaption } from "./draw-caption";
@@ -61,6 +62,25 @@ function drawContained(ctx: CanvasRenderingContext2D, frame: VideoFrame): void {
   ctx.drawImage(frame.source, (width - w) / 2, (height - h) / 2, w, h);
 }
 
+/** Draws a video inside its circle, with a thin white edge so it reads against any footage. */
+function drawBubble(ctx: CanvasRenderingContext2D, frame: VideoFrame, bubble: Bubble): void {
+  const { width, height } = ctx.canvas;
+  if (frame.width === 0 || frame.height === 0) return;
+  const circle = bubbleCircle(bubble, width, height);
+  const box = coverRect(frame.width, frame.height, circle);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(circle.cx, circle.cy, circle.radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(frame.source, box.x, box.y, box.w, box.h);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(circle.cx, circle.cy, circle.radius, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(2, circle.radius * 0.04);
+  ctx.strokeStyle = "#fff";
+  ctx.stroke();
+}
+
 export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time: number, sources: FrameSources): void {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#000";
@@ -68,7 +88,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time:
   const active = (kind: Item["kind"]): Item[] =>
     project.tracks.flatMap((track) => track.items.filter((item) => item.kind === kind && isActive(item, time)));
 
+  const bubbles = project.tracks.flatMap((track) =>
+    track.items.flatMap((item) => {
+      const bubble = bubbleOf(track, item);
+      return bubble && isActive(item, time) ? [{ item, bubble }] : [];
+    }),
+  );
+  const inBubble = new Set(bubbles.map(({ item }) => item.id));
+
   for (const item of active("video")) {
+    if (inBubble.has(item.id)) continue;
     const frame = sources.video(item.id);
     if (!frame) continue;
     withMotion(ctx, item, time, () => {
@@ -89,6 +118,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time:
       const h = (image.naturalHeight / image.naturalWidth) * w;
       ctx.drawImage(image, (a.x ?? item.x) * width - w / 2, (a.y ?? item.y) * height - h / 2, w, h);
     });
+  }
+  for (const { item, bubble } of bubbles) {
+    const frame = bubble.hidden ? undefined : sources.video(item.id);
+    if (frame) withMotion(ctx, item, time, () => drawBubble(ctx, frame, bubble));
   }
   for (const item of [...active("text"), ...active("caption")]) {
     if (item.kind !== "caption" && item.kind !== "text") continue;

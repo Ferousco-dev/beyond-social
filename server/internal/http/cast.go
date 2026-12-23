@@ -65,7 +65,7 @@ func (a *App) deleteCastMember(w http.ResponseWriter, r *http.Request) {
 func writeCastError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, cast.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", "give them a name of up to 40 characters")
 	case errors.Is(err, cast.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find them; they may have been removed, so refresh the page")
 	default:

@@ -35,7 +35,7 @@ export function timelineEnd(project: Project): number {
 }
 
 export function acceptsItem(track: Track, item: Item): boolean {
-  return TRACK_ACCEPTS[track.kind] === item.kind;
+  return (TRACK_ACCEPTS[track.kind] as readonly Item["kind"][]).includes(item.kind);
 }
 
 /** The track after `item` replaced whatever had its id, or an error if that makes two items collide. */
