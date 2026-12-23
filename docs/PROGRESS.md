@@ -516,3 +516,13 @@ Checked in a browser on a sample banner at desktop and 320 px: the button, the c
 
 Not checked: a real retry end to end (it needs a sign-in and paid parts), the short-balance line on screen, and the finished clips staying put on a real timeline.
 
+## Hero video (23 Dec 2026)
+
+Branch `feat/hero-video`. Not committed yet.
+
+- The home page hero now plays the owner's screen recording: trending search, pick a video, the script, the final review, the editor. 52 seconds, 1.2 MB, silent, on a loop.
+- Made from five recordings with ffmpeg: the Safari bar and black edges cropped away, the first half second of the fifth clip cut, sized to 1280 by 800. MyCut has no crop tool yet, so it was not used.
+- A test keeps the file under 4 MB.
+- Checked in the browser at desktop and phone width: it plays, with no side scroll.
+- Open: the recording shows other people's TikTok videos and the owner's name in the sidebar.
+

@@ -8,16 +8,16 @@ import { EditorScreen, SafariToolbar } from "../safari-editor";
  * and the window plays it on a silent loop; HERO_POSTER is its first frame.
  * While HERO_VIDEO is null the window shows the editor as a still screen.
  */
-const HERO_VIDEO: string | null = null;
-const HERO_POSTER = "/brand/product-still.jpg";
+const HERO_VIDEO: string | null = "/brand/hero-tour.mp4";
+const HERO_POSTER = "/brand/hero-tour.jpg";
 
 export function HeroShowcase(): ReactNode {
   return (
     <div className="relative z-10 mx-auto w-full max-w-[1100px] pt-14 sm:pt-16" inert>
       <div className="relative overflow-hidden rounded-t-[14px] [container-type:inline-size] md:overflow-visible">
         {HERO_VIDEO ? (
-          <div className="relative overflow-hidden rounded-t-[1.4em] border border-b-0 border-[#e4e4e7] bg-white text-[1cqw] shadow-[0_3em_8em_-3em_rgba(0,71,179,0.45)]">
-            <SafariToolbar url="editor/serum-launch" />
+          <div className="relative overflow-hidden rounded-t-[1.4em] bg-white text-[1cqw] shadow-[0_3em_8em_-3em_rgba(0,71,179,0.45)]">
+            <SafariToolbar url="dashboard" />
             <video
               src={HERO_VIDEO}
               poster={HERO_POSTER}
@@ -26,8 +26,8 @@ export function HeroShowcase(): ReactNode {
               loop
               playsInline
               preload="metadata"
-              aria-label="Beyond Social making a short video from one idea, editing it and posting it"
-              className="block aspect-[16/10] w-full bg-[#f6f6f7] object-cover object-top"
+              aria-label="Beyond Social finding a trending video, writing the script from it and opening the editor"
+              className="-mb-px block aspect-[16/10] w-full bg-white object-cover object-top"
             />
           </div>
         ) : (
