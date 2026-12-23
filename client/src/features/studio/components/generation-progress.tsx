@@ -3,8 +3,8 @@
 import { ProgressBar, useEstimatedProgress } from "@/components/ui/progress-bar";
 
 /** A video render's progress, with the estimate labelled as one. */
-export function GenerationProgress({ reported, running, label = "Video generation", typicalSeconds }: { reported: number; running: boolean; label?: string; typicalSeconds?: number }) {
-  const { value, estimated, left } = useEstimatedProgress(reported, running, typicalSeconds);
+export function GenerationProgress({ reported, running, label = "Video generation", typicalSeconds, startedAt }: { reported: number; running: boolean; label?: string; typicalSeconds?: number; startedAt?: number | undefined }) {
+  const { value, estimated, left } = useEstimatedProgress(reported, running, typicalSeconds, startedAt);
   if (!running) return null;
   return (
     <div className="mt-2 max-w-sm">

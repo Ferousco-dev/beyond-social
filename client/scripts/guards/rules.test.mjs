@@ -212,3 +212,8 @@ test("no-storage-note catches a line about how long a copy is kept", () => {
   assert.equal(rule("no-storage-note").line('<p className="text-xs text-ink-soft">We keep a copy for 24 hours to play and trim it, then delete it.</p>'), true);
   assert.equal(rule("no-storage-note").line('<p className="text-sm font-medium text-ink">Length</p>'), false);
 });
+
+test("progress-keeps-its-start catches a job banner that forgets when the job began", () => {
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} label="Long video generation" />'), true);
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} startedAt={generation.startedAt} />'), false);
+});

@@ -200,6 +200,13 @@ export const RULES = [
     line: (text) => /\bkeep (a|the|your) cop(y|ies) for\b/iu.test(text),
   },
   {
+    id: "progress-keeps-its-start",
+    fix: "23 Dec 2026: the owner closed the editor during a long video, came back, and the bar and time left started again from zero.",
+    message: "Pass startedAt={generation.startedAt} to GenerationProgress in a job banner, so the wait carries on after a reload.",
+    files: /features\/studio\/components\/[a-z-]+-job\.tsx$/u,
+    line: (text) => text.includes("<GenerationProgress") && !text.includes("startedAt="),
+  },
+  {
     id: "no-our-ai-copy",
     fix: "4 Dec 2026: the owner was tired of every message saying \"our AI\"; it reads as filler.",
     message: "Say what happens in plain words (\"We write the script\", \"Writing your caption\"), never \"our AI\". Legal pages may name the AI.",

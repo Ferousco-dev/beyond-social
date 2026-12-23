@@ -9,6 +9,16 @@ export function easedPercent(elapsedSeconds: number, typicalSeconds: number): nu
   return 5 + 87 * (1 - Math.exp(-Math.max(0, elapsedSeconds) / typicalSeconds));
 }
 
+/**
+ * Seconds a job has been running. A saved start time wins, so closing the page
+ * and coming back carries on where the wait was; without one (or with one from
+ * a clock that is ahead) it counts from when the page opened.
+ */
+export function elapsedSeconds(job: { readonly startedAt?: number | undefined; readonly openedAt: number; readonly now: number }): number {
+  const from = job.startedAt !== undefined && job.startedAt > 0 && job.startedAt <= job.now ? job.startedAt : job.openedAt;
+  return Math.max(0, (job.now - from) / 1_000);
+}
+
 function secondsLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number }): number {
   if (job.reported >= 10 && job.elapsedSeconds >= 5) return (job.elapsedSeconds * (100 - job.reported)) / job.reported;
   return job.typicalSeconds - job.elapsedSeconds;

@@ -266,7 +266,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
       <div className="min-w-0">
         <p className="text-sm font-medium">Video generation</p>
         <p className="mt-0.5 break-words text-sm text-ink-soft">{message}</p>
-        <GenerationProgress reported={progress} running={!finished} />
+        <GenerationProgress reported={progress} running={!finished} startedAt={generation.startedAt} />
         {failed ? (
           <div className="mt-2 flex flex-col items-start gap-2">
             {confirmRetry ? (
