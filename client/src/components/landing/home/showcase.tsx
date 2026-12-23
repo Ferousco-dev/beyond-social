@@ -6,10 +6,11 @@ import { EditorScreen, SafariToolbar } from "../safari-editor";
  * The hero's product video, in one browser window like Lumo's hero. Set
  * HERO_VIDEO to the file in /public (an .mp4, ideally 16:10 and under 4 MB)
  * and the window plays it on a silent loop; HERO_POSTER is its first frame.
- * While HERO_VIDEO is null the window shows the editor as a still screen.
+ * Browsers keep both for a year, so a new video gets the next number in its
+ * name. While HERO_VIDEO is null the window shows the editor as a still screen.
  */
-const HERO_VIDEO: string | null = "/brand/hero-tour.mp4";
-const HERO_POSTER = "/brand/hero-tour.jpg";
+const HERO_VIDEO: string | null = "/brand/hero-tour-1.mp4";
+const HERO_POSTER = "/brand/hero-tour-1.jpg";
 
 export function HeroShowcase(): ReactNode {
   return (

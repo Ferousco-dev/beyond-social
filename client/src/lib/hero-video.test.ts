@@ -11,3 +11,11 @@ test("the hero video is in the site and stays small enough to load fast", () => 
   const size = statSync(new URL(`../../public${named[1]}`, import.meta.url)).size;
   assert.ok(size < FOUR_MB, `the hero video is ${Math.round(size / 1024)} KB; keep it under 4 MB`);
 });
+
+test("the hero video is kept by the browser, under a name that changes with the video", () => {
+  const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
+  const named = /HERO_VIDEO: string \| null = "(\/[^"]+)"/.exec(showcase);
+  assert.ok(/-\d+\.mp4$/.test(named?.[1] ?? ""), "number the hero video file, so a new video gets a new name");
+  assert.match(config, /source: "\/brand\/hero-tour-:version\(\\\\d\+\)\.:kind\(mp4\|jpg\)"/);
+  assert.match(config, /max-age=31536000, immutable/);
+});
