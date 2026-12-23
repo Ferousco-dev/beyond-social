@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react";
 
 import { Select } from "@/components/ui/select";
 
-import { saveVideoSettings, type VideoSettings } from "../actions";
+import { saveVideoSettings } from "../actions";
 import { sameChoice, settle } from "../save-choice";
+import { type VideoSettings } from "../video-settings";
 
 const ENGINES = [
   { value: "", label: "Kling 3.0" },
