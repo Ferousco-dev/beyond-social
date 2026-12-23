@@ -26,7 +26,7 @@ func (a *App) storyboardWrite(w http.ResponseWriter, r *http.Request) {
 	}
 	in := storyboard.Input{Script: req.Script, Seconds: req.Seconds, Look: strings.TrimSpace(req.Look), Language: strings.TrimSpace(req.Language)}
 	if err := in.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), storyboard.ErrInvalid.Error()+": "))
+		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(plain(err), storyboard.ErrInvalid.Error()+": "))
 		return
 	}
 	var plan storyboard.Plan

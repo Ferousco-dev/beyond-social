@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode } from "react";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
+import { safeRedirect } from "@/lib/safe-redirect";
 
 import { type Route } from "next";
 
@@ -24,8 +25,8 @@ export function ConnectReturn({ status }: { status: string | undefined }): React
     } catch {
       return;
     }
-    // Only a path inside this site, never a full address someone could have planted.
-    if (status === "connected" && back && back.startsWith("/") && !back.startsWith("//")) router.replace(back as Route);
+    const path = safeRedirect(back, "");
+    if (status === "connected" && path !== "") router.replace(path as Route);
   });
   return null;
 }

@@ -58,11 +58,11 @@ export function useVideoCopy(post: DiscoverPost): {
             if (state.status === "working") settle(state);
             return state;
           },
-          isDone: (state) => state.status !== "working",
+          isDone: (state) => state.status !== "working" && state.status !== "unread",
           timeoutMs: COPY_WAIT_MS,
           alive: () => live.current,
         });
-        settle(done ?? TOO_SLOW);
+        settle(done === null || done.status === "unread" ? TOO_SLOW : done);
       })
       .catch(() => settle({ status: "error", message: "The video could not be fetched. Try again." }));
   }, [post]);

@@ -223,3 +223,78 @@ func TestSegmentsAndProviderSpend(t *testing.T) {
 		t.Fatalf("provider spend = %+v err=%v", report.Providers, err)
 	}
 }
+
+func TestASearchNobodyReadIsRefundedOnlyAfterItHasWaitedToBeSeen(t *testing.T) {
+	svc, store, userID := creditFixture(t, 40)
+	pool := store.pool
+	ctx := context.Background()
+	searches := NewDiscoveryStore(pool)
+	biller := credits.NewActionBiller(svc, credits.ActionDiscoverySearch)
+	sweeper := &credits.Sweeper{Open: NewCreditStore(pool), Jobs: credits.NewJobBiller(svc), Searches: biller, OlderThan: time.Minute}
+
+	d := newDiscovery(t, searches, userID)
+	if err := biller.Reserve(ctx, userID, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	charged, _ := svc.Balance(ctx, userID)
+	if charged >= 40 {
+		t.Fatalf("balance after reserve = %d, want less than 40", charged)
+	}
+	if _, err := searches.Complete(ctx, d.ID, sampleVideos(2)); err != nil {
+		t.Fatal(err)
+	}
+	age := func(by time.Duration) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `update public.discoveries set updated_at = now() - make_interval(secs => $2) where id = $1`, d.ID, by.Seconds()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	age(discovery.UnseenRefundAfter - 5*time.Minute)
+	if n := sweeper.Once(ctx); n != 0 {
+		t.Fatalf("a search the person may still be reading was closed (%d)", n)
+	}
+	if balance, _ := svc.Balance(ctx, userID); balance != charged {
+		t.Fatalf("balance = %d, want %d", balance, charged)
+	}
+
+	age(discovery.UnseenRefundAfter + time.Minute)
+	if n := sweeper.Once(ctx); n != 1 {
+		t.Fatalf("closed %d, want 1", n)
+	}
+	if balance, _ := svc.Balance(ctx, userID); balance != 40 {
+		t.Fatalf("an unread search must be refunded: balance = %d, want 40", balance)
+	}
+}
+
+func TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning(t *testing.T) {
+	svc, store, userID := creditFixture(t, 40)
+	pool := store.pool
+	ctx := context.Background()
+	assist := credits.NewActionBiller(svc, credits.ActionEditorAssist)
+	sweeperAt := func(age time.Duration) *credits.Sweeper {
+		return &credits.Sweeper{Open: NewCreditStore(pool), Jobs: credits.NewJobBiller(svc), Requests: assist, OlderThan: time.Hour, RequestAge: age}
+	}
+
+	charge := uuid.NewString()
+	if err := assist.Reserve(ctx, userID, charge); err != nil {
+		t.Fatal(err)
+	}
+	charged, _ := svc.Balance(ctx, userID)
+	if charged >= 40 {
+		t.Fatalf("balance after reserve = %d", charged)
+	}
+	if n := sweeperAt(0).Once(ctx); n != 0 {
+		t.Fatalf("a request that may still be running was closed (%d)", n)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if n := sweeperAt(10 * time.Millisecond).Once(ctx); n != 1 {
+		t.Fatalf("closed %d, want 1", n)
+	}
+	if balance, _ := svc.Balance(ctx, userID); balance != 40 {
+		t.Fatalf("a cut-off AI charge must be refunded: balance = %d, want 40", balance)
+	}
+	if n := sweeperAt(10 * time.Millisecond).Once(ctx); n != 0 {
+		t.Fatalf("a refunded charge was found again (%d)", n)
+	}
+}

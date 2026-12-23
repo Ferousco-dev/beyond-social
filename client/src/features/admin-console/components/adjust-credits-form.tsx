@@ -11,15 +11,17 @@ import { useAdminAction } from "../use-admin-action";
 export function AdjustCreditsForm({ userId }: { readonly userId: string }): ReactNode {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const { pending, error, run } = useAdminAction();
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     run(
-      () => adjustUserCredits(userId, Number(amount), reason),
+      () => adjustUserCredits(userId, Number(amount), reason, key),
       () => {
         setAmount("");
         setReason("");
+        setKey(crypto.randomUUID());
       },
     );
   };

@@ -155,43 +155,45 @@ func (s *Service) Begin(ctx context.Context, userID string, p Platform) (string,
 	return prov.AuthorizeURL(creds, s.redirect(p), state, challenge(verifier)), nil
 }
 
-// Complete finishes a sign-in when the platform sends the browser back. The
-// state proves which user started it; it works once and expires.
-func (s *Service) Complete(ctx context.Context, p Platform, code, state string) (string, error) {
+// Complete finishes a sign-in for the signed-in person who brings the platform's
+// answer back. The state works once, expires, and must belong to that same
+// person: a sign-in link someone else started cannot attach this person's
+// account to theirs.
+func (s *Service) Complete(ctx context.Context, userID string, p Platform, code, state string) error {
 	if s.sealer == nil {
-		return "", ErrNotConfigured
+		return ErrNotConfigured
 	}
 	pending, ok, err := s.store.TakeState(ctx, hash(state), s.now())
 	if err != nil {
-		return "", err
+		return err
 	}
-	if !ok || pending.Platform != p {
-		return "", ErrBadState
+	if !ok || pending.Platform != p || pending.UserID != userID {
+		return ErrBadState
 	}
 	prov, err := s.provider(p)
 	if err != nil {
-		return "", err
+		return err
 	}
 	creds, err := s.credentials(ctx, p)
 	if err != nil {
-		return "", err
+		return err
 	}
 	verifier, err := s.sealer.Open(verifierName(p), pending.VerifierCT)
 	if err != nil {
-		return "", ErrBadState
+		return ErrBadState
 	}
 	tokens, account, err := prov.Exchange(ctx, creds, s.redirect(p), code, verifier)
 	if err != nil {
-		return "", err
+		return err
 	}
 	conn, err := s.seal(pending.UserID, p, account, tokens)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := s.store.Upsert(ctx, conn); err != nil {
-		return "", err
+		return err
 	}
-	return pending.UserID, nil
+	return nil
 }
 
 func (s *Service) seal(userID string, p Platform, a Account, t Tokens) (Connection, error) {

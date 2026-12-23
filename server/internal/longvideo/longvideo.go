@@ -51,6 +51,10 @@ const (
 	Every = 10 * time.Second
 	// PausedEvery is how often a video waiting on credits tries again.
 	PausedEvery = time.Minute
+	// PausedGiveUpAfter stops a video still waiting on credits or a limit this
+	// long after it was made, so a top-up days later is not spent on a video the
+	// person has moved on from. What was made stays on the timeline.
+	PausedGiveUpAfter = 3 * 24 * time.Hour
 )
 
 var (

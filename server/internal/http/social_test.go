@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,9 +25,12 @@ func (f *fakeSocial) Begin(_ context.Context, _ string, p social.Platform) (stri
 	}
 	return "https://accounts.example/auth?state=abc", nil
 }
-func (f *fakeSocial) Complete(_ context.Context, p social.Platform, code, state string) (string, error) {
-	f.completed = append(f.completed, string(p)+"|"+code+"|"+state)
-	return alice, f.failWith
+func (f *fakeSocial) Complete(_ context.Context, user string, p social.Platform, code, state string) error {
+	if user != alice {
+		return social.ErrBadState // only alice started a sign-in
+	}
+	f.completed = append(f.completed, user+"|"+string(p)+"|"+code+"|"+state)
+	return f.failWith
 }
 func (f *fakeSocial) Disconnect(_ context.Context, user string, p social.Platform) error {
 	if user != alice {
@@ -71,18 +75,18 @@ func browserGet(h *harness, path string) *httptest.ResponseRecorder {
 	return w
 }
 
-func TestTheCallbackNeedsNoSessionAndAlwaysRedirectsIntoTheApp(t *testing.T) {
+func TestTheCallbackFinishesNothingAndHandsTheAnswerToASignedInPage(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
 	fake := &fakeSocial{}
 	h.deps.Social, h.deps.AppURL = fake, "https://app.example"
 	h.rebuild()
 
 	res := browserGet(h, "/api/v1/social/callback/youtube?code=c1&state=s1")
-	if res.Code != http.StatusFound || res.Header().Get("Location") != "https://app.example/dashboard/settings/connections?platform=youtube&status=connected" {
-		t.Fatalf("connected: %d %q", res.Code, res.Header().Get("Location"))
+	if res.Code != http.StatusFound || res.Header().Get("Location") != "https://app.example/dashboard/settings/connections/finish?code=c1&platform=youtube&state=s1" {
+		t.Fatalf("handed on: %d %q", res.Code, res.Header().Get("Location"))
 	}
-	if len(fake.completed) != 1 || fake.completed[0] != "youtube|c1|s1" {
-		t.Fatalf("completed = %v", fake.completed)
+	if len(fake.completed) != 0 {
+		t.Fatalf("the callback has no session, so it must not finish a sign-in: %v", fake.completed)
 	}
 	for path, want := range map[string]string{
 		"/api/v1/social/callback/youtube?error=access_denied&state=s1": "status=denied",
@@ -93,8 +97,34 @@ func TestTheCallbackNeedsNoSessionAndAlwaysRedirectsIntoTheApp(t *testing.T) {
 			t.Errorf("%s => %d %q, want %s", path, res.Code, res.Header().Get("Location"), want)
 		}
 	}
-	fake.failWith = social.ErrBadState
-	if res := browserGet(h, "/api/v1/social/callback/youtube?code=c&state=bad"); !strings.Contains(res.Header().Get("Location"), "status=failed") {
-		t.Fatalf("a bad state: %q", res.Header().Get("Location"))
+}
+
+func TestOnlyThePersonWhoStartedASignInCanFinishIt(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	fake := &fakeSocial{}
+	h.deps.Social = fake
+	h.rebuild()
+	a, b := h.token(t, alice), h.token(t, bob)
+	body := `{"code":"c1","state":"s1"}`
+
+	if res := send(h, http.MethodPost, "/api/v1/social/youtube/complete", "", body); res.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: %d", res.Code)
+	}
+	if res := send(h, http.MethodPost, "/api/v1/social/youtube/complete", b, body); res.Code != http.StatusBadRequest {
+		t.Fatalf("someone else finishing alice's sign-in: %d %s", res.Code, res.Body)
+	}
+	if res := send(h, http.MethodPost, "/api/v1/social/youtube/complete", a, `{"code":"","state":"s1"}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("no code: %d", res.Code)
+	}
+	if res := send(h, http.MethodPost, "/api/v1/social/youtube/complete", a, body); res.Code != http.StatusNoContent {
+		t.Fatalf("alice: %d %s", res.Code, res.Body)
+	}
+	if len(fake.completed) != 1 || fake.completed[0] != alice+"|youtube|c1|s1" {
+		t.Fatalf("completed = %v", fake.completed)
+	}
+	fake.failWith = errors.New("provider said no: secret detail")
+	res := send(h, http.MethodPost, "/api/v1/social/youtube/complete", a, body)
+	if res.Code != http.StatusBadGateway || strings.Contains(res.Body.String(), "secret detail") {
+		t.Fatalf("a provider failure must be masked: %d %s", res.Code, res.Body)
 	}
 }

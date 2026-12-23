@@ -178,8 +178,10 @@ func writeComposeError(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
 	case err == nil:
 		return false
-	case errors.Is(err, videoedit.ErrInvalid), errors.Is(err, videoedit.ErrLength):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	case errors.Is(err, videoedit.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, videoedit.ErrInvalid))
+	case errors.Is(err, videoedit.ErrLength):
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, videoedit.ErrLength))
 	case errors.Is(err, media.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "that file was not found; attach it again")
 	case errors.Is(err, media.ErrNotUploaded):

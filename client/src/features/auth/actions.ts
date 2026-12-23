@@ -29,7 +29,7 @@ export type AuthResult =
 
 const NOT_CONFIGURED: AuthResult = {
   status: "error",
-  message: "Authentication is not configured yet. Add your Supabase credentials to continue.",
+  message: "Signing in is not available right now. Try again in a few minutes.",
 };
 
 // Deliberately generic so responses never reveal whether an account exists.
@@ -186,6 +186,24 @@ export async function verifyOtpAction(input: OtpInput & { email: string }): Prom
 
   if (error) return { status: "error", message: "That code is invalid or has expired." };
   return { status: "success", redirectTo: "/dashboard" };
+}
+
+/**
+ * Sends the sign-up code again. The answer is the same whether or not the
+ * address has an account, so it never reveals one. Keyed by email as well as
+ * IP, and tight, so it cannot be used to flood someone's inbox.
+ */
+export async function resendCodeAction(input: { email: string }): Promise<AuthResult> {
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "Start again from sign-up so we know where to send the code." };
+  const limited = await throttle(`resend:${parsed.data.email.toLowerCase()}`, 3);
+  if (limited) return limited;
+  if (!isSupabaseConfigured) return NOT_CONFIGURED;
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+  if (error) logger.warn("resend code failed", { code: error.code, status: error.status });
+  return { status: "success" };
 }
 
 export async function signOutAction(): Promise<void> {

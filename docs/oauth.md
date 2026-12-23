@@ -80,6 +80,13 @@ against our own callback at `/api/social/tiktok/callback` and is built from
 redirect that has to be re-pasted into the TikTok, Meta and Google publishing
 consoles when the domain changes. Same for Instagram and YouTube.
 
+The platform sends the browser back to the API's public callback, which does
+not finish anything. It passes the answer on to
+`/dashboard/settings/connections/finish`, a signed-in page that sends it to
+`POST /api/v1/social/{platform}/complete`. The API finishes the sign-in only for
+the person who started it, so a sign-in link sent to someone else cannot attach
+their account to the sender's.
+
 So the split is:
 
 | Purpose               | Redirect points at | Changes with our domain |

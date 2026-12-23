@@ -54,6 +54,48 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Voice consent and the "fix soon" list (22 Dec 2026)
+
+Done (not yet committed or deployed):
+- Voice consent: voice recordings show as slim sound rows since 7e84d2b, and those rows lost the "Confirm consent" button, so a voice could never be picked. Every tile now shows the consent step. Check: `consent-on-every-tile.test.ts`.
+- Small AI actions (captions, autofill, week plan, editor assistant, chat) charged inside a request are refunded by the sweeper if a restart cut them off, after 15 minutes. Check: `TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning`.
+- Long videos: a failed clip keeps its finished voice and a failed voice keeps its clip, so neither is paid for twice. A video still paused for credits 3 days after it was made stops, so a later top-up is not spent on it. Checks in `longvideo/service_test.go`.
+- Video analysis: a step that runs out of time counts as a try and waits before the next, instead of starting over at once with no limit. A shutdown still leaves the job alone.
+- Admin credit changes: one key per change from the form, so a double click applies once, and at most 1,000,000 credits per change.
+- "Resend code" on the sign-up code screen now sends a new code.
+- Editor AI scenes wait 31 minutes like music and voiceover.
+- Errors: no handler sends a Go error's own text (`TestNoHandlerSendsAnErrorsOwnTextToPeople`), a failed download no longer puts the signed storage link in logs, a slow answer no longer says "check your internet connection", and export failures show only our own messages.
+- Sign-out ends API access within 5 seconds instead of 30.
+- A missing `return` after "not found" when updating an asset group.
+
+Not done, needs the owner:
+- Password reset abuse (#16): the API cannot tell visitors apart, since the website calls it for everyone. A real fix needs a shared secret set on Vercel and Render.
+- Whether to drop voice and face consent altogether (the client asked). It records that the person agreed to their face or voice being used.
+- Stripe (#13): disputes, renewal amounts and wrong-amount payments, before the keys go in.
+- Sign-in tokens readable by page scripts, and the session check switching itself off when it cannot read sessions (#19, large).
+- Speed items (#20).
+
+Not checked: the consent button, Resend code and the admin form in a browser (the local site points at production, so no sign-in was tried).
+
+## Audit fixes: the "fix now" list (22 Dec 2026)
+
+Done (not yet committed or deployed):
+- Sign-in redirect: `safeRedirect` refused `//` and `/\` but let `/<tab>/evil.com` through, which browsers read as another site. It now refuses control characters and backslashes and checks the result stays on this site. The Connections return uses it too. Check: `safe-redirect.test.ts` (shown failing on the old code).
+- Website region: `client/vercel.json` said Singapore (`sin1`) while the API is in Frankfurt, and the live site really ran in `sin1`. Now `fra1`. Check: `region.test.ts` reads `render.yaml` and both `vercel.json` files.
+- One slow status read no longer ends a wait: trending search, script from a video and video copy now keep waiting when the API is slow, asleep or busy (408, 429, 5xx), and still stop on a real answer. Check: `read-failure.test.ts`.
+- Music and voiceover: the editor gave up after 6 and 4 minutes while the server keeps the job going for 30, so "Try again" paid a second time. Both now wait 31 minutes. Check: `job-timing.test.ts` reads `maxJobAge` from the server.
+- Search charges: a search is charged when its owner reads the results (or a plan step uses them), not when it finishes. A search that finds nothing is refunded at once; results nobody reads within 30 minutes are refunded by the sweeper. A search whose caller hangs up right after it is queued is still charged, so it cannot run free. Checks: `charge_test.go` in `discovery` (each fix broken on purpose and caught) and `TestASearchNobodyReadIsRefundedOnlyAfterItHasWaitedToBeSeen`.
+- Social connect: the platform's answer went to a public API callback that finished the sign-in for whoever started it, so a link sent to someone else could attach their channel to the sender's account. The callback now hands the answer to `/dashboard/settings/connections/finish`, which needs sign-in and calls the new `POST /api/v1/social/{platform}/complete`; the API refuses a sign-in started by someone else. The redirect address in the TikTok, Meta and Google consoles does not change. Checks: `TestASignInLinkSomeoneElseStartedCannotAttachYourAccountToTheirs`, `TestOnlyThePersonWhoStartedASignInCanFinishIt`.
+- CI now runs the Go database tests (ledger, payments, sweeper) against a Postgres service instead of skipping them. All pass locally with the race checker, none skipped. Check: `ci.test.ts`.
+
+Now, for the owner (settings, not code):
+- The keep-alive cron is not reaching the API: on 21 Dec it stopped 15 minutes after every start. Point it at `beyond-social-eu`'s `/health`, every 10 minutes or less.
+- The live API runs with `APP_ENV=development`. Set `WEBSOCKET_ALLOWED_ORIGINS` first, then `APP_ENV=production`, on Render.
+
+Not checked: a real TikTok, Instagram or YouTube connect after this change (needs the deploy), the full end-to-end suite (local stack not downloaded), and a live paid search.
+
+Next: the "fix soon" list from the audit.
+
 ## Trending search no longer gives up early (21 Dec 2026)
 
 - Cause: the page stopped waiting after 2.5 minutes, but the server lets a search run for up to 5 (Apify is often slow on TikTok and Instagram). The 15:40 search on 21 Dec hit exactly that: polled for 151 seconds, no server error.

@@ -33,7 +33,7 @@ func (a *App) requireAdmin(next http.HandlerFunc) http.Handler {
 func (a *App) listAlerts(w http.ResponseWriter, r *http.Request) {
 	limit, err := intParam(r, "limit", 50, 1, 200)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	list, err := a.deps.Alerts.List(r.Context(), r.URL.Query().Get("open") != "false", limit)

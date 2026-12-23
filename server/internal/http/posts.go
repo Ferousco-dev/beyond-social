@@ -30,12 +30,12 @@ func (a *App) listPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, err := intParam(r, "limit", 50, 1, 200)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	offset, err := intParam(r, "offset", 0, 0, 10000)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	posts, err := a.deps.Posts.List(r.Context(), identity.UserID, limit, offset)
@@ -171,7 +171,7 @@ func (a *App) reschedulePost(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) postRescheduleError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, publish.ErrNotReschedulable) {
-		writeError(w, http.StatusConflict, "not_reschedulable", err.Error())
+		writeError(w, http.StatusConflict, "not_reschedulable", plain(err))
 		return
 	}
 	a.postError(w, r, err)
@@ -180,13 +180,13 @@ func (a *App) postRescheduleError(w http.ResponseWriter, r *http.Request, err er
 func (a *App) postError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, publish.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, publish.ErrInvalid))
 	case errors.Is(err, publish.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that post; it may have been deleted, so refresh the page")
 	case errors.Is(err, publish.ErrNotCancellable):
-		writeError(w, http.StatusConflict, "not_cancellable", err.Error())
+		writeError(w, http.StatusConflict, "not_cancellable", publish.ErrNotCancellable.Error())
 	case errors.Is(err, publish.ErrNotRetryable):
-		writeError(w, http.StatusConflict, "not_retryable", err.Error())
+		writeError(w, http.StatusConflict, "not_retryable", publish.ErrNotRetryable.Error())
 	case errors.Is(err, social.ErrNotConnected):
 		writeError(w, http.StatusConflict, "not_connected", "connect that account first")
 	case errors.Is(err, social.ErrReconnect):

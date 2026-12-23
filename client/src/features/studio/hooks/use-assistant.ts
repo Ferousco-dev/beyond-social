@@ -22,6 +22,7 @@ import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { useStudio } from "../store/editor-store";
+import { EDITOR_JOB_WAIT_MS } from "../core/job-timing.ts";
 
 export interface SceneProposal {
   readonly prompt: string;
@@ -58,7 +59,6 @@ interface AssistantMessage {
 }
 
 const HISTORY_TURNS = 10;
-const SCENE_TIMEOUT_MS = 8 * 60 * 1000;
 
 interface Assistant {
   messages: readonly AssistantMessage[];
@@ -239,7 +239,7 @@ export function useAssistant(): Assistant {
         jobId: started.jobId,
         check: () => sceneStatus(started.jobId),
         isDone: (s) => jobSettled(s.state),
-        timeoutMs: SCENE_TIMEOUT_MS,
+        timeoutMs: EDITOR_JOB_WAIT_MS,
         alive: () => alive.current,
       });
       if (status === null) {

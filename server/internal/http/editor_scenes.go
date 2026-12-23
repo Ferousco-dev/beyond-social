@@ -59,7 +59,7 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 	}, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, generate.ErrTooManyBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have too many videos in progress; wait for one to finish")
@@ -81,7 +81,7 @@ func (a *App) sceneQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	seconds, err := intParam(r, "seconds", generate.MinClipSeconds, generate.MinClipSeconds, generate.MaxClipSeconds)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	credits, err := a.deps.Scenes.Quote(r.Context(), seconds, r.URL.Query().Get("sound") == "1")

@@ -103,6 +103,10 @@ const fundTimeout = 30 * time.Second
 // fund takes the credits for a queued job, or closes the job when it cannot.
 // The row is already there for a worker to claim, so neither step may die with
 // a caller who hung up: that would leave a job that runs without being paid for.
+// notChargedMessage is stored on a job that never started because it could not
+// be paid for. The person reads it; the cause is in the reply to their request.
+const notChargedMessage = "This did not start and you were not charged."
+
 func (s *Service) fund(ctx context.Context, job Job) error {
 	if s.biller == nil {
 		return nil
@@ -113,7 +117,7 @@ func (s *Service) fund(ctx context.Context, job Job) error {
 	if err == nil {
 		return nil
 	}
-	if _, failErr := s.repo.Advance(ctx, job.ID, Update{Status: StatusFailed, Error: "not charged: " + err.Error()}); failErr != nil {
+	if _, failErr := s.repo.Advance(ctx, job.ID, Update{Status: StatusFailed, Error: notChargedMessage}); failErr != nil {
 		slog.Error("close unfunded job", "job_id", job.ID, "error", failErr)
 	}
 	return err

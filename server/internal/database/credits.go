@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/discovery"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -162,15 +163,18 @@ func (s *CreditStore) OpenJobs(ctx context.Context, olderThan time.Duration, lim
 	return out, rows.Err()
 }
 
-// OpenSearches lists finished searches that hold a reservation nobody closed.
+// OpenSearches lists finished searches that hold a reservation nobody closed:
+// failed ones, and completed ones whose owner never read the results within
+// discovery.UnseenRefundAfter. A read keeps the charge at once, so every search
+// listed here is refunded.
 func (s *CreditStore) OpenSearches(ctx context.Context, olderThan time.Duration, limit int) ([]credits.OpenResource, error) {
 	rows, err := s.pool.Query(ctx, `
-		select d.id::text, d.user_id::text, d.status = 'completed' from public.discoveries d
-		where d.status in ('completed', 'failed')
-		  and d.updated_at < now() - make_interval(secs => $1)
+		select d.id::text, d.user_id::text, false from public.discoveries d
+		where ((d.status = 'failed' and d.updated_at < now() - make_interval(secs => $1))
+		    or (d.status = 'completed' and d.updated_at < now() - make_interval(secs => $3)))
 		  and exists (select 1 from public.credit_ledger where idempotency_key = 'reserve:' || d.id::text)
 		  and not exists (select 1 from public.credit_ledger where idempotency_key = 'close:' || d.id::text)
-		limit $2`, olderThan.Seconds(), limit)
+		limit $2`, olderThan.Seconds(), limit, discovery.UnseenRefundAfter.Seconds())
 	if err != nil {
 		return nil, err
 	}
@@ -182,6 +186,37 @@ func (s *CreditStore) OpenSearches(ctx context.Context, olderThan time.Duration,
 			return nil, err
 		}
 		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// OpenRequestCharges lists reservations older than olderThan that were never
+// closed and belong to no job or search: work charged inside one request that
+// the process never finished. Each is refunded.
+func (s *CreditStore) OpenRequestCharges(ctx context.Context, olderThan time.Duration, limit int) ([]credits.OpenResource, error) {
+	rows, err := s.pool.Query(ctx, `
+		select r.id, l.user_id::text, false
+		from public.credit_ledger l
+		cross join lateral (select substr(l.idempotency_key, 9) as id) r
+		where l.kind = 'reserve'
+		  and l.idempotency_key like 'reserve:%'
+		  and l.created_at < now() - make_interval(secs => $1)
+		  and l.created_at > now() - interval '7 days'
+		  and not exists (select 1 from public.credit_ledger c where c.idempotency_key = 'close:' || r.id)
+		  and not exists (select 1 from public.jobs j where j.id::text = r.id)
+		  and not exists (select 1 from public.discoveries d where d.id::text = r.id)
+		limit $2`, olderThan.Seconds(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []credits.OpenResource{}
+	for rows.Next() {
+		var c credits.OpenResource
+		if err := rows.Scan(&c.ID, &c.UserID, &c.Delivered); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
 	}
 	return out, rows.Err()
 }

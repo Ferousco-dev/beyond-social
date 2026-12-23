@@ -284,6 +284,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/insights/slots", protected(http.HandlerFunc(a.getInsightSlots)))
 	mux.Handle("GET /api/v1/social", protected(revalidated(http.HandlerFunc(a.listSocial))))
 	mux.Handle("POST /api/v1/social/{platform}/connect", protected(http.HandlerFunc(a.connectSocial)))
+	mux.Handle("POST /api/v1/social/{platform}/complete", protected(http.HandlerFunc(a.completeSocial)))
 	mux.Handle("DELETE /api/v1/social/{platform}", protected(http.HandlerFunc(a.disconnectSocial)))
 	mux.Handle("GET /api/v1/social/callback/{platform}", http.HandlerFunc(a.socialCallback))
 	mux.Handle("POST /api/v1/media", protected(http.HandlerFunc(a.requestMediaUpload)))

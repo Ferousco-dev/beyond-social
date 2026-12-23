@@ -15,8 +15,9 @@ async function send(
   method: "PUT" | "POST" | "DELETE",
   body: unknown,
   refresh: string,
+  headers?: Readonly<Record<string, string>>,
 ): Promise<AdminResult> {
-  const result = await goApi(path, emptyResponse, { method, body });
+  const result = await goApi(path, emptyResponse, { method, body, ...(headers ? { headers } : {}) });
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath(refresh);
   return { ok: true };
@@ -44,11 +45,12 @@ export async function saveSetting(key: string, value: number): Promise<AdminResu
   return send(`/api/v1/admin/credits/settings/${key}`, "PUT", { value }, "/dashboard/admin/pricing");
 }
 
-export async function adjustUserCredits(userId: string, amount: number, reason: string): Promise<AdminResult> {
-  if (!z.string().uuid().safeParse(userId).success || !Number.isInteger(amount) || amount === 0 || reason.trim() === "") {
+/** `key` is made once per change in the form, so a double click applies it once. */
+export async function adjustUserCredits(userId: string, amount: number, reason: string, key: string): Promise<AdminResult> {
+  if (!z.string().uuid().safeParse(userId).success || !z.string().uuid().safeParse(key).success || !Number.isInteger(amount) || amount === 0 || reason.trim() === "") {
     return { ok: false, message: "Enter a whole, non-zero amount and a reason." };
   }
-  return send(`/api/v1/admin/users/${userId}/credits`, "POST", { amount, reason: reason.trim() }, `/dashboard/admin/users/${userId}`);
+  return send(`/api/v1/admin/users/${userId}/credits`, "POST", { amount, reason: reason.trim() }, `/dashboard/admin/users/${userId}`, { "Idempotency-Key": key });
 }
 
 export async function setUserSuspension(userId: string, suspended: boolean): Promise<AdminResult> {

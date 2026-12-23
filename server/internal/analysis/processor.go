@@ -171,8 +171,15 @@ func (p *Processor) load(ctx context.Context, link Link) (gemini.Media, error) {
 // failed decides between retrying and giving up, and tells an operator when the
 // cause is credit or a key rather than this one video.
 func (p *Processor) failed(ctx context.Context, job jobs.Job, err error) {
-	if ctx.Err() != nil {
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
 		return // shutting down: the lease expires and the job is picked up again
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		// The step ran out of time. Left alone it would be picked up again and
+		// paid for again with no limit, so it counts as an attempt.
+		slog.Warn("video analysis step ran out of time", "job_id", job.ID, "attempt", job.RetryCount+1)
+		p.retry(ctx, job)
+		return
 	}
 	alerts.Report(ctx, p.Alerts, err, alerts.Context{Source: "video analysis", UserID: job.UserID, Resource: job.ID})
 	slog.Warn("video analysis failed", "job_id", job.ID, "attempt", job.RetryCount+1, "error", err)
@@ -204,6 +211,7 @@ func (p *Processor) failed(ctx context.Context, job jobs.Job, err error) {
 // told to try later, and the cause goes to the admin Alerts page.
 func (p *Processor) watchFailed(ctx context.Context, job jobs.Job, err error, openedByLink bool) {
 	if ctx.Err() != nil {
+		p.failed(ctx, job, err)
 		return
 	}
 	if openedByLink || provider.Classify(err) != provider.ClassRejected {
@@ -235,7 +243,10 @@ func (p *Processor) retry(ctx context.Context, job jobs.Job) {
 		return
 	}
 	next := p.now().Add(time.Duration(10<<job.RetryCount) * time.Second)
-	p.advance(ctx, job, jobs.Update{Stage: ptr(stageFetching), RetryDelta: 1, NextRun: &next})
+	// Detached, so a retry is recorded even when the step's own time ran out.
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	p.advance(saveCtx, job, jobs.Update{Stage: ptr(stageFetching), RetryDelta: 1, NextRun: &next})
 }
 
 func (p *Processor) fail(ctx context.Context, job jobs.Job, message string) {

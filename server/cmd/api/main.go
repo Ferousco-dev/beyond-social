@@ -416,7 +416,7 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	sweeper := &credits.Sweeper{Open: creditStore, Jobs: jobBiller, Searches: searchBiller}
+	sweeper := &credits.Sweeper{Open: creditStore, Jobs: jobBiller, Searches: searchBiller, Requests: credits.NewActionBiller(creditService, credits.ActionEditorAssist)}
 	monitor := &providers.Monitor{
 		Checker: providers.NewChecker(), Key: vault.Key, Alerts: alertService,
 		Snapshot:  creditStore.SaveSnapshot,

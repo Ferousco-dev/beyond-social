@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/assets"
@@ -117,6 +118,11 @@ func TestAssetGroupEndpoints(t *testing.T) {
 	}
 	if res := h.get("/api/v1/asset-groups/"+id, h.token(t, bob)); res.Code != http.StatusNotFound {
 		t.Fatalf("another user's group: %d", res.Code)
+	}
+
+	foreign := send(h, http.MethodPut, "/api/v1/asset-groups/"+id, h.token(t, bob), `{"name":"Mine now"}`)
+	if foreign.Code != http.StatusNotFound || strings.Count(foreign.Body.String(), `"error"`) != 1 {
+		t.Fatalf("updating another user's group must answer one clean not found and stop: %d %s", foreign.Code, foreign.Body)
 	}
 
 	updated := send(h, http.MethodPut, "/api/v1/asset-groups/"+id, token,

@@ -44,9 +44,9 @@ func (a *App) addMemory(w http.ResponseWriter, r *http.Request) {
 	fact, err := a.deps.Memory.Add(r.Context(), userID, req.Content)
 	switch {
 	case errors.Is(err, memory.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, memory.ErrFull):
-		writeError(w, http.StatusConflict, "memory_full", err.Error())
+		writeError(w, http.StatusConflict, "memory_full", plain(err))
 	case err != nil:
 		writeInternal(w, r, err)
 	default:

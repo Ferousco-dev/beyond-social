@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -103,7 +104,8 @@ func (a *App) cancelWorkflow(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, jobs.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; start again")
 	case err != nil:
-		writeError(w, http.StatusConflict, "not_cancellable", err.Error())
+		slog.Warn("cancel plan refused", "workflow_id", id, "error", err)
+		writeError(w, http.StatusConflict, "not_cancellable", "this plan has already finished, so it cannot be stopped")
 	default:
 		writeData(w, http.StatusOK, workflow)
 	}

@@ -55,7 +55,7 @@ func pageParams(w http.ResponseWriter, r *http.Request) (limit, offset int, ok b
 		offset, err = intParam(r, "offset", 0, 0, 1_000_000)
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", "that page of results could not be read; refresh the page")
 		return 0, 0, false
 	}
 	return limit, offset, true

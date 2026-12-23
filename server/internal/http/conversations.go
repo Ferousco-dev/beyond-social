@@ -50,12 +50,12 @@ func (a *App) listConversations(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, err := intParam(r, "limit", 30, 1, 100)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	offset, err := intParam(r, "offset", 0, 0, 10000)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	list, err := a.deps.Chat.List(r.Context(), identity.UserID, limit, offset)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/accounts"
@@ -51,16 +52,30 @@ func (f *fakeCreditAdmin) Usage(context.Context, int) (credits.UsageReport, erro
 	return credits.UsageReport{}, nil
 }
 
-type fakeLedger struct{}
+// fakeLedger applies each idempotency key once, as the real ledger does.
+type fakeLedger struct {
+	mu      sync.Mutex
+	applied map[string]bool
+	balance int
+}
 
-func (fakeLedger) Adjust(_ context.Context, _ string, amount int, _, reason, _ string) (int, error) {
+func (f *fakeLedger) Adjust(_ context.Context, _ string, amount int, key, reason, _ string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if amount < -10 {
 		return 0, credits.ErrInsufficient
 	}
 	if reason == "" {
 		return 0, errors.New("reason required")
 	}
-	return 10 + amount, nil
+	if f.applied == nil {
+		f.applied, f.balance = map[string]bool{}, 10
+	}
+	if !f.applied[key] {
+		f.applied[key] = true
+		f.balance += amount
+	}
+	return f.balance, nil
 }
 
 type fakeBalance struct{}
@@ -96,7 +111,7 @@ func TestAdminCreditsAndMyBalance(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
 	admin := &fakeCreditAdmin{}
 	vault := &fakeVault{}
-	h.deps.CreditAdmin, h.deps.CreditLedger, h.deps.Credits = admin, fakeLedger{}, fakeBalance{}
+	h.deps.CreditAdmin, h.deps.CreditLedger, h.deps.Credits = admin, &fakeLedger{}, fakeBalance{}
 	h.deps.Vault, h.deps.Probe = vault, fakeProbe{}
 	h.rebuild()
 	h.profiles.rows[bob] = accounts.Profile{ID: bob, Role: accounts.RoleAdmin}
@@ -119,13 +134,34 @@ func TestAdminCreditsAndMyBalance(t *testing.T) {
 	}
 
 	adjust := "/api/v1/admin/users/" + alice + "/credits"
-	if res := send(h, http.MethodPost, adjust, adm, `{"amount":5,"reason":"goodwill"}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"balance":15`) {
+	click := func(key, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, adjust, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+adm)
+		req.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			req.Header.Set("Idempotency-Key", key)
+		}
+		w := httptest.NewRecorder()
+		h.handler.ServeHTTP(w, req)
+		return w
+	}
+	once := "11111111-1111-4111-8111-111111111111"
+	if res := click(once, `{"amount":5,"reason":"goodwill"}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"balance":15`) {
 		t.Fatalf("adjust: %d %s", res.Code, res.Body)
 	}
-	if res := send(h, http.MethodPost, adjust, adm, `{"amount":-50,"reason":"clawback"}`); res.Code != http.StatusConflict {
+	if res := click(once, `{"amount":5,"reason":"goodwill"}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"balance":15`) {
+		t.Fatalf("a double click must add the credits once: %d %s", res.Code, res.Body)
+	}
+	if res := click("", `{"amount":5,"reason":"goodwill"}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("a change without a key cannot be told apart from a double click: %d", res.Code)
+	}
+	if res := click("22222222-2222-4222-8222-222222222222", `{"amount":1000001,"reason":"typo"}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("a huge amount, likely a typo, must be refused: %d", res.Code)
+	}
+	if res := click("33333333-3333-4333-8333-333333333333", `{"amount":-50,"reason":"clawback"}`); res.Code != http.StatusConflict {
 		t.Fatalf("overdraw: %d", res.Code)
 	}
-	if res := send(h, http.MethodPost, adjust, adm, `{"amount":5}`); res.Code != http.StatusBadRequest {
+	if res := click("44444444-4444-4444-8444-444444444444", `{"amount":5}`); res.Code != http.StatusBadRequest {
 		t.Fatalf("missing reason: %d", res.Code)
 	}
 

@@ -127,7 +127,7 @@ func (s *Stripe) CreateCheckout(ctx context.Context, in CheckoutInput) (string, 
 // dashboard first. The plan, interval and credits go in the subscription's
 // metadata, where each renewal invoice finds them.
 func (s *Stripe) CreateSubscription(ctx context.Context, in SubscribeInput) (string, string, error) {
-	name := "Beyond Social Pro"
+	name := "Beyond Social plan"
 	if in.PlanName != "" {
 		name = "Beyond Social " + in.PlanName
 	}

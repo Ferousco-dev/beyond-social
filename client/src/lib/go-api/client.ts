@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 import { buildRequestConfig, timeoutFor } from "./request-config";
+import { unreachableMessage } from "./unreachable";
 
 /**
  * Calling the Go API from a server action.
@@ -81,7 +82,7 @@ export async function goApi<T>(
       path,
       error: error instanceof Error ? error.message : String(error),
     });
-    return failure(503, "unavailable", "We could not reach Beyond Social just now. Check your internet connection and try again.");
+    return failure(503, "unavailable", unreachableMessage(error));
   }
 }
 

@@ -37,7 +37,7 @@ func (a *App) createDiscovery(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, discovery.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, discovery.ErrInvalid))
 	case errors.Is(err, discovery.ErrTooManyBusy):
 		w.Header().Set("Retry-After", "10")
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "too many searches in progress; wait for one to finish")

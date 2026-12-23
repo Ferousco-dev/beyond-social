@@ -55,6 +55,21 @@ jobs:
     defaults:
       run:
         working-directory: server
+    # The ledger, payment and sweeper tests run against a real database. The
+    # test helper refuses any database whose name does not end in _test.
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: beyond_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -86,7 +101,10 @@ jobs:
           fi
       - run: go build ./...
       - run: go vet ./...
-      - run: go test -race ./...
+      - name: Tests, with the database tests (one package at a time, as they share the database)
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/beyond_test?sslmode=disable
+        run: go test -race -p 1 ./...
       - name: Known vulnerabilities that the code can reach
         run: go run golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} ./...
 

@@ -1,6 +1,3 @@
-> **Note:** this is a fresh repository with clean history, created 2026-11-04. The previous history
-> contained hidden malicious code and is archived privately as `beyond-social-DANGER`. Do not use that one.
-
 # Beyond Social
 
 Beyond Social is an AI-powered social media content platform. The web app brings

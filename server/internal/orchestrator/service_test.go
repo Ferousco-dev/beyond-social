@@ -165,10 +165,11 @@ func (f *fakePublisher) types() []string {
 }
 
 type fakeDiscovery struct {
-	mu      sync.Mutex
-	status  discovery.Status
-	count   int
-	submits int
+	mu        sync.Mutex
+	status    discovery.Status
+	count     int
+	submits   int
+	delivered int
 }
 
 func (f *fakeDiscovery) Create(_ context.Context, _ string, _ discovery.Params) (discovery.Discovery, error) {
@@ -176,6 +177,13 @@ func (f *fakeDiscovery) Create(_ context.Context, _ string, _ discovery.Params) 
 	defer f.mu.Unlock()
 	f.submits++
 	return discovery.Discovery{ID: "disc-1", Status: discovery.StatusQueued}, nil
+}
+
+func (f *fakeDiscovery) Delivered(context.Context, string, string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.delivered++
+	return nil
 }
 
 func (f *fakeDiscovery) Get(_ context.Context, _, _ string) (discovery.Discovery, error) {

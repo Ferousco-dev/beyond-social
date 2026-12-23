@@ -60,7 +60,7 @@ func (a *App) setProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.deps.Probe != nil && a.deps.Vault.Writable() {
 		if err := a.deps.Probe.Verify(r.Context(), r.PathValue("name"), body.Value); err != nil {
-			writeError(w, http.StatusUnprocessableEntity, "provider_rejected", err.Error())
+			writeError(w, http.StatusUnprocessableEntity, "provider_rejected", plain(err))
 			return
 		}
 	}

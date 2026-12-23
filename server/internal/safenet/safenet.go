@@ -105,7 +105,7 @@ func download(ctx context.Context, client *http.Client, target string, maxBytes 
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BeyondSocial/1.0)")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch media: %w", err)
+		return nil, withoutLink(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -166,4 +166,15 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string, maxBytes int64) ([]by
 		}
 	}
 	return Fetch(ctx, f.client, rawURL, maxBytes)
+}
+
+// withoutLink drops the address from a failed request's error. Storage links
+// are signed, so the address is a key to a private file, and errors end up in
+// logs and admin alerts. The kind of failure is kept.
+func withoutLink(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return fmt.Errorf("fetch media: %s: %w", urlErr.Op, urlErr.Err)
+	}
+	return fmt.Errorf("fetch media: %w", err)
 }
