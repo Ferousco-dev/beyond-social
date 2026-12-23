@@ -398,3 +398,8 @@ Next: hero video (the owner makes it), end to end run on CI, then the lip-sync s
 Not checked: the workflow itself has not run yet; its first run is the merge of this change.
 
 Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
+
+## Proof check removed (23 Dec 2026)
+
+- The check that failed a pull request with no screenshot is gone (`.github/workflows/proof.yml`). The owner works on this repository alone. The Proof section stays in the template as optional.
+
