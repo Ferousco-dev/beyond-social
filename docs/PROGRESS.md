@@ -417,3 +417,14 @@ Not checked: the screen in a browser (it needs a sign-in, which the local site c
 
 Not checked: in a browser with a real video, because that needs a sign-in and a paid generation.
 
+## Try again for a long video that stops (23 Dec 2026)
+
+- A failed long video now shows a "Try again" button. It says what the missing parts cost, then makes only those. Finished parts stay on the timeline.
+- If the balance is short it says so and links to billing. If the server refuses the retry, the banner goes back to failed with the reason.
+- Each retry is a new purchase with fresh keys, saved with the project before it is sent. A second press does nothing.
+- Checks: `core/long-retry.test.ts` (8 tests; the double-press one was shown failing with its guard removed).
+
+Checked in a browser on a sample banner at desktop and 320 px: the button, the cost question, Cancel, no side scroll.
+
+Not checked: a real retry end to end (it needs a sign-in and paid parts), the short-balance line on screen, and the finished clips staying put on a real timeline.
+

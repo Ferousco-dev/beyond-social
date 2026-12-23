@@ -16,7 +16,9 @@ import { arrangeParts, type PartPlacement } from "../core/long-layout.ts";
 import { makeId } from "../lib/format";
 import { mediaRef } from "../lib/media-ref";
 import { useStudio } from "../store/editor-store";
+import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { GenerationProgress } from "./generation-progress";
+import { LongVideoRetry } from "./long-video-retry";
 
 type Parts = readonly LongPart[];
 const NO_PARTS: Parts = [];
@@ -112,6 +114,7 @@ export function LongVideoJob() {
   const [video, setVideo] = useState<ServerLongVideo | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
+  const retried = useRef(false);
 
   const follow = useCallback(async (): Promise<void> => {
     if (busy.current) return;
@@ -127,9 +130,15 @@ export function LongVideoJob() {
           : null;
       if (!result) return;
       if (!result.ok) {
+        if (retried.current && !current.longVideoId && !outcomeUnknown(result.code)) {
+          retried.current = false;
+          saveParts((kept) => kept, "failed", result.message);
+          return;
+        }
         setProblem(result.message);
         return;
       }
+      retried.current = false;
       setProblem(null);
       setVideo(result.video);
       applyServer(result.video);
@@ -171,6 +180,17 @@ export function LongVideoJob() {
               ? video.message
               : problem ?? `${done} of ${parts.length} parts on your timeline. You can close this page.`}
         </p>
+        {failed ? (
+          <LongVideoRetry
+            key={generation.jobId}
+            parts={parts}
+            sound={generation.sound === true}
+            onStart={() => {
+              retried.current = true;
+              void follow();
+            }}
+          />
+        ) : null}
         {complete || failed ? null : <GenerationProgress reported={progress} running={!paused} label="Long video generation" startedAt={generation.startedAt} />}
       </div>
     </section>
