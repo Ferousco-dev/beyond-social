@@ -49,6 +49,9 @@ type Request struct {
 	Scenes []Scene
 	// ImageMediaID is a picture the user attached, used as the first frame.
 	ImageMediaID string
+	// PersonMediaID is a photo of the person the user picked. They are kept
+	// in every shot, not only where the clip opens.
+	PersonMediaID string
 	// AspectRatio is ignored when there is a picture: the clip follows it.
 	AspectRatio string
 	// Sound asks the model for speech, effects and ambience, which costs more.
@@ -130,8 +133,11 @@ func (r Request) Validate() error {
 	if r.AspectRatio != "" && !aspectRatios[r.AspectRatio] {
 		return fmt.Errorf("%w: unsupported aspect ratio", ErrInvalid)
 	}
-	if r.ImageMediaID != "" {
-		if _, err := uuid.Parse(r.ImageMediaID); err != nil {
+	for _, id := range []string{r.ImageMediaID, r.PersonMediaID} {
+		if id == "" {
+			continue
+		}
+		if _, err := uuid.Parse(id); err != nil {
 			return fmt.Errorf("%w: unknown picture", ErrInvalid)
 		}
 	}
@@ -144,7 +150,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
+		case "scenes", "image_media_id", "person_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -168,6 +174,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 		r.Scenes = append(r.Scenes, Scene{Prompt: strings.TrimSpace(prompt), Seconds: seconds})
 	}
 	r.ImageMediaID, _ = args["image_media_id"].(string)
+	r.PersonMediaID, _ = args["person_media_id"].(string)
 	r.AspectRatio, _ = args["aspect_ratio"].(string)
 	r.Sound, _ = args["sound"].(bool)
 	r.NotifyEmail, _ = args["notify_email"].(bool)
@@ -198,6 +205,9 @@ func (r Request) Args() map[string]any {
 	args := map[string]any{"scenes": scenes}
 	if r.ImageMediaID != "" {
 		args["image_media_id"] = r.ImageMediaID
+	}
+	if r.PersonMediaID != "" {
+		args["person_media_id"] = r.PersonMediaID
 	}
 	if r.AspectRatio != "" {
 		args["aspect_ratio"] = r.AspectRatio

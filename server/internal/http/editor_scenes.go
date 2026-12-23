@@ -30,6 +30,8 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		Sound        bool   `json:"sound"`
 		NotifyEmail  bool   `json:"notify_email"`
 		ImageMediaID string `json:"image_media_id"`
+		// PersonMediaID is a photo of the person the user picked, kept in every shot.
+		PersonMediaID string `json:"person_media_id"`
 		// Look says who is on camera and where, the same for every part of a long video.
 		Look string `json:"look"`
 		// Shots, when given, are the planned cuts of the clip, each with its own
@@ -50,12 +52,13 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, generate.Request{
-		Scenes:       shots,
-		AspectRatio:  req.AspectRatio,
-		Sound:        req.Sound,
-		NotifyEmail:  req.NotifyEmail,
-		ImageMediaID: req.ImageMediaID,
-		Look:         strings.TrimSpace(req.Look),
+		Scenes:        shots,
+		AspectRatio:   req.AspectRatio,
+		Sound:         req.Sound,
+		NotifyEmail:   req.NotifyEmail,
+		ImageMediaID:  req.ImageMediaID,
+		PersonMediaID: req.PersonMediaID,
+		Look:          strings.TrimSpace(req.Look),
 	}, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):

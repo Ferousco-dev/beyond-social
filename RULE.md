@@ -151,6 +151,9 @@ Every video is going onto one path: Cast, Script, Shots, Clips, Edit. The plan a
 - **CAST-25** Recording an episode never holds up or fails a video (`client/src/features/series/record.ts`; the plan is tested in `series-view.test.ts`).
 - **CAST-26** There is one shot planner. The storyboard planner and its route are retired and stay gone (`TestTheRetiredStoryboardRouteStaysGone`).
 - **CAST-27** The chat, workflow, rewrite and sentence-edit routes are retired and stay gone. Video has one path (`TestTheRetiredRoutesStayGone`).
+- **CAST-28** A person picked from someone's own photos is kept in every shot of every part, not only where a clip opens: their photo and a scene drawn from it go to the model the same way a saved cast does (`TestAPickedPersonIsKeptInEveryShotNotOnlyWhereTheClipOpens`, `TestAPickedPersonIsKeptOnEveryVideoModel`).
+- **CAST-29** A part that shows a product or a place still shows the picked person: its scene is drawn from both pictures, and the person goes with every part the browser or the server starts (`TestAPartThatShowsAProductStillShowsThePickedPerson`, `TestAPickedPersonGoesWithEveryPartEvenOneThatShowsAProduct`, `server-long-video.test.ts`).
+- **CAST-30** A clip made with a picked person is checked against their own photo. With hidden stills switched off the clip opens on the photo as before and no face check runs (`TestAPickedPersonsPhotoIsWhatTheFinishedClipIsCheckedAgainst`, `TestWithHiddenStillsOffAPickedPersonStillOpensTheClip`).
 
 ## TEST: Testing and done
 

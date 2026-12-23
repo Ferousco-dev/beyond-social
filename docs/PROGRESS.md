@@ -54,9 +54,35 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Everything into main, and the picked person fix (23 Dec 2026)
+
+Branch `chore/bring-all-work-into-main`, one pull request. The owner asked for all loose work in one place and merged the same day.
+
+Brought in:
+- The "fix soon" list (section below). It had been left uncommitted in the main folder: 56 files that were not live. Merging it found one more handler sending an error's own text (`cast.go`), now fixed.
+- Agent over the tour (section further down): the person in a bubble over your own video. It had been uncommitted on its own branch.
+- The pricing proposal and the deployment plan (docs only).
+- Not brought in: `feat/site-seo`. Main already gives each page its own title, description and search address a different way (`PAGE_META`, `pageMetadata(path)`), so that branch is an older, unfinished attempt at the same thing.
+- Long videos now have both behaviours: a failed clip keeps its paid voice and a failed voice keeps its clip (from the fix-soon list), and each failed try is logged with its reason (from the one-path work). A video still waiting on credits after 3 days stops.
+
+The picked person fix (the client's "I added my pictures and the character was not there"):
+- Before: a person picked from Assets was only the opening frame of a clip. A part that opened on the product or the place had no person in it, later cuts worked from words alone, and the face check did not run.
+- Now: the picked person's photo goes with every clip (`person_media_id`). The server draws one scene from the photo (with the part's product or place picture when it has one) and sends the photo and that scene to the video model as the person to keep, the same shape a saved cast uses on Kling 3.0, Kling 4.0, Seedance and HappyWan. The finished clip is checked against the photo.
+- No database change: the person is stored inside each part.
+- Costs us one hidden still per different picture in a video (about $0.09 each), not charged to the user. It counts toward the 12 stills an hour limit.
+- With hidden stills switched off in Admin, nothing changes: the clip opens on the photo as before.
+- A person saved as a video is still not used; only pictures are.
+
+Checked: server gofmt, vet and every test on a throwaway Postgres; web typecheck, lint, tests, guards and build. Each new test was seen failing on the old code first.
+
+Not checked: a real paid video. Nothing here was run against kie.ai, so whether the face really holds is unproven until one test render (about 150 credits). The form was not opened signed in, because the local site points at production.
+
+Now: one paid test video with a picked person, a product and a place.
+Next: the person from a short video instead of a photo; talking and conversation videos onto the one path.
+
 ## Voice consent and the "fix soon" list (22 Dec 2026)
 
-Done (not yet committed or deployed):
+Done (sat uncommitted in the main folder until 23 Dec, then merged with everything else, see "Everything into main"):
 - Voice consent: voice recordings show as slim sound rows since 7e84d2b, and those rows lost the "Confirm consent" button, so a voice could never be picked. Every tile now shows the consent step. Check: `consent-on-every-tile.test.ts`.
 - Small AI actions (captions, autofill, week plan, editor assistant, chat) charged inside a request are refunded by the sweeper if a restart cut them off, after 15 minutes. Check: `TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning`.
 - Long videos: a failed clip keeps its finished voice and a failed voice keeps its clip, so neither is paid for twice. A video still paused for credits 3 days after it was made stops, so a later top-up is not spent on it. Checks in `longvideo/service_test.go`.

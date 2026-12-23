@@ -2,6 +2,8 @@ package generate
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -136,6 +138,12 @@ func (r References) keepsPerson() bool {
 // the clip to be prepared again shortly; one that cannot be drawn leaves the
 // clip to be made from words alone.
 func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (References, error) {
+	if req.PersonMediaID != "" {
+		refs, kept, err := b.picked(ctx, job, req)
+		if err != nil || kept {
+			return refs, err
+		}
+	}
 	if req.ImageMediaID != "" {
 		url, err := b.picture(ctx, job.UserID, req.ImageMediaID)
 		if err != nil {
@@ -202,4 +210,66 @@ func extension(mime string) string {
 		return ".webp"
 	}
 	return ".jpg"
+}
+
+// picked finds what keeps a picked person in every shot: their own photo and
+// a scene drawn from it, with the product or place this part shows. It
+// reports false when no scene is made, and the clip then opens on its picture
+// as it did before.
+func (b Builder) picked(ctx context.Context, job jobs.Job, req Request) (References, bool, error) {
+	hero, ok := b.Hero.(PersonHero)
+	if !ok {
+		return References{}, false, nil
+	}
+	photo, err := b.picture(ctx, job.UserID, req.PersonMediaID)
+	if err != nil {
+		return References{}, false, err
+	}
+	pick := PersonPick{Photo: photo, Setting: settingOf(req)}
+	if req.ImageMediaID != "" && req.ImageMediaID != req.PersonMediaID {
+		if pick.With, err = b.picture(ctx, job.UserID, req.ImageMediaID); err != nil {
+			return References{}, false, err
+		}
+	}
+	sum := sha256.Sum256([]byte(req.PersonMediaID + "\x00" + req.ImageMediaID + "\x00" + pick.Setting))
+	pick.Key = hex.EncodeToString(sum[:])
+	sheet, err := hero.PersonSheet(ctx, job.UserID, pick, ratioOf(req))
+	if errors.Is(err, ErrHeroDrawing) {
+		return References{}, false, transform.ErrNotReady
+	}
+	if err != nil {
+		slog.Warn("picked person's scene failed, opening the clip on the picture", "job_id", job.ID, "error", err)
+		return References{}, false, nil
+	}
+	if sheet.Scene == "" || sheet.Portrait == "" {
+		return References{}, false, nil
+	}
+	return References{Sheet: sheet}, true, nil
+}
+
+// settingOf is where a clip is set: the video's look, or else what its first
+// shot shows.
+func settingOf(req Request) string {
+	if req.Look != "" {
+		return req.Look
+	}
+	scene := SceneText(req.Scenes[0].Prompt)
+	if scene == "" {
+		scene = req.Scenes[0].Prompt
+	}
+	return clipRunes(scene, maxStillPrompt)
+}
+
+// PersonPhoto is the picked person's own photo, where a finished clip can be
+// compared with it, or "" when the clip has no picked person.
+func (b Builder) PersonPhoto(ctx context.Context, job jobs.Job) string {
+	req, err := ParseArgs(job.Input)
+	if err != nil || req.PersonMediaID == "" {
+		return ""
+	}
+	url, err := b.uploadPicture(ctx, job.UserID, req.PersonMediaID)
+	if err != nil {
+		return ""
+	}
+	return url
 }

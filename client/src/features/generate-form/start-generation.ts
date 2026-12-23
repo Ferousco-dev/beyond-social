@@ -12,7 +12,7 @@ import { watchTour } from "./tour-watch";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
-import { videoShots } from "./asset-use";
+import { keptPerson, videoShots } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -86,6 +86,7 @@ type FirstPart = {
   readonly talk?: boolean;
   readonly voiceKey?: string;
   readonly imageMediaId?: string;
+  readonly personMediaId?: string;
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
@@ -115,6 +116,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     notifyEmail: false,
     ...(part.shots ? { shots: [...part.shots] } : {}),
     ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
+    ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -283,6 +285,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           state: "pending" as const,
           ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
           ...(part.shots ? { shots: [...part.shots] } : {}),
+          ...keptPerson(values),
         }));
         const aiSlots = layout.filter((slot) => !slot.footage);
         let nextMade = 0;
@@ -331,7 +334,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
       const planned = usableShots(values);
       const briefs = planned ? shotBriefs(values, planned) : null;
       const cuts = briefs ? { shots: briefs } : {};
-      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...cuts });
+      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...keptPerson(values), ...cuts });
       if (!result.ok) return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,

@@ -784,3 +784,31 @@ func TestATourMakesOnlyThePresenterTalkingNeverAClipOfThePlace(t *testing.T) {
 		t.Fatalf("the footage was changed: %+v", done.Parts[:2])
 	}
 }
+
+func TestAPickedPersonGoesWithEveryPartEvenOneThatShowsAProduct(t *testing.T) {
+	s, store, w := setup()
+	ada, soap := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "1b7d0c52-6a3e-4f0b-8d2c-9e4a7f3b5c21"
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada says hello", Seconds: 5, ImageMediaID: ada, PersonMediaID: ada},
+		Part{Prompt: "The soap on a shelf", Seconds: 5, ImageMediaID: soap, PersonMediaID: ada},
+	), "k-person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 2 {
+		t.Fatalf("%d clips made, want 2", len(w.scenes))
+	}
+	for i, scene := range w.scenes {
+		if scene.PersonMediaID != ada {
+			t.Fatalf("part %d was made without the picked person: %+v", i+1, scene)
+		}
+	}
+	if w.scenes[1].ImageMediaID != soap {
+		t.Fatalf("the product part still shows its product: %+v", w.scenes[1])
+	}
+	bad := video(Part{Prompt: "x", Seconds: 5, PersonMediaID: "not-an-id"})
+	if _, _, err := s.Create(context.Background(), bad, "k-bad-person"); err == nil {
+		t.Fatal("a picked person that is not a media id was accepted")
+	}
+}

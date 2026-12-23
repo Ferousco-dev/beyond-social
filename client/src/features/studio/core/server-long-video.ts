@@ -38,6 +38,7 @@ export function handoverBody(projectId: string, generation: ProjectGeneration, n
       ...(part.says ? { says: part.says, talk: part.talk === true } : {}),
       ...(part.shots ? { shots: part.shots } : {}),
       ...(part.imageMediaId ? { image_media_id: part.imageMediaId } : {}),
+      ...(part.personMediaId ? { person_media_id: part.personMediaId } : {}),
       ...(!failed && part.mediaId ? { media_id: part.mediaId } : {}),
       ...(!failed && part.voiceMediaId ? { voice_media_id: part.voiceMediaId } : {}),
       ...(part.inTake ? { in_take: true } : {}),

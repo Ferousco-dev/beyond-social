@@ -274,11 +274,12 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 	}
 	sound := v.Sound && !voiced(v)
 	job, _, err := s.Scenes.Submit(ctx, v.UserID, generate.Request{
-		Scenes:       cutsOf(*p),
-		AspectRatio:  v.AspectRatio,
-		Sound:        sound,
-		ImageMediaID: image,
-		Look:         lookOf(v),
+		Scenes:        cutsOf(*p),
+		AspectRatio:   v.AspectRatio,
+		Sound:         sound,
+		ImageMediaID:  image,
+		PersonMediaID: p.PersonMediaID,
+		Look:          lookOf(v),
 	}, p.Key)
 	if err != nil {
 		return err
@@ -612,7 +613,7 @@ func validate(v *Video) error {
 		if utf8.RuneCountInString(p.Prompt) > 2500 || utf8.RuneCountInString(p.Says) > 400 {
 			return fmt.Errorf("%w: a part's prompt or words are too long", ErrInvalid)
 		}
-		for _, id := range []string{p.ImageMediaID, p.MediaID, p.VoiceMediaID} {
+		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.MediaID, p.VoiceMediaID} {
 			if id == "" {
 				continue
 			}

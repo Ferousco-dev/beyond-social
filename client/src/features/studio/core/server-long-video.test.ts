@@ -84,3 +84,16 @@ test("a part riding on a voice take is told so by the server and says so when ha
   assert.equal(body.parts[1]?.in_take, true);
   assert.equal(body.parts[0]?.in_take, undefined);
 });
+
+test("a part's picked person is handed over with it, so the server keeps them in that part", () => {
+  const picked: LongPart[] = [
+    { key: id(1), prompt: "Ada says hello", seconds: 5, state: "pending", imageMediaId: id(21), personMediaId: id(21) },
+    { key: id(2), prompt: "The soap on a shelf", seconds: 5, state: "pending", imageMediaId: id(22), personMediaId: id(21) },
+    { key: id(3), prompt: "Your own footage", seconds: 10, state: "completed", mediaId: id(15), sourceSeconds: 10 },
+  ];
+  const body = handoverBody(id(99), { ...generation, parts: picked }, () => id(100));
+  assert.equal(body.parts[0]?.person_media_id, id(21));
+  assert.equal(body.parts[1]?.person_media_id, id(21), "the product part keeps the person too");
+  assert.equal(body.parts[1]?.image_media_id, id(22));
+  assert.equal(body.parts[2]?.person_media_id, undefined);
+});
