@@ -403,6 +403,12 @@ Open: end to end failed on the last two pull requests before this one and nothin
 
 - The check that failed a pull request with no screenshot is gone (`.github/workflows/proof.yml`). The owner works on this repository alone. The Proof section stays in the template as optional.
 
+## Storage note removed (23 Dec 2026)
+
+- The line "We keep a copy for 24 hours to play and trim it, then delete it." is gone from the screen where you set up a video from one you picked. Guard `no-storage-note` keeps it out.
+
+Not checked: the screen in a browser (it needs a sign-in, which the local site cannot do safely).
+
 ## Progress carries on after a reload (23 Dec 2026)
 
 - Closing the editor while a video is made and coming back no longer starts the bar and "time left" from zero. Each generation now saves when it started, and the bar counts from that.

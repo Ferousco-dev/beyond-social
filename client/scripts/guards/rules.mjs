@@ -193,6 +193,13 @@ export const RULES = [
     line: (text) => /from\s+["'](next\/font\/google|geist\/font\/sans)["']/u.test(text),
   },
   {
+    id: "no-storage-note",
+    fix: "23 Dec 2026: the owner asked for the line \"We keep a copy for 24 hours to play and trim it, then delete it.\" to go from the video picker. Nobody needs it to act (UI-12).",
+    message: "Do not tell people on a screen how long we keep a copy of a file. That belongs in the privacy policy.",
+    files: /^(?!.*lib\/legal\/).*\.tsx$/u,
+    line: (text) => /\bkeep (a|the|your) cop(y|ies) for\b/iu.test(text),
+  },
+  {
     id: "progress-keeps-its-start",
     fix: "23 Dec 2026: the owner closed the editor during a long video, came back, and the bar and time left started again from zero.",
     message: "Pass startedAt={generation.startedAt} to GenerationProgress in a job banner, so the wait carries on after a reload.",
