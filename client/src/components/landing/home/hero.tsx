@@ -13,7 +13,7 @@ import { HeroShowcase } from "./showcase";
  */
 export function HomeHero(): ReactNode {
   return (
-    <section className="relative isolate overflow-hidden px-4 pt-32 sm:pt-40">
+    <section className="relative isolate overflow-hidden px-6 pt-32 sm:pt-40">
       <div className="home-sky" aria-hidden>
         <div className="home-stars" />
       </div>
@@ -27,12 +27,12 @@ export function HomeHero(): ReactNode {
           {HERO.lede}
         </p>
 
-        <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-          <Link href="/signup" className="home-btn-white w-full sm:w-auto">
+        <div className="home-btn-row mt-9">
+          <Link href="/signup" className="home-btn-white">
             Start free <ArrowRight className="size-4" strokeWidth={2.2} />
           </Link>
-          <a href="#how" className="home-btn-glass w-full sm:w-auto">
-            <PlayCircle className="size-[18px]" /> See how it works
+          <a href="#how" className="home-btn-glass">
+            <PlayCircle className="size-[18px] max-[420px]:hidden" /> See how it works
           </a>
         </div>
         <p className="mt-5 text-[13px] font-medium text-white/65">{HERO.note}</p>

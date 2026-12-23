@@ -205,6 +205,7 @@ export const plansResponse = z.object({
     free_price_multiplier_pct: z.number(),
     free_searches_per_day: z.number(),
     free_search_results: z.number(),
+    video_second_credits: z.number().int().default(0),
     plans: z.array(paidPlanSchema).default([]),
   }),
 });

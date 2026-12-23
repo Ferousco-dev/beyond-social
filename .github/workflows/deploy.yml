@@ -10,13 +10,14 @@
 # if the copy fails, nothing is deployed. Files that may already be live are never edited: every
 # check run refuses it (server/scripts/migrations-unchanged.sh), so a fix is always a new file.
 #
-# End to end: every pull request and every deploy runs the whole product in a browser against a
-# local stack (e2e/stack.sh): local Supabase, the API, and fake kie.ai, Apify and Gemini, so nothing is
-# generated or paid for and no secrets are needed. A deploy waits for it.
+# End to end: every pull request runs the whole product in a browser against a local stack
+# (e2e/stack.sh): local Supabase, the API, and fake kie.ai, Apify and Gemini, so nothing is
+# generated or paid for and no secrets are needed.
 #
-# Fast route, for urgent fixes only: Actions > Check and deploy > Run workflow on main with "fast"
-# ticked. Typecheck, lint, unit tests, guards and the malware scan still run; end to end is skipped,
-# and the run summary says so in red.
+# A merge to main deploys without running end to end again (the owner's choice, 23 Dec 2026, so a
+# release takes minutes). Typecheck, lint, unit tests, guards, the server tests and the malware
+# scan still run and a deploy waits for them; the run summary says end to end did not run.
+# To run it before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
 #
 # Optional for the malware alert: secret RESEND_API_KEY, and variables ALERT_FROM (a sender
 # verified in Resend) and ALERT_TO (defaults to the owner's address).
@@ -31,8 +32,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      fast:
-        description: "Fast deploy: skip the end-to-end tests (urgent fixes only)"
+      full:
+        description: "Full deploy: run the end-to-end tests first"
         type: boolean
         default: false
 
@@ -134,7 +135,7 @@ jobs:
         run: pnpm audit --prod --audit-level=high --ignore GHSA-fc5q-39xc-vjpf
 
   e2e:
-    if: github.event_name != 'workflow_dispatch' || !inputs.fast
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)
     needs: [server, client]
     # Pinned: Playwright's browsers support Ubuntu 24.04, and ubuntu-latest moved past it.
     runs-on: ubuntu-24.04
@@ -262,23 +263,23 @@ jobs:
     secrets: inherit
 
   deploy-api:
-    # A deploy needs every check, including end to end, unless the fast route was chosen by hand,
-    # and a fresh copy of the database when it changes the database.
+    # A deploy needs every check, end to end too when "full" was ticked, and a fresh copy of the
+    # database when it changes the database.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
-      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && inputs.fast)) &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.database-changes.result == 'success' &&
       (needs.database-changes.outputs.changed == 'false' || needs.backup-before-database-change.result == 'success')
     needs: [server, client, malware-scan, e2e, database-changes, backup-before-database-change]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Say plainly when end to end was skipped
-        if: inputs.fast
+      - name: Say plainly when end to end did not run
+        if: needs.e2e.result == 'skipped'
         run: |
-          echo "### :warning: Fast deploy: the end-to-end tests were skipped for this release" >> "$GITHUB_STEP_SUMMARY"
+          echo "### :warning: The end-to-end tests did not run for this release. They run on pull requests." >> "$GITHUB_STEP_SUMMARY"
       - name: Trigger the Render deploy for this commit
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -321,12 +322,12 @@ jobs:
           check /api/v1/editor/projects 401
 
   deploy-web:
-    # A deploy needs every check, including end to end, unless the fast route was chosen by hand.
+    # A deploy needs every check, end to end too when "full" was ticked.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
-      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && inputs.fast)) &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.deploy-api.result == 'success'
     needs: [server, client, malware-scan, e2e, deploy-api]
     runs-on: ubuntu-latest

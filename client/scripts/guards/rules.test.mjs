@@ -172,3 +172,48 @@ test("plain-error-words catches messages about servers and the team", () => {
   assert.equal(rule("plain-error-words").line('return failure(503, "unavailable", "We could not reach Beyond Social just now. Check your internet connection and try again.");'), false);
   assert.equal(rule("plain-error-words").line('logger.error("the server sent something unexpected", { path });'), false);
 });
+
+test("sticky-safe-pages catches a page wrapper that switches sticky off", () => {
+  assert.equal(rule("sticky-safe-pages").line('<div className="light-surface min-h-dvh overflow-x-hidden bg-canvas text-ink">'), true);
+  assert.equal(rule("sticky-safe-pages").line('<div className="min-h-dvh overflow-x-clip bg-canvas text-ink">'), false);
+});
+
+test("no-clouds catches a cloud picture or layer and allows the cloud colour", () => {
+  assert.equal(rule("no-clouds").line('.bs-sky { background: #3f83ee url("/brand/pixel-clouds.png") center 70% / cover no-repeat; }'), true);
+  assert.equal(rule("no-clouds").line('<div aria-hidden className="bs-cta-clouds absolute inset-x-0 bottom-0" />'), true);
+  assert.equal(rule("no-clouds").line('className="text-ink-soft hover:bg-cloud hover:text-ink"'), false);
+});
+
+test("logo-weight-matches-mark catches bold letters beside the thinner mark", () => {
+  assert.equal(rule("logo-weight-matches-mark").line('<span className={cn("inline-flex items-baseline text-[19px] font-bold leading-none", className)}>'), true);
+  assert.equal(rule("logo-weight-matches-mark").line('<span className={cn("inline-flex items-baseline text-[19px] font-medium leading-none", className)}>'), false);
+});
+
+test("phone-side-padding catches a public section too close to the screen edge", () => {
+  assert.equal(rule("phone-side-padding").line('<section className="mx-auto w-full max-w-6xl px-5 pt-28 sm:px-6">'), true);
+  assert.equal(rule("phone-side-padding").line('<section className="mx-auto w-full max-w-6xl px-6 pt-28">'), false);
+});
+
+test("own-search-address catches a site-wide canonical in the root layout", () => {
+  assert.equal(rule("own-search-address").line('  alternates: { canonical: "/" },'), true);
+  assert.equal(rule("own-search-address").line('  robots: { index: true, follow: true },'), false);
+});
+
+test("button-pair-widths catches a landing button sized by hand and passes one left to its pair", () => {
+  assert.equal(rule("button-pair-widths").line('<Link href="/signup" className="home-btn-white w-full sm:w-auto">'), true);
+  assert.equal(rule("button-pair-widths").line('<a href="#how" className="home-btn-glass flex-1 sm:flex-none">'), true);
+  assert.equal(rule("button-pair-widths").line('<Link href="/signup" className="home-btn-white shrink-0 self-start sm:self-auto">'), true);
+  assert.equal(rule("button-pair-widths").line('<Link href="/signup" className="home-btn-white">'), false);
+  assert.equal(rule("button-pair-widths").line('<div className="home-btn-pair mt-9">'), false);
+  assert.equal(rule("button-pair-widths").line('className={popular ? "home-btn-brand bs-pr-btn" : "bs-btn-outline bs-pr-btn"}'), false);
+});
+
+test("no-storage-note catches a line about how long a copy is kept", () => {
+  assert.equal(rule("no-storage-note").line('<p className="text-xs text-ink-soft">We keep a copy for 24 hours to play and trim it, then delete it.</p>'), true);
+  assert.equal(rule("no-storage-note").line('<p className="text-sm font-medium text-ink">Length</p>'), false);
+});
+
+test("progress-keeps-its-start catches a job banner that forgets when the job began", () => {
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} label="Long video generation" />'), true);
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} startedAt={generation.startedAt} />'), false);
+});

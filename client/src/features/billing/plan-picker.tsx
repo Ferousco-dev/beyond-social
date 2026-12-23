@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { type PaidPlan } from "@/lib/go-api/schemas";
 
 import { formatPrice } from "./format";
+import { planBlurb, SAMPLE_SECONDS, videosFor } from "./plan-compare";
 import { RollingNumber } from "./rolling-number";
 
 type Interval = "month" | "year";
@@ -33,7 +34,7 @@ function Feature({ children }: { children: ReactNode }): ReactNode {
  * The paid plans with a monthly or yearly switch. Each plan is paid by card,
  * which renews by itself, or by PayNow, which pays for one period at a time.
  */
-export function PlanPicker({ plans, free }: { plans: readonly PaidPlan[]; free: ReactNode }): ReactNode {
+export function PlanPicker({ plans, free, secondCredits = 0 }: { plans: readonly PaidPlan[]; free: ReactNode; secondCredits?: number }): ReactNode {
   const [interval, setPeriod] = useState<Interval>("month");
 
   return (
@@ -57,6 +58,8 @@ export function PlanPicker({ plans, free }: { plans: readonly PaidPlan[]; free: 
         {free}
         {plans.map((plan) => {
           const credits = interval === "year" ? plan.credits_per_month * 12 : plan.credits_per_month;
+          const videos = videosFor(plan.credits_per_month, secondCredits);
+          const blurb = planBlurb(plan.id);
           return (
             <article key={plan.id} className={plan.id === POPULAR ? "bs-pr-card main" : "bs-pr-card"}>
               <div className="bs-pr-head">
@@ -70,9 +73,17 @@ export function PlanPicker({ plans, free }: { plans: readonly PaidPlan[]; free: 
               <p className="bs-pr-line">
                 {interval === "year" ? `${formatPrice(plan.year_cents, plan.currency)} a year` : "Billed monthly"}
               </p>
+              {blurb ? <p className="bs-pr-for">{blurb}</p> : null}
               <ul className="bs-pr-list">
                 <Feature>{plan.credits_per_month.toLocaleString("en-US")} credits a month</Feature>
+                {videos === null ? null : (
+                  <Feature>
+                    About {videos.toLocaleString("en-US")} videos of {SAMPLE_SECONDS} seconds a month
+                  </Feature>
+                )}
                 {interval === "year" ? <Feature>All {credits.toLocaleString("en-US")} credits up front</Feature> : null}
+                <Feature>No daily limit on trending searches</Feature>
+                <Feature>Credits never expire</Feature>
                 <Feature>Top up any time</Feature>
                 <Feature>Card or PayNow</Feature>
               </ul>

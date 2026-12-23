@@ -8,7 +8,6 @@ Every route in the web app (`client/src/app`), grouped by who sees it. Use this 
 |---|---|---|
 | `/` | Landing page | Sections live in `components/landing/` (hero, pricing, etc.) |
 | `/pricing` | Plans and credit packs | Reads live plan info from the API |
-| `/about`, `/careers`, `/community`, `/contact` | Company pages | Static |
 | `/blog`, `/blog/[slug]` | Blog | Posts managed in Admin → Blog |
 | `/help`, `/status` | Help centre, system status | |
 | `/privacy`, `/terms`, `/security` | Legal | Static |

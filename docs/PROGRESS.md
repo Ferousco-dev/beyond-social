@@ -428,3 +428,80 @@ Branch `feat/saved-cast`. Not committed yet.
 - Done, on the owner's word: the four unused route groups are deleted (rewrite, sentence edit, workflows, conversations: 14 routes), with a test that keeps them gone.
 - Open: the unused packages behind them (orchestrator, most of chat, videoedit), the browser's long-video cutter, and talking and conversation videos. See `docs/one-path-video.md`.
 - Now: the owner's decisions on step 8, then merge main into the branch and open a pull request when the owner says so.
+
+## Client comments, round 2 (22 Dec 2026)
+
+Branch `fix/client-comments-2`. Not committed yet.
+
+Done:
+- Homepage feature boxes show people-led videos (a property agent's week of ideas, a talking video), with longer text and a clearer call to action under them.
+- "How it works" stays on screen while you scroll and the scrolling moves the five steps sideways. Bigger navy arrows, on phones too. Each step has more detail and says how little you do ("One tap").
+- Pricing: each plan says who it is for and roughly how many 30-second videos its credits make (worked out from the server's price, new `video_second_credits` on `/api/v1/plans`). No prices or credit amounts changed.
+- FAQ title stays in view while the questions scroll (the page wrapper had switched sticky off).
+- Footer: Company links go to beyondwebsg.com, Community removed (page and sitemap entry too), Blog moved under Resources. Header has a Blog link.
+- Every cloud picture and cloud layer removed from the public site, the blog included; the two picture files are deleted.
+- Light and dark switch in the public header; homepage and pricing page work in both.
+- Phones: 24 px side padding on public sections; "Start free" and "See how it works" side by side.
+- Logo: the letters after the B are medium weight, matching the mark.
+- SEO: every public page now has its own title, description and address (before, all of them told search engines they were copies of the homepage). Prices in structured data are in Singapore dollars.
+- Trending search and video making show roughly how long is left under the progress bar.
+- Voices: the phone option is now labelled "Scan a QR code with your phone" (the QR code was already there).
+
+Checked: web typecheck, lint, 362 tests, guards and build; server gofmt, vet and tests. Homepage looked at in a real browser at desktop and phone width, light and dark; shots in `docs/proof/dec-2026/client-comments-2`.
+
+Not checked: the trending search bar and the video bar on a signed-in page (the local site cannot sign in safely); the new end to end tests in `client/e2e/landing.spec.ts` (they run on CI).
+
+Found, not changed:
+- Blog posting from BabyLoveGrowth is already built (`POST /api/v1/callbacks/blog`, bearer key saved under Provider keys in the admin console) and matches their webhook docs. It needs the key saved and the URL given to them.
+- "Your video is ready" email is built and on by default. It only reaches customers once a Resend key and a verified sender address are saved in the admin console; with the default sender Resend delivers to the account owner only. There is no WhatsApp message.
+
+After the owner's answers (23 Dec 2026):
+- Buttons: on phones two buttons that sit together are the same width. The hero pair shares one row in equal halves; the features and closing pairs stack at full width. No label breaks onto two lines at 320 px. Rule UI-14, guard `button-pair-widths`, tests in `home-css.test.ts`.
+- Product screens inside cards keep light colours when the page is dark.
+- Pictures: the people photos on the homepage and `auth-creator.jpg` now show Chinese men and women, all from Unsplash under the free licence (credits in `client/public/images/landing/CREDITS.md`). File names and sizes are unchanged. The sample founder in the mock screens is now "Mei Lin".
+- `/about`, `/careers` and `/contact` are removed, with their sitemap entries, tests and page-map row.
+- Creator plan gives 1,600 credits; the Large pack is 1,600 credits for S$249 (`server/migrations/070_creator_1600.sql`, not run anywhere yet).
+- Ready-made music: 15 CC0 tracks listed for approval in `docs/client-comments-dec-2026/music-candidates.md`. None added.
+
+Checked on 23 Dec: web build, typecheck, lint, 367 tests and guards; server gofmt, vet and tests. Homepage and pricing page looked at in a real browser at 1280 px and 320 px, light and dark; shots 11 to 20 in `docs/proof/dec-2026/client-comments-2`.
+
+Not checked on 23 Dec: the sign-in page with its new picture (`auth-creator.jpg` is not used by any screen today), the end to end tests (they run on CI), migration 070 against a real database.
+
+Now (waiting for the owner):
+- Approve the new pictures and the music list (someone has to listen to each track first).
+- Run migration 070 on production.
+- The live site may show the old pictures for a while after deploy, because the file names are the same and the image cache keeps its copy.
+- Old links to `/about`, `/careers` and `/contact` now show "not found"; say if they should send people to beyondwebsg.com.
+- WhatsApp "video is ready" message: needs a WhatsApp Business provider.
+
+Next: hero video (the owner makes it), end to end run on CI, then the lip-sync steps.
+
+## Faster deploys (23 Dec 2026)
+
+- A merge to main now deploys without running end to end again. It took a cancelled run and a hand-started "fast" run on each of the last five releases to get the same result.
+- End to end still runs on every pull request. The server tests, web checks and malware scan still hold a deploy, and a database copy is still taken before a database change.
+- To run end to end before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
+- Check: `client/scripts/guards/deploy-workflow.test.mjs`.
+
+Not checked: the workflow itself has not run yet; its first run is the merge of this change.
+
+Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
+
+## Proof check removed (23 Dec 2026)
+
+- The check that failed a pull request with no screenshot is gone (`.github/workflows/proof.yml`). The owner works on this repository alone. The Proof section stays in the template as optional.
+
+## Storage note removed (23 Dec 2026)
+
+- The line "We keep a copy for 24 hours to play and trim it, then delete it." is gone from the screen where you set up a video from one you picked. Guard `no-storage-note` keeps it out.
+
+Not checked: the screen in a browser (it needs a sign-in, which the local site cannot do safely).
+
+## Progress carries on after a reload (23 Dec 2026)
+
+- Closing the editor while a video is made and coming back no longer starts the bar and "time left" from zero. Each generation now saves when it started, and the bar counts from that.
+- A video that was already running before this change gets its start time the first time it is opened again, so it carries on from the visit after that.
+- Checks: `time-left.test.ts` (two new tests), guard `progress-keeps-its-start`.
+
+Not checked: in a browser with a real video, because that needs a sign-in and a paid generation.
+

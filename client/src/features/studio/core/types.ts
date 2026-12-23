@@ -171,6 +171,8 @@ export const projectGenerationSchema = z.object({
   script: z.string().max(5000),
   state: z.enum(["running", "completed", "failed"]),
   message: z.string().max(500).optional(),
+  /** When it was started, in milliseconds, so the wait carries on after a reload. */
+  startedAt: z.number().int().min(0).optional(),
   // "avatar" only appears in projects saved before trained avatars were
   // removed; it is read so those projects still open, never generated.
   generator: z.enum(["kie", "avatar", "live-avatar", "conversation", "long"]).optional(),

@@ -1,9 +1,11 @@
 import { type Metadata } from "next";
 import { type ReactNode } from "react";
 
+import { pageMetadata } from "@/lib/seo/site";
+
 import { PageShell, Prose } from "@/components/landing/page-shell";
 
-export const metadata: Metadata = { title: "Security" };
+export const metadata: Metadata = pageMetadata("/security");
 
 const linkClass =
   "rounded-sm text-ink underline underline-offset-4 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";

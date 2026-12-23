@@ -159,6 +159,11 @@ export type Started =
  * The key names this purchase: the server charges once per key, so the caller keeps one per video.
  */
 export async function startGeneration(values: GenerateFormValues, key: string, reviewed?: LongDraft | null): Promise<Started> {
+  const started = await start(values, key, reviewed);
+  return started.ok ? { ok: true, generation: { ...started.generation, startedAt: Date.now() } } : started;
+}
+
+async function start(values: GenerateFormValues, key: string, reviewed?: LongDraft | null): Promise<Started> {
   const direction = (videoKind(values) === "clip" ? buildPrompt(values) : avatarDirection(values)).slice(0, 2000);
   const script = scriptOf(values);
 

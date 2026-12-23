@@ -50,6 +50,7 @@ export async function LandingPricing(): Promise<ReactNode> {
         <span className="bs-pr-period">/ forever</span>
       </div>
       <p className="bs-pr-line">Try everything once.</p>
+      <p className="bs-pr-for">For seeing what your first video looks like before you pay.</p>
       <ul className="bs-pr-list">
         {freeFeatures(plan).map((text) => (
           <Feature key={text}>{text}</Feature>
@@ -72,20 +73,20 @@ export async function LandingPricing(): Promise<ReactNode> {
         </h2>
       </header>
 
-      <PlanPicker plans={plan?.plans ?? []} free={free} />
+      <PlanPicker plans={plan?.plans ?? []} free={free} secondCredits={plan?.video_second_credits ?? 0} />
 
       {list.length > 0 ? (
         <div className="mx-auto mt-16 max-w-[1080px]">
-          <h3 className="text-center text-[17px] font-bold tracking-[-0.02em] text-[#0a1a38]">Credit packs for members</h3>
-          <p className="mt-1 text-center text-[14.5px] text-[#516283]">Run out before the month ends? Top up.</p>
+          <h3 className="text-center text-[17px] font-bold tracking-[-0.02em] text-(--bs-ink)">Credit packs for members</h3>
+          <p className="mt-1 text-center text-[14.5px] text-(--bs-ink-mute)">Run out before the month ends? Top up.</p>
           <ul aria-label="Credit packs" className="mx-auto mt-6 grid max-w-[760px] gap-4 sm:grid-cols-3">
             {list.map((pack) => (
               <li key={pack.id} className="bs-pr-card items-center !p-6 text-center">
-                <h4 className="text-[13px] font-bold text-[#516283]">{pack.name}</h4>
-                <p className="mt-2 text-[30px] font-bold tabular-nums tracking-[-0.03em] text-[#0a1a38]">{pack.credits.toLocaleString("en-US")}</p>
-                <p className="text-[13px] text-[#516283]">credits</p>
-                <p className="mt-3 text-[17px] font-bold text-[#0a1a38]">{formatPrice(pack.price_cents, pack.currency)}</p>
-                <p className="text-[12px] text-[#516283]">{perCredit(pack.price_cents, pack.credits, pack.currency)} per credit</p>
+                <h4 className="text-[13px] font-bold text-(--bs-ink-mute)">{pack.name}</h4>
+                <p className="mt-2 text-[30px] font-bold tabular-nums tracking-[-0.03em] text-(--bs-ink)">{pack.credits.toLocaleString("en-US")}</p>
+                <p className="text-[13px] text-(--bs-ink-mute)">credits</p>
+                <p className="mt-3 text-[17px] font-bold text-(--bs-ink)">{formatPrice(pack.price_cents, pack.currency)}</p>
+                <p className="text-[12px] text-(--bs-ink-mute)">{perCredit(pack.price_cents, pack.credits, pack.currency)} per credit</p>
               </li>
             ))}
           </ul>
