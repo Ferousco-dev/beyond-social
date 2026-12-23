@@ -207,3 +207,8 @@ test("button-pair-widths catches a landing button sized by hand and passes one l
   assert.equal(rule("button-pair-widths").line('<div className="home-btn-pair mt-9">'), false);
   assert.equal(rule("button-pair-widths").line('className={popular ? "home-btn-brand bs-pr-btn" : "bs-btn-outline bs-pr-btn"}'), false);
 });
+
+test("no-storage-note catches a line about how long a copy is kept", () => {
+  assert.equal(rule("no-storage-note").line('<p className="text-xs text-ink-soft">We keep a copy for 24 hours to play and trim it, then delete it.</p>'), true);
+  assert.equal(rule("no-storage-note").line('<p className="text-sm font-medium text-ink">Length</p>'), false);
+});
