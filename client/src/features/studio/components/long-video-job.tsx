@@ -10,7 +10,7 @@ import { longVideoStatus } from "@/lib/parallel-calls/calls";
 import { handOverLongVideo } from "../assist-actions";
 import { mergeServerParts, partsChanged, type ServerLongVideo } from "../core/server-long-video.ts";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
-import { allReady, partReady, slotStarts } from "../lib/long-schedule.ts";
+import { allReady, partReady, slotStarts, takeSeconds } from "../lib/long-schedule.ts";
 import { endOf } from "../core/find.ts";
 import { arrangeParts, type PartPlacement } from "../core/long-layout.ts";
 import { makeId } from "../lib/format";
@@ -57,7 +57,7 @@ function placeArrivedParts(): void {
       ...(part.mediaId
         ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.talk ? { speech: true } : {}), ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}), ...(part.trimIn ? { trimIn: part.trimIn } : {}) }]
         : []),
-      ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: part.seconds, volume: 1, speech: true }] : []),
+      ...(part.voiceMediaId ? [{ src: mediaRef(part.voiceMediaId), name: `${name} voice`, kind: "audio" as const, start, duration: takeSeconds(parts, index), volume: 1, speech: true }] : []),
     ];
   });
   const finished = allReady(parts);
@@ -87,7 +87,7 @@ function applyServer(video: ServerLongVideo): void {
     );
     placeArrivedParts();
   }
-  if (video.state === "failed") saveParts((current) => current, "failed", video.message ?? "The video could not be finished. Credits for the missing parts were returned.");
+  if (video.state === "failed") saveParts((current) => current, "failed", video.message ?? "The video could not be made. You were not charged.");
 }
 
 /** A video started before start times were saved gets one now, so the next visit carries on from here. */

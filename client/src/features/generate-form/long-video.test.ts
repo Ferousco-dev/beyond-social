@@ -126,3 +126,24 @@ test("footage alone still gets one AI clip to close, so there is something to ma
   );
   assert.equal(shortestForShots([{ mediaId: "tour", footageSeconds: 8 }]), 13);
 });
+
+test("a planned part carries its short cuts, and a part said to the camera stays one take", () => {
+  const parts = partsFromPlan(
+    "Ada, 40, in her bakery",
+    [
+      { shows: "Ada smiles at the camera", says: "Hi, I'm Ada.", talk: true, cuts: [{ shows: "Her face", seconds: 5 }, { shows: "Her hands", seconds: 5 }] },
+      { shows: "Bread being made", says: "", talk: false, cuts: [{ shows: " Hands fold the dough ", seconds: 4 }, { shows: "The loaf goes in the oven", seconds: 3 }, { shows: "Steam from a torn crust", seconds: 5 }] },
+      { shows: "The shop front", says: "", talk: false, cuts: [{ shows: "The door", seconds: 4 }, { shows: "The sign", seconds: 9 }] },
+      { shows: "The street", says: "", talk: false },
+    ],
+    [10, 12, 13, 10],
+  );
+  assert.equal(parts[0]?.shots, undefined);
+  assert.deepEqual(parts[1]?.shots, [
+    { prompt: "Hands fold the dough", seconds: 4 },
+    { prompt: "The loaf goes in the oven", seconds: 3 },
+    { prompt: "Steam from a torn crust", seconds: 5 },
+  ]);
+  assert.equal(parts[2]?.shots, undefined, "a cut held for 9 seconds is not a short cut, so the part is one take");
+  assert.equal(parts[3]?.shots, undefined);
+});

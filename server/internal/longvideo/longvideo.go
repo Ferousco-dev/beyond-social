@@ -61,23 +61,37 @@ var (
 // Part is one clip of the video. A part of the person's own footage arrives
 // already completed, with its media and where in that footage it starts.
 type Part struct {
-	Position      int       `json:"position"`
-	Key           string    `json:"key"`
-	Prompt        string    `json:"prompt"`
-	Seconds       int       `json:"seconds"`
-	State         PartState `json:"state"`
-	Says          string    `json:"says,omitempty"`
-	Talk          bool      `json:"talk,omitempty"`
-	VoiceKey      string    `json:"voice_key,omitempty"`
-	ImageMediaID  string    `json:"image_media_id,omitempty"`
-	JobID         string    `json:"job_id,omitempty"`
-	VoiceJobID    string    `json:"voice_job_id,omitempty"`
-	MediaID       string    `json:"media_id,omitempty"`
-	VoiceMediaID  string    `json:"voice_media_id,omitempty"`
-	SourceSeconds float64   `json:"source_seconds,omitempty"`
-	TrimIn        float64   `json:"trim_in,omitempty"`
-	Attempts      int       `json:"attempts"`
-	Message       string    `json:"message,omitempty"`
+	Position     int       `json:"position"`
+	Key          string    `json:"key"`
+	Prompt       string    `json:"prompt"`
+	Seconds      int       `json:"seconds"`
+	State        PartState `json:"state"`
+	Says         string    `json:"says,omitempty"`
+	Talk         bool      `json:"talk,omitempty"`
+	Shots        []Shot    `json:"shots,omitempty"`
+	VoiceKey     string    `json:"voice_key,omitempty"`
+	ImageMediaID string    `json:"image_media_id,omitempty"`
+	JobID        string    `json:"job_id,omitempty"`
+	VoiceJobID   string    `json:"voice_job_id,omitempty"`
+	MediaID      string    `json:"media_id,omitempty"`
+	VoiceMediaID string    `json:"voice_media_id,omitempty"`
+	// InTake marks a part whose words are in the voice take of an earlier
+	// part, so one take runs across the cuts and it records none of its own.
+	InTake        bool    `json:"in_take,omitempty"`
+	SourceSeconds float64 `json:"source_seconds,omitempty"`
+	TrimIn        float64 `json:"trim_in,omitempty"`
+	Attempts      int     `json:"attempts"`
+	Message       string  `json:"message,omitempty"`
+	// Why is the last reason this part's job gave for failing, in our own
+	// plain words, kept across tries so a part that gives up can say it.
+	Why string `json:"why,omitempty"`
+}
+
+// Shot is one short cut inside a part. A part with shots is filmed as those
+// cuts in one clip; a part without is one take.
+type Shot struct {
+	Prompt  string `json:"prompt"`
+	Seconds int    `json:"seconds"`
 }
 
 // Video is one long video and its parts, in order.
@@ -147,7 +161,7 @@ type Notifier interface {
 
 // Done reports whether every part is in: its clip, and its voice when that is laid under it.
 func (p Part) Done() bool {
-	return p.MediaID != "" && (!p.voicedOver() || p.VoiceMediaID != "")
+	return p.MediaID != "" && (!p.voicedOver() || p.InTake || p.VoiceMediaID != "")
 }
 
 // voicedOver is a part whose words are heard over the pictures, not said to the camera.

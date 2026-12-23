@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,6 +14,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
+	"github.com/Ferousco-dev/beyond-social/server/internal/scenes"
 	"github.com/google/uuid"
 )
 
@@ -21,7 +23,6 @@ const (
 	msgOutOfCredits = "You ran out of credits. It carries on by itself once you top up."
 	msgLimit        = "You reached your plan's limit for now. It carries on by itself when it refills."
 	msgPartGaveUp   = "One part could not be made after a few tries. Its credits were returned."
-	msgVideoFailed  = "The video could not be finished. Credits for the parts that were not made were returned."
 	msgDone         = "Every part is on your timeline, in order."
 )
 
@@ -175,7 +176,7 @@ func (s *Service) settle(v Video) Video {
 			s.Notifier.ProjectReady(v.UserID, v.ProjectID)
 		}
 	case anyFailed && !anyLeft:
-		v.State, v.Message = StateFailed, msgVideoFailed
+		v.State, v.Message = StateFailed, failedMessage(v)
 		if v.NotifyEmail && s.Notifier != nil {
 			s.Notifier.ProjectFailed(v.UserID, v.ProjectID)
 		}
@@ -221,8 +222,8 @@ func kind(err error) refusal {
 // start begins a pending part: its voice first when said to the camera, its
 // voice and its clip together when heard over the pictures, or just its clip.
 func (s *Service) start(ctx context.Context, v Video, p *Part) error {
-	if p.Says != "" && p.VoiceJobID == "" {
-		args := map[string]any{"text": p.Says}
+	if p.Says != "" && !p.InTake && p.VoiceJobID == "" {
+		args := map[string]any{"text": takeText(v, p.Position)}
 		if v.Voice != "" {
 			args["voice"] = v.Voice
 		}
@@ -242,7 +243,7 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 	}
 	sound := v.Sound && !voiced(v)
 	job, _, err := s.Scenes.Submit(ctx, v.UserID, generate.Request{
-		Scenes:       []generate.Scene{{Prompt: p.Prompt, Seconds: p.Seconds}},
+		Scenes:       cutsOf(*p),
 		AspectRatio:  v.AspectRatio,
 		Sound:        sound,
 		ImageMediaID: image,
@@ -252,6 +253,42 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		return err
 	}
 	p.JobID, p.State = job.ID, PartRunning
+	return nil
+}
+
+// cutsOf is what the video model films for a part: its short shots when it
+// was planned with them, or the whole part as one take.
+func cutsOf(p Part) []generate.Scene {
+	if len(p.Shots) == 0 {
+		return []generate.Scene{{Prompt: p.Prompt, Seconds: p.Seconds}}
+	}
+	cuts := make([]generate.Scene, len(p.Shots))
+	for i, shot := range p.Shots {
+		cuts[i] = generate.Scene{Prompt: shot.Prompt, Seconds: shot.Seconds}
+	}
+	return cuts
+}
+
+// checkShots holds a part's shots to the one set of shot rules: two to five
+// cuts of two to five seconds, each showing something, adding up to the part.
+func checkShots(p Part) error {
+	if len(p.Shots) < 2 || len(p.Shots) > scenes.MaxShots {
+		return fmt.Errorf("%w: a part is cut into 2 to %d shots", ErrInvalid, scenes.MaxShots)
+	}
+	total := 0
+	for _, shot := range p.Shots {
+		runes := utf8.RuneCountInString(strings.TrimSpace(shot.Prompt))
+		if runes == 0 || runes > generate.MaxShotRunes {
+			return fmt.Errorf("%w: each shot needs a description of up to %d characters", ErrInvalid, generate.MaxShotRunes)
+		}
+		if shot.Seconds < scenes.MinShotSeconds || shot.Seconds > scenes.MaxShotSeconds {
+			return fmt.Errorf("%w: each shot runs %d to %d seconds", ErrInvalid, scenes.MinShotSeconds, scenes.MaxShotSeconds)
+		}
+		total += shot.Seconds
+	}
+	if total != p.Seconds {
+		return fmt.Errorf("%w: a part's shots add up to its length", ErrInvalid)
+	}
 	return nil
 }
 
@@ -284,6 +321,8 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case err != nil:
 			slog.Warn("long video: read voice", "id", v.ID, "part", p.Position, "error", err)
 		case job.Status == jobs.StatusFailed:
+			slog.Warn("long video: voice failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
+			p.Why = job.Error
 			retry(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted && p.Talk:
@@ -316,6 +355,8 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case err != nil:
 			slog.Warn("long video: read clip", "id", v.ID, "part", p.Position, "error", err)
 		case job.Status == jobs.StatusFailed:
+			slog.Warn("long video: clip failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
+			p.Why = job.Error
 			retry(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted:
@@ -355,14 +396,131 @@ func retry(p *Part, newKey func() string) {
 		return
 	}
 	p.State, p.Key = PartPending, newKey()
+	p.JobID, p.MediaID, p.Message = "", "", ""
+	if p.voicedOver() && p.VoiceMediaID != "" {
+		return
+	}
 	if p.Says != "" {
 		p.VoiceKey = newKey()
 	}
-	p.JobID, p.VoiceJobID, p.MediaID, p.VoiceMediaID, p.Message = "", "", "", "", ""
+	p.VoiceJobID, p.VoiceMediaID = "", ""
+}
+
+// takeText is what the voice says in the take that starts at a part: its own
+// words, then those of every part after it that rides on the take.
+func takeText(v Video, from int) string {
+	if from < 0 || from >= len(v.Parts) {
+		return ""
+	}
+	lines := []string{v.Parts[from].Says}
+	for _, p := range v.Parts[from+1:] {
+		if !p.InTake {
+			break
+		}
+		lines = append(lines, p.Says)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// markTakes gives each run of parts heard over the pictures one voice take,
+// so the voice carries across the cuts instead of starting again at each one.
+// A part said to the camera keeps its own take: its lips are synced to it.
+// A run that already has a voice of its own, from a video made part by part,
+// is left as it was, and a part can only ride on a take that exists.
+func markTakes(parts []Part) {
+	for i := range parts {
+		p := &parts[i]
+		if p.InTake && (i == 0 || !p.voicedOver() || !parts[i-1].voicedOver()) {
+			p.InTake = false
+		}
+		if p.InTake {
+			p.VoiceMediaID = ""
+		}
+	}
+	for i := 0; i < len(parts); {
+		end := i
+		for end < len(parts) && parts[end].voicedOver() {
+			end++
+		}
+		if end == i {
+			i++
+			continue
+		}
+		fresh := true
+		for _, p := range parts[i:end] {
+			if p.InTake || p.VoiceMediaID != "" {
+				fresh = false
+			}
+		}
+		runes := 0
+		for k := i; fresh && k < end; k++ {
+			n := utf8.RuneCountInString(parts[k].Says) + 1
+			if k > i && runes+n <= kietools.MaxSpeechRunes {
+				parts[k].InTake = true
+				runes += n
+				continue
+			}
+			runes = n
+		}
+		i = end
+	}
 }
 
 func giveUp(p *Part) {
 	p.State, p.Message = PartFailed, msgPartGaveUp
+	if why := firstSentence(p.Why); why != "" {
+		p.Message = why + " Its credits were returned."
+	}
+}
+
+// firstSentence keeps what went wrong and drops the advice after it, which
+// does not fit a part of a longer video.
+func firstSentence(text string) string {
+	text = strings.TrimSpace(text)
+	if end := strings.Index(text, ". "); end >= 0 {
+		text = text[:end+1]
+	}
+	if utf8.RuneCountInString(text) > 120 {
+		return ""
+	}
+	return text
+}
+
+// failedMessage tells the person which parts are missing, why when every
+// missing part stopped for the same reason, and that they were not charged.
+func failedMessage(v Video) string {
+	var missing []string
+	why, sameWhy, made := "", true, 0
+	for i, p := range v.Parts {
+		switch {
+		case p.State == PartFailed:
+			missing = append(missing, strconv.Itoa(i+1))
+			reason := firstSentence(p.Why)
+			if len(missing) == 1 {
+				why = reason
+			} else if reason != why {
+				sameWhy = false
+			}
+		case p.Done():
+			made++
+		}
+	}
+	if made == 0 || len(missing) == 0 {
+		if sameWhy && why != "" {
+			return "The video could not be made. " + why + " You were not charged."
+		}
+		return "The video could not be made. You were not charged."
+	}
+	names, noun := "Part "+missing[0], "part"
+	if len(missing) > 1 {
+		names = "Parts " + strings.Join(missing[:len(missing)-1], ", ") + " and " + missing[len(missing)-1]
+		noun = "parts"
+	}
+	message := names + " could not be made."
+	if sameWhy && why != "" {
+		message += " " + why
+	}
+	return message + " The rest is on your timeline, and you were not charged for the missing " + noun + "."
 }
 
 func clipName(p *Part) string {
@@ -400,6 +558,7 @@ func validate(v *Video) error {
 		keys[key] = true
 		return key
 	}
+	markTakes(v.Parts)
 	for i := range v.Parts {
 		p := &v.Parts[i]
 		p.Position, p.Attempts, p.JobID, p.VoiceJobID, p.Message = i, 0, "", "", ""
@@ -423,6 +582,17 @@ func validate(v *Video) error {
 		}
 		if p.Says == "" {
 			p.Talk, p.VoiceKey, p.VoiceMediaID = false, "", ""
+		}
+		if !p.voicedOver() {
+			p.InTake = false
+		}
+		if p.Talk || footage {
+			p.Shots = nil
+		}
+		if len(p.Shots) > 0 {
+			if err := checkShots(*p); err != nil {
+				return err
+			}
 		}
 		if !p.Done() {
 			p.MediaID, p.VoiceMediaID = "", ""

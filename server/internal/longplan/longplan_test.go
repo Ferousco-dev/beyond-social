@@ -65,3 +65,36 @@ func TestAPlanWithTheWrongNumberOfPartsIsRefused(t *testing.T) {
 		t.Fatalf("err = %v, want ErrBadPlan", err)
 	}
 }
+
+func TestAPartSeenOverPicturesIsCutIntoShortShots(t *testing.T) {
+	model := &stubModel{reply: `{"parts":[
+		{"shows":"She talks to the camera","says":"Hi, I'm Ada.","on_camera":true,"cuts":[{"shows":"Her face","seconds":5},{"shows":"Her hands","seconds":5}]},
+		{"shows":"Bread being made","says":"","on_camera":false,"cuts":[
+			{"shows":"Hands fold the dough on a floured table","seconds":9},
+			{"shows":"The loaf slides into the oven","seconds":1},
+			{"shows":"Steam rises from a torn crust","seconds":4}]},
+		{"shows":"The shop front","says":"","on_camera":false,"cuts":[{"shows":"The shop front at dawn","seconds":12}]}]}`}
+	parts, err := New(model).Plan(context.Background(), Input{Story: "Ada bakes.", Seconds: []int{10, 12, 12}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parts[0].Cuts) != 0 {
+		t.Fatalf("a part said to the camera is one take for lip sync, got cuts %+v", parts[0].Cuts)
+	}
+	total := 0
+	for _, cut := range parts[1].Cuts {
+		total += cut.Seconds
+		if cut.Seconds < 2 || cut.Seconds > 5 || cut.Shows == "" {
+			t.Fatalf("a cut runs 2 to 5 seconds and shows something, got %+v", cut)
+		}
+	}
+	if len(parts[1].Cuts) != 3 || total != 12 {
+		t.Fatalf("want 3 cuts adding up to 12s, got %+v", parts[1].Cuts)
+	}
+	if len(parts[2].Cuts) != 0 {
+		t.Fatalf("one shot cannot be cut; the part is one take, got %+v", parts[2].Cuts)
+	}
+	if !strings.Contains(system, "2 to 5 seconds") {
+		t.Fatal("the model is not asked for cuts of 2 to 5 seconds")
+	}
+}

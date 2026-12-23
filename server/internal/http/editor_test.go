@@ -72,13 +72,6 @@ func TestEditorEndpoints(t *testing.T) {
 	if res := send(h, http.MethodPut, path, a, `{"title":"Ad","expected_version":1,"document":{}}`); res.Code != http.StatusConflict {
 		t.Fatalf("stale: %d", res.Code)
 	}
-	chat := "/api/v1/conversations/" + postID + "/editor"
-	if res := send(h, http.MethodPut, chat, a, ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "conversation_id") {
-		t.Fatalf("open from chat: %d %s", res.Code, res.Body)
-	}
-	if res := send(h, http.MethodPut, chat, b, ""); res.Code != http.StatusNotFound {
-		t.Fatalf("someone else's chat: %d", res.Code)
-	}
 	if res := send(h, http.MethodDelete, "/api/v1/editor/projects/nope", a, ""); res.Code != http.StatusNotFound {
 		t.Fatalf("bad id: %d", res.Code)
 	}

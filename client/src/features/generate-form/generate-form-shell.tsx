@@ -70,6 +70,7 @@ export function GenerateFormShell({
     extras: string;
     files: string;
     hookKind: string;
+    seriesId?: string;
   } | null>(null);
   const [refining, setRefining] = useState<"idle" | "working" | "failed">(
     "idle",
@@ -235,9 +236,10 @@ export function GenerateFormShell({
     const source = scriptSource(values);
     if (source === "") return;
     const kind = values.hookKind;
+    const series = values.seriesId;
     setRefitting(true);
     setRefitFailed(false);
-    void autofillVideo(source, seconds, attachmentIds(values.attachments), kind).then(
+    void autofillVideo(source, seconds, attachmentIds(values.attachments), kind, series).then(
       (result) => {
         setRefitting(false);
         creditsChanged();
@@ -246,7 +248,7 @@ export function GenerateFormShell({
           return;
         }
         const shots = result.brief.shots.length > 1 ? result.brief.shots : null;
-        rememberScript(scriptStore(), cacheSource(source, kind), seconds, {
+        rememberScript(scriptStore(), cacheSource(source, kind, series), seconds, {
           hook: result.brief.hook,
           scenes: result.brief.scenes,
           dialogue: result.brief.dialogue,
@@ -290,7 +292,7 @@ export function GenerateFormShell({
     const next = removedFrame ? { ...change, firstFrameId: "" } : change;
     if (next.seconds !== undefined && next.seconds !== values.seconds) {
       if (filledFor.current === null) filledFor.current = values.seconds;
-      const source = cacheSource(scriptSource(values), values.hookKind);
+      const source = cacheSource(scriptSource(values), values.hookKind, values.seriesId);
       if (filledFor.current === values.seconds)
         rememberScript(scriptStore(), source, values.seconds, {
           hook: values.hook,
@@ -321,7 +323,7 @@ export function GenerateFormShell({
       hookNow.current = next.hookKind;
       const source = scriptSource(values);
       if (filledFor.current === values.seconds)
-        rememberScript(scriptStore(), cacheSource(source, values.hookKind), values.seconds, {
+        rememberScript(scriptStore(), cacheSource(source, values.hookKind, values.seriesId), values.seconds, {
           hook: values.hook,
           scenes: values.scenes,
           dialogue: values.dialogue,
@@ -329,7 +331,7 @@ export function GenerateFormShell({
           continuity: values.continuity,
           openings: values.openings,
         });
-      const written = recallScript(scriptStore(), cacheSource(source, next.hookKind), values.seconds);
+      const written = recallScript(scriptStore(), cacheSource(source, next.hookKind, values.seriesId), values.seconds);
       if (written) {
         filledFor.current = values.seconds;
         setRefitFor(null);
@@ -374,6 +376,7 @@ export function GenerateFormShell({
       extras !== (last?.extras ?? "") ||
       files !== (last?.files ?? "") ||
       values.hookKind !== (last?.hookKind ?? "") ||
+      values.seriesId !== (last?.seriesId ?? "") ||
       (values.idea.trim() !== "" &&
         values.idea.trim() !== (last?.idea ?? values.idea.trim()));
     if (!changed) {
@@ -387,13 +390,14 @@ export function GenerateFormShell({
       values.seconds,
       attachmentIds(values.attachments),
       values.hookKind,
+      values.seriesId,
     );
     creditsChanged();
     if (!result.ok) {
       setRefining("failed");
       return;
     }
-    appliedPrompt.current = { idea: values.idea.trim(), extras, files, hookKind: values.hookKind };
+    appliedPrompt.current = { idea: values.idea.trim(), extras, files, hookKind: values.hookKind, seriesId: values.seriesId };
     setValues((current) => {
       const next = { ...current, ...valuesFromBrief(current, result.brief) };
       // What the person picked on this screen stays as they picked it.

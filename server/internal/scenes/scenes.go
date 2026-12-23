@@ -50,27 +50,68 @@ type Plan struct {
 const (
 	// MinShotSeconds keeps a cut long enough to read on a phone.
 	MinShotSeconds = 2
-	// MaxShotSeconds is the video model's longest single shot.
-	MaxShotSeconds = 12
+	// MaxShotSeconds is the longest a cut runs. Real short video cuts every
+	// two to five seconds; a longer take is where the picture drifts.
+	MaxShotSeconds = 5
+	// ModelShotSeconds is the video model's own limit for one shot. A plan
+	// with too few cuts for its length stretches up to it, so it still adds up.
+	ModelShotSeconds = 12
 	// MaxHookSeconds keeps the opening short: viewers decide in the first seconds.
 	MaxHookSeconds = 3
 	// MaxShots is the most cuts the model takes in one clip.
 	MaxShots = 5
+	// wordsPerSecond is how fast a person speaks on camera, with a little room.
+	wordsPerSecond  = 2.5
+	extraWordsAllow = 2
 )
 
-// MaxShotsFor is how many cuts a clip of this length can carry and still let
-// each one read: about one every three to four seconds.
+// MaxShotsFor is how many cuts a clip of this length carries: enough that the
+// opening stays at most three seconds and every other cut at most five.
 func MaxShotsFor(total int) int {
 	switch {
 	case total <= 5:
 		return 1
 	case total <= 8:
 		return 2
-	case total <= 10:
+	case total <= 13:
 		return 3
 	default:
-		return min(MaxShots, max(1, total/4))
+		return 4
 	}
+}
+
+// MaxWords is the most words that can be said in this many seconds.
+func MaxWords(seconds int) int {
+	return int(float64(seconds)*wordsPerSecond) + extraWordsAllow
+}
+
+// Cuts fits the shots of one part of a long video into its seconds: two to
+// five cuts of two to five seconds each, adding up exactly. Nil means the part
+// is filmed as one take, because fewer than two shots were usable or they
+// cannot fill its length.
+func Cuts(shots []Shot, total int) []Shot {
+	kept := make([]Shot, 0, len(shots))
+	for _, s := range shots {
+		s.Action = strings.TrimSpace(s.Action)
+		if s.Action != "" {
+			kept = append(kept, s)
+		}
+	}
+	limit := min(MaxShots, total/MinShotSeconds)
+	if len(kept) > limit && limit >= 2 {
+		kept = append(kept[:limit-1:limit-1], kept[len(kept)-1])
+	}
+	if len(kept) < 2 || len(kept) > limit || len(kept)*MaxShotSeconds < total {
+		return nil
+	}
+	for i := range kept {
+		if kept[i].Seconds <= 0 {
+			kept[i].Seconds = total / len(kept)
+		}
+		kept[i].Seconds = clamp(kept[i].Seconds, MinShotSeconds, MaxShotSeconds)
+	}
+	spread(kept, total, func(int) int { return MaxShotSeconds })
+	return kept
 }
 
 // Fit returns a plan that fits total seconds: empty shots dropped, no more
@@ -119,17 +160,33 @@ func fitSeconds(shots []Shot, total int) {
 		shots[0].Seconds = total
 		return
 	}
+	longest := MaxShotSeconds
+	if MaxHookSeconds+(len(shots)-1)*MaxShotSeconds < total {
+		longest = ModelShotSeconds
+	}
+	ceiling := func(i int) int {
+		if i == 0 && shots[0].Beat == BeatHook {
+			return MaxHookSeconds
+		}
+		return longest
+	}
 	for i := range shots {
 		if shots[i].Seconds <= 0 {
 			shots[i].Seconds = total / len(shots)
 		}
-		shots[i].Seconds = clamp(shots[i].Seconds, MinShotSeconds, ceiling(shots, i))
+		shots[i].Seconds = clamp(shots[i].Seconds, MinShotSeconds, ceiling(i))
 	}
+	spread(shots, total, ceiling)
+}
+
+// spread adds or takes a second at a time, from the last shot back, until the
+// shots add up to total or none can move.
+func spread(shots []Shot, total int, ceiling func(int) int) {
 	for sum := totalOf(shots); sum != total; sum = totalOf(shots) {
 		moved := false
 		for i := len(shots) - 1; i >= 0 && sum != total; i-- {
 			switch {
-			case sum < total && shots[i].Seconds < ceiling(shots, i):
+			case sum < total && shots[i].Seconds < ceiling(i):
 				shots[i].Seconds++
 				sum++
 				moved = true
@@ -143,14 +200,6 @@ func fitSeconds(shots []Shot, total int) {
 			return
 		}
 	}
-}
-
-// ceiling is the longest shot i may run: the hook is kept short unless it is the only shot.
-func ceiling(shots []Shot, i int) int {
-	if i == 0 && shots[0].Beat == BeatHook && len(shots) > 1 {
-		return MaxHookSeconds
-	}
-	return MaxShotSeconds
 }
 
 func totalOf(shots []Shot) int {

@@ -20,6 +20,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/autofill"
 	"github.com/Ferousco-dev/beyond-social/server/internal/billing"
 	"github.com/Ferousco-dev/beyond-social/server/internal/blog"
+	"github.com/Ferousco-dev/beyond-social/server/internal/cast"
 	"github.com/Ferousco-dev/beyond-social/server/internal/chat"
 	"github.com/Ferousco-dev/beyond-social/server/internal/config"
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
@@ -39,7 +40,6 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
-	"github.com/Ferousco-dev/beyond-social/server/internal/orchestrator"
 	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"github.com/Ferousco-dev/beyond-social/server/internal/providers"
 	"github.com/Ferousco-dev/beyond-social/server/internal/publish"
@@ -48,10 +48,10 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
 	"github.com/Ferousco-dev/beyond-social/server/internal/secrets"
+	"github.com/Ferousco-dev/beyond-social/server/internal/series"
 	"github.com/Ferousco-dev/beyond-social/server/internal/shortlink"
 	"github.com/Ferousco-dev/beyond-social/server/internal/social"
 	"github.com/Ferousco-dev/beyond-social/server/internal/storage"
-	"github.com/Ferousco-dev/beyond-social/server/internal/storyboard"
 	"github.com/Ferousco-dev/beyond-social/server/internal/supabaseauth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
@@ -152,7 +152,8 @@ func run() error {
 	mediaService := media.NewService(database.NewMediaStore(pool), footage, transformProcessor.Fetcher)
 	settingsStore := database.NewSettingsStore(pool)
 	generateService := generate.NewService(jobService).WithEngine(httpserver.VideoEngine(settingsStore))
-	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore)}
+	castStore := database.NewCastStore(pool)
+	heroPhotos := &generate.HeroPhotos{Tasks: kieClient, Enabled: httpserver.HeroPhotosOn(settingsStore), Cast: castStore, Copies: mediaService, Uploader: kieUploads}
 	faces := kietools.FaceFunc(func(ctx context.Context, userID, look, aspectRatio string) (string, error) {
 		url, err := heroPhotos.Face(ctx, userID, look, aspectRatio)
 		if errors.Is(err, generate.ErrHeroDrawing) {
@@ -192,7 +193,18 @@ func run() error {
 		return err == nil && price > 0
 	}), generate.GeminiPicker{Client: geminiClient})
 	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
-	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher}
+	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher, Face: func(ctx context.Context, job jobs.Job) string {
+		req, err := generate.ParseArgs(job.Input)
+		if err != nil || req.Look == "" || req.ImageMediaID != "" {
+			return ""
+		}
+		ratio := req.AspectRatio
+		if ratio == "" {
+			ratio = "9:16"
+		}
+		sheet, _ := heroPhotos.Known(ctx, job.UserID, req.Look, ratio)
+		return sheet.Portrait
+	}}
 	transformProcessor.Checks = map[string]transform.Checker{
 		generate.JobType:       clipChecker.Check,
 		kietools.JobTalk:       clipChecker.CheckTalk,
@@ -208,7 +220,6 @@ func run() error {
 		slog.Warn("ffmpeg not found; edited videos will be silent")
 	}
 	transformProcessor.Finishers = map[string]transform.Finisher{videoedit.JobType: editFinisher.Finish}
-	editService := videoedit.NewService(jobService, mediaService)
 	profileStore := database.NewProfileStore(pool).WithAdminEmails(cfg.AdminEmails)
 	emails := mailer.NewNotifier(mailer.NewResend(vault.Key(secrets.NameResend), func(ctx context.Context) string {
 		from, _, _ := settingsStore.Get(ctx, httpserver.EmailFromKey)
@@ -227,8 +238,6 @@ func run() error {
 	billingService := billing.NewService(billingStore, creditService, billing.NewStripe(vault.Key(secrets.NameStripeKey)), cfg.AppURL()).
 		WithPlans(billingStore).WithNotifier(emails).WithTax(creditService.TaxEnabled)
 	purger := purge.New(database.NewPurgeStore(pool), footage, media.Bucket, "avatar-footage")
-	registry := orchestrator.DefaultRegistry()
-	planner := orchestrator.NewPlanner(geminiClient, registry)
 	// TikTok and Meta must approve the stats scopes before sign-in may ask for them.
 	youtube := social.NewYouTube()
 	tiktok := social.NewTikTok().WithStats(os.Getenv("TIKTOK_STATS") == "on")
@@ -256,34 +265,12 @@ func run() error {
 		func(p social.Platform) string { return cfg.SocialRedirectURL(string(p)) }, socialProviders...)
 	postStore := database.NewPostStore(pool)
 	postService := publish.NewService(postStore, jobService, socialService)
-	orchestratorService, err := orchestrator.NewService(orchestrator.Deps{
-		Store:     database.NewWorkflowStore(pool),
-		Planner:   planner,
-		Registry:  registry,
-		Discovery: discoveryService,
-		Transform: transform.NewService(jobService, discoveryService),
-		Generate:  generateService,
-		Media:     kietools.NewService(jobService),
-		Scripts:   kietools.NewChecker(geminiClient),
-		Posts:     postService,
-		Jobs:      jobService,
-		Publisher: hub,
-		Credits:   orchestrator.NewApprovalGate(registry),
-		Alerts:    alertService,
-	})
-	if err != nil {
-		return err
-	}
-	// Any tool without something to run it leaves the planner's list.
-	orchestratorService.Seal()
-
 	analysisService := analysis.NewService(jobService).WithLinks(linkResolver)
 	analysisProcessor := &analysis.Processor{
 		Jobs: jobService, Watcher: geminiClient, Resolver: transformProcessor.Resolver,
 		Fetcher: transformProcessor.Fetcher, Uploads: mediaService, Stored: mediaService, Alerts: alertService, Crashes: alertService,
 	}
 
-	workflowPlanner := chat.NewWorkflowPlanner(orchestratorService, registry)
 	postProcessor := &publish.Processor{
 		Store: postStore, Fetcher: transformProcessor.Fetcher, Vault: footage, Tokens: socialService,
 		Publishers: publishers, Alerts: alertService,
@@ -298,14 +285,6 @@ func run() error {
 	go insights.NewCollector(insightsService, 15*time.Minute).Run(ctx)
 	memoryStore := database.NewMemoryStore(pool)
 	memoryService := memory.NewService(memoryStore)
-	chatService := chat.NewService(
-		database.NewConversationStore(pool),
-		chat.NewModelRouter(geminiClient),
-		workflowPlanner,
-	).WithBilling(credits.NewActionBiller(creditService, credits.ActionChatMessage)).WithEvents(hub).WithAlerts(alertService).WithAnalyzer(analysisService).WithAttachments(mediaService).WithScriptWriter(chat.NewModelScriptWriter(geminiClient)).WithScriptPlanner(workflowPlanner).WithLinkResolver(linkResolver).WithMemory(memoryService).WithSummaries(memoryStore, chat.SummarizerFrom(memory.NewSummarizer(geminiClient))).WithDailyLimit(func(ctx context.Context) (int, bool, error) {
-		return creditStore.Setting(ctx, "daily_chat_limit")
-	})
-	jobService.WithObserver(chatService)
 	spendStore := database.NewSpendStore(pool)
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
 
@@ -320,75 +299,69 @@ func run() error {
 		Notifier: emails,
 	}
 	app := httpserver.NewApp(httpserver.Deps{
-		SoundMixer:          mixer.Available(),
-		Chat:                chatService,
-		Media:               mediaService,
-		Social:              socialService,
-		Posts:               postService,
-		AppURL:              cfg.AppURL(),
-		Accounts:            accounts.NewService(profileStore).WithGranter(creditService),
-		AdminProfiles:       profileStore,
-		Credits:             creditService,
-		Prices:              creditService,
-		CreditAdmin:         credits.NewAdmin(database.NewAdminCreditStore(creditStore)),
-		AdminUserDetails:    database.NewAdminCreditStore(creditStore),
-		CreditLedger:        creditService,
-		Blog:                blog.NewService(database.NewBlogStore(pool)),
-		BlogImages:          footage,
-		BlogWebhookSecret:   vault.Optional(secrets.NameBlogWebhook),
-		Insights:            insightsService,
-		AssetGroups:         assetService,
-		AssetLibrary:        assetLibrary,
-		VoiceLinks:          voicelink.NewService(database.NewVoiceLinkStore(pool)),
-		LibraryGroups:       assetLibrary,
-		Autofill:            autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
-		Monitoring:          database.NewMonitoringStore(pool),
-		Probe:               providers.NewChecker(),
-		Alerts:              alertService,
-		LiveAvatar:          liveAvatarService,
-		LiveAvatarScripts:   chat.NewModelScriptWriter(geminiClient),
-		Vault:               vault,
-		PublicBaseURL:       cfg.PublicBaseURL,
-		Library:             database.NewLibraryStore(pool),
-		Editor:              editorStore,
-		EditorPosters:       editorStore,
-		Assistant:           editor.NewModelAssistant(geminiClient),
-		Memory:              memoryService,
-		AssistBiller:        credits.NewActionBiller(creditService, credits.ActionEditorAssist),
-		Transcriber:         editor.NewModelTranscriber(geminiClient, transformProcessor.Fetcher),
-		CaptionBiller:       credits.NewActionBiller(creditService, credits.ActionEditorCaptions),
-		Storyboards:         storyboard.NewModelWriter(geminiClient),
-		Voiceover:           kietools.NewService(jobService),
-		StoryboardBiller:    credits.NewActionBiller(creditService, credits.ActionStoryboard),
-		Billing:             billingService,
-		Usage:               creditService,
-		PaymentFailing:      billingStore.PaymentFailing,
-		BillingAdmin:        billingStore,
-		RevenueHistory:      billingStore,
-		Spend:               spendStore,
-		EmailSettings:       settingsStore,
-		AlertMail:           emails,
-		SignIns:             supabaseauth.NewAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey),
-		Recovery:            supabaseauth.NewAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey),
-		ResetMail:           emails,
-		Purger:              purger,
-		StripeWebhookSecret: vault.Optional(secrets.NameStripeWebhook),
-		Watcher:             editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
-		WatchBiller:         credits.NewActionBiller(creditService, credits.ActionEditorWatch),
-		AutofillBiller:      credits.NewActionBiller(creditService, credits.ActionAutofill),
-		WeekPlans:           weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)),
-		WeekPlanBiller:      credits.NewActionBiller(creditService, "week_plan"),
-		CaptionWriteBiller:  credits.NewActionBiller(creditService, credits.ActionPostCaption),
-		ScriptBiller:        credits.NewActionBiller(creditService, credits.ActionScriptWrite),
-		Scenes:              editorScenes{generate: generateService, credits: creditService},
-		LongPlans:           longplan.New(geminiClient),
-		TalkingScenes:       kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
-		LongVideos:          longVideos,
-		Compose: composer{
-			rewriter: videoedit.Rewriter{Model: geminiClient, Pictures: mediaService},
-			edits:    editService,
-			credits:  creditService,
-		},
+		SoundMixer:             mixer.Available(),
+		Media:                  mediaService,
+		Social:                 socialService,
+		Posts:                  postService,
+		AppURL:                 cfg.AppURL(),
+		Accounts:               accounts.NewService(profileStore).WithGranter(creditService),
+		AdminProfiles:          profileStore,
+		Credits:                creditService,
+		Prices:                 creditService,
+		CreditAdmin:            credits.NewAdmin(database.NewAdminCreditStore(creditStore)),
+		AdminUserDetails:       database.NewAdminCreditStore(creditStore),
+		CreditLedger:           creditService,
+		Blog:                   blog.NewService(database.NewBlogStore(pool)),
+		BlogImages:             footage,
+		BlogWebhookSecret:      vault.Optional(secrets.NameBlogWebhook),
+		Insights:               insightsService,
+		AssetGroups:            assetService,
+		AssetLibrary:           assetLibrary,
+		Cast:                   cast.NewService(castStore, mediaService),
+		Series:                 series.NewService(database.NewSeriesStore(pool)),
+		VoiceLinks:             voicelink.NewService(database.NewVoiceLinkStore(pool)),
+		LibraryGroups:          assetLibrary,
+		Autofill:               autofill.NewService(geminiClient, assetLibrary).WithUploads(mediaService).WithPages(productpage.Reader{Fetcher: fetcher}),
+		Monitoring:             database.NewMonitoringStore(pool),
+		Probe:                  providers.NewChecker(),
+		Alerts:                 alertService,
+		LiveAvatar:             liveAvatarService,
+		LiveAvatarScripts:      chat.NewModelScriptWriter(geminiClient),
+		Vault:                  vault,
+		PublicBaseURL:          cfg.PublicBaseURL,
+		Library:                database.NewLibraryStore(pool),
+		Editor:                 editorStore,
+		EditorPosters:          editorStore,
+		Assistant:              editor.NewModelAssistant(geminiClient),
+		Memory:                 memoryService,
+		AssistBiller:           credits.NewActionBiller(creditService, credits.ActionEditorAssist),
+		Transcriber:            editor.NewModelTranscriber(geminiClient, transformProcessor.Fetcher),
+		CaptionBiller:          credits.NewActionBiller(creditService, credits.ActionEditorCaptions),
+		Voiceover:              kietools.NewService(jobService),
+		Billing:                billingService,
+		Usage:                  creditService,
+		PaymentFailing:         billingStore.PaymentFailing,
+		BillingAdmin:           billingStore,
+		RevenueHistory:         billingStore,
+		Spend:                  spendStore,
+		EmailSettings:          settingsStore,
+		AlertMail:              emails,
+		SignIns:                supabaseauth.NewAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey),
+		Recovery:               supabaseauth.NewAdmin(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey),
+		ResetMail:              emails,
+		Purger:                 purger,
+		StripeWebhookSecret:    vault.Optional(secrets.NameStripeWebhook),
+		Watcher:                editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
+		WatchBiller:            credits.NewActionBiller(creditService, credits.ActionEditorWatch),
+		AutofillBiller:         credits.NewActionBiller(creditService, credits.ActionAutofill),
+		WeekPlans:              weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)),
+		WeekPlanBiller:         credits.NewActionBiller(creditService, "week_plan"),
+		CaptionWriteBiller:     credits.NewActionBiller(creditService, credits.ActionPostCaption),
+		ScriptBiller:           credits.NewActionBiller(creditService, credits.ActionScriptWrite),
+		Scenes:                 editorScenes{generate: generateService, credits: creditService},
+		LongPlans:              longplan.New(geminiClient),
+		TalkingScenes:          kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
+		LongVideos:             longVideos,
 		Audit:                  database.NewAuditStore(pool),
 		Jobs:                   jobService,
 		Discovery:              discoveryService,
@@ -397,7 +370,6 @@ func run() error {
 		Reconciler:             transformProcessor,
 		WebhookHMACKey:         vault.Optional(secrets.NameKIEWebhook),
 		RequireSignedCallbacks: cfg.IsProduction(),
-		Workflows:              orchestratorService,
 		Verifier: auth.NewVerifier(auth.Options{
 			Issuer:      cfg.Issuer(),
 			JWKSURL:     cfg.JWKSURL(),
@@ -424,7 +396,6 @@ func run() error {
 		Threshold: func(ctx context.Context, key string) (int, bool, error) { return creditStore.Setting(ctx, key) },
 	}
 	go sweeper.Run(ctx)
-	go chatService.RunReconciler(ctx, time.Minute)
 	go purger.Run(ctx, 10*time.Minute)
 	go assetStore.RunPruner(ctx, time.Minute)
 	go monitor.Run(ctx)
@@ -524,13 +495,6 @@ func run() error {
 					return postStore.Claim(ctx, n, publish.Lease)
 				},
 				Handle: postProcessor.Handle,
-			},
-			&worker.Pool[orchestrator.Workflow]{
-				Name: "workflows", Capacity: 4, Timeout: orchestrator.EngineTimeout,
-				Claim: func(ctx context.Context, n int) ([]orchestrator.Workflow, error) {
-					return orchestratorService.ClaimWorkflows(ctx, n)
-				},
-				Handle: orchestratorService.HandleWorkflow,
 			},
 		)
 	}()

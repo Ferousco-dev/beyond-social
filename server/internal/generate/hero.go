@@ -57,13 +57,21 @@ type Tasks interface {
 
 // HeroPhotos makes hero photos while Enabled says so. Parts of one long video
 // share a look, so the first part draws the photo and the others wait for it
-// and reuse it. Photos are held in memory: after a restart a look is drawn
-// again, which costs one more photo and nothing else.
+// and reuse it. Finished sheets are saved to the cast, so a restart or a
+// second server shows the same person.
 type HeroPhotos struct {
 	Tasks   Tasks
 	Enabled func(context.Context) bool
 	// Check looks at each scene photo; one that fails is drawn once more.
 	Check StillCheck
+	// Cast keeps drawn sheets across restarts. Without it they are held in
+	// memory only.
+	Cast SheetStore
+	// Copies keeps each drawn picture as the person's own file, and Uploader
+	// sends it back to KIE when KIE's own link has gone. With both, a cast
+	// member lasts for good.
+	Copies   PictureKeeper
+	Uploader kie.Uploader
 	// PollEvery is how often a drawing is checked; Wait is how long it may take.
 	PollEvery time.Duration
 	Wait      time.Duration
@@ -121,7 +129,69 @@ func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string
 		key += "\x00scene"
 	}
 	h.mu.Lock()
+	entry, err, settled := h.held(key)
+	h.mu.Unlock()
+	if settled {
+		return entry, err
+	}
+	saved, stale := h.fromCast(ctx, userID, look, aspectRatio, withPortrait)
+	h.mu.Lock()
 	defer h.mu.Unlock()
+	if entry, err, settled := h.held(key); settled {
+		return entry, err
+	}
+	if saved != nil {
+		h.drawn[key] = saved
+		return saved, nil
+	}
+	if stale != nil {
+		entry = &hero{done: make(chan struct{}), at: h.now()}
+		h.drawn[key] = entry
+		go h.refresh(context.WithoutCancel(ctx), entry, userID, *stale, withPortrait)
+		return nil, ErrHeroDrawing
+	}
+	now := h.now()
+	recent := []time.Time{}
+	for _, at := range h.started[userID] {
+		if now.Sub(at) < time.Hour {
+			recent = append(recent, at)
+		}
+	}
+	if len(recent) >= heroesPerHour {
+		h.started[userID] = recent
+		return nil, errTooManyHeroes
+	}
+	h.started[userID] = append(recent, now)
+	entry = &hero{done: make(chan struct{}), at: now}
+	h.drawn[key] = entry
+	go h.draw(context.WithoutCancel(ctx), entry, userID, look, aspectRatio, withPortrait)
+	return nil, ErrHeroDrawing
+}
+
+// Known returns the pictures already drawn for a look, with their close-up,
+// and never draws any. The quality check uses it to compare a finished clip
+// with the person it was meant to show.
+func (h *HeroPhotos) Known(ctx context.Context, userID, look, aspectRatio string) (Sheet, bool) {
+	if h == nil || look == "" {
+		return Sheet{}, false
+	}
+	key := userID + "\x00" + aspectRatio + "\x00" + look
+	h.mu.Lock()
+	entry, err, settled := h.held(key)
+	h.mu.Unlock()
+	if !settled {
+		entry, _ = h.fromCast(ctx, userID, look, aspectRatio, true)
+	}
+	if err != nil || entry == nil || entry.portrait == "" {
+		return Sheet{}, false
+	}
+	return Sheet{Scene: entry.url, Portrait: entry.portrait}, true
+}
+
+// held answers from memory while holding the lock: a sheet in hand, one being
+// drawn, or one that failed a moment ago. Unsettled means it must be looked up
+// or drawn.
+func (h *HeroPhotos) held(key string) (*hero, error, bool) {
 	if h.drawn == nil {
 		h.drawn = map[string]*hero{}
 		h.started = map[string][]time.Time{}
@@ -134,31 +204,93 @@ func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string
 			}
 		}
 	}
-	if entry, ok := h.drawn[key]; ok {
-		switch {
-		case !isDone(entry):
-			return nil, ErrHeroDrawing
-		case entry.err == nil && now.Sub(entry.at) < heroKeep:
-			return entry, nil
-		case entry.err != nil && now.Sub(entry.at) < heroFailedFor:
-			return nil, entry.err
-		}
+	entry, ok := h.drawn[key]
+	switch {
+	case !ok:
+		return nil, nil, false
+	case !isDone(entry):
+		return nil, ErrHeroDrawing, true
+	case entry.err == nil && now.Sub(entry.at) < heroKeep:
+		return entry, nil, true
+	case entry.err != nil && now.Sub(entry.at) < heroFailedFor:
+		return nil, entry.err, true
 	}
-	recent := []time.Time{}
-	for _, at := range h.started[userID] {
-		if now.Sub(at) < time.Hour {
-			recent = append(recent, at)
-		}
+	return nil, nil, false
+}
+
+// fromCast finds a sheet drawn before a restart or by another server: one
+// whose links KIE still serves, or a stale one that can be served again from
+// the person's own copies. A cast that cannot be read is treated as empty, so
+// the video is still made.
+func (h *HeroPhotos) fromCast(ctx context.Context, userID, look, aspectRatio string, withPortrait bool) (*hero, *SavedSheet) {
+	if h.Cast == nil {
+		return nil, nil
 	}
-	if len(recent) >= heroesPerHour {
-		h.started[userID] = recent
-		return nil, errTooManyHeroes
+	saved, found, err := h.Cast.Find(ctx, userID, castKey(look, aspectRatio, withPortrait))
+	if err != nil {
+		slog.Warn("saved cast could not be read, drawing the look again", "error", err)
+		return nil, nil
 	}
-	h.started[userID] = append(recent, now)
-	entry := &hero{done: make(chan struct{}), at: now}
-	h.drawn[key] = entry
-	go h.draw(context.WithoutCancel(ctx), entry, look, aspectRatio, withPortrait)
-	return nil, ErrHeroDrawing
+	if !found {
+		return nil, nil
+	}
+	whole := saved.Sheet.Scene != "" && (!withPortrait || saved.Sheet.Portrait != "")
+	if whole && h.now().Before(saved.LinksUntil) {
+		done := make(chan struct{})
+		close(done)
+		return &hero{done: done, url: saved.Sheet.Scene, portrait: saved.Sheet.Portrait, at: h.now()}, nil
+	}
+	if h.Copies != nil && h.Uploader != nil && saved.hasCopies(withPortrait) {
+		return nil, &saved
+	}
+	return nil, nil
+}
+
+// refresh serves a stale sheet again from the person's own copies, so the
+// face stays the same however old it is. If a copy is gone the look is drawn
+// again.
+func (h *HeroPhotos) refresh(ctx context.Context, e *hero, userID string, saved SavedSheet, withPortrait bool) {
+	limited, cancel := context.WithTimeout(ctx, h.wait())
+	scene, err := h.rehost(limited, userID, saved.SceneMediaID)
+	portrait := ""
+	if err == nil && withPortrait {
+		portrait, err = h.rehost(limited, userID, saved.PortraitMediaID)
+	}
+	cancel()
+	if err != nil {
+		slog.Warn("saved cast picture could not be read back, drawing the look again", "error", err)
+		h.draw(ctx, e, userID, saved.Look, saved.AspectRatio, withPortrait)
+		return
+	}
+	e.url, e.portrait = scene, portrait
+	saved.Sheet, saved.LinksUntil = Sheet{Scene: scene, Portrait: portrait}, h.now().Add(rehostKeep)
+	if err := h.Cast.Save(ctx, userID, castKey(saved.Look, saved.AspectRatio, withPortrait), saved); err != nil {
+		slog.Warn("refreshed sheet could not be saved to the cast", "error", err)
+	}
+	h.mu.Lock()
+	e.at = h.now()
+	h.mu.Unlock()
+	close(e.done)
+}
+
+// keep saves a finished sheet to the cast with the person's own copy of each
+// picture. A sheet missing its close-up is not saved, so the next video draws
+// a whole one.
+func (h *HeroPhotos) keep(ctx context.Context, e *hero, userID, look, aspectRatio string, withPortrait bool) {
+	if h.Cast == nil || e.url == "" || (withPortrait && e.portrait == "") {
+		return
+	}
+	now := h.now()
+	saved := SavedSheet{
+		Name: CastName(look), Look: look, AspectRatio: aspectRatio,
+		Sheet:   Sheet{Scene: e.url, Portrait: e.portrait},
+		DrawnAt: now, LinksUntil: now.Add(castKeep),
+		SceneMediaID:    h.copyPicture(ctx, userID, e.url, "Cast scene"),
+		PortraitMediaID: h.copyPicture(ctx, userID, e.portrait, "Cast close-up"),
+	}
+	if err := h.Cast.Save(ctx, userID, castKey(look, aspectRatio, withPortrait), saved); err != nil {
+		slog.Warn("drawn sheet could not be saved to the cast", "error", err)
+	}
 }
 
 var errTooManyHeroes = errors.New("too many hero photos this hour")
@@ -176,7 +308,7 @@ func isDone(e *hero) bool {
 // polished render, so the video made from it looks filmed.
 func ScenePrompt(look string) string {
 	return "A candid photo taken on a phone, of: " + look +
-		". Ordinary available light from a real source, true colours, visible skin texture and pores, natural hair, " +
+		". Ordinary available light from a real source, true colours, natural healthy skin with ordinary texture, natural hair, " +
 		"a little sensor noise, no retouching or beauty filter. One person or place clearly in view. " +
 		"Nothing written anywhere, no logos, no frames or borders."
 }
@@ -186,7 +318,7 @@ const PortraitPrompt = "A close-up phone photo of the same person as in the refe
 	"head and shoulders, with exactly the same face, hair, skin and clothes, in the same light and place. " +
 	"If there is no person, a close-up of the main subject instead. Nothing written anywhere, no logos."
 
-func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string, withPortrait bool) {
+func (h *HeroPhotos) draw(ctx context.Context, e *hero, userID, look, aspectRatio string, withPortrait bool) {
 	defer close(e.done)
 	defer func() {
 		h.mu.Lock()
@@ -213,6 +345,7 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 	}
 	e.url = scene
 	if !withPortrait {
+		h.keep(ctx, e, userID, look, aspectRatio, withPortrait)
 		return
 	}
 	portrait, err := h.drawOne(ctx, PortraitPrompt, []string{scene}, aspectRatio)
@@ -221,6 +354,7 @@ func (h *HeroPhotos) draw(ctx context.Context, e *hero, look, aspectRatio string
 		return
 	}
 	e.portrait = portrait
+	h.keep(ctx, e, userID, look, aspectRatio, withPortrait)
 }
 
 // drawOne draws one photo and waits for it.

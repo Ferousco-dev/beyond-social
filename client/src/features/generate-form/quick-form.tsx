@@ -4,11 +4,14 @@ import { Check, Lightbulb } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { Chip } from "@/components/ui/choice-chips";
+import { listSeries } from "@/features/series/actions";
+import { useLoad } from "@/lib/hooks/use-load";
 import { Select } from "@/components/ui/select";
 
 import { COUNTRIES } from "./countries";
 import { LengthScroller } from "./length-scroller";
 import { spokenText } from "./pacing";
+import { SeriesPick } from "./series-pick";
 import { FormatPicker } from "./format-picker";
 import { CAMERA_KINDS } from "./camera-kinds";
 import { HOOK_KINDS } from "./hook-kinds";
@@ -65,6 +68,7 @@ export function QuickForm({
   cost: number | null;
   balance: number | null;
 }) {
+  const series = useLoad(() => listSeries(), "series");
   return (
     <div className="flex flex-col gap-6">
       {ideaError ? (
@@ -148,6 +152,10 @@ export function QuickForm({
           <StepAssets values={values} onChange={onChange} />
         </Section>
       </div>
+
+      <Section title="Series" hint="Optional">
+        <SeriesPick series={series.status === "done" ? series.value : []} values={values} onChange={onChange} />
+      </Section>
 
       <Section title="Hook">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hook">

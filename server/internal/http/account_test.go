@@ -58,7 +58,7 @@ func TestSuspendedAndDeletedAccountsAreRefusedEverywhere(t *testing.T) {
 	h.profiles.rows[alice] = accounts.Profile{ID: alice, SuspendedAt: &now}
 	h.profiles.rows[bob] = accounts.Profile{ID: bob, DeletedAt: &now}
 
-	for _, path := range []string{"/api/v1/me", "/api/v1/jobs", "/api/v1/assets", "/api/v1/conversations"} {
+	for _, path := range []string{"/api/v1/me", "/api/v1/jobs", "/api/v1/assets", "/api/v1/editor/projects"} {
 		if res := h.get(path, h.token(t, alice)); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "account_suspended") {
 			t.Errorf("%s suspended: %d %s", path, res.Code, res.Body)
 		}

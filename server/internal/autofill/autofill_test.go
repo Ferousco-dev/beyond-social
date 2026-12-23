@@ -21,8 +21,8 @@ type stubModel struct {
 	media  []gemini.Media
 }
 
-func (m *stubModel) GenerateJSON(_ context.Context, _, user string, _ *genai.Schema) ([]byte, gemini.Usage, error) {
-	m.prompt = user
+func (m *stubModel) GenerateJSON(_ context.Context, system, user string, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+	m.prompt, m.system = user, system
 	return []byte(m.reply), gemini.Usage{}, m.err
 }
 

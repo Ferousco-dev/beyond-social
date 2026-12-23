@@ -354,3 +354,22 @@ func TestAdoptWithSoundKeepsTheSilentEditWhenMixingFails(t *testing.T) {
 		t.Fatalf("got %+v sound=%v err=%v, want the silent edit kept", d, sound, err)
 	}
 }
+
+func TestAdoptPictureKeepsOnlyRealPicturesAsTheUsersOwn(t *testing.T) {
+	jpeg := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, make([]byte, 64)...)
+	st := &memStore{items: map[string]Item{}}
+	svc := NewService(st, fakeStorage{}, fakeFetcher{data: jpeg})
+	ctx := context.Background()
+
+	kept, err := svc.AdoptPicture(ctx, "u1", "https://kie.example/hero.jpg", "Cast scene")
+	if err != nil || kept.Kind != KindImage || kept.MIME != "image/jpeg" || kept.Name != "Cast scene" {
+		t.Fatalf("adopt: %+v %v", kept, err)
+	}
+	if item := st.items[kept.ID]; item.UserID != "u1" || !item.Ready || !strings.HasPrefix(item.Path, "u1/") {
+		t.Fatalf("the copy is filed as the user's own finished file: %+v", item)
+	}
+	page := NewService(&memStore{items: map[string]Item{}}, fakeStorage{}, fakeFetcher{data: []byte("<html><script>")})
+	if _, err := page.AdoptPicture(ctx, "u1", "https://kie.example/x", "x"); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("a page was kept as a picture: %v", err)
+	}
+}
