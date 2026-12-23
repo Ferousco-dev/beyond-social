@@ -399,6 +399,10 @@ Not checked: the workflow itself has not run yet; its first run is the merge of 
 
 Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
 
+## Proof check removed (23 Dec 2026)
+
+- The check that failed a pull request with no screenshot is gone (`.github/workflows/proof.yml`). The owner works on this repository alone. The Proof section stays in the template as optional.
+
 ## Storage note removed (23 Dec 2026)
 
 - The line "We keep a copy for 24 hours to play and trim it, then delete it." is gone from the screen where you set up a video from one you picked. Guard `no-storage-note` keeps it out.
