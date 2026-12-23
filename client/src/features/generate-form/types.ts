@@ -60,6 +60,10 @@ export interface GenerateFormValues {
   shots: readonly PlannedShot[] | null;
   /** What stays the same in every cut: the person, the clothes, the place, the light. */
   continuity: string;
+  /** The series this video is the next episode of; "" when it is not one. */
+  seriesId: string;
+  /** The name of a new series this video starts; "" when it starts none. */
+  seriesName: string;
   /** Other ways to open the planned clip, to make versions and compare them. */
   openings: readonly Opening[];
   tone: string;
@@ -109,6 +113,8 @@ export const EMPTY_FORM: GenerateFormValues = {
   dialogue: "",
   shots: null,
   continuity: "",
+  seriesId: "",
+  seriesName: "",
   openings: [],
   tone: "Natural",
   cta: "",

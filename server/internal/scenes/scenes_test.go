@@ -18,30 +18,69 @@ func sum(p Plan) int {
 	return total
 }
 
-// A clip of several cuts keeps each cut within the model's shot limits; a
-// single shot is sent as one prompt and may run the whole clip.
-func TestEveryPlanAddsUpToTheChosenLength(t *testing.T) {
-	for _, total := range []int{5, 8, 10, 15} {
+// A plan always adds up to the chosen length. When it has enough cuts for
+// that length, every cut runs two to five seconds, the pace of a real video.
+func TestEveryPlanAddsUpAndCutsEveryTwoToFiveSeconds(t *testing.T) {
+	for total := 5; total <= 15; total++ {
 		for n := 1; n <= 8; n++ {
 			p := Fit(Plan{Shots: shots(n)}, total, true)
 			if sum(p) != total {
 				t.Fatalf("%d shots for %ds add up to %d", n, total, sum(p))
 			}
+			if n < MaxShotsFor(total) {
+				continue
+			}
 			for i, s := range p.Shots {
 				if len(p.Shots) > 1 && (s.Seconds < MinShotSeconds || s.Seconds > MaxShotSeconds) {
-					t.Fatalf("%ds, shot %d runs %ds, outside %d to %d", total, i, s.Seconds, MinShotSeconds, MaxShotSeconds)
+					t.Fatalf("%ds from %d shots: shot %d runs %ds, outside %d to %d", total, n, i, s.Seconds, MinShotSeconds, MaxShotSeconds)
 				}
 			}
 		}
 	}
+	if MaxShotSeconds != 5 {
+		t.Fatalf("a cut runs at most 5 seconds, not %d", MaxShotSeconds)
+	}
 }
 
 func TestAShortClipCarriesOnlyTheCutsItCanShow(t *testing.T) {
-	cases := map[int]int{5: 1, 8: 2, 10: 3, 15: 3}
+	cases := map[int]int{5: 1, 8: 2, 10: 3, 12: 3, 15: 4}
 	for total, most := range cases {
-		if got := len(Fit(Plan{Shots: shots(8)}, total, false).Shots); got > most {
-			t.Errorf("%ds got %d cuts, at most %d read on a phone", total, got, most)
+		if got := len(Fit(Plan{Shots: shots(8)}, total, false).Shots); got != most {
+			t.Errorf("%ds got %d cuts, want %d", total, got, most)
 		}
+	}
+}
+
+func TestAPartOfALongVideoIsCutIntoShotsOfTwoToFiveSeconds(t *testing.T) {
+	for total := 5; total <= 15; total++ {
+		for n := 2; n <= 8; n++ {
+			cuts := Cuts(shots(n), total)
+			if cuts == nil {
+				if n*MaxShotSeconds >= total {
+					t.Fatalf("%d shots can fill %ds, but no cuts came back", n, total)
+				}
+				continue
+			}
+			got := 0
+			for _, c := range cuts {
+				got += c.Seconds
+				if c.Seconds < MinShotSeconds || c.Seconds > MaxShotSeconds {
+					t.Fatalf("%ds from %d shots: a cut runs %ds", total, n, c.Seconds)
+				}
+			}
+			if got != total || len(cuts) > MaxShots {
+				t.Fatalf("%ds from %d shots: %d cuts adding up to %d", total, n, len(cuts), got)
+			}
+		}
+	}
+	if Cuts(shots(1), 10) != nil || Cuts([]Shot{{Seconds: 5, Action: " "}, {Seconds: 5, Action: "x"}}, 10) != nil {
+		t.Fatal("one usable shot is one take, not cuts")
+	}
+}
+
+func TestSpokenWordsFitTheirSeconds(t *testing.T) {
+	if MaxWords(4) != 12 || MaxWords(15) != 39 {
+		t.Fatalf("2.5 words a second with two to spare: %d, %d", MaxWords(4), MaxWords(15))
 	}
 }
 

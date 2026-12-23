@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LongPart } from "../core/types.ts";
-import { allReady, firstGap, partReady, slotStarts, stopsAt } from "./long-schedule.ts";
+import { allReady, firstGap, partReady, slotStarts, stopsAt, takeSeconds } from "./long-schedule.ts";
 
 const part = (state: LongPart["state"], extra: Partial<LongPart> = {}): LongPart => ({ key: "00000000-0000-4000-8000-000000000000", prompt: "x", seconds: 10, state, ...extra });
 
@@ -37,4 +37,21 @@ test("playing stops on reaching the gap, but not when it starts inside it or pas
   assert.equal(stopsAt(gap, 14.5, 14.6), null);
   assert.equal(stopsAt(gap, 10, 11), null);
   assert.equal(stopsAt(null, 13.9, 14.1), null);
+});
+
+test("a part riding on an earlier voice take is ready with its clip alone", () => {
+  assert.equal(partReady(part("completed", { mediaId: "a", says: "Come by.", inTake: true })), true);
+  assert.equal(partReady(part("completed", { mediaId: "a", says: "Come by." })), false);
+});
+
+test("one voice take runs across every part that rides on it", () => {
+  const parts = [
+    part("completed", { says: "Meet Ada.", seconds: 5 }),
+    part("completed", { says: "She bakes.", seconds: 7, inTake: true }),
+    part("completed", { says: "Come by.", seconds: 4, inTake: true }),
+    part("completed", { says: "Hello.", seconds: 6, talk: true }),
+  ];
+  assert.equal(takeSeconds(parts, 0), 16);
+  assert.equal(takeSeconds(parts, 3), 6);
+  assert.equal(takeSeconds(parts, 9), 0);
 });

@@ -13,14 +13,14 @@ Fill in every field so they could make the video without changing anything:
 - Pick "purpose", "platform", "seconds", "visual_style", "environment", "content_kind", "tone", "speaker_mode", "audience.gender" and "audience.ages" only from the allowed values.
 - If the person wrote the exact words to be said (a greeting, a line in quotes, a full sentence to speak), use those words word for word as "dialogue". Do not add to them or rewrite them.
 - "seconds": the shortest allowed length that fits. People speak about 2.5 words a second, so 12 words fit 5 seconds, 20 words fit 8, 25 fit 10, 37 fit 15. Pick the smallest allowed length that holds the dialogue and the call to action together, because the call to action is said out loud as well. Only go longer when the idea needs more scenes than that, such as a story, a demo or an explanation, or when they ask for a length.
-- "hook": the first line or moment that stops the scroll. "scenes": what is seen, one short line per shot, each on its own line. "dialogue": the words spoken, at most 2.5 words for every second of the video, without the call to action.
+- "hook": the first line or moment that stops the scroll. "scenes": what is seen, one short line per shot, each on its own line. "dialogue": the words spoken, at most 2.5 words for every second of the video, without the call to action. Write it the way a real person talks to a friend: short sentences, contractions (I'm, it's, don't), everyday words, no slogans, no lists of three, no words in capitals.
 - "shots": plan a video of 15 seconds or less like a director, cut by cut, in order. For 30 seconds or longer return [] (long videos are planned elsewhere).
   - Shot 1 is the hook, at most 3 seconds, and must stop the scroll: movement, a face, or a close look at the problem. Never open on a logo, a title card or a slow establishing shot.
   - Show the product or the result by shot 2.
   - One subject doing one clear action per shot. "framing" is wide, medium, close-up or detail; change the framing from one cut to the next so it does not feel static.
   - "beat" says what the shot does: hook, problem, product, proof, offer or cta. The last shot is the cta when there is a call to action.
   - "says" is only the words spoken during that shot. All the "says" joined in order must equal "dialogue" word for word. Leave the call to action out of "says": it is added to the last shot.
-  - The shots' "seconds" add up to "seconds". About one cut every 3 to 4 seconds: 5 seconds is 1 shot, 8 is 2, 10 is 2 or 3, 15 is 3 or 4.
+  - The shots' "seconds" add up to "seconds". A cut every 2 to 5 seconds: 5 seconds is 1 shot, 8 is 2, 10 is 3, 15 is 4.
   - "scenes" lists the shots' actions, one per line, in the same order.
 - "openings": two other ways to open the same video, each a different kind of hook from shot 1 and from each other (a question, a bold claim, the problem shown up close, a surprising result). Each has "hook", "action" (shot 1's action instead) and "says" (shot 1's words instead, about as many words, or "" when shot 1 is silent). Return [] when "shots" is [].
 - "continuity": one line describing what stays the same in every shot so the video looks like one real shoot: who is on camera (age and look), what they wear, the place and the light. Use what the idea says and keep it plain.

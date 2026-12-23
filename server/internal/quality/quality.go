@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"google.golang.org/genai"
@@ -47,18 +48,30 @@ type Fetcher interface {
 type Checker struct {
 	Model   Model
 	Fetcher Fetcher
+	// Face returns a photo of the person a job's clip must show, or "" when
+	// it has no saved cast. The clip is then compared with it.
+	Face func(ctx context.Context, job jobs.Job) string
 }
+
+// maxFaceBytes bounds the cast photo sent with a clip.
+const maxFaceBytes = 10 << 20
+
+// lowScore is where a clip with a named fault is broken whatever else the
+// model said about it.
+const lowScore = 4
+
+const faceNote = "\nThe second file is a photo of the person this clip must show. If the person in the clip is clearly someone else, or turns into someone else, mark it broken and name the second."
 
 const system = `You check AI-generated video clips before a customer sees them.
 Mark the clip broken only for faults a viewer would notice at once:
 - hands or fingers that are malformed, merge, or have the wrong count
 - written text, signs or labels that are gibberish or melt
-- a person's face or body changing into someone else mid-clip
+- a person's face or body changing into a different person, mid-clip or from one cut to the next
 - limbs or objects that pass through each other or appear and vanish
 - a mouth frozen or moving with no relation to the speech
 - the clip freezing, flashing, or being mostly black
 Small softness, ordinary camera motion, or a style choice is not a fault.
-When in doubt, do not mark it broken.`
+Mark it broken whenever you can name the second a listed fault happens. Taste is not a fault; a fault you can point to is.`
 
 func schema() *genai.Schema {
 	low, high := float64(1), float64(10)
@@ -82,7 +95,7 @@ func schema() *genai.Schema {
 // Check watches the clip at url, made for job. A clip that cannot be fetched
 // or checked returns an error and is passed through as it is.
 func (c Checker) Check(ctx context.Context, job jobs.Job, url string) (Verdict, error) {
-	return c.watch(ctx, url, system, intent(job))
+	return c.watch(ctx, job, url, system, intent(job))
 }
 
 // talkSystem checks a talking clip for what the client saw most: a mouth that
@@ -91,18 +104,39 @@ const talkSystem = `You check an AI-generated clip of a person talking, with its
 Mark the clip broken only for faults a viewer would notice at once:
 - the lips do not follow the words: they open on silence, stay shut while words are heard, or lag behind the speech
 - the mouth, teeth or chin blur, smear, flicker or change shape unnaturally
-- the face changes into someone else, or the eyes stare without ever blinking
+- the face changes into a different person, or the eyes stare without ever blinking
 - hands or fingers that are malformed, merge, or have the wrong count
 - the clip freezing, flashing, or being mostly black
 Ordinary head movement, a plain background or soft focus are not faults.
-When in doubt, do not mark it broken.`
+Mark it broken whenever you can name the second a listed fault happens. Taste is not a fault; a fault you can point to is.`
 
 // CheckTalk watches a talking clip for lips that do not match the speech.
-func (c Checker) CheckTalk(ctx context.Context, _ jobs.Job, url string) (Verdict, error) {
-	return c.watch(ctx, url, talkSystem, "Watch and listen to this clip of a person talking. Check it.")
+func (c Checker) CheckTalk(ctx context.Context, job jobs.Job, url string) (Verdict, error) {
+	return c.watch(ctx, job, url, talkSystem, "Watch and listen to this clip of a person talking. Check it.")
 }
 
-func (c Checker) watch(ctx context.Context, url, rules, about string) (Verdict, error) {
+// face fetches the photo of who the clip must show. Anything wrong with it
+// (no cast, a dead link, not a picture) leaves the clip checked on its own.
+func (c Checker) face(ctx context.Context, job jobs.Job) (gemini.Media, bool) {
+	if c.Face == nil {
+		return gemini.Media{}, false
+	}
+	url := c.Face(ctx, job)
+	if url == "" {
+		return gemini.Media{}, false
+	}
+	data, err := c.Fetcher.Fetch(ctx, url, maxFaceBytes)
+	if err != nil {
+		return gemini.Media{}, false
+	}
+	switch mime := http.DetectContentType(data); mime {
+	case "image/jpeg", "image/png", "image/webp":
+		return gemini.Media{Data: data, MIME: mime}, true
+	}
+	return gemini.Media{}, false
+}
+
+func (c Checker) watch(ctx context.Context, job jobs.Job, url, rules, about string) (Verdict, error) {
 	data, err := c.Fetcher.Fetch(ctx, url, MaxClipBytes)
 	if err != nil {
 		return Verdict{}, fmt.Errorf("fetch clip: %w", err)
@@ -111,7 +145,12 @@ func (c Checker) watch(ctx context.Context, url, rules, about string) (Verdict, 
 	if err != nil {
 		return Verdict{}, fmt.Errorf("clip type: %w", err)
 	}
-	raw, _, err := c.Model.GenerateJSONFromMedia(ctx, rules, about, []gemini.Media{{Data: data, MIME: mime}}, schema())
+	media := []gemini.Media{{Data: data, MIME: mime}}
+	if photo, ok := c.face(ctx, job); ok {
+		media = append(media, photo)
+		about += faceNote
+	}
+	raw, _, err := c.Model.GenerateJSONFromMedia(ctx, rules, about, media, schema())
 	if err != nil {
 		return Verdict{}, fmt.Errorf("check clip: %w", err)
 	}
@@ -163,7 +202,7 @@ func Decode(raw []byte) (Verdict, error) {
 		}
 		v.Problems = append(v.Problems, p)
 	}
-	v.Broken = answer.HasProblems && len(v.Problems) > 0
+	v.Broken = (answer.HasProblems || v.Score <= lowScore) && len(v.Problems) > 0
 	if !v.Broken {
 		v.Problems = nil
 	}

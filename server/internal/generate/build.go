@@ -42,6 +42,8 @@ type Builder struct {
 	avoid []string
 	// shared is the look and light every shot of this video carries.
 	shared string
+	// light is the one light source every shot of this video is lit by.
+	light string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -56,7 +58,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
-	b.shared = sharedLook(req)
+	b.shared, b.light = sharedLook(req), lightFor(req)
 	switch req.Engine {
 	case EngineKling4:
 		return b.buildKling4(ctx, job, req)
@@ -78,7 +80,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		if !keep {
 			return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap)
 		}
-		return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap-personTagCost) + " " + PersonTag
+		return b.castShot(ctx, s.Prompt, s.Seconds, cap-personTagCost) + " " + PersonTag
 	}
 	if len(req.Scenes) == 1 {
 		input["multi_shots"] = false

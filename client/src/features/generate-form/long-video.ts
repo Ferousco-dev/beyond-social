@@ -105,6 +105,37 @@ export function planLongVideo({
 export interface PlannedLongPart extends LongPart {
   readonly says: string;
   readonly talk: boolean;
+  /** The short cuts the part is filmed as; absent when it is one take. */
+  readonly shots?: readonly PartShot[];
+}
+
+/** One short cut inside a part: what it shows and how long it runs. */
+export interface PartShot {
+  readonly prompt: string;
+  readonly seconds: number;
+}
+
+/** A cut as the planner returns it. */
+export interface PlannedCut {
+  readonly shows: string;
+  readonly seconds: number;
+}
+
+/** The shot rules, the same as the server's (server/internal/scenes). */
+const MIN_CUT_SECONDS = 2;
+const MAX_CUT_SECONDS = 5;
+const MAX_CUTS = 5;
+const MAX_CUT_CHARS = 500;
+
+/**
+ * The cuts a part is filmed as: two to five of them, each two to five seconds
+ * and showing something, adding up to the part. Anything else is one take.
+ */
+export function shotsFor(cuts: readonly PlannedCut[] | undefined, seconds: number, talk: boolean): readonly PartShot[] | undefined {
+  if (talk || cuts === undefined || cuts.length < 2 || cuts.length > MAX_CUTS) return undefined;
+  const shots = cuts.map((cut) => ({ prompt: clip(cut.shows.trim(), MAX_CUT_CHARS), seconds: cut.seconds }));
+  const sound = shots.every((shot) => shot.prompt !== "" && Number.isInteger(shot.seconds) && shot.seconds >= MIN_CUT_SECONDS && shot.seconds <= MAX_CUT_SECONDS);
+  return sound && shots.reduce((sum, shot) => sum + shot.seconds, 0) === seconds ? shots : undefined;
 }
 
 /**
@@ -112,13 +143,15 @@ export interface PlannedLongPart extends LongPart {
  * the prompt: a silent clip must not try to speak them, and a talking part
  * speaks them from a recording.
  */
-export function partsFromPlan(setting: string, planned: readonly { shows: string; says: string; talk: boolean }[], seconds: readonly number[], ownPictures = false): PlannedLongPart[] {
+export function partsFromPlan(setting: string, planned: readonly { shows: string; says: string; talk: boolean; cuts?: readonly PlannedCut[] }[], seconds: readonly number[], ownPictures = false): PlannedLongPart[] {
   const count = seconds.length;
   return seconds.map((length, index) => {
     const part = planned[index];
     const place = partLine(index, count, ownPictures);
     const lines = [place, setting.trim(), part?.shows.trim() ?? ""].filter((line) => line !== "");
-    return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length, says: part?.says.trim() ?? "", talk: part?.talk === true };
+    const talk = part?.talk === true;
+    const shots = shotsFor(part?.cuts, length, talk);
+    return { prompt: clip(lines.join("\n"), MAX_PART_RUNES), seconds: length, says: part?.says.trim() ?? "", talk, ...(shots ? { shots } : {}) };
   });
 }
 
