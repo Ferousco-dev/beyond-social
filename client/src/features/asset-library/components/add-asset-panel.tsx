@@ -166,7 +166,7 @@ export function AddAssetPanel({
               reset();
             }}
           >
-            Use your phone
+            Scan a QR code with your phone
           </Chip>
           <Chip
             selected={voiceWay === "upload"}

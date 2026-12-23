@@ -13,7 +13,7 @@ const HERO_POSTER = "/brand/product-still.jpg";
 
 export function HeroShowcase(): ReactNode {
   return (
-    <div className="relative z-10 mx-auto w-full max-w-[1100px] px-4 pt-14 sm:pt-16" inert>
+    <div className="relative z-10 mx-auto w-full max-w-[1100px] pt-14 sm:pt-16" inert>
       <div className="relative overflow-hidden rounded-t-[14px] [container-type:inline-size] md:overflow-visible">
         {HERO_VIDEO ? (
           <div className="relative overflow-hidden rounded-t-[1.4em] border border-b-0 border-[#e4e4e7] bg-white text-[1cqw] shadow-[0_3em_8em_-3em_rgba(0,71,179,0.45)]">

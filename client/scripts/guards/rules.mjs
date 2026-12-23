@@ -14,6 +14,62 @@ const tokens = (text) => text.split(/\s+/u).filter(Boolean);
 
 export const RULES = [
   {
+    id: "own-search-address",
+    fix: "22 Dec 2026 SEO pass: the root layout set canonical to the homepage, so pricing, help and every other page told search engines it was a copy of the homepage.",
+    message: "The root layout never sets a canonical address. Each public page names its own with pageMetadata from @/lib/seo/site.",
+    files: /src\/app\/layout\.tsx$/u,
+    line: (text) => /\bcanonical\b/u.test(text),
+  },
+  {
+    id: "button-pair-widths",
+    fix: "23 Dec 2026: the owner saw two buttons side by side at different widths on a phone, and a label squeezed onto two lines. Each button carried its own width classes, so every pair was sized by hand.",
+    message: "A landing button never sets its own width. Put the two buttons in a home-btn-pair (stacked, full width on phones) or a home-btn-row (equal halves), which keep them the same width.",
+    files: /\.tsx$/u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        const button = parts.some((part) => /^home-btn-(white|glass|brand)$/u.test(part));
+        return button && parts.some((part) => /^([a-z0-9[\]-]+:)?(w-(full|auto|fit|\[[^\]]+\])|flex-(1|none|auto)|grow|basis-\S+|self-(start|end|center))$/u.test(part));
+      }),
+  },
+  {
+    id: "phone-side-padding",
+    fix: "22 Dec 2026: the client asked for more side padding on phones across the public site. Sections sat 16 or 20 px from the screen edge.",
+    message: "Public page sections keep 24 px at the sides on phones: px-6, not px-4 or px-5, on the centred wrapper.",
+    files: /\.tsx$/u,
+    scope: /components\/landing\//u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        return parts.includes("mx-auto") && parts.some((part) => /^(max-\[560px\]:)?px-(3|4|5)$/u.test(part));
+      }),
+  },
+  {
+    id: "sticky-safe-pages",
+    fix: "22 Dec 2026: the client saw the FAQ title scroll away and leave an empty column. The page wrapper used overflow-x-hidden, which turns it into a scroll box and switches off position: sticky inside it.",
+    message: "Page wrappers use overflow-x-clip. overflow-x-hidden stops sticky parts from staying in view.",
+    files: /\.tsx$/u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        return parts.includes("overflow-x-hidden") && parts.includes("min-h-dvh");
+      }),
+  },
+  {
+    id: "no-clouds",
+    fix: "22 Dec 2026: the client asked for every cloud effect to go from the public site, pictures included.",
+    message: "No cloud pictures or cloud layers on the public site. Use a plain colour or the navy to blue fade.",
+    files: /\.(tsx|css)$/u,
+    line: (text) => /clouds?\.(jpe?g|png|webp|avif)\b/u.test(text) || /[\w-]+-clouds\b/u.test(text),
+  },
+  {
+    id: "logo-weight-matches-mark",
+    fix: "22 Dec 2026: the client saw that the B mark looked thinner than the bold letters after it.",
+    message: "The letters after the B mark are set in medium weight, the weight of the mark's own strokes. Not semibold, bold or black.",
+    files: /components\/brand\/logo\.tsx$/u,
+    line: (text) => literals(text).some((value) => tokens(value).some((part) => /^font-(semibold|bold|extrabold|black)$/u.test(part))),
+  },
+  {
     id: "plain-error-words",
     fix: "16 Dec 2026: the owner asked that messages explain what is happening to the person, not talk about servers, logs or telling the team. Messages said \"Something went wrong on our side\" and \"Could not reach the server\".",
     message: "Say what happened and what to do in plain words, for example \"We could not reach Beyond Social. Check your internet connection and try again.\" Not servers, logs, the team or \"Something went wrong\".",

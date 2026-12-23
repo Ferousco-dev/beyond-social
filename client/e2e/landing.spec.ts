@@ -1,6 +1,6 @@
 import { expect, expectNoErrorScreen, test } from "./support/watch";
 
-const PUBLIC_PAGES = ["/", "/pricing", "/about", "/blog", "/careers", "/community", "/contact", "/help", "/privacy", "/terms", "/security", "/status", "/login", "/signup", "/forgot-password"];
+const PUBLIC_PAGES = ["/", "/pricing", "/blog", "/help", "/privacy", "/terms", "/security", "/status", "/login", "/signup", "/forgot-password"];
 
 for (const path of PUBLIC_PAGES) {
   test(`public page ${path} opens with its content and no errors`, async ({ page }) => {
@@ -66,4 +66,32 @@ test("the header shrinks into a floating bar once the page scrolls", async ({ pa
   await page.mouse.wheel(0, 900);
   await expect(bar).toHaveAttribute("data-scrolled", "true");
   await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBeLessThan(before);
+});
+
+test("the homepage switches between light and dark", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark mode" }).first().click();
+  await expect(page.locator("html")).toHaveClass(/dark/u);
+  await page.getByRole("button", { name: "Switch to light mode" }).first().click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/u);
+});
+
+test("how it works stays on screen and scrolling moves through all five steps", async ({ page }) => {
+  await page.goto("/");
+  const section = page.locator("#how");
+  const last = section.locator("li").last();
+  await section.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY));
+  await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(last).not.toBeInViewport({ ratio: 0.9 });
+  await section.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+  await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(last).toBeInViewport({ ratio: 0.9 });
+});
+
+test("the footer's company links leave for the company site and there is no community link", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.locator("footer");
+  await expect(footer.getByRole("link", { name: "About" })).toHaveAttribute("href", "https://beyondwebsg.com");
+  await expect(footer.getByRole("link", { name: "Community" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Blog" })).toBeVisible();
 });

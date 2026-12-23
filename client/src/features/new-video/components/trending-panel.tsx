@@ -1,6 +1,7 @@
 "use client";
 
 import { PaidButton } from "@/components/billing/paid-button";
+import { ProgressBar, useEstimatedProgress } from "@/components/ui/progress-bar";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";
 import Link from "next/link";
@@ -20,6 +21,7 @@ import { searchSocial } from "@/features/discover/search-actions";
 import { scrapePostFromUrl } from "@/features/discover/url-actions";
 import {
   SLOW_SEARCH_MS,
+  TYPICAL_SEARCH_SECONDS,
   waitForDiscovery,
 } from "@/features/discover/wait-for-discovery";
 import {
@@ -319,6 +321,7 @@ export function TrendingPanel({
           </span>
         </label>
       </form>
+      {busy ? <SearchProgress /> : null}
       {note ? <p className="text-xs text-ink-soft">{note}</p> : null}
       {!posts && !busy && history.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -403,6 +406,19 @@ export function TrendingPanel({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The search's progress while it runs, with roughly how long is left. */
+function SearchProgress() {
+  const { value, left } = useEstimatedProgress(0, true, TYPICAL_SEARCH_SECONDS);
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="search-progress">
+      <ProgressBar value={value} label="Search progress" />
+      <p className="text-xs text-ink-soft" role="status">
+        {left}
+      </p>
     </div>
   );
 }
