@@ -387,3 +387,14 @@ Now (waiting for the owner):
 - WhatsApp "video is ready" message: needs a WhatsApp Business provider.
 
 Next: hero video (the owner makes it), end to end run on CI, then the lip-sync steps.
+
+## Faster deploys (23 Dec 2026)
+
+- A merge to main now deploys without running end to end again. It took a cancelled run and a hand-started "fast" run on each of the last five releases to get the same result.
+- End to end still runs on every pull request. The server tests, web checks and malware scan still hold a deploy, and a database copy is still taken before a database change.
+- To run end to end before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
+- Check: `client/scripts/guards/deploy-workflow.test.mjs`.
+
+Not checked: the workflow itself has not run yet; its first run is the merge of this change.
+
+Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
