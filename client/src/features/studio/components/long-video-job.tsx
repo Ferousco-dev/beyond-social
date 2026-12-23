@@ -90,6 +90,15 @@ function applyServer(video: ServerLongVideo): void {
   if (video.state === "failed") saveParts((current) => current, "failed", video.message ?? "The video could not be finished. Credits for the missing parts were returned.");
 }
 
+/** A video started before start times were saved gets one now, so the next visit carries on from here. */
+function rememberStart(): void {
+  useStudio.getState().edit((project) => {
+    const generation = project.generation;
+    if (!generation || generation.state !== "running" || generation.startedAt !== undefined) return { ok: true, value: project };
+    return { ok: true, value: { ...project, generation: { ...generation, startedAt: Date.now() } } };
+  });
+}
+
 /**
  * Follows a long video the server is making. The editor hands the video over
  * once, then reads its progress; the server makes every part, remakes one
@@ -131,6 +140,7 @@ export function LongVideoJob() {
 
   usePolling(() => void follow(), running ? 5_000 : null, generation?.longVideoId);
   useOnMount(() => {
+    rememberStart();
     placeArrivedParts();
     void follow();
   });
@@ -161,7 +171,7 @@ export function LongVideoJob() {
               ? video.message
               : problem ?? `${done} of ${parts.length} parts on your timeline. You can close this page.`}
         </p>
-        {complete || failed ? null : <GenerationProgress reported={progress} running={!paused} label="Long video generation" />}
+        {complete || failed ? null : <GenerationProgress reported={progress} running={!paused} label="Long video generation" startedAt={generation.startedAt} />}
       </div>
     </section>
   );

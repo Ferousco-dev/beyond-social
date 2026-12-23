@@ -207,3 +207,8 @@ test("button-pair-widths catches a landing button sized by hand and passes one l
   assert.equal(rule("button-pair-widths").line('<div className="home-btn-pair mt-9">'), false);
   assert.equal(rule("button-pair-widths").line('className={popular ? "home-btn-brand bs-pr-btn" : "bs-btn-outline bs-pr-btn"}'), false);
 });
+
+test("progress-keeps-its-start catches a job banner that forgets when the job began", () => {
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} label="Long video generation" />'), true);
+  assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} startedAt={generation.startedAt} />'), false);
+});

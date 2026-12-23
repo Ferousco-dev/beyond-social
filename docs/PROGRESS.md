@@ -398,3 +398,12 @@ Next: hero video (the owner makes it), end to end run on CI, then the lip-sync s
 Not checked: the workflow itself has not run yet; its first run is the merge of this change.
 
 Open: end to end failed on the last two pull requests before this one and nothing blocks a merge when it fails.
+
+## Progress carries on after a reload (23 Dec 2026)
+
+- Closing the editor while a video is made and coming back no longer starts the bar and "time left" from zero. Each generation now saves when it started, and the bar counts from that.
+- A video that was already running before this change gets its start time the first time it is opened again, so it carries on from the visit after that.
+- Checks: `time-left.test.ts` (two new tests), guard `progress-keeps-its-start`.
+
+Not checked: in a browser with a real video, because that needs a sign-in and a paid generation.
+

@@ -79,7 +79,7 @@ export function ConversationJob() {
         <p className="mt-0.5 text-sm text-ink-soft">
           {complete ? generation.message ?? "Every turn is on your timeline." : `${done} of ${turns.length} turns ready. You can keep editing meanwhile.`}
         </p>
-        <GenerationProgress reported={(done / turns.length) * 100} running={!complete && !failed} label="Conversation generation" />
+        <GenerationProgress reported={(done / turns.length) * 100} running={!complete && !failed} label="Conversation generation" startedAt={generation.startedAt} />
         {!complete && generation.message ? <p className="mt-1 text-sm text-destructive">{generation.message}</p> : null}
         <ol className="mt-2 flex flex-wrap gap-2">
           {turns.map((turn, index) => (
