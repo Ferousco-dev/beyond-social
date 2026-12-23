@@ -340,3 +340,50 @@ Found by clicking through the live site as the admin, without generating anythin
 - The price shown before making a clip is the dearest model Gemini may choose, so no one pays more than shown.
 - Both new models stay off for now: their price rows (the migration that adds them) wait until the database backup is set up, since a deploy that changes the database needs a backup first. Then add the rows back, set the real kie.ai price, and switch either on.
 - Not yet checked: a real render on either model, and Gemini's real choices. Both need the paid comparison test.
+
+## Client comments, round 2 (22 Dec 2026)
+
+Branch `fix/client-comments-2`. Not committed yet.
+
+Done:
+- Homepage feature boxes show people-led videos (a property agent's week of ideas, a talking video), with longer text and a clearer call to action under them.
+- "How it works" stays on screen while you scroll and the scrolling moves the five steps sideways. Bigger navy arrows, on phones too. Each step has more detail and says how little you do ("One tap").
+- Pricing: each plan says who it is for and roughly how many 30-second videos its credits make (worked out from the server's price, new `video_second_credits` on `/api/v1/plans`). No prices or credit amounts changed.
+- FAQ title stays in view while the questions scroll (the page wrapper had switched sticky off).
+- Footer: Company links go to beyondwebsg.com, Community removed (page and sitemap entry too), Blog moved under Resources. Header has a Blog link.
+- Every cloud picture and cloud layer removed from the public site, the blog included; the two picture files are deleted.
+- Light and dark switch in the public header; homepage and pricing page work in both.
+- Phones: 24 px side padding on public sections; "Start free" and "See how it works" side by side.
+- Logo: the letters after the B are medium weight, matching the mark.
+- SEO: every public page now has its own title, description and address (before, all of them told search engines they were copies of the homepage). Prices in structured data are in Singapore dollars.
+- Trending search and video making show roughly how long is left under the progress bar.
+- Voices: the phone option is now labelled "Scan a QR code with your phone" (the QR code was already there).
+
+Checked: web typecheck, lint, 362 tests, guards and build; server gofmt, vet and tests. Homepage looked at in a real browser at desktop and phone width, light and dark; shots in `docs/proof/dec-2026/client-comments-2`.
+
+Not checked: the trending search bar and the video bar on a signed-in page (the local site cannot sign in safely); the new end to end tests in `client/e2e/landing.spec.ts` (they run on CI).
+
+Found, not changed:
+- Blog posting from BabyLoveGrowth is already built (`POST /api/v1/callbacks/blog`, bearer key saved under Provider keys in the admin console) and matches their webhook docs. It needs the key saved and the URL given to them.
+- "Your video is ready" email is built and on by default. It only reaches customers once a Resend key and a verified sender address are saved in the admin console; with the default sender Resend delivers to the account owner only. There is no WhatsApp message.
+
+After the owner's answers (23 Dec 2026):
+- Buttons: on phones two buttons that sit together are the same width. The hero pair shares one row in equal halves; the features and closing pairs stack at full width. No label breaks onto two lines at 320 px. Rule UI-14, guard `button-pair-widths`, tests in `home-css.test.ts`.
+- Product screens inside cards keep light colours when the page is dark.
+- Pictures: the people photos on the homepage and `auth-creator.jpg` now show Chinese men and women, all from Unsplash under the free licence (credits in `client/public/images/landing/CREDITS.md`). File names and sizes are unchanged. The sample founder in the mock screens is now "Mei Lin".
+- `/about`, `/careers` and `/contact` are removed, with their sitemap entries, tests and page-map row.
+- Creator plan gives 1,600 credits; the Large pack is 1,600 credits for S$249 (`server/migrations/070_creator_1600.sql`, not run anywhere yet).
+- Ready-made music: 15 CC0 tracks listed for approval in `docs/client-comments-dec-2026/music-candidates.md`. None added.
+
+Checked on 23 Dec: web build, typecheck, lint, 367 tests and guards; server gofmt, vet and tests. Homepage and pricing page looked at in a real browser at 1280 px and 320 px, light and dark; shots 11 to 20 in `docs/proof/dec-2026/client-comments-2`.
+
+Not checked on 23 Dec: the sign-in page with its new picture (`auth-creator.jpg` is not used by any screen today), the end to end tests (they run on CI), migration 070 against a real database.
+
+Now (waiting for the owner):
+- Approve the new pictures and the music list (someone has to listen to each track first).
+- Run migration 070 on production.
+- The live site may show the old pictures for a while after deploy, because the file names are the same and the image cache keeps its copy.
+- Old links to `/about`, `/careers` and `/contact` now show "not found"; say if they should send people to beyondwebsg.com.
+- WhatsApp "video is ready" message: needs a WhatsApp Business provider.
+
+Next: hero video (the owner makes it), end to end run on CI, then the lip-sync steps.

@@ -2,12 +2,11 @@ import { type Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
 
+import { pageMetadata } from "@/lib/seo/site";
+
 import { PageShell } from "@/components/landing/page-shell";
 
-export const metadata: Metadata = {
-  title: "Documentation",
-  description: "How Beyond Social works, step by step: making a video, your avatar, the editor, posting, credits and your account.",
-};
+export const metadata: Metadata = pageMetadata("/docs");
 
 interface Section {
   readonly id: string;

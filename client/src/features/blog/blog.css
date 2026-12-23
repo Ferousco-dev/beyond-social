@@ -11,17 +11,6 @@
   overflow: hidden;
   background: linear-gradient(180deg, #010f36 0%, var(--navy) 22%, #0b3196 48%, #1b5be6 66%, #6fa2f7 80%, #cfe0fc 91%, var(--canvas) 100%);
 }
-.blog-sky-clouds {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 70%;
-  background: url("/brand/clouds.jpg") center 30% / cover no-repeat;
-  mix-blend-mode: screen;
-  opacity: 0.55;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 55%, transparent 100%);
-}
-
 .blog-back {
   display: inline-flex;
   align-items: center;
@@ -117,17 +106,6 @@
   overflow: hidden;
   background: linear-gradient(160deg, var(--navy) 0%, #0b3196 45%, #4f8cf5 100%);
 }
-.blog-art::after {
-  content: "";
-  position: absolute;
-  inset: 40% 0 0 0;
-  background: url("/brand/clouds.jpg") center 40% / cover no-repeat;
-  mix-blend-mode: screen;
-  opacity: 0.5;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 60%);
-  mask-image: linear-gradient(180deg, transparent, #000 60%);
-}
-.blog-art:has(img[data-nimg="fill"])::after { display: none; }
 .blog-art-mark {
   position: relative;
   z-index: 1;

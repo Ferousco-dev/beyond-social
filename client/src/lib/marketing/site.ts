@@ -1,9 +1,13 @@
-import { type FooterColumn, type NavLink } from "./types";
+import type { FooterColumn, NavLink } from "./types.ts";
+
+/** The company behind Beyond Social. Its own site holds the About, Careers and Contact pages. */
+export const COMPANY_SITE = "https://beyondwebsg.com";
 
 export const NAV_LINKS: readonly NavLink[] = [
   { label: "Features", href: "/#features" },
   { label: "How it works", href: "/#how" },
   { label: "Pricing", href: "/pricing" },
+  { label: "Blog", href: "/blog" },
   { label: "FAQ", href: "/#faq" },
 ];
 
@@ -22,18 +26,17 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     title: "Company",
     links: [
-      { label: "About", href: "/about" },
-      { label: "Careers", href: "/careers" },
-      { label: "Blog", href: "/blog" },
-      { label: "Contact", href: "/contact" },
+      { label: "About", href: COMPANY_SITE },
+      { label: "Careers", href: COMPANY_SITE },
+      { label: "Contact", href: COMPANY_SITE },
     ],
   },
   {
     title: "Resources",
     links: [
+      { label: "Blog", href: "/blog" },
       { label: "Documentation", href: "/docs" },
       { label: "Help centre", href: "/help" },
-      { label: "Community", href: "/community" },
       { label: "Status", href: "/status" },
     ],
   },

@@ -29,7 +29,7 @@ import { AppRail, Desk, IPhone, Monogram, PHOTO, Photo, Toast } from "./frames";
 
 /*
  * The five "how it works" pictures follow one shop, Glow Lab, from idea to
- * posted video. Each is a real iPhone or Safari window on the pixel-cloud sky,
+ * posted video. Each is a real iPhone or Safari window on a plain blue backdrop,
  * laid out at true size and cropped by the tile edge.
  */
 
@@ -125,7 +125,7 @@ function ChooseWindow(): ReactNode {
             <Photo src={PHOTO.founderThree} className="aspect-square w-full" imgClassName="object-[50%_30%]" />
             <Picked />
             <span className="block px-2.5 py-2">
-              <b className="block text-[14px] font-semibold">Amara</b>
+              <b className="block text-[14px] font-semibold">Mei Lin</b>
               <small className="text-[12px] text-[#71717a]">Face saved</small>
             </span>
           </div>
@@ -145,7 +145,7 @@ function ChooseWindow(): ReactNode {
             </span>
             <Picked />
             <span className="block px-2.5 py-2">
-              <b className="block text-[14px] font-semibold">Amara&apos;s voice</b>
+              <b className="block text-[14px] font-semibold">Mei Lin&apos;s voice</b>
               <small className="text-[12px] text-[#71717a]">Recorded 3 Dec</small>
             </span>
           </div>
@@ -344,10 +344,10 @@ function PostWindow(): ReactNode {
   );
 }
 
-export const STEP_ART: readonly { readonly art: ReactNode; readonly sky: string }[] = [
-  { art: <IdeasPhone />, sky: "left 80%" },
-  { art: <ChooseWindow />, sky: "center 60%" },
-  { art: <VideoPhone />, sky: "right 75%" },
-  { art: <EditorWindow />, sky: "left 60%" },
-  { art: <PostWindow />, sky: "right 65%" },
+export const STEP_ART: readonly { readonly art: ReactNode }[] = [
+  { art: <IdeasPhone /> },
+  { art: <ChooseWindow /> },
+  { art: <VideoPhone /> },
+  { art: <EditorWindow /> },
+  { art: <PostWindow /> },
 ];

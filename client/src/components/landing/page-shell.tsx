@@ -20,7 +20,7 @@ export function PageShell({
   children?: ReactNode;
 }): ReactNode {
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-canvas text-ink">
+    <div className="min-h-dvh overflow-x-clip bg-canvas text-ink">
       <LandingHeader />
       <main id="main">
         <section className="relative overflow-hidden pt-36 sm:pt-44">
@@ -28,7 +28,7 @@ export function PageShell({
             aria-hidden
             className="pointer-events-none absolute inset-x-0 -top-40 h-96 bg-[radial-gradient(50%_50%_at_50%_50%,color-mix(in_srgb,var(--primary)_12%,transparent),transparent_70%)] blur-3xl"
           />
-          <div className="relative mx-auto w-full max-w-3xl px-5 sm:px-6">
+          <div className="relative mx-auto w-full max-w-3xl px-6">
             <Reveal>
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-primary">
                 {eyebrow}
@@ -42,7 +42,7 @@ export function PageShell({
         </section>
 
         <section className="py-16 sm:py-20">
-          <div className="mx-auto w-full max-w-3xl px-5 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl px-6">
             <Reveal>{children}</Reveal>
           </div>
         </section>

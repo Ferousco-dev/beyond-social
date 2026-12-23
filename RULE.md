@@ -42,15 +42,23 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **UI-8** A focused field gets one quiet border, never a blue ring, never a ring stacked on a border (`no-blue-field-focus`, `no-double-field-focus`). No browser blue anywhere: no tap flash, no outline after a click, no blue text selection, no blue form controls. Keyboard focus keeps a brand-coloured ring.
 - **UI-9** No purple gradients, no glassmorphism, no decorative dots (`no-decorative-dot`), no decorative animation unless asked.
 - **UI-10** AI is shown with the Lightbulb icon, never sparkles or a magic wand (`no-sparkle-ai-icon`).
-- **UI-11** Illustrations and product mockups look real: real-size layouts scaled down, varied real photos (Unsplash, credited in `public/images/landing/CREDITS.md`), never the same two images everywhere. No chart lines in illustrations.
+- **UI-11** Illustrations and product mockups look real: real-size layouts scaled down, varied real photos (free Unsplash licence only, never Unsplash+, credited in `public/images/landing/CREDITS.md`); people in them are Chinese men and women, as the client asked, never the same two images everywhere. No chart lines in illustrations.
 - **UI-12** Less on screen. No helper lines, cost notes or plan labels a person doesn't need to act. If the page already says it, don't repeat it.
 - **UI-13** The app top bar holds at most the menu, the workspace name, the theme switch and, on phones, search. Everything else goes in the account menu (`src/lib/top-bar.test.ts`).
-- **UI-14** Every screen works on phones and desktops with no sideways scrolling. Buttons that stack on a phone are the same width.
-- **UI-15** Light and dark both work in the app; one sun/moon switch in the top bar. The public site is light.
+- **UI-14** Every screen works on phones and desktops with no sideways scrolling. On phones, two buttons that sit together are the same width: both full width and stacked (`home-btn-pair`), or equal halves of one row (`home-btn-row`). A label never squeezes or breaks onto two lines, down to a 320 px wide phone. A landing button never sets its own width (`button-pair-widths`, `home-css.test.ts`).
+- **UI-15** Light and dark both work in the app and on the homepage and pricing page; one sun/moon switch in the top bar and in the public header. Public pages opt in with `bs-themed`; the product screens inside cards stay light. The blog stays light.
 - **UI-16** Empty states and first screens use unDraw illustrations in the brand colours.
 - **UI-17** Reuse existing components before creating new ones. No new design system without approval.
 - **UI-18** Forms don't stack every field in its own row with ragged widths. Related short fields sit side by side, two per row on wider screens (industry with your industry, country with platform). A field left alone on its row stretches to full width, so every row lines up. Phones stack one per row at full width. A long text field (a search, a prompt) gets its own full row.
 - **UI-19** Phones get their own size scale, set once at the end of `client/src/app/globals.css` (like Lumo): smaller titles, the same body text, fields at 16px so iPhones never zoom, buttons at least 40px. Never a desktop layout shrunk down with `zoom` or `scale`; mockups inside a frame are the only thing scaled. Check: `src/lib/phone-scale.test.ts`.
+- **UI-20** No cloud pictures or cloud layers on the public site (`no-clouds`). Backdrops are a plain colour or the navy to blue fade.
+- **UI-21** Page wrappers use `overflow-x-clip`, never `overflow-x-hidden`, so sticky parts (the FAQ title, the pinned "How it works") stay in view (`sticky-safe-pages`).
+- **UI-22** Public page sections keep 24 px at the sides on phones (`phone-side-padding`). The two hero buttons sit side by side.
+- **UI-23** The letters after the B mark are medium weight, to match the mark's strokes (`logo-weight-matches-mark`).
+- **UI-24** "How it works" stays on screen while the page scrolls and that scrolling moves the steps sideways; the arrows move one step (`scroll-pin.test.ts`, `e2e/landing.spec.ts`).
+- **UI-25** A wait with no exact end shows a progress bar and roughly how long is left, from `timeLeft` in `lib/time-left.ts` (searches, video making).
+- **UI-26** The root layout never sets a canonical address; each public page names its own with `pageMetadata` (`own-search-address`, `lib/seo/site.test.ts`).
+- **UI-27** "About N videos a month" on a plan is worked out from the server's price for a second of video (`video_second_credits`), never typed in.
 
 ## TEXT: Writing
 

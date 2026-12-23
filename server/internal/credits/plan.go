@@ -102,6 +102,10 @@ type PlanInfo struct {
 	FreeMultiplierPct  int `json:"free_price_multiplier_pct"`
 	FreeSearchesPerDay int `json:"free_searches_per_day"`
 	FreeSearchResults  int `json:"free_search_results"`
+	// VideoSecondCredits is what a paid member pays for a second of video with
+	// sound, or 0 when that price is switched off. The pricing page turns it
+	// into "about N videos a month".
+	VideoSecondCredits int `json:"video_second_credits"`
 }
 
 // Info reads the plan settings an admin controls.
@@ -112,8 +116,13 @@ func (s *Service) Info(ctx context.Context) (PlanInfo, error) {
 		}
 		return fallback
 	}
+	second, err := s.Quote(ctx, VideoAction(true, ""))
+	if err != nil {
+		second = 0
+	}
 	return PlanInfo{
-		FreeCredits: read(SettingSignupGrant, 0), FreeMultiplierPct: read(SettingFreeMultiplier, 100),
+		VideoSecondCredits: second,
+		FreeCredits:        read(SettingSignupGrant, 0), FreeMultiplierPct: read(SettingFreeMultiplier, 100),
 		FreeSearchesPerDay: read(SettingFreeSearchesDay, 3), FreeSearchResults: read(SettingFreeSearchResults, 10),
 	}, nil
 }

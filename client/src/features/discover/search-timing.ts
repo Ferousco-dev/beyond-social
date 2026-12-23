@@ -6,5 +6,8 @@
  */
 export const SEARCH_WAIT_MS = 6 * 60_000;
 
+/** How long a search usually takes, for the progress bar. Most finish well inside this. */
+export const TYPICAL_SEARCH_SECONDS = 40;
+
 /** After this long the button says the search is still going. */
 export const SLOW_SEARCH_MS = 45_000;

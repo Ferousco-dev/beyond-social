@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Menu, X } from "@/components/icons";
 import { HeaderAuthActions } from "@/features/auth/components/header-auth-actions-lazy";
+import { ThemeSwitch } from "@/features/settings/components/theme-switch";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { useBodyScrollLock } from "@/lib/hooks/use-page-effects";
 import { NAV_LINKS } from "@/lib/marketing/site";
@@ -24,16 +25,16 @@ function onScroll(changed: () => void): () => void {
  * stays in reach without covering the page.
  *
  * `over="sky"` is for the homepage, where the bar starts over the dark hero and
- * so starts with white text.
+ * so starts with white text. `themeSwitch` is off on pages that are always light.
  */
-export function LandingHeader({ over = "page" }: { over?: "page" | "sky" }) {
+export function LandingHeader({ over = "page", themeSwitch = true }: { over?: "page" | "sky"; themeSwitch?: boolean }) {
   const scrolled = useClientValue(scrolledDown, false, onScroll);
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
   const onSky = over === "sky" && !scrolled && !open;
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-0 sm:px-4">
+    <header className="fixed inset-x-0 top-0 z-50 px-4 pt-0">
       <div
         data-scrolled={scrolled}
         className={cn(
@@ -63,21 +64,25 @@ export function LandingHeader({ over = "page" }: { over?: "page" | "sky" }) {
         </nav>
 
         <div className={cn("hidden items-center gap-1.5 md:flex", onSky && "header-on-sky")}>
+          {themeSwitch ? <ThemeSwitch /> : null}
           <HeaderAuthActions compact={false} />
         </div>
 
+        <div className={cn("flex items-center gap-1.5 md:hidden", onSky && "header-on-sky")}>
+          {themeSwitch ? <ThemeSwitch /> : null}
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           className={cn(
-            "inline-flex size-11 cursor-pointer items-center justify-center rounded-full border transition-colors md:hidden",
-            onSky ? "border-white/25 bg-white/10 text-white hover:bg-white/20" : "border-[#e3e9f5] bg-white text-[#0a1a38] hover:bg-[#f5f8fd]",
+            "inline-flex size-11 cursor-pointer items-center justify-center rounded-full border transition-colors",
+            onSky ? "border-white/25 bg-white/10 text-white hover:bg-white/20" : "border-hairline bg-paper text-ink hover:bg-cloud",
           )}
         >
           {open ? <X className="size-5" strokeWidth={2} /> : <Menu className="size-5" strokeWidth={2} />}
         </button>
+        </div>
       </div>
 
       {open ? (

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useInterval } from "@/lib/hooks/use-timers";
 
+import { easedPercent, timeLeft } from "@/lib/time-left";
 import { cn } from "@/lib/utils";
 
 /** A determinate progress bar, announced to assistive technology. */
@@ -32,14 +33,15 @@ export function ProgressBar({ value, label, className }: { value: number; label:
  * toward a ceiling over the typical render time; it never claims to finish
  * before the real job does, and real progress always wins when it is higher.
  */
-export function useEstimatedProgress(reported: number, running: boolean, typicalSeconds = 150): { value: number; estimated: boolean } {
+export function useEstimatedProgress(reported: number, running: boolean, typicalSeconds = 150): { value: number; estimated: boolean; left: string } {
   const [startedAt] = useState(() => Date.now());
   const [now, setNow] = useState(startedAt);
 
   useInterval(() => setNow(Date.now()), running ? 1_000 : null);
 
-  if (!running) return { value: reported, estimated: false };
+  if (!running) return { value: reported, estimated: false, left: "" };
   const elapsed = (now - startedAt) / 1_000;
-  const eased = 5 + 87 * (1 - Math.exp(-elapsed / typicalSeconds));
-  return eased > reported ? { value: eased, estimated: true } : { value: reported, estimated: false };
+  const eased = easedPercent(elapsed, typicalSeconds);
+  const left = timeLeft({ elapsedSeconds: elapsed, typicalSeconds, reported });
+  return eased > reported ? { value: eased, estimated: true, left } : { value: reported, estimated: false, left };
 }

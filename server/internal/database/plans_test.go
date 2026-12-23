@@ -76,7 +76,7 @@ func TestTheMigrationSeedsThePlansInSingaporeDollars(t *testing.T) {
 	if err != nil || len(plans) != 3 {
 		t.Fatalf("%+v %v", plans, err)
 	}
-	want := map[string][3]int{"starter": {600, 12900, 142800}, "creator": {1500, 24900, 262800}, "studio": {3500, 49900, 538800}}
+	want := map[string][3]int{"starter": {600, 12900, 142800}, "creator": {1600, 24900, 262800}, "studio": {3500, 49900, 538800}}
 	for _, p := range plans {
 		if got := [3]int{p.CreditsPerMonth, p.MonthCents, p.YearCents}; got != want[p.ID] || p.Currency != "sgd" {
 			t.Errorf("%s = %+v", p.ID, p)
@@ -86,6 +86,9 @@ func TestTheMigrationSeedsThePlansInSingaporeDollars(t *testing.T) {
 	for _, p := range packs {
 		if p.Currency != "sgd" || p.Name == "Starter" || p.Name == "Creator" || p.Name == "Studio" {
 			t.Errorf("pack still has the old price or a plan's name: %+v", p)
+		}
+		if p.Name == "Large pack" && (p.Credits != 1600 || p.PriceCents != 24900) {
+			t.Errorf("the large pack is 1,600 credits for S$249, got %+v", p)
 		}
 	}
 }

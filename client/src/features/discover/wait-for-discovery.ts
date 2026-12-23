@@ -6,7 +6,7 @@ import { searchProgress } from "./search-actions";
 import { SEARCH_WAIT_MS } from "./search-timing";
 import { type DiscoverProgress } from "./types";
 
-export { SEARCH_WAIT_MS, SLOW_SEARCH_MS } from "./search-timing";
+export { SEARCH_WAIT_MS, SLOW_SEARCH_MS, TYPICAL_SEARCH_SECONDS } from "./search-timing";
 
 export type DiscoverOutcome = Exclude<DiscoverProgress, { status: "running" }>;
 

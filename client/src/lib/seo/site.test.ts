@@ -21,3 +21,23 @@ test("structured data names the app and every question once", () => {
   assert.deepEqual(types, ["Organization", "SoftwareApplication", "FAQPage"]);
   assert.equal(data[0]?.["url"], "https://example.com");
 });
+
+test("every public page has its own title, description and search address", async () => {
+  const { PAGE_META, pageMetadata } = await import("./site.ts");
+  const seen = new Set<string>();
+  for (const page of PUBLIC_PAGES) {
+    if (page.path === "/" || page.path === "/blog") continue;
+    const meta = PAGE_META[page.path];
+    assert.ok(meta, `${page.path} has no title and description`);
+    assert.ok(meta.title.length <= 45, `${page.path} title is too long`);
+    assert.ok(meta.description.length >= 110 && meta.description.length <= 160, `${page.path} description is ${meta.description.length} characters`);
+    assert.ok(!seen.has(meta.description), `${page.path} repeats another page's description`);
+    seen.add(meta.description);
+    assert.equal(pageMetadata(page.path).alternates.canonical, page.path);
+  }
+});
+
+test("prices are given to search engines in Singapore dollars", () => {
+  const app = homeStructuredData("https://example.com", []).find((item) => item["@type"] === "SoftwareApplication");
+  assert.equal((app?.["offers"] as { priceCurrency: string }).priceCurrency, "SGD");
+});

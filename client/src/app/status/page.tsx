@@ -5,7 +5,7 @@ import { PageShell } from "@/components/landing/page-shell";
 
 import { HealthCheck } from "./health-check";
 
-export const metadata: Metadata = { title: "Service status" };
+export const metadata: Metadata = { title: "Service status", alternates: { canonical: "/status" } };
 
 const SERVICES = [
   { name: "Web application", detail: "Checked live from this page", live: true },

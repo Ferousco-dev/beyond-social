@@ -6,6 +6,8 @@
 export interface Step {
   readonly title: string;
   readonly description: string;
+  /** All the person has to do at this step, in a few words. */
+  readonly effort: string;
 }
 
 export interface FaqItem {
@@ -22,23 +24,33 @@ export const HERO = {
 export const STEPS: readonly Step[] = [
   {
     title: "Pick an idea",
-    description: "Use one of this week's ideas, write your own, or start from a trending video.",
+    description:
+      "Open the app and this week's ideas are waiting, made from your own videos and what is trending in your field. Tap one, write your own in a sentence, or paste a link to a video you like.",
+    effort: "One tap",
   },
   {
     title: "Choose who and what",
-    description: "Pick the face, voice, product or place to feature. Add them once, use them always.",
+    description:
+      "Pick the face, voice, product or place to show. You add each one once, from a photo or a short recording, and it is there for every video after that.",
+    effort: "A few taps",
   },
   {
     title: "Get your video",
-    description: "We write the script, plan every shot and make it, with lips that match the words.",
+    description:
+      "Press Make video. We write the script, plan each shot and make the video, with lips that match the words. You see the cost before anything starts.",
+    effort: "One press",
   },
   {
     title: "Polish it by chat",
-    description: "Ask for changes in plain words. Captions and music go on for you.",
+    description:
+      "Want a change? Type it, the way you would tell a person. Captions and music are already on, and you can still move or trim anything by hand.",
+    effort: "Type what you want",
   },
   {
     title: "Post and learn",
-    description: "Schedule to every platform, then see which videos worked and make more like them.",
+    description:
+      "Pick a day and a time, and it posts to TikTok, Instagram and YouTube for you. Then see which videos did well and make more like them.",
+    effort: "Pick a time",
   },
 ];
 

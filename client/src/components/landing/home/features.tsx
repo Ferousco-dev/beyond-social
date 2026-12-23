@@ -2,7 +2,7 @@ import Link from "next/link";
 import { type ReactNode } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
-import { ArrowUp, Check, ChevronDown, Lightbulb, Music2, Play, SlidersHorizontal, TrendingUp } from "@/components/icons";
+import { ArrowRight, ArrowUp, Check, ChevronDown, Lightbulb, Music2, Play, SlidersHorizontal, TrendingUp } from "@/components/icons";
 
 import { IPhone, PHOTO, Photo } from "./frames";
 
@@ -12,9 +12,9 @@ import { IPhone, PHOTO, Photo } from "./frames";
  */
 
 const IDEAS = [
-  { src: PHOTO.salad, kind: "Recipe", when: "Mon, 0:25", title: "Our best seller, made in 25 seconds", lift: "+31%", platform: "tiktok" },
-  { src: PHOTO.latte, kind: "Behind the scenes", when: "Wed, 0:18", title: "Latte art before the 8 am rush", lift: "+19%", platform: "instagram" },
-  { src: PHOTO.bakery, kind: "Offer", when: "Fri, 0:20", title: "Fresh bread, half price after 6 pm", lift: "+12%", platform: "youtube" },
+  { src: PHOTO.livingRoom, face: PHOTO.tunde, kind: "Home tour", when: "Mon, 0:30", title: "Walk through the new 3-bed with me", lift: "+31%", platform: "tiktok" },
+  { src: PHOTO.talking, face: null, kind: "Tips", when: "Wed, 0:20", title: "3 things buyers forget to ask", lift: "+19%", platform: "instagram" },
+  { src: PHOTO.ringLight, face: null, kind: "Q and A", when: "Fri, 0:25", title: "Rent or buy this year? My answer", lift: "+12%", platform: "youtube" },
 ] as const;
 
 function IdeasArt(): ReactNode {
@@ -37,6 +37,11 @@ function IdeasArt(): ReactNode {
             <div key={idea.title} className="overflow-hidden rounded-[12px] shadow-[0_0_0_1px_#ececef,0_4px_12px_-6px_rgb(0_0_0/0.12)]">
               <span className="relative block">
                 <Photo src={idea.src} sizes="220px" className="aspect-[16/10] w-full" />
+                {idea.face ? (
+                  <span className="absolute bottom-2 right-2 block size-11 overflow-hidden rounded-full shadow-[0_0_0_2px_#fff]">
+                    <Photo src={idea.face} sizes="44px" className="!absolute inset-0" />
+                  </span>
+                ) : null}
                 <span className="absolute left-2 top-2 rounded-[6px] bg-white px-1.5 py-0.5 text-[11px] font-semibold">{idea.kind}</span>
                 <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-white">
                   <PlatformLogo platform={idea.platform} className="size-3.5" />
@@ -65,7 +70,7 @@ function OnePressArt(): ReactNode {
     <div className="bs-ft-art" aria-hidden>
       <div className="bs-crop !top-[72px] !h-auto w-[250px] p-4 max-[560px]:!top-[48px] max-[560px]:w-[156px] max-[560px]:p-3">
         <span className="text-[12.5px] font-semibold text-[#71717a]">New video</span>
-        <p className="mt-2 text-[15px] leading-snug">Show how we make our best seller, start to finish</p>
+        <p className="mt-2 text-[15px] leading-snug">Three things to check before you buy your first home</p>
         <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] font-medium text-[#3f3f46]">
           <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1">Vertical</span>
           <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1">20 seconds</span>
@@ -79,7 +84,7 @@ function OnePressArt(): ReactNode {
         <Photo src={PHOTO.talking} sizes="(max-width: 560px) 420px, 440px" className="!absolute inset-0" imgClassName="object-[50%_30%]" />
         <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(0_0_0/0.45)_100%)]" />
         <span className="absolute inset-x-6 top-[52%] text-center text-[34px] font-black uppercase leading-[1.15] text-white [text-shadow:0_2px_10px_rgb(0_0_0/0.5)]">
-          How we make our <span className="rounded-[8px] bg-[#ffd84d] px-2 text-[#111]">best</span> seller
+          3 checks before you <span className="rounded-[8px] bg-[#ffd84d] px-2 text-[#111]">buy</span> a home
         </span>
       </IPhone>
     </div>
@@ -92,7 +97,7 @@ function EditArt(): ReactNode {
       <div className="bs-crop flex w-[600px]">
         <div className="relative w-[200px] shrink-0 bg-[#f4f4f5]">
           <span className="absolute left-1/2 top-6 block h-[300px] w-[170px] -translate-x-1/2 overflow-hidden rounded-[10px] bg-black">
-            <Photo src={PHOTO.candle} sizes="170px" className="!absolute inset-0" />
+            <Photo src={PHOTO.ringLight} sizes="170px" className="!absolute inset-0" />
           </span>
           <span className="absolute inset-x-0 top-[300px] flex justify-center">
             <span className="grid size-8 place-items-center rounded-full bg-white shadow-[0_2px_8px_rgb(0_0_0/0.15)]">
@@ -207,10 +212,10 @@ interface Feature {
 }
 
 const FEATURES: readonly Feature[] = [
-  { title: "Ideas made for your business", body: "A plan every week, from your own videos and what is trending now.", art: <IdeasArt /> },
-  { title: "A real video in one press", body: "Type an idea. Get a finished video with voice and captions.", art: <OnePressArt /> },
-  { title: "Edit by asking", body: "Change a scene, the captions or the music by typing. It learns your style.", art: <EditArt /> },
-  { title: "Post and see what worked", body: "Schedule to TikTok, Instagram and YouTube, then see the views.", art: <ResultsArt /> },
+  { title: "Ideas made for your business", body: "Every week you get a fresh list of video ideas, each with a hook, a script and a length. They come from your own best videos and from what people in your field are watching now, so you never start from a blank page.", art: <IdeasArt /> },
+  { title: "A real video in one press", body: "Type one sentence or add a photo. You get a finished video with a person on screen, a natural voice, captions and music. Use your own face and voice, so it looks and sounds like you.", art: <OnePressArt /> },
+  { title: "Edit by asking", body: "Want a different scene, new captions or calmer music? Type it the way you would tell an editor, and it is done. It remembers what you change, so the next video starts closer to your style.", art: <EditArt /> },
+  { title: "Post and see what worked", body: "Schedule each video to TikTok, Instagram and YouTube from one screen. After it posts, see the views, likes and shares side by side, and make more of what your viewers watch.", art: <ResultsArt /> },
 ];
 
 export function HomeFeatures(): ReactNode {
@@ -238,13 +243,23 @@ export function HomeFeatures(): ReactNode {
             </div>
           </article>
         ))}
-        <article className="bs-span-12 flex flex-col justify-between gap-6 rounded-[26px] bg-[#011a57] p-7 text-white sm:flex-row sm:items-center sm:p-9">
-          <p className="max-w-[28ch] text-2xl font-bold leading-snug tracking-[-0.025em] sm:text-[1.7rem]">
-            Made for shops, coaches, property agents and anyone who sells with video.
-          </p>
-          <Link href="/signup" className="home-btn-white shrink-0 self-start sm:self-auto">
-            Try it free
-          </Link>
+        <article className="bs-span-12 flex flex-col justify-between gap-7 rounded-[26px] bg-[#011a57] p-7 text-white lg:flex-row lg:items-center sm:p-10">
+          <div>
+            <p className="max-w-[26ch] text-2xl font-bold leading-snug tracking-[-0.025em] sm:text-[1.9rem]">
+              Made for people who sell with their face: property agents, coaches and shop owners.
+            </p>
+            <p className="mt-3 max-w-[46ch] text-[15.5px] font-medium leading-relaxed text-white/75">
+              Make your first video today. It is free to try, with no card, and you see the cost before anything starts.
+            </p>
+          </div>
+          <div className="home-btn-pair shrink-0">
+            <Link href="/signup" className="home-btn-white">
+              Make my first video <ArrowRight className="size-4" strokeWidth={2.2} />
+            </Link>
+            <Link href="/pricing" className="home-btn-glass">
+              See pricing
+            </Link>
+          </div>
         </article>
       </div>
     </section>

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 /** The homepage, laid out after Lumo's: sky hero, why, steps, features, pricing, FAQ, call to action. */
 export default function HomePage(): ReactNode {
   return (
-    <div className="light-surface min-h-dvh overflow-x-hidden bg-canvas text-ink">
+    <div className="bs-themed min-h-dvh overflow-x-clip bg-canvas text-ink">
       <JsonLd data={homeStructuredData(env.NEXT_PUBLIC_APP_URL, LANDING_FAQ)} />
       <LandingHeader over="sky" />
       <main id="main">

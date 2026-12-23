@@ -42,7 +42,7 @@ export function Logo({
   }
 
   return (
-    <span className={cn("inline-flex items-baseline text-[19px] font-bold leading-none tracking-[-0.02em]", className)}>
+    <span className={cn("inline-flex items-baseline text-[19px] font-medium leading-none tracking-[-0.02em]", className)}>
       <span className="sr-only">Beyond Social</span>
       <span aria-hidden className="relative mr-[0.03em] inline-flex h-[0.74em] w-[0.62em] shrink-0 self-baseline">
         {mark}
