@@ -21,8 +21,9 @@ export function scriptSource(values: GenerateFormValues): string {
 }
 
 /** The key a written script is kept under: the same idea with another kind of hook is another script. */
-export function cacheSource(source: string, hookKind: string): string {
-  return hookKind ? `${source}\n\nHook: ${hookKind}` : source;
+export function cacheSource(source: string, hookKind: string, seriesId = ""): string {
+  const hooked = hookKind ? `${source}\n\nHook: ${hookKind}` : source;
+  return seriesId ? `${hooked}\n\nSeries: ${seriesId}` : hooked;
 }
 
 /** How long after the last length tap the script is rewritten for it. */

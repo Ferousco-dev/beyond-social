@@ -34,7 +34,7 @@ const (
 // realLook is added to every talking-photo direction. The avatar model drifts
 // toward a stiff, over-animated face when it is given nothing; this keeps the
 // person looking like someone filmed, and the person's own direction comes first.
-const realLook = "Keep the person exactly as in the photo: same face, skin, hair and clothes. Natural, restrained delivery like a real video call or phone clip: relaxed shoulders, small head movements, blinks at an irregular pace, brief glances away, eyebrows and mouth moving only as much as the words need. Real skin texture with pores and slight shine, no smoothing. Ordinary available light and the original background unchanged. No exaggerated expressions, no dramatic gestures, no text or logos."
+const realLook = "Keep the person exactly as in the photo: same face, skin, hair and clothes. Natural, restrained delivery like a real video call or phone clip: relaxed shoulders, small head movements, blinks at an irregular pace, brief glances away, eyebrows and mouth moving only as much as the words need. Natural skin, no smoothing. Ordinary available light and the original background unchanged. No exaggerated expressions, no dramatic gestures, no text or logos."
 
 // talkPrompt is the direction sent to the avatar model: the person's words,
 // then the look of real footage. A look picked on the form is translated into

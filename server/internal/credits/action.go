@@ -14,7 +14,6 @@ const (
 	ActionEditorAssist   = "editor_assist"
 	ActionEditorCaptions = "editor_captions"
 	ActionEditorWatch    = "editor_watch"
-	ActionStoryboard     = "storyboard"
 	ActionChatMessage    = "chat_message"
 	// ActionAutofill fills the video form, or rewrites its script for a new length.
 	ActionAutofill = "autofill"

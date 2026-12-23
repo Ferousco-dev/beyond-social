@@ -40,6 +40,8 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		Attachments []string `json:"attachments"`
 		// HookKind is how the video opens, one of autofill.HookKinds; empty lets the AI choose.
 		HookKind string `json:"hook_kind"`
+		// SeriesID makes this the next episode of one of the person's series.
+		SeriesID string `json:"series_id"`
 	}
 	if !decodeJSONLimit(w, r, &req, 16<<10) {
 		return
@@ -59,11 +61,19 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have filled the form many times this hour; fill it in yourself or try again later")
 		return
 	}
+	ctx := r.Context()
+	if req.SeriesID != "" {
+		episode, found := a.episodeOf(w, r, identity.UserID, req.SeriesID)
+		if !found {
+			return
+		}
+		ctx = autofill.AsEpisode(ctx, episode)
+	}
 	charge, ok := a.reserveFor(w, r, identity.UserID, a.deps.AutofillBiller)
 	if !ok {
 		return
 	}
-	brief, err := a.deps.Autofill.Fill(r.Context(), identity.UserID, req.Idea, req.Seconds, req.Attachments, req.HookKind)
+	brief, err := a.deps.Autofill.Fill(ctx, identity.UserID, req.Idea, req.Seconds, req.Attachments, req.HookKind)
 	a.settleFor(r, identity.UserID, a.deps.AutofillBiller, charge, err == nil)
 	switch {
 	case errors.Is(err, autofill.ErrInvalid):

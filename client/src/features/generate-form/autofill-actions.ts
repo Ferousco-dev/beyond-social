@@ -51,15 +51,16 @@ export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { re
 /**
  * Asks the AI to fill the whole form from a sentence or two, capped per hour by
  * the server. `attachments` are uploaded photos or videos it looks at first;
- * `hookKind` is how the video opens, empty for the AI's pick.
+ * `hookKind` is how the video opens, empty for the AI's pick. `seriesId` makes
+ * it the next episode of that series, written from the story so far.
  */
-export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = [], hookKind = ""): Promise<AutofillResult> {
+export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = [], hookKind = "", seriesId = ""): Promise<AutofillResult> {
   const text = idea.trim();
   if (text === "" || text.length > 2000) return { ok: false, message: "Describe your video in a sentence or two." };
   if (!isGoApiConfigured()) return { ok: false, message: "This is not available right now. Fill it in yourself." };
   const result = await goApi("/api/v1/compose/brief", z.object({ data: briefSchema }), {
     method: "POST",
-    body: { idea: text, ...(seconds > 0 ? { seconds } : {}), ...(attachments.length > 0 ? { attachments } : {}), ...(hookKind ? { hook_kind: hookKind } : {}) },
+    body: { idea: text, ...(seconds > 0 ? { seconds } : {}), ...(attachments.length > 0 ? { attachments } : {}), ...(hookKind ? { hook_kind: hookKind } : {}), ...(z.string().uuid().safeParse(seriesId).success ? { series_id: seriesId } : {}) },
     timeoutMs: attachments.length > 0 ? 120_000 : 60_000,
   });
   if (result.ok) return { ok: true, brief: result.data.data };

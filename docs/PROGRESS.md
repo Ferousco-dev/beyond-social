@@ -340,3 +340,91 @@ Found by clicking through the live site as the admin, without generating anythin
 - The price shown before making a clip is the dearest model Gemini may choose, so no one pays more than shown.
 - Both new models stay off for now: their price rows (the migration that adds them) wait until the database backup is set up, since a deploy that changes the database needs a backup first. Then add the rows back, set the real kie.ai price, and switch either on.
 - Not yet checked: a real render on either model, and Gemini's real choices. Both need the paid comparison test.
+
+## One path for video, step 1: saved cast (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet. Plan and order: `docs/one-path-video.md`.
+
+- Done: the pictures drawn for a look (the hidden person and place) are saved in a new `cast_sheets` table (migration 071). Before, they lived in server memory, so a restart or a second server drew a new face in the middle of someone's work.
+- Done: each drawn picture is copied into the person's own storage. When KIE drops its link (after 14 days) the same picture is sent back to KIE, so a character lasts for months without being drawn again.
+- Done: the Assets page shows a Cast row. Each member can be renamed or removed, with Undo. New routes: `GET /api/v1/cast`, `PATCH` and `DELETE /api/v1/cast/{id}`.
+- Fixed on the way: a rename whose save threw kept the wrong name on screen. It is now put back with a message.
+- Checked: web typecheck, lint, 350 tests, guards and build; server gofmt, vet and every test, database tests included, on a throwaway local Postgres where migration 071 applied. The owner checks and the "old face comes back" check were broken on purpose and their tests failed. The Cast row was looked at in a browser with sample data, desktop and phone: rename, a refused rename, remove and Undo. Shots in `docs/proof/dec-2026/saved-cast`.
+- Not checked: a real paid render; the Cast row on the signed-in Assets page with real data; the migration on the live database (it has not run there); no end to end test yet.
+- Seen, not fixed: the cookie notice covers the Undo message for someone who has not accepted cookies.
+
+## One path for video, step 2: one shot planner (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: one set of shot rules in `server/internal/scenes`. A cut runs 2 to 5 seconds. Before, a cut could run 12 seconds and each part of a long video was one take of up to 15 seconds, which is where the picture drifted.
+- Done: the long video planner now returns the short cuts inside each part, fitted by those rules. The server films a part as its cuts in one clip. A part said to the camera, or the person's own footage, stays one take.
+- Done: the web app passes the cuts through, and the server checks them again.
+- Checked: web typecheck, lint, 352 tests, guards and build; server gofmt, vet and every test on a throwaway local Postgres. Three checks were broken on purpose and their tests failed: cuts that do not add up, cuts on a talking part, and cuts kept on a part said to the camera in the planner.
+- Not checked: a real paid render, so the look of the cuts has not been watched; the real planner model's answers (tests use a stand-in).
+
+## One path for video, step 3: review before credits (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: pressing Generate on a long video now plans it first, for free, and shows the plan inside the confirm box: each part, its short shots with their seconds, and the words said. Every shot and line can be changed. Confirm makes the video from that plan. Before, the plan was made after paying and never shown.
+- Done: a Cast row above the summary shows the saved cast that fits the video. Picking one makes the video use that member's look, so the same face comes back. Picking them again lets go.
+- Done: an empty shot or too many words for a part blocks Confirm with a plain message.
+- Fixed on the way: shot text was cut off after one line on a phone; the Confirm and Back buttons now share the row.
+- Checked: web typecheck, lint, 360 tests, guards and build. The shot list and cast row were opened in a browser with sample data, desktop and phone: picking a cast member, emptying a shot (Confirm goes grey with the message), typing a new one. Shots in `docs/proof/dec-2026/shot-review`.
+- Not checked: the real signed-in flow from Generate to the editor; the real planner's answers; a paid render. The end to end journey test was not run (the local stack is not downloaded).
+- Seen, not fixed: on a 375px phone the Confirm button is a little wider than Back because its label is long.
+
+## One path for video, step 4 and the voice (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: a shot of a saved cast is now a sentence or two about what happens, plus the video's one light. Before, every shot went through one long recipe that described skin, clothes and rooms again, which pulled the model away from the cast pictures.
+- Done: no prompt asks for flaws any more. The old ones asked for "blemishes", "pores", "oily skin" and "cluttered" rooms in every shot and in the cast photo, and the model drew them far too strongly.
+- Done, voice: words are cleaned into speech before they are read, the voice is sent a moving delivery, and the script writer is told to write the way people talk.
+- Checked: server gofmt, vet and every test on a throwaway local Postgres. The new cast-shot check was broken on purpose and its test failed.
+- Not checked: a paid render or a real voice request. The voice settings follow KIE's documentation and have not been heard.
+
+## One path for video, step 5 and the stopped video (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: a long video that stops now says which parts are missing and why, for example "Parts 1 and 2 could not be made. The video took too long to generate. The rest is on your timeline, and you were not charged for the missing parts." Each failed try is logged with its job and reason.
+- Done: the quality check no longer passes a clip "when in doubt". A clip scored 4 or less with a named fault is made again.
+- Done: a clip of a saved cast is checked against their photo, so a face that changes is caught.
+- Checked: server gofmt, vet and every test on a throwaway local Postgres; web typecheck, 360 tests and guards. The low-score rule was broken on purpose and its test failed.
+- Not checked: why the live video stopped (the live database cannot be read from here); a paid render; how often the stricter check now fails a real clip.
+- Open: a part that times out is made again while KIE may still be making the first one. See `docs/one-path-video.md`.
+
+## One path for video, step 6 (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: parts heard over the pictures share one voice take, so the voice no longer starts again at every part. Parts said to the camera keep their own take.
+- Done: a clip that is made again keeps the voice it already has, so the voice is paid for once.
+- Checked: server gofmt, vet and every test on a throwaway local Postgres; web typecheck, 363 tests and guards. Two guards were broken on purpose and their tests failed.
+- Not checked: a real voice or a paid render, so the take has not been heard.
+- Open: room sound under the voice. It costs more credits per clip on Kling 3.0, so it waits on the owner.
+
+## One path for video, step 7: series (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: series on the server (`server/internal/series`, migration `072_series.sql`, `GET/POST /api/v1/series`, `DELETE /api/v1/series/{id}`, `POST /api/v1/series/{id}/episodes`).
+- Done: the script writer takes a series and writes the next episode from the story so far, keeping the series' look word for word.
+- Done: a Series row on Configure video: pick a series or name a new one. A started video is recorded as its next episode.
+- Checked: server gofmt, vet and every test on a throwaway local Postgres, with a race test (12 episodes at once, each its own number). Web typecheck, lint, 367 tests, guards and build. The picker was clicked through with sample data at desktop and phone width (`docs/proof/dec-2026/series`). Two guards were broken on purpose and their tests failed.
+- Not checked: signed in, a real script from the writer, a paid render. Migrations 071 and 072 have not run on the live database.
+- Open: a screen to see, rename and remove series.
+
+## One path for video, step 8 started (23 Dec 2026)
+
+Branch `feat/saved-cast`. Not committed yet.
+
+- Done: the unused storyboard planner and its route are deleted, with a test that keeps the route gone.
+- Fixed: the episode race test from step 7 failed on a later run. Numbering now locks the series row; the test passed 15 runs in a row and fails without the lock.
+- Checked: server gofmt, vet and every test on a throwaway local Postgres; web typecheck, 367 tests and guards.
+- Handed to the session "Finish client comments round 2": a Try again button on a long video that stopped.
+- Done, on the owner's word: the four unused route groups are deleted (rewrite, sentence edit, workflows, conversations: 14 routes), with a test that keeps them gone.
+- Open: the unused packages behind them (orchestrator, most of chat, videoedit), the browser's long-video cutter, and talking and conversation videos. See `docs/one-path-video.md`.
+- Now: the owner's decisions on step 8, then merge main into the branch and open a pull request when the owner says so.

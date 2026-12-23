@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { useOnline } from "@/hooks/use-online";
 import { creditsChanged } from "@/features/billing/live-balance";
 import { useLoad } from "@/lib/hooks/use-load";
+import { listCast } from "@/features/cast/actions";
+import { recordEpisode } from "@/features/series/record";
+import type { CastMember } from "@/features/cast/types";
 import { createEditorProject } from "@/features/studio/actions";
 import { fitGeneration } from "@/features/studio/core/fit-generation.ts";
 import type { ProjectGeneration } from "@/features/studio/core/types";
@@ -15,14 +18,17 @@ import { emailWhenReady } from "@/features/settings/preferences";
 
 import { attemptFor, type Attempt } from "./attempt";
 import { buildAvatarScript } from "./brief";
+import { CastPick } from "./cast-pick";
 import { clearDraft } from "./draft";
 import { CreditShortfallDialog } from "./credit-shortfall-dialog";
 import { PacingNote } from "./length-picker";
 import { fits, isLong, spokenText } from "./pacing";
+import { planProblem, type DraftPart } from "./review-plan";
 import { ReviewSummary } from "./review-summary";
+import { ShotReview } from "./shot-review";
 import { videoShots } from "./asset-use";
 import { shotsKey } from "./scene-quotes";
-import { clipSound, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind } from "./start-generation";
+import { clipSound, draftLong, hasPlanToReview, longSetting, longStory, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind, type LongDraft } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
 
 /** Step E: review, credit estimate, confirm, progress, done. */
@@ -61,6 +67,37 @@ export function StepReview({
 
   const online = useOnline();
 
+  const picksCast = hasPlanToReview(values) && values.firstFrameId === "" && videoShots(values).length === 0;
+  const cast = useLoad(() => listCast(), picksCast ? "cast" : null);
+  /** The look the form had before a cast member was picked, so letting go of them puts it back. */
+  const [ownLook, setOwnLook] = useState<string | null>(null);
+  /** The plan as last shown, with the form it was made for; a changed form is planned again. */
+  const [draft, setDraft] = useState<{ readonly key: string; readonly plan: LongDraft | null } | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const planKey = hasPlanToReview(values) ? JSON.stringify([longSetting(values), longStory(values), values.continuity, values.seconds, shotsKey(videoShots(values))]) : null;
+  const reviewed = draft !== null && draft.key === planKey ? draft.plan : null;
+  const problem = reviewed ? planProblem(reviewed.parts) : null;
+
+  function pickCast(member: CastMember | null) {
+    if (member) {
+      if (ownLook === null) setOwnLook(values.continuity);
+      onChange({ continuity: member.look });
+      return;
+    }
+    onChange({ continuity: ownLook ?? "" });
+    setOwnLook(null);
+  }
+
+  async function review() {
+    if (planKey !== null && draft?.key !== planKey) {
+      setPlanning(true);
+      const plan = await draftLong(values).catch(() => null);
+      setDraft({ key: planKey, plan });
+      setPlanning(false);
+    }
+    setConfirming(true);
+  }
+
   const quote = useLoad(() => quoteGeneration(values), missingWords ? null : `${quoteAttempt}:${quoteKey}`);
   const credits = quote.status === "done" ? quote.value : null;
   const quoteError =
@@ -96,13 +133,14 @@ export function StepReview({
         return;
       }
       attempt.current = attemptFor(attempt.current, values, () => crypto.randomUUID());
-      const started = await startGeneration({ ...values, notifyEmail: emailWhenReady() }, attempt.current.key);
+      const started = await startGeneration({ ...values, notifyEmail: emailWhenReady() }, attempt.current.key, reviewed);
       creditsChanged();
       if (!started.ok) {
         if (!started.unsure) attempt.current = null;
         setError(started.message);
         return;
       }
+      await recordEpisode(values, attempt.current.key);
       await saveAndOpen(fitGeneration(started.generation));
     } catch {
       setError("We could not confirm that worked. Try again: you are never charged twice for the same video.");
@@ -113,6 +151,7 @@ export function StepReview({
 
   return (
     <div className="flex flex-col gap-4">
+      {picksCast && cast.status === "done" ? <CastPick cast={cast.value} look={values.continuity} aspectRatio={values.aspectRatio} onPick={pickCast} disabled={starting || planning} /> : null}
       <ReviewSummary values={values} avatarScript={avatarScript} credits={credits} balance={balance} />
 
       {quoteError ? (
@@ -130,6 +169,14 @@ export function StepReview({
         </button>
       ) : confirming ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-primary bg-paper p-4" role="alertdialog" aria-label="Confirm generation">
+          {reviewed && planKey !== null ? (
+            <ShotReview parts={reviewed.parts} disabled={starting} onChange={(parts: DraftPart[]) => setDraft({ key: planKey, plan: { ...reviewed, parts } })} />
+          ) : null}
+          {problem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          ) : null}
           <p className="text-sm text-ink">
             Start generation for {mayTalk(values) ? "up to " : ""}<span className="font-semibold tabular-nums">{credits ?? "…" } credits</span>?
             {balance !== null ? ` You have ${balance}.` : ""}
@@ -138,7 +185,7 @@ export function StepReview({
             <button
               type="button"
               onClick={() => void generate()}
-              disabled={starting || !online}
+              disabled={starting || !online || problem !== null}
               className="btn btn-primary btn-md flex-1"
             >
               {starting ? "Opening editor…" : "Confirm and generate"}
@@ -147,7 +194,7 @@ export function StepReview({
               type="button"
               onClick={() => setConfirming(false)}
               disabled={starting}
-              className="btn btn-secondary btn-md"
+              className="btn btn-secondary btn-md flex-1"
             >
               Back
             </button>
@@ -170,12 +217,12 @@ export function StepReview({
               setError("This prompt is over 2,500 characters. Shorten the script before generating.");
               return;
             }
-            setConfirming(true);
+            void review();
           }}
-          disabled={!online || credits === null || quoteError !== null || rushed}
+          disabled={!online || credits === null || quoteError !== null || rushed || planning}
           className="btn btn-primary btn-md"
         >
-          Generate video
+          {planning ? "Planning shots…" : "Generate video"}
         </button>
       )}
       {!online ? <p className="text-sm text-ink-soft">You are offline. Your answers are saved on this device. Reconnect to generate.</p> : null}

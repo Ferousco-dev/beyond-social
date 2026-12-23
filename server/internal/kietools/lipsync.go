@@ -101,11 +101,17 @@ func omniPrompt(direction string) string {
 	return strings.TrimSpace(string(runes))
 }
 
-// speechTask speaks text on the chosen voice model. Eleven v4 takes the same
-// voice ids and reads tags such as [sighs] or [laughs] as delivery.
+// speechTask speaks text on the chosen voice model, cleaned into spoken words
+// and with a delivery that moves like a person's. Eleven v4 takes the same
+// voice ids and reads tags such as [sighs] or [laughs] as delivery; it refuses
+// any field it does not list, so it is sent only the ones it does.
 func (b Builder) speechTask(ctx context.Context, text, voice string) transform.Prepared {
 	if b.VoiceModel != nil && b.VoiceModel(ctx) == VoiceV4 {
-		return transform.Prepared{Model: ModelSpeechV4, Input: map[string]any{"text": text, "voice": voice}}
+		return transform.Prepared{Model: ModelSpeechV4, Input: map[string]any{
+			"text": SpokenText(text, true), "voice": voice, "stability": voiceStability, "similarity_boost": voiceSimilarity,
+		}}
 	}
-	return transform.Prepared{Model: ModelSpeech, Input: map[string]any{"text": text, "voice": voice}}
+	return transform.Prepared{Model: ModelSpeech, Input: map[string]any{
+		"text": SpokenText(text, false), "voice": voice, "stability": voiceStability, "similarity_boost": voiceSimilarity, "style": voiceStyle,
+	}}
 }

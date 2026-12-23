@@ -202,28 +202,6 @@ func (a *App) deleteEditorProject(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *App) conversationEditor(w http.ResponseWriter, r *http.Request) {
-	userID, ok := a.editorIdentity(w, r)
-	if !ok {
-		return
-	}
-	id := r.PathValue("id")
-	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
-		return
-	}
-	project, err := a.deps.Editor.ForConversation(r.Context(), userID, id)
-	if errors.Is(err, editor.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not_found", "we could not find that conversation; it may have been deleted, so refresh the page")
-		return
-	}
-	if err != nil {
-		writeInternal(w, r, err)
-		return
-	}
-	writeData(w, http.StatusOK, project)
-}
-
 // saveEditorPoster keeps the still the editor took of a project's video.
 func (a *App) saveEditorPoster(w http.ResponseWriter, r *http.Request) {
 	userID, ok := a.editorIdentity(w, r)

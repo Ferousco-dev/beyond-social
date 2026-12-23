@@ -15,6 +15,7 @@ export const serverLongVideoSchema = z.object({
         seconds: z.number().int().min(3).max(15),
         media_id: z.string().uuid().optional(),
         voice_media_id: z.string().uuid().optional(),
+        in_take: z.boolean().optional(),
       }),
     )
     .max(24),
@@ -35,9 +36,11 @@ export function handoverBody(projectId: string, generation: ProjectGeneration, n
       prompt: part.prompt,
       seconds: part.seconds,
       ...(part.says ? { says: part.says, talk: part.talk === true } : {}),
+      ...(part.shots ? { shots: part.shots } : {}),
       ...(part.imageMediaId ? { image_media_id: part.imageMediaId } : {}),
       ...(!failed && part.mediaId ? { media_id: part.mediaId } : {}),
       ...(!failed && part.voiceMediaId ? { voice_media_id: part.voiceMediaId } : {}),
+      ...(part.inTake ? { in_take: true } : {}),
       ...(part.sourceSeconds ? { source_seconds: part.sourceSeconds, trim_in: part.trimIn ?? 0 } : {}),
     };
   });
@@ -67,6 +70,7 @@ export function mergeServerParts(parts: readonly LongPart[], server: ServerLongV
       seconds: made.seconds,
       state: made.state === "completed" ? "completed" : part.state,
       ...(made.voice_media_id ? { voiceMediaId: made.voice_media_id } : {}),
+      ...(made.in_take ? { inTake: true } : {}),
       message: undefined,
     };
   });

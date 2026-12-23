@@ -56,3 +56,31 @@ test("the server's finished clips land on the right parts, and quiet retries lea
   assert.ok(partsChanged(parts, merged));
   assert.equal(partsChanged(merged, mergeServerParts(merged, server)), false);
 });
+
+test("a part planned as short cuts is handed over with them", () => {
+  const cut: LongPart = { key: id(7), prompt: "Bread being made", seconds: 7, state: "pending", shots: [{ prompt: "Hands fold the dough", seconds: 4 }, { prompt: "The loaf goes in the oven", seconds: 3 }] };
+  const body = handoverBody(id(99), { ...generation, parts: [cut, ...parts] }, () => id(200));
+  assert.deepEqual(body.parts[0]?.shots, cut.shots);
+  assert.equal(body.parts[1]?.shots, undefined);
+});
+
+test("a part riding on a voice take is told so by the server and says so when handed back", () => {
+  const voiced: LongPart[] = [
+    { key: id(1), prompt: "Bakery", seconds: 5, state: "running", says: "Meet Ada.", voiceKey: id(2) },
+    { key: id(3), prompt: "Oven", seconds: 5, state: "running", says: "She bakes.", voiceKey: id(4) },
+  ];
+  const server: ServerLongVideo = {
+    id: id(50), state: "running", progress: 50,
+    parts: [
+      { state: "completed", seconds: 5, media_id: id(21), voice_media_id: id(22) },
+      { state: "completed", seconds: 5, media_id: id(23), in_take: true },
+    ],
+  };
+  const merged = mergeServerParts(voiced, server);
+  assert.equal(merged[1]?.inTake, true);
+  assert.equal(merged[0]?.inTake, undefined);
+  assert.equal(partsChanged(voiced, merged), true);
+  const body = handoverBody(id(99), { ...generation, parts: merged }, () => id(100));
+  assert.equal(body.parts[1]?.in_take, true);
+  assert.equal(body.parts[0]?.in_take, undefined);
+});

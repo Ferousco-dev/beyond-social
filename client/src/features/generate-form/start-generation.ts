@@ -6,6 +6,7 @@ import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
 import { partsFromPlan, planLongVideo, planShots, type LongPart as PlanPart } from "./long-video";
+import type { DraftPart } from "./review-plan";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
@@ -83,6 +84,7 @@ type FirstPart = {
   readonly talk?: boolean;
   readonly voiceKey?: string;
   readonly imageMediaId?: string;
+  readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
 type FirstStart =
@@ -109,10 +111,43 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     aspectRatio: values.aspectRatio,
     sound: part.says === undefined ? sound : false,
     notifyEmail: false,
+    ...(part.shots ? { shots: [...part.shots] } : {}),
     ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
+}
+
+/** A long video's plan, made before anything is paid for so it can be read and changed. */
+export interface LongDraft {
+  /** The length of each AI part, in order. */
+  readonly seconds: readonly number[];
+  readonly parts: readonly DraftPart[];
+}
+
+/** Whether this video is planned part by part, so there is a plan to review. */
+export function hasPlanToReview(values: GenerateFormValues): boolean {
+  return mayTalk(values);
+}
+
+function aiSeconds(values: GenerateFormValues): number[] {
+  return planShots(values.seconds, videoShots(values))
+    .filter((slot) => !slot.footage)
+    .map((slot) => slot.seconds);
+}
+
+/** Plans a long video without starting it. Null when the planner has no answer; the video can still be made, cut evenly. */
+export async function draftLong(values: GenerateFormValues): Promise<LongDraft | null> {
+  if (!hasPlanToReview(values)) return null;
+  const seconds = aiSeconds(values);
+  const planned = await planLong({ setting: longSetting(values), story: longStory(values), seconds });
+  if (!planned) return null;
+  return { seconds, parts: planned.map((part, index) => ({ ...part, seconds: seconds[index] ?? 0 })) };
+}
+
+/** Whether a reviewed plan still fits the video as the form now describes it. */
+function fitsStill(draft: LongDraft | null | undefined, seconds: readonly number[]): draft is LongDraft {
+  return draft != null && draft.seconds.length === seconds.length && draft.seconds.every((length, index) => length === seconds[index]);
 }
 
 export type Started =
@@ -123,7 +158,7 @@ export type Started =
  * Starts the right kind of generation and describes it for the editor to follow.
  * The key names this purchase: the server charges once per key, so the caller keeps one per video.
  */
-export async function startGeneration(values: GenerateFormValues, key: string): Promise<Started> {
+export async function startGeneration(values: GenerateFormValues, key: string, reviewed?: LongDraft | null): Promise<Started> {
   const direction = (videoKind(values) === "clip" ? buildPrompt(values) : avatarDirection(values)).slice(0, 2000);
   const script = scriptOf(values);
 
@@ -161,8 +196,8 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
         const layout = planShots(values.seconds, shots);
         const ownPictures = shots.filter((shot) => shot.footageSeconds === undefined).length > 1;
         const seconds = layout.filter((slot) => !slot.footage).map((slot) => slot.seconds);
-        const planned = look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
-        const plan: readonly (PlanPart & { says?: string; talk?: boolean })[] = planned
+        const planned = fitsStill(reviewed, seconds) ? reviewed.parts : look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
+        const plan: readonly (PlanPart & { says?: string; talk?: boolean; shots?: readonly { prompt: string; seconds: number }[] })[] = planned
           ? partsFromPlan(longSetting(values), planned, seconds, ownPictures)
           : planLongVideo({
               setting: longSetting(values),
@@ -177,6 +212,7 @@ export async function startGeneration(values: GenerateFormValues, key: string): 
           seconds: part.seconds,
           state: "pending" as const,
           ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
+          ...(part.shots ? { shots: [...part.shots] } : {}),
         }));
         const aiSlots = layout.filter((slot) => !slot.footage);
         let nextMade = 0;

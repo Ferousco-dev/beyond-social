@@ -7,6 +7,7 @@ import (
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
+	"github.com/Ferousco-dev/beyond-social/server/internal/scenes"
 	"github.com/google/uuid"
 )
 
@@ -57,6 +58,7 @@ type longPartView struct {
 	Seconds       int     `json:"seconds"`
 	MediaID       string  `json:"media_id,omitempty"`
 	VoiceMediaID  string  `json:"voice_media_id,omitempty"`
+	InTake        bool    `json:"in_take,omitempty"`
 	SourceSeconds float64 `json:"source_seconds,omitempty"`
 	TrimIn        float64 `json:"trim_in,omitempty"`
 }
@@ -64,7 +66,7 @@ type longPartView struct {
 func viewLongVideo(v longvideo.Video) longVideoView {
 	parts := make([]longPartView, len(v.Parts))
 	for i, p := range v.Parts {
-		parts[i] = longPartView{State: string(p.State), Seconds: p.Seconds, MediaID: p.MediaID, VoiceMediaID: p.VoiceMediaID, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+		parts[i] = longPartView{State: string(p.State), Seconds: p.Seconds, MediaID: p.MediaID, VoiceMediaID: p.VoiceMediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 	}
 	return longVideoView{ID: v.ID, State: string(v.State), Progress: v.Progress(), Message: v.Message, Parts: parts}
 }
@@ -87,6 +89,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 			Key           string  `json:"key"`
 			VoiceKey      string  `json:"voice_key"`
 			VoiceMediaID  string  `json:"voice_media_id"`
+			InTake        bool    `json:"in_take"`
 			Prompt        string  `json:"prompt"`
 			Seconds       int     `json:"seconds"`
 			Says          string  `json:"says"`
@@ -95,6 +98,10 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 			MediaID       string  `json:"media_id"`
 			SourceSeconds float64 `json:"source_seconds"`
 			TrimIn        float64 `json:"trim_in"`
+			Shots         []struct {
+				Prompt  string `json:"prompt"`
+				Seconds int    `json:"seconds"`
+			} `json:"shots"`
 		} `json:"parts"`
 	}
 	if !decodeJSON(w, r, &req) {
@@ -115,7 +122,14 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, p := range req.Parts {
 		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, ImageMediaID: p.ImageMediaID,
-			MediaID: p.MediaID, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+			MediaID: p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+		if len(p.Shots) > scenes.MaxShots {
+			writeError(w, http.StatusBadRequest, "invalid_request", "a part has at most 5 shots")
+			return
+		}
+		for _, shot := range p.Shots {
+			v.Parts[i].Shots = append(v.Parts[i].Shots, longvideo.Shot{Prompt: shot.Prompt, Seconds: shot.Seconds})
+		}
 		for _, id := range []string{p.ImageMediaID, p.MediaID, p.VoiceMediaID} {
 			if id != "" {
 				files = append(files, id)

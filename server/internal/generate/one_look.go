@@ -20,6 +20,19 @@ var lights = []string{
 // and where (the video's look, or the first shot when it has none) and one
 // named light, picked from the same text so the parts of a long video agree.
 func sharedLook(req Request) string {
+	light := lightFor(req)
+	if light == "" {
+		return ""
+	}
+	if req.Look == "" {
+		return "Every shot of this video is lit the same way: " + light + "."
+	}
+	return "Every shot of this video keeps the same person, clothes and place (" + clipRunes(strings.TrimSpace(req.Look), 150) + ") and the same light: " + light + "."
+}
+
+// lightFor picks the video's one light from its look, or its first shot when
+// it has none, so every part of a long video is given the same one.
+func lightFor(req Request) string {
 	anchor := strings.TrimSpace(req.Look)
 	if anchor == "" && len(req.Scenes) > 0 {
 		anchor = strings.TrimSpace(SceneText(req.Scenes[0].Prompt))
@@ -29,9 +42,5 @@ func sharedLook(req Request) string {
 	}
 	h := fnv.New32a()
 	h.Write([]byte(anchor))
-	light := lights[h.Sum32()%uint32(len(lights))]
-	if req.Look == "" {
-		return "Every shot of this video is lit the same way: " + light + "."
-	}
-	return "Every shot of this video keeps the same person, clothes and place (" + clipRunes(anchor, 150) + ") and the same light: " + light + "."
+	return lights[h.Sum32()%uint32(len(lights))]
 }

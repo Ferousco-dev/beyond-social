@@ -219,6 +219,11 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 		user += "\n" + page
 		rules += pageRules
 	}
+	episode, inSeries := EpisodeFrom(ctx)
+	if inSeries {
+		user += episode.prompt()
+		rules += episodeRules
+	}
 	if seconds > 0 {
 		user += fmt.Sprintf("\nThe person chose exactly %d seconds. Set \"seconds\" to %d and write the hook, scenes and dialogue to fill that length: about %d spoken words, and about one scene for every 5 seconds.\n",
 			seconds, seconds, int(float64(seconds)*2.5))
@@ -249,5 +254,9 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 	if seconds > 0 {
 		b.Seconds = seconds
 	}
-	return planShots(b), nil
+	b = planShots(b)
+	if inSeries {
+		b.Continuity = episode.Look
+	}
+	return b, nil
 }

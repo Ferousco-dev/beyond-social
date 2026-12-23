@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
@@ -58,6 +60,7 @@ type world struct {
 	failed   int
 	adopted  int
 	keysUsed []string
+	spoken   []string
 }
 
 func newWorld() *world { return &world{jobs: map[string]jobs.Job{}, keys: map[string]string{}} }
@@ -87,8 +90,10 @@ func (f fakeScenes) Submit(_ context.Context, _ string, r generate.Request, key 
 
 type fakeVoices struct{ w *world }
 
-func (f fakeVoices) Submit(_ context.Context, _, jobType string, _ map[string]any, key string) (jobs.Job, bool, error) {
+func (f fakeVoices) Submit(_ context.Context, _, jobType string, args map[string]any, key string) (jobs.Job, bool, error) {
 	f.w.voices++
+	text, _ := args["text"].(string)
+	f.w.spoken = append(f.w.spoken, text)
 	return f.w.submit(key, jobType)
 }
 
@@ -358,6 +363,24 @@ func TestTheBrowserCannotSendABadVideo(t *testing.T) {
 		"a bad project":    func(v *Video) { v.ProjectID = "x" },
 		"a bad ratio":      func(v *Video) { v.AspectRatio = "4:3" },
 		"a bad image":      func(v *Video) { v.Parts[0].ImageMediaID = "../x" },
+		"shots that do not add up": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 10, Shots: []Shot{{Prompt: "a", Seconds: 4}, {Prompt: "b", Seconds: 4}}}
+		},
+		"a shot held too long": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 10, Shots: []Shot{{Prompt: "a", Seconds: 8}, {Prompt: "b", Seconds: 2}}}
+		},
+		"a shot too short to read": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 6, Shots: []Shot{{Prompt: "a", Seconds: 1}, {Prompt: "b", Seconds: 5}}}
+		},
+		"a single shot": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 5, Shots: []Shot{{Prompt: "a", Seconds: 5}}}
+		},
+		"a shot with nothing to show": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 6, Shots: []Shot{{Prompt: " ", Seconds: 3}, {Prompt: "b", Seconds: 3}}}
+		},
+		"a shot with too many words": func(v *Video) {
+			v.Parts[0] = Part{Prompt: "x", Seconds: 6, Shots: []Shot{{Prompt: strings.Repeat("a", 501), Seconds: 3}, {Prompt: "b", Seconds: 3}}}
+		},
 		"footage past its end": func(v *Video) {
 			v.Parts = append(v.Parts, Part{Seconds: 10, MediaID: uuid.NewString(), SourceSeconds: 12, TrimIn: 8})
 		},
@@ -448,5 +471,225 @@ func TestAVideosOwnLookIsKept(t *testing.T) {
 	v.Parts[0].Prompt = strings.Repeat("a", generate.MaxLookRunes+50)
 	if got := lookOf(v); len([]rune(got)) != generate.MaxLookRunes {
 		t.Fatalf("a long first direction is cut to the look's limit, got %d", len([]rune(got)))
+	}
+}
+
+func TestAPartPlannedAsShortShotsIsFilmedAsThoseCuts(t *testing.T) {
+	s, store, w := setup()
+	cut := Part{Prompt: "Bread being made", Seconds: 12, Shots: []Shot{
+		{Prompt: "Hands fold the dough", Seconds: 4}, {Prompt: "The loaf slides into the oven", Seconds: 3}, {Prompt: "Steam rises from a torn crust", Seconds: 5},
+	}}
+	created, _, err := s.Create(context.Background(), video(cut, Part{Prompt: "The shop front", Seconds: 5}), "k-cuts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 2 {
+		t.Fatalf("%d clips made, want 2", len(w.scenes))
+	}
+	got := w.scenes[0].Scenes
+	if len(got) != 3 || got[0].Seconds != 4 || got[1].Seconds != 3 || got[2].Seconds != 5 || got[1].Prompt != "The loaf slides into the oven" {
+		t.Fatalf("the part was not sent as its three cuts: %+v", got)
+	}
+	if w.scenes[0].TotalSeconds() != 12 {
+		t.Fatalf("the cuts are charged as %ds, want the part's 12", w.scenes[0].TotalSeconds())
+	}
+	if one := w.scenes[1].Scenes; len(one) != 1 || one[0].Seconds != 5 {
+		t.Fatalf("a part with no shots is one take: %+v", one)
+	}
+}
+
+func TestAPartSaidToTheCameraOrFromFootageNeverCarriesShots(t *testing.T) {
+	s, _, _ := setup()
+	shots := []Shot{{Prompt: "a", Seconds: 3}, {Prompt: "b", Seconds: 3}}
+	talking := Part{Prompt: "She talks", Seconds: 6, Says: "Hello there.", Talk: true, Shots: shots}
+	footage := Part{Prompt: "Footage", Seconds: 6, MediaID: uuid.NewString(), SourceSeconds: 6, Shots: shots}
+	created, _, err := s.Create(context.Background(), video(talking, footage), "k-one-take")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range created.Parts {
+		if len(p.Shots) != 0 {
+			t.Fatalf("part %d keeps shots it cannot use: %+v", p.Position, p.Shots)
+		}
+	}
+}
+
+func TestAFailedVideoSaysWhichPartsAreMissingAndWhy(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(3)...), "k-why")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slowFirstTwo := func() {
+		v := store.videos[created.ID]
+		for _, p := range v.Parts {
+			if p.JobID == "" || w.jobs[p.JobID].Status != jobs.StatusRunning {
+				continue
+			}
+			if p.Position == 2 {
+				w.finish(p.JobID, jobs.StatusCompleted)
+				continue
+			}
+			job := w.jobs[p.JobID]
+			job.Status, job.Error = jobs.StatusFailed, "The video took too long to generate. Please try again."
+			w.jobs[p.JobID] = job
+		}
+	}
+	done := run(t, s, store, created.ID, w, slowFirstTwo)
+	want := "Parts 1 and 2 could not be made. The video took too long to generate. The rest is on your timeline, and you were not charged for the missing parts."
+	if done.State != StateFailed || done.Message != want {
+		t.Fatalf("video %s says %q, want %q", done.State, done.Message, want)
+	}
+	if got := done.Parts[0].Message; got != "The video took too long to generate. Its credits were returned." {
+		t.Fatalf("the part does not say why it stopped: %q", got)
+	}
+	if done.Parts[2].Message != "" {
+		t.Fatalf("a finished part carries a fault note: %q", done.Parts[2].Message)
+	}
+}
+
+func TestTheFailureMessageNamesOnePartAndStaysShort(t *testing.T) {
+	one := Video{Parts: []Part{{State: PartCompleted, MediaID: "m"}, {State: PartFailed}}}
+	if got := failedMessage(one); got != "Part 2 could not be made. The rest is on your timeline, and you were not charged for the missing part." {
+		t.Fatalf("one missing part: %q", got)
+	}
+	all := Video{Parts: make([]Part, MaxParts)}
+	for i := range all.Parts {
+		all.Parts[i] = Part{State: PartFailed, Why: strings.Repeat("x", 400)}
+	}
+	if got := failedMessage(all); len([]rune(got)) > 300 || !strings.HasSuffix(got, "You were not charged.") {
+		t.Fatalf("no part made (%d characters): %q", len([]rune(got)), got)
+	}
+}
+
+func over(says ...string) []Part {
+	parts := make([]Part, len(says))
+	for i, text := range says {
+		parts[i] = Part{Prompt: fmt.Sprintf("Shot %d", i+1), Seconds: 5, Says: text}
+	}
+	return parts
+}
+
+func TestPartsHeardOverThePicturesShareOneVoiceTake(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(over("Meet Ada.", "She bakes at dawn.", "Come by.")...), "k-take")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("video %s: %s", done.State, done.Message)
+	}
+	if len(w.spoken) != 1 || w.spoken[0] != "Meet Ada.\nShe bakes at dawn.\nCome by." {
+		t.Fatalf("one take says every line in order, got %q", w.spoken)
+	}
+	if done.Parts[0].VoiceMediaID == "" || done.Parts[0].InTake || !done.Parts[1].InTake || !done.Parts[2].InTake || done.Parts[1].VoiceMediaID != "" {
+		t.Fatalf("the first part holds the take and the rest ride on it: %+v", done.Parts)
+	}
+}
+
+func TestAPartSaidToTheCameraBreaksTheTake(t *testing.T) {
+	s, store, w := setup()
+	parts := over("One.", "Two.", "Three.", "Four.")
+	parts[1].Talk = true
+	created, _, err := s.Create(context.Background(), video(parts...), "k-break")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("video %s: %s", done.State, done.Message)
+	}
+	sort.Strings(w.spoken)
+	if got := strings.Join(w.spoken, "|"); got != "One.|Three.\nFour.|Two." {
+		t.Fatalf("lip-synced words keep their own take, the rest share: %q", got)
+	}
+}
+
+func TestATakeNeverOutgrowsWhatTheVoiceCanSay(t *testing.T) {
+	says := make([]string, MaxParts)
+	for i := range says {
+		says[i] = strings.Repeat("a", 400)
+	}
+	v := video(over(says...)...)
+	if err := validate(&v); err != nil {
+		t.Fatal(err)
+	}
+	leads := 0
+	for i, p := range v.Parts {
+		if p.InTake {
+			continue
+		}
+		leads++
+		if n := utf8.RuneCountInString(takeText(v, i)); n > kietools.MaxSpeechRunes {
+			t.Fatalf("the take from part %d is %d characters", i+1, n)
+		}
+	}
+	if leads != 2 {
+		t.Fatalf("%d takes, want the fewest that fit: 2", leads)
+	}
+}
+
+func TestAClipMadeAgainKeepsItsFinishedVoice(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(over("Meet Ada.", "Come by.")...), "k-keep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failedOnce := false
+	each := func() {
+		v := store.videos[created.ID]
+		lead := v.Parts[0]
+		for jobID, job := range w.jobs {
+			if job.Status != jobs.StatusRunning {
+				continue
+			}
+			if jobID == lead.JobID && lead.VoiceMediaID != "" && !failedOnce {
+				failedOnce = true
+				w.finish(jobID, jobs.StatusFailed)
+				continue
+			}
+			if jobID == lead.JobID && lead.VoiceMediaID == "" {
+				continue
+			}
+			w.finish(jobID, jobs.StatusCompleted)
+		}
+	}
+	done := run(t, s, store, created.ID, w, each)
+	if done.State != StateCompleted || !failedOnce {
+		t.Fatalf("video %s, clip failed once: %v", done.State, failedOnce)
+	}
+	if w.voices != 1 {
+		t.Fatalf("the voice was recorded %d times; a remade clip keeps the take it has", w.voices)
+	}
+}
+
+func TestAVideoHandedBackKeepsItsTakesAndNeverMixesOldVoices(t *testing.T) {
+	id := uuid.NewString
+	resumed := video(over("One.", "Two.")...)
+	resumed.Parts[0].MediaID, resumed.Parts[0].VoiceMediaID = id(), id()
+	resumed.Parts[1].InTake = true
+	if err := validate(&resumed); err != nil {
+		t.Fatal(err)
+	}
+	if !resumed.Parts[1].InTake || resumed.Parts[0].State != PartCompleted {
+		t.Fatalf("a part riding on a finished take must not record its words again: %+v", resumed.Parts)
+	}
+	old := video(over("One.", "Two.")...)
+	old.Parts[0].MediaID, old.Parts[0].VoiceMediaID = id(), id()
+	if err := validate(&old); err != nil {
+		t.Fatal(err)
+	}
+	if old.Parts[1].InTake {
+		t.Fatal("a part whose neighbour was voiced alone would lose its words")
+	}
+	forged := video(over("One.", "Two.")...)
+	forged.Parts[0].Talk, forged.Parts[1].InTake = true, true
+	if err := validate(&forged); err != nil {
+		t.Fatal(err)
+	}
+	if forged.Parts[1].InTake {
+		t.Fatal("a part cannot ride on a take that does not exist")
 	}
 }

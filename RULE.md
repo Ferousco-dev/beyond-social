@@ -57,7 +57,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **TEXT-1** Text people read is plain, warm and short. No em dashes (`no-em-dash`), no hype words, no filler. Run it through the humanizer skill.
 - **TEXT-2** Never name the AI providers or say how the product works inside (`no-provider-names-in-copy`, `no-our-ai-copy`).
 - **TEXT-3** Same word for the same thing everywhere.
-- **TEXT-4** Every prompt that writes words for a business (scripts, captions, week plans, storyboards) carries `truth.Rule`: no invented prices, results, reply or delivery times, guarantees or names. Held by `TestPromptsForbidInventedPromisesAndTimes` in each package.
+- **TEXT-4** Every prompt that writes words for a business (scripts, captions, week plans) carries `truth.Rule`: no invented prices, results, reply or delivery times, guarantees or names. Held by `TestPromptsForbidInventedPromisesAndTimes` in each package.
 - **TEXT-5** Numbers and dates are written one way on every page: name the locale, never a bare `toLocaleString()` (`fixed-number-format`).
 
 ## ERR: Error messages
@@ -102,6 +102,38 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **COST-3** `client/.env.local` and `server/.env` point at production. Never submit sign-up, sign-in or payment forms from a local site, and never press buttons that spend credits.
 - **COST-4** A page never gives up on a paid job before the server does, and a status read that failed because the API was slow or asleep never ends a wait. Held by `search-timing.test.ts`, `job-timing.test.ts` and `read-failure.test.ts`.
 - **COST-5** A search is charged only when its owner gets the results. Empty searches are refunded at once, unread ones after 30 minutes. Held by `charge_test.go` (discovery) and `TestASearchNobodyReadIsRefundedOnlyAfterItHasWaitedToBeSeen`.
+
+## CAST: One path for video
+
+Every video is going onto one path: Cast, Script, Shots, Clips, Edit. The plan and its order are in `docs/one-path-video.md`.
+
+- **CAST-1** The pictures drawn for a look are saved in `cast_sheets`, never held in memory only, so a restart or a second server shows the same person (`TestARestartKeepsTheSameFace`).
+- **CAST-2** A saved sheet belongs to one person and is only ever read with their id (`TestASavedSheetBelongsToOnePersonAndKeepsItsNewestPictures`).
+- **CAST-3** A sheet missing its close-up is not saved. KIE's links are trusted for 12 days (20 hours for a picture we sent back), and after that the sheet is served again from the person's own copy, never redrawn while the copy exists (`TestAnOldFaceComesBackFromOurCopyNotANewDrawing`, `TestAFaceWhoseCopyIsGoneIsDrawnAgain`).
+- **CAST-4** The cast never blocks a video: if it cannot be read or written, the look is drawn as before (`TestACastThatCannotBeReadStillDrawsAFace`).
+- **CAST-5** Every drawn cast picture is copied into the person's own storage, and only a real JPEG, PNG or WebP is kept (`TestADrawnFaceIsCopiedIntoOurOwnStorage`, `TestAdoptPictureKeepsOnlyRealPicturesAsTheUsersOwn`).
+- **CAST-6** Only the owner lists, renames or removes a cast member, and the list never shows storage ids (`TestOnlyTheOwnerSeesRenamesAndRemovesTheirCast`).
+- **CAST-7** A change on screen that the server refuses or that throws is put back with a message (`cast-view.test.ts`).
+- **CAST-8** One set of shot rules, in `server/internal/scenes`: a cut runs 2 to 5 seconds, a clip has at most 5, and the cuts add up to the clip exactly. Every planner uses it; none keeps its own numbers (`TestEveryPlanAddsUpAndCutsEveryTwoToFiveSeconds`, `TestAPartOfALongVideoIsCutIntoShotsOfTwoToFiveSeconds`).
+- **CAST-9** A part of a long video is filmed as its short cuts, never one long take, unless it is said to the camera or is the person's own footage (`TestAPartSeenOverPicturesIsCutIntoShortShots`, `TestAPartPlannedAsShortShotsIsFilmedAsThoseCuts`, `TestAPartSaidToTheCameraOrFromFootageNeverCarriesShots`).
+- **CAST-10** Shots from the browser are checked again on the server: 2 to 5 of them, 2 to 5 seconds each, something to show, adding up to the part (`TestTheBrowserCannotSendABadVideo`).
+- **CAST-11** A long video is planned before any credit is spent, and the person reads and can change every shot and line first. The video is then made from the plan they saw, not planned again (`review-plan.test.ts`, `draftLong` and `startGeneration` in `start-generation.ts`).
+- **CAST-12** An empty shot, a shot too long to send, or more words than a part has time for stops the Confirm button with a plain message (`planProblem`, `review-plan.test.ts`).
+- **CAST-13** Only a cast member saved with a face and drawn in the video's shape can be picked, and picking one makes the video use that member's look word for word (`castChoices`, `chosenCast`, `review-plan.test.ts`).
+- **CAST-14** A shot of a saved cast is short (at most 280 characters of direction) and never describes the person, their clothes or the place again; the pictures decide those. It ends with the video's one light (`TestAShotOfASavedCastIsShortAndNeverDescribesThemAgain`, `TestAPartOfALongVideoWithASavedCastUsesTheShortShot`).
+- **CAST-15** No prompt asks for flaws (blemishes, pores, clutter, lint). A model asked for flaws draws them far too strongly (`TestNoPromptAsksForFlaws`).
+- **CAST-16** Words are cleaned into speech before a voice reads them: no links, symbols or emoji, dashes become pauses, shouted capitals become plain words. The voice is asked for a moving delivery, never the provider's flat default (`TestWordsAreCleanedIntoWhatAPersonWouldSay`, `TestTheVoiceIsAskedToSpeakLikeAPersonNotAnAnnouncer`).
+- **CAST-17** A long video that stops says which parts are missing, why when they share a reason, and that they were not charged. Each failed try is logged with its job and reason (`TestAFailedVideoSaysWhichPartsAreMissingAndWhy`, `TestTheFailureMessageNamesOnePartAndStaysShort`).
+- **CAST-18** The quality check never passes a clip on doubt. A clip is broken when a fault is named and either the model says so or it scores 4 or less; a fault with nothing named never costs a remake (`TestDoubtNoLongerPassesAClip`, `TestAVeryLowScoreWithANamedFaultIsBroken`).
+- **CAST-19** A clip of a saved cast is checked against their photo, so a changed face is caught. Looking the photo up never draws one, and a photo that cannot be read leaves the clip checked on its own (`TestAClipOfASavedCastIsComparedWithTheirPhoto`, `TestAPhotoThatCannotBeReadStillChecksTheClip`, `TestLookingUpAKnownFaceNeverDrawsOne`).
+- **CAST-20** Parts heard over the pictures share one voice take, so the voice carries across the cuts. A part said to the camera keeps its own take, a take never passes the voice's length limit, and a part can only ride on a take that exists (`TestPartsHeardOverThePicturesShareOneVoiceTake`, `TestAPartSaidToTheCameraBreaksTheTake`, `TestATakeNeverOutgrowsWhatTheVoiceCanSay`, `TestAVideoHandedBackKeepsItsTakesAndNeverMixesOldVoices`).
+- **CAST-21** A clip made again keeps the voice it already has; the voice is never paid for twice (`TestAClipMadeAgainKeepsItsFinishedVoice`).
+- **CAST-22** A series and its episodes belong to one person: no one else can list it, read its story, add to it or remove it (`TestASeriesAndItsEpisodesBelongToOnePerson`, `TestOnlyTheOwnerSeesAddsToAndRemovesTheirSeries`, `TestTheNextEpisodeIsWrittenOnlyFromThePersonsOwnSeries`).
+- **CAST-23** One video is one episode. The series is locked while an episode is numbered, so episodes added at the same moment each get their own number, and the same video sent twice counts once (`TestEpisodesAddedAtOnceEachGetTheirOwnNumberAndAKeyCountsOnce`).
+- **CAST-24** The next episode is written from the story so far, and its look is the series' look word for word, so the cast never changes (`TestTheNextEpisodeIsWrittenFromTheStorySoFarAndKeepsTheCast`, `TestAVideoOutsideASeriesIsWrittenAsBefore`).
+- **CAST-25** Recording an episode never holds up or fails a video (`client/src/features/series/record.ts`; the plan is tested in `series-view.test.ts`).
+- **CAST-26** There is one shot planner. The storyboard planner and its route are retired and stay gone (`TestTheRetiredStoryboardRouteStaysGone`).
+- **CAST-27** The chat, workflow, rewrite and sentence-edit routes are retired and stay gone. Video has one path (`TestTheRetiredRoutesStayGone`).
 
 ## TEST: Testing and done
 

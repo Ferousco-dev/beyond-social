@@ -144,11 +144,19 @@ export const longPartSchema = z.object({
   says: z.string().max(400).optional(),
   /** Said to the camera: the voice is made first and the face lip-synced to it. */
   talk: z.boolean().optional(),
+  /** The short cuts this part is filmed as, adding up to its length; absent when it is one take. */
+  shots: z
+    .array(z.object({ prompt: z.string().min(1).max(500), seconds: z.number().int().min(2).max(5) }))
+    .min(2)
+    .max(5)
+    .optional(),
   /** Names the voice purchase, apart from the clip's key. */
   voiceKey: z.string().uuid().optional(),
   voiceJobId: z.string().uuid().optional(),
   /** The voice laid under a clip whose words are heard over the pictures. */
   voiceMediaId: z.string().uuid().optional(),
+  /** Its words are in the voice take of an earlier part, so it has no voice of its own. */
+  inTake: z.boolean().optional(),
   /** The picture this part starts from, when each part has its own; otherwise the video's one picture. */
   imageMediaId: z.string().uuid().optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */

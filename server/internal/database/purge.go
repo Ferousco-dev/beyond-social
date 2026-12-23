@@ -21,7 +21,7 @@ var (
 	ErasedTables = []string{
 		"post_metrics", "scheduled_posts", "long_videos", "editor_projects", "messages", "conversation_summaries", "conversations", "user_memories", "workflow_steps", "workflows",
 		"discovery_videos", "discoveries", "jobs", "avatar_handoffs", "avatars", "social_oauth_states", "asset_groups", "library_assets", "library_groups", "voice_links", "cloned_voices",
-		"social_connections", "media", "usage_events", "usage_state", "ai_usage", "provider_spend", "week_plans",
+		"social_connections", "media", "usage_events", "usage_state", "ai_usage", "provider_spend", "week_plans", "cast_sheets", "series_episodes", "series",
 	}
 	// signup_grants holds no address, only a hash: it is what stops welcome credits being
 	// handed out again when someone deletes their account and signs up with the same email.

@@ -16,7 +16,6 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/library"
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
-	"github.com/Ferousco-dev/beyond-social/server/internal/storyboard"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
 
@@ -39,7 +38,6 @@ type Deps struct {
 	// RequireSignedCallbacks refuses provider callbacks while no webhook secret
 	// is set, instead of accepting them unsigned. On in production.
 	RequireSignedCallbacks bool
-	Workflows              WorkflowService
 
 	Accounts            *accounts.Service
 	AdminProfiles       AdminProfileStore
@@ -50,7 +48,6 @@ type Deps struct {
 	Vault               CredentialVault
 	Credits             CreditReader
 	Prices              CreditQuoter
-	Chat                ChatService
 	Media               MediaService
 	Social              SocialService
 	Posts               PostService
@@ -63,9 +60,7 @@ type Deps struct {
 	Transcriber         editor.Transcriber
 	CaptionBiller       ResourceBiller
 	Watcher             editor.Watcher
-	Storyboards         storyboard.Writer
 	Voiceover           VoiceoverSubmitter
-	StoryboardBiller    ResourceBiller
 	Billing             BillingService
 	Usage               UsageService
 	// PaymentFailing says whether a member's renewal payment failed. Optional: nil reads as never.
@@ -98,8 +93,6 @@ type Deps struct {
 	TalkingScenes TalkingSceneSubmitter
 	// LongVideos makes long videos on the server; nil turns the routes off.
 	LongVideos LongVideoService
-	// Compose is the New Video composer; nil turns its routes off.
-	Compose ComposeService
 	// AppURL is the web app the sign-in redirects back into.
 	AppURL string
 	// PublicBaseURL is this service's own address, reported by the admin setup check.
@@ -116,6 +109,10 @@ type Deps struct {
 	Insights          InsightsService
 	AssetGroups       AssetGroups
 	AssetLibrary      AssetLibrary
+	// Cast is the people and places videos were drawn with. Nil turns it off.
+	Cast Cast
+	// Series groups videos into episodes that share a cast. Nil turns it off.
+	Series Series
 	// VoiceLinks lets a phone record a voice through a QR code. Nil turns it off.
 	VoiceLinks VoiceLinks
 	// LibraryGroups files library assets into named groups. Nil turns groups off.
@@ -134,8 +131,6 @@ type App struct {
 	deps   Deps
 	limits *limiter
 	resets *resetGate
-	// rewrites caps the composer's prompt suggestions per person.
-	rewrites *rewriteGate
 	// drafts caps free script drafts, which cost a model call and the person nothing.
 	drafts *rewriteGate
 	// autofills caps free form filling.
@@ -150,7 +145,7 @@ type App struct {
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), rewrites: newRewriteGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -227,6 +222,17 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("PUT /api/v1/asset-groups/{id}", protected(http.HandlerFunc(a.updateAssetGroup)))
 	mux.Handle("DELETE /api/v1/asset-groups/{id}", protected(http.HandlerFunc(a.deleteAssetGroup)))
 	mux.Handle("POST /api/v1/asset-groups/{id}/consent", protected(http.HandlerFunc(a.consentAssetGroup)))
+	if a.deps.Series != nil {
+		mux.Handle("GET /api/v1/series", protected(revalidated(http.HandlerFunc(a.listSeries))))
+		mux.Handle("POST /api/v1/series", protected(http.HandlerFunc(a.createSeries)))
+		mux.Handle("DELETE /api/v1/series/{id}", protected(http.HandlerFunc(a.deleteSeries)))
+		mux.Handle("POST /api/v1/series/{id}/episodes", protected(http.HandlerFunc(a.addSeriesEpisode)))
+	}
+	if a.deps.Cast != nil {
+		mux.Handle("GET /api/v1/cast", protected(revalidated(http.HandlerFunc(a.listCast))))
+		mux.Handle("PATCH /api/v1/cast/{id}", protected(http.HandlerFunc(a.renameCastMember)))
+		mux.Handle("DELETE /api/v1/cast/{id}", protected(http.HandlerFunc(a.deleteCastMember)))
+	}
 	mux.Handle("GET /api/v1/assets", protected(revalidated(http.HandlerFunc(a.listLibraryAssets))))
 	mux.Handle("GET /api/v1/assets/groups", protected(revalidated(http.HandlerFunc(a.listLibraryGroups))))
 	mux.Handle("POST /api/v1/assets/groups", protected(http.HandlerFunc(a.createLibraryGroup)))
@@ -244,18 +250,13 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("PATCH /api/v1/assets/{id}", protected(http.HandlerFunc(a.relabelLibraryAsset)))
 	mux.Handle("POST /api/v1/assets/{id}/consent", protected(http.HandlerFunc(a.consentLibraryAsset)))
 	mux.Handle("DELETE /api/v1/assets/{id}", protected(http.HandlerFunc(a.deleteLibraryAsset)))
-	mux.Handle("PUT /api/v1/conversations/{id}/editor", protected(http.HandlerFunc(a.conversationEditor)))
 	mux.Handle("POST /api/v1/editor/watch", protected(http.HandlerFunc(a.editorWatch)))
 	mux.Handle("POST /api/v1/editor/scenes", protected(http.HandlerFunc(a.createScene)))
 	mux.Handle("GET /api/v1/editor/scenes/quote", protected(http.HandlerFunc(a.sceneQuote)))
 	mux.Handle("POST /api/v1/editor/transcribe", protected(http.HandlerFunc(a.editorTranscribe)))
 	mux.Handle("POST /api/v1/editor/assist", protected(http.HandlerFunc(a.editorAssist)))
-	mux.Handle("POST /api/v1/storyboard", protected(http.HandlerFunc(a.storyboardWrite)))
 	mux.Handle("POST /api/v1/compose/brief", protected(http.HandlerFunc(a.composeBrief)))
 	mux.Handle("POST /api/v1/compose/caption", protected(http.HandlerFunc(a.composeCaption)))
-	mux.Handle("POST /api/v1/compose/rewrite", protected(http.HandlerFunc(a.composeRewrite)))
-	mux.Handle("GET /api/v1/compose/edit/quote", protected(http.HandlerFunc(a.composeEditQuote)))
-	mux.Handle("POST /api/v1/compose/edit", protected(http.HandlerFunc(a.composeEdit)))
 	mux.Handle("POST /api/v1/voiceover", protected(http.HandlerFunc(a.createVoiceover)))
 	mux.Handle("POST /api/v1/voiceover/{id}/adopt", protected(http.HandlerFunc(a.adoptVoiceover)))
 	mux.Handle("POST /api/v1/editor/music", protected(http.HandlerFunc(a.createMusic)))
@@ -291,12 +292,6 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/media/{id}/confirm", protected(http.HandlerFunc(a.confirmMedia)))
 	mux.Handle("GET /api/v1/media/{id}/url", protected(http.HandlerFunc(a.mediaViewURL)))
 	mux.Handle("POST /api/v1/media/urls", protected(http.HandlerFunc(a.mediaViewURLs)))
-	mux.Handle("POST /api/v1/conversations", protected(http.HandlerFunc(a.createConversation)))
-	mux.Handle("GET /api/v1/conversations", protected(revalidated(http.HandlerFunc(a.listConversations))))
-	mux.Handle("GET /api/v1/conversations/{id}", protected(http.HandlerFunc(a.getConversation)))
-	mux.Handle("PATCH /api/v1/conversations/{id}", protected(http.HandlerFunc(a.renameConversation)))
-	mux.Handle("DELETE /api/v1/conversations/{id}", protected(http.HandlerFunc(a.archiveConversation)))
-	mux.Handle("POST /api/v1/conversations/{id}/messages", protected(http.HandlerFunc(a.sendMessage)))
 	mux.Handle("GET /api/v1/credits", protected(revalidated(http.HandlerFunc(a.myCredits))))
 	mux.Handle("GET /api/v1/credits/prices", protected(http.HandlerFunc(a.listMyPrices)))
 	mux.Handle("GET /api/v1/admin/credits/prices", protected(a.requireAdmin(a.listPrices)))
@@ -341,10 +336,6 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/discover/{id}/videos", protected(http.HandlerFunc(a.listDiscoveryVideos)))
 	mux.Handle("POST /api/v1/analyses", protected(http.HandlerFunc(a.submitAnalysis)))
 	mux.Handle("POST /api/v1/analyses/previews", protected(http.HandlerFunc(a.submitAnalysisPreview)))
-	mux.Handle("GET /api/v1/workflows/{id}", protected(http.HandlerFunc(a.getWorkflow)))
-	mux.Handle("POST /api/v1/workflows/{id}/approve", protected(http.HandlerFunc(a.approveWorkflow)))
-	mux.Handle("POST /api/v1/workflows/{id}/start", protected(http.HandlerFunc(a.startWorkflow)))
-	mux.Handle("POST /api/v1/workflows/{id}/cancel", protected(http.HandlerFunc(a.cancelWorkflow)))
 
 	return a.withCrashReports(withRecover(withLogging(jsonRouting(mux))))
 }

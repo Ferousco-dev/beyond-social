@@ -7,7 +7,17 @@ function voicedOver(part: LongPart): boolean {
 
 /** The part's clip is in, and so is its voice when that is laid under it. */
 export function partReady(part: LongPart): boolean {
-  return part.mediaId !== undefined && (!voicedOver(part) || part.voiceMediaId !== undefined);
+  return part.mediaId !== undefined && (!voicedOver(part) || part.inTake === true || part.voiceMediaId !== undefined);
+}
+
+/** How long the voice take that starts at a part runs: that part, then every part after it that rides on the take. */
+export function takeSeconds(parts: readonly LongPart[], from: number): number {
+  let total = parts[from]?.seconds ?? 0;
+  for (const next of parts.slice(from + 1)) {
+    if (next.inTake !== true) break;
+    total += next.seconds;
+  }
+  return total;
 }
 
 /** Every part is in, so the video can be joined. */

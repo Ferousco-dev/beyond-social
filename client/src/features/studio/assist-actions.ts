@@ -201,9 +201,11 @@ export async function startTalkingScene(input: z.input<typeof talkingSchema>): P
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 
-const longPlanResponse = z.object({ data: z.array(z.object({ shows: z.string(), says: z.string(), talk: z.boolean() })) });
+const longPlanResponse = z.object({
+  data: z.array(z.object({ shows: z.string(), says: z.string(), talk: z.boolean(), cuts: z.array(z.object({ shows: z.string(), seconds: z.number().int() })).optional() })),
+});
 
-export type PlannedPart = { readonly shows: string; readonly says: string; readonly talk: boolean };
+export type PlannedPart = z.infer<typeof longPlanResponse>["data"][number];
 
 /** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
 export async function planLong(input: { setting: string; story: string; seconds: readonly number[] }): Promise<readonly PlannedPart[] | null> {
