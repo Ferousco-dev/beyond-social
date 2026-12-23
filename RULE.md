@@ -59,6 +59,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **UI-25** A wait with no exact end shows a progress bar and roughly how long is left, from `timeLeft` in `lib/time-left.ts` (searches, video making).
 - **UI-26** The root layout never sets a canonical address; each public page names its own with `pageMetadata` (`own-search-address`, `lib/seo/site.test.ts`).
 - **UI-27** "About N videos a month" on a plan is worked out from the server's price for a second of video (`video_second_credits`), never typed in.
+- **UI-28** A video that stops offers "Try again". It says the cost first, makes only what is missing, and is a new purchase with fresh keys, saved before it is sent so a reload cannot pay twice (`core/long-retry.test.ts`).
 
 ## TEXT: Writing
 
