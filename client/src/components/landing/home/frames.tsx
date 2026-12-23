@@ -108,6 +108,27 @@ export function Desk({ url, className, children }: { url: string; className?: st
   );
 }
 
+const SCREEN_DIR = "/images/landing";
+
+/** Stills cut from a recording of the real app. */
+export const SCREEN = {
+  newVideo: `${SCREEN_DIR}/screen-new-video.jpg`,
+  configure: `${SCREEN_DIR}/screen-configure.jpg`,
+  review: `${SCREEN_DIR}/screen-review.jpg`,
+  script: `${SCREEN_DIR}/screen-script.jpg`,
+} as const;
+
+/** A real screen of the app, shown in the Safari window. */
+export function RealScreen({ url, src, className }: { url: string; src: string; className?: string }): ReactNode {
+  return (
+    <Desk url={url} className={className}>
+      <span className="relative block flex-1 bg-white">
+        <Image src={src} alt="" fill sizes="(max-width: 560px) 600px, 1000px" className="object-cover object-left-top" />
+      </span>
+    </Desk>
+  );
+}
+
 const RAIL = [
   { key: "home", icon: House },
   { key: "ideas", icon: Lightbulb },
