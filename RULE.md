@@ -97,6 +97,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-4** Single-use and money paths get a concurrency test (many racers, one winner).
 - **SEC-5** After sign-in, only same-site redirects, through `safeRedirect` (`safe-redirect.test.ts`). Connecting a social account is finished only by the signed-in person who started it (`TestASignInLinkSomeoneElseStartedCannotAttachYourAccountToTheirs`).
 - **SEC-13** People never see a Go error's own text, a browser's exception text, or a signed storage link (`TestNoHandlerSendsAnErrorsOwnTextToPeople`, `export-error.test.ts`, `TestAFailedDownloadNeverCarriesTheSignedLinkIntoLogs`).
+- **SEC-14** A server actions file (`"use server"`) exports only async functions and types. Anything else, such as a list of allowed values, stops every action in that file from running (`client/scripts/guards/server-actions.test.mjs`).
 - **SEC-6** The owner's email and personal details never go to outside services.
 - **SEC-7** A form with a password or key says `method="post"`, and its submit button stays disabled until the page script runs. Before that, the browser sends the form itself and would put every field in the address. Checked by the `secret-forms-post` guard.
 - **SEC-8** Every page and route the app ships is on the served list in `client/src/lib/availability.ts`. Checked by `availability.test.ts`.

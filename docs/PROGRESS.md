@@ -54,6 +54,16 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Admin saves work again (23 Dec 2026)
+
+Branch `fix/admin-saves-fail`.
+
+- Cause: `admin-console/actions.ts` is a server actions file, and it also exported two plain lists (`VIDEO_ENGINES`, `AUTO_ENGINES`). Next.js refuses to run any action from a file that exports something that is not an async function, so every save in the admin console threw: the model switch, prices, provider keys, the alert email. The build does not catch this; it only fails when a save is pressed.
+- Fix: the lists and the settings type moved to `admin-console/video-settings.ts`.
+- Check: `client/scripts/guards/server-actions.test.mjs` reads every server actions file and fails on any export that is not an async function or a type. Seen failing on the old file. Rule SEC-14 in RULE.md.
+
+Not checked: a real save on the signed-in admin page.
+
 ## Admin model switch no longer sticks (23 Dec 2026)
 
 Branch `fix/admin-model-switch-stuck`.

@@ -6,6 +6,8 @@ import { z } from "zod";
 import { goApi } from "@/lib/go-api/client";
 import { emptyResponse } from "@/lib/go-api/admin-schemas";
 
+import { AUTO_ENGINES, VIDEO_ENGINES, type VideoSettings } from "./video-settings";
+
 export type AdminResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 const NAME = z.string().regex(/^[a-z_]{2,40}$/);
@@ -129,19 +131,6 @@ export async function saveAlertEmail(email: string): Promise<AdminResult & { rea
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/dashboard/admin/alerts");
   return { ok: true, testSent: result.data.data.test_sent === true };
-}
-
-export const VIDEO_ENGINES = ["", "kling-4.0", "seedance-2.5", "happywan", "auto"] as const;
-export const AUTO_ENGINES = ["kling-3.0", "kling-4.0", "seedance-2.5", "happywan"] as const;
-export type VideoEngine = (typeof VIDEO_ENGINES)[number];
-export type AutoEngine = (typeof AUTO_ENGINES)[number];
-
-export interface VideoSettings {
-  readonly engine: VideoEngine;
-  readonly autoEngines: readonly AutoEngine[];
-  readonly heroPhotos: boolean;
-  readonly lipSync: "" | "omnihuman-1-5" | "omnihuman-2-0";
-  readonly voiceModel: "" | "v4";
 }
 
 export async function saveVideoSettings(settings: VideoSettings): Promise<AdminResult> {
