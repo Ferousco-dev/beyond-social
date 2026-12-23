@@ -31,7 +31,6 @@ export function AssetTile({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(asset.label);
   const meta = KIND_META[asset.kind];
-  const awaitingConsent = needsConsent(asset.kind) && asset.consent_at === null;
 
   function commit(): void {
     setEditing(false);
@@ -41,7 +40,7 @@ export function AssetTile({
   }
 
   if (asset.file_kind === "audio") {
-    return <AudioTile asset={asset} showKind={showKind} groups={groups} onMove={onMove} onRemove={onRemove} />;
+    return <AudioTile asset={asset} showKind={showKind} groups={groups} onConsent={onConsent} onMove={onMove} onRemove={onRemove} />;
   }
 
   return (
@@ -88,23 +87,7 @@ export function AssetTile({
         )}
         <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
           <span className="capitalize">{showKind ? meta.singular : asset.file_kind || meta.singular}</span>
-          {needsConsent(asset.kind) && !asset.pending ? (
-            awaitingConsent ? (
-              <button
-                type="button"
-                onClick={onConsent}
-                className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                <ShieldCheck className="size-3.5" aria-hidden />
-                Confirm consent
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-success">
-                <Check className="size-3.5" aria-hidden />
-                Consented
-              </span>
-            )
-          ) : null}
+          <ConsentBadge asset={asset} onConsent={onConsent} />
         </div>
       </div>
     </li>
@@ -116,12 +99,14 @@ function AudioTile({
   asset,
   showKind,
   groups,
+  onConsent,
   onMove,
   onRemove,
 }: {
   asset: ShownAsset;
   showKind: boolean;
   groups: readonly LibraryGroup[];
+  onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
 }) {
@@ -149,10 +134,36 @@ function AudioTile({
       ) : null}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{asset.label}</p>
-        <p className="text-xs capitalize text-ink-soft">{showKind ? KIND_META[asset.kind].singular : "Track"}</p>
+        <div className="flex items-center gap-3 text-xs text-ink-soft">
+          <span className="capitalize">{showKind ? KIND_META[asset.kind].singular : "Track"}</span>
+          <ConsentBadge asset={asset} onConsent={onConsent} />
+        </div>
       </div>
       {asset.pending ? null : <TileMenu asset={asset} groups={groups} onMove={onMove} onRemove={onRemove} inline />}
     </li>
+  );
+}
+
+/** The consent step for a face or voice: a button until it is given, then a tick. Every tile shows it. */
+function ConsentBadge({ asset, onConsent }: { asset: ShownAsset; onConsent: () => void }) {
+  if (!needsConsent(asset.kind) || asset.pending) return null;
+  if (asset.consent_at !== null) {
+    return (
+      <span className="inline-flex items-center gap-1 text-success">
+        <Check className="size-3.5" aria-hidden />
+        Consented
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onConsent}
+      className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <ShieldCheck className="size-3.5" aria-hidden />
+      Confirm consent
+    </button>
   );
 }
 

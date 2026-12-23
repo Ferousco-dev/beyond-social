@@ -7,7 +7,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { useTimeout } from "@/lib/hooks/use-timers";
 
-import { verifyOtpAction, type AuthResult } from "../actions";
+import { resendCodeAction, verifyOtpAction, type AuthResult } from "../actions";
 import { FormStatus } from "./form-status";
 import { OtpInput } from "./otp-input";
 import { SubmitButton } from "./submit-button";
@@ -33,6 +33,15 @@ export function OtpForm() {
 
   useTimeout(() => setSeconds((value) => value - 1), seconds > 0 ? 1000 : null, seconds);
 
+  function resend() {
+    setResult(null);
+    setSeconds(RESEND_SECONDS);
+    startTransition(async () => {
+      const response = await resendCodeAction({ email });
+      setResult(response.status === "error" ? response : { status: "success", message: "We sent a new code." });
+    });
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     setResult(null);
@@ -48,6 +57,7 @@ export function OtpForm() {
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
       {result?.status === "error" ? <FormStatus status="error" message={result.message} /> : null}
+      {result?.status === "success" && result.message ? <FormStatus status="success" message={result.message} /> : null}
 
       <OtpInput value={code} onChange={setCode} disabled={pending} />
 
@@ -66,7 +76,8 @@ export function OtpForm() {
         ) : (
           <button
             type="button"
-            onClick={() => setSeconds(RESEND_SECONDS)}
+            onClick={resend}
+            disabled={pending}
             className="cursor-pointer font-medium text-primary hover:underline"
           >
             Resend code

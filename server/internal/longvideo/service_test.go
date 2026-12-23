@@ -24,6 +24,9 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) Create(_ context.Context, v Video, _ string) (Video, bool, error) {
+	if v.CreatedAt.IsZero() {
+		v.CreatedAt = time.Now()
+	}
 	v.ID = uuid.NewString()
 	f.videos[v.ID] = v
 	return v, true, nil
@@ -691,5 +694,121 @@ func TestAVideoHandedBackKeepsItsTakesAndNeverMixesOldVoices(t *testing.T) {
 	}
 	if forged.Parts[1].InTake {
 		t.Fatal("a part cannot ride on a take that does not exist")
+	}
+}
+
+func TestAFailedClipIsMadeAgainWithoutPayingForItsFinishedVoiceAgain(t *testing.T) {
+	for name, talk := range map[string]bool{"heard over the pictures": false, "said to the camera": true} {
+		t.Run(name, func(t *testing.T) {
+			s, store, w := setup()
+			created, _, err := s.Create(context.Background(), video(Part{Prompt: "Kitchen", Seconds: 5, Says: "Look at this light.", Talk: talk}), "k1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.finish(created.Parts[0].VoiceJobID, jobs.StatusCompleted)
+			s.Handle(context.Background(), store.videos[created.ID])
+			clip := store.videos[created.ID].Parts[0].JobID
+			if clip == "" {
+				t.Fatal("the clip did not start")
+			}
+			w.finish(clip, jobs.StatusFailed)
+			s.Handle(context.Background(), store.videos[created.ID])
+
+			done := run(t, s, store, created.ID, w, finishAll(w))
+			if done.State != StateCompleted {
+				t.Fatalf("video %s", done.State)
+			}
+			if w.voices != 1 {
+				t.Fatalf("the voice was made %d times; a failed clip must reuse the finished voice", w.voices)
+			}
+		})
+	}
+}
+
+func TestAVideoPausedForDaysStopsSoALaterTopUpIsNotSpentOnIt(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(4)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finishAll(w)()
+	w.refuse = credits.ErrInsufficient
+	s.Handle(context.Background(), store.videos[created.ID])
+	if got := store.videos[created.ID].State; got != StatePaused {
+		t.Fatalf("video %s, want paused", got)
+	}
+
+	s.Now = func() time.Time { return created.CreatedAt.Add(PausedGiveUpAfter + time.Hour) }
+	w.refuse = nil
+	started := len(w.scenes)
+	s.Handle(context.Background(), store.videos[created.ID])
+	stopped := store.videos[created.ID]
+	if stopped.State != StateFailed || stopped.Message != msgWaitedTooLong {
+		t.Fatalf("video %s %q, want stopped after waiting too long", stopped.State, stopped.Message)
+	}
+	if len(w.scenes) != started {
+		t.Fatalf("a top-up after the wait started %d old parts", len(w.scenes)-started)
+	}
+}
+
+func TestATourMakesOnlyThePresenterTalkingNeverAClipOfThePlace(t *testing.T) {
+	s, store, w := setup()
+	face, home := uuid.NewString(), uuid.NewString()
+	tour := video(
+		Part{Prompt: "Your own footage", Seconds: 14, MediaID: home, SourceSeconds: 28},
+		Part{Prompt: "Your own footage", Seconds: 14, MediaID: home, SourceSeconds: 28, TrimIn: 14},
+		Part{Prompt: "Talking to the camera", Seconds: 14, Says: "Welcome in. This is the hallway.", Talk: true, ImageMediaID: face},
+		Part{Prompt: "Talking to the camera", Seconds: 14, Says: "And here is the kitchen.", Talk: true, ImageMediaID: face},
+	)
+	tour.Sound, tour.ImageMediaID = false, face
+	created, _, err := s.Create(context.Background(), tour, uuid.NewString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("state = %s: %+v", done.State, done.Parts)
+	}
+	if len(w.scenes) != 0 {
+		t.Fatalf("%d clips were drawn; the person's own video must play as it is", len(w.scenes))
+	}
+	if w.voices != 2 || w.talks != 2 {
+		t.Fatalf("voices = %d, talks = %d, want one of each for both talking parts", w.voices, w.talks)
+	}
+	for _, talk := range w.talked {
+		if talk.ImageMediaID != face {
+			t.Fatalf("the talking part used %q, not the person's photo", talk.ImageMediaID)
+		}
+	}
+	if done.Parts[0].MediaID != home || done.Parts[1].TrimIn != 14 {
+		t.Fatalf("the footage was changed: %+v", done.Parts[:2])
+	}
+}
+
+func TestAPickedPersonGoesWithEveryPartEvenOneThatShowsAProduct(t *testing.T) {
+	s, store, w := setup()
+	ada, soap := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "1b7d0c52-6a3e-4f0b-8d2c-9e4a7f3b5c21"
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada says hello", Seconds: 5, ImageMediaID: ada, PersonMediaID: ada},
+		Part{Prompt: "The soap on a shelf", Seconds: 5, ImageMediaID: soap, PersonMediaID: ada},
+	), "k-person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 2 {
+		t.Fatalf("%d clips made, want 2", len(w.scenes))
+	}
+	for i, scene := range w.scenes {
+		if scene.PersonMediaID != ada {
+			t.Fatalf("part %d was made without the picked person: %+v", i+1, scene)
+		}
+	}
+	if w.scenes[1].ImageMediaID != soap {
+		t.Fatalf("the product part still shows its product: %+v", w.scenes[1])
+	}
+	bad := video(Part{Prompt: "x", Seconds: 5, PersonMediaID: "not-an-id"})
+	if _, _, err := s.Create(context.Background(), bad, "k-bad-person"); err == nil {
+		t.Fatal("a picked person that is not a media id was accepted")
 	}
 }

@@ -46,6 +46,15 @@ const mediaFields = {
 export const CAPTION_PRESETS = ["classic", "karaoke", "pill", "box", "minimal"] as const;
 export type CaptionPreset = (typeof CAPTION_PRESETS)[number];
 
+/** A video shown small in a circle over the main video. Position is its centre; size is its width as a share of the frame's width. */
+const bubbleSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.05).max(1),
+  /** Hidden from the picture while its sound still plays. */
+  hidden: z.boolean().optional(),
+});
+
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 const captionStyleSchema = z.object({
@@ -65,7 +74,7 @@ export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 const wordSchema = z.object({ text: z.string().max(80), start: z.number().min(0), end: z.number().min(0) });
 
 export const itemSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("video"), ...mediaFields, ...animation }),
+  z.object({ kind: z.literal("video"), ...mediaFields, ...animation, bubble: bubbleSchema.optional() }),
   z.object({ kind: z.literal("audio"), ...mediaFields }),
   z.object({
     kind: z.literal("image"),
@@ -94,8 +103,8 @@ export const itemSchema = z.discriminatedUnion("kind", [
 ]);
 export type Item = z.infer<typeof itemSchema>;
 
-/** Which kind of item each kind of track holds. */
-export const TRACK_ACCEPTS = { text: "text", video: "video", audio: "audio", overlay: "image", caption: "caption" } as const;
+/** Which kinds of item each kind of track holds. The overlay track holds pictures, and videos shown in a bubble. */
+export const TRACK_ACCEPTS = { text: ["text"], video: ["video"], audio: ["audio"], overlay: ["image", "video"], caption: ["caption"] } as const satisfies Record<string, readonly Item["kind"][]>;
 export type TrackKind = keyof typeof TRACK_ACCEPTS;
 
 const trackSchema = z.object({
@@ -159,10 +168,16 @@ export const longPartSchema = z.object({
   inTake: z.boolean().optional(),
   /** The picture this part starts from, when each part has its own; otherwise the video's one picture. */
   imageMediaId: z.string().uuid().optional(),
+  /** The picked person's photo, kept in every shot of this part. */
+  personMediaId: z.string().uuid().optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
   sourceSeconds: z.number().positive().max(3600).optional(),
   /** Where in that footage this part starts, when a long video is cut into several parts. */
   trimIn: z.number().min(0).max(3600).optional(),
+  /** Plays in a bubble over the footage instead of taking its own place in the video: the agent talking over their tour. */
+  over: z.boolean().optional(),
+  /** Where an over part starts, in seconds from the start of the video. */
+  overAt: z.number().min(0).max(3600).optional(),
 });
 export type LongPart = z.infer<typeof longPartSchema>;
 

@@ -113,3 +113,7 @@ Left:
 - The code behind those routes is still in the repository, unused: `server/internal/orchestrator`, most of `server/internal/chat` (its script writer is still used by Live Avatar), and `server/internal/videoedit`. Their database tables and price rows are untouched. Deleting them is a follow-up.
 - The browser's own long-video cutter (`planLongVideo` in `client/src/features/generate-form/long-video.ts`). It is the fallback when the server planner fails, and the only planner for a long video with no look.
 - The two other kinds of video, talking (avatar) and conversation, still have their own start code and do not use the saved cast, the shot review or series.
+
+## A person you pick (23 Dec 2026)
+
+A person picked from your own photos now takes the same route as a saved cast: their photo and one scene drawn from it are sent with every part, so they are in every shot, and the finished clip is checked against the photo. See RULE.md CAST-28 to CAST-30. Not yet proven on a paid render.

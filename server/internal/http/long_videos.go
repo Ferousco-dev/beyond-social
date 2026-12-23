@@ -95,6 +95,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 			Says          string  `json:"says"`
 			Talk          bool    `json:"talk"`
 			ImageMediaID  string  `json:"image_media_id"`
+			PersonMediaID string  `json:"person_media_id"`
 			MediaID       string  `json:"media_id"`
 			SourceSeconds float64 `json:"source_seconds"`
 			TrimIn        float64 `json:"trim_in"`
@@ -121,7 +122,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		files = append(files, req.ImageMediaID)
 	}
 	for i, p := range req.Parts {
-		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, ImageMediaID: p.ImageMediaID,
+		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID,
 			MediaID: p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 		if len(p.Shots) > scenes.MaxShots {
 			writeError(w, http.StatusBadRequest, "invalid_request", "a part has at most 5 shots")
@@ -130,7 +131,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		for _, shot := range p.Shots {
 			v.Parts[i].Shots = append(v.Parts[i].Shots, longvideo.Shot{Prompt: shot.Prompt, Seconds: shot.Seconds})
 		}
-		for _, id := range []string{p.ImageMediaID, p.MediaID, p.VoiceMediaID} {
+		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.MediaID, p.VoiceMediaID} {
 			if id != "" {
 				files = append(files, id)
 			}
@@ -143,7 +144,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 	created, isNew, err := a.deps.LongVideos.Create(r.Context(), v, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, longvideo.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, longvideo.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 	case writeCreditError(w, err):

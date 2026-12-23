@@ -150,6 +150,17 @@ func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string
 		go h.refresh(context.WithoutCancel(ctx), entry, userID, *stale, withPortrait)
 		return nil, ErrHeroDrawing
 	}
+	entry, err = h.begin(userID, key)
+	if err != nil {
+		return nil, err
+	}
+	go h.draw(context.WithoutCancel(ctx), entry, userID, look, aspectRatio, withPortrait)
+	return nil, ErrHeroDrawing
+}
+
+// begin books a drawing while holding the lock, unless this person has had
+// their share for the hour.
+func (h *HeroPhotos) begin(userID, key string) (*hero, error) {
 	now := h.now()
 	recent := []time.Time{}
 	for _, at := range h.started[userID] {
@@ -162,10 +173,84 @@ func (h *HeroPhotos) entry(ctx context.Context, userID, look, aspectRatio string
 		return nil, errTooManyHeroes
 	}
 	h.started[userID] = append(recent, now)
-	entry = &hero{done: make(chan struct{}), at: now}
+	entry := &hero{done: make(chan struct{}), at: now}
 	h.drawn[key] = entry
-	go h.draw(context.WithoutCancel(ctx), entry, userID, look, aspectRatio, withPortrait)
-	return nil, ErrHeroDrawing
+	return entry, nil
+}
+
+// PersonHero draws the scene a picked person is kept in. *HeroPhotos
+// satisfies it.
+type PersonHero interface {
+	PersonSheet(ctx context.Context, userID string, pick PersonPick, aspectRatio string) (Sheet, error)
+}
+
+// PersonPick is a person someone chose for their video from their own photos.
+type PersonPick struct {
+	// Key names the person, the picture shown with them and the setting, so
+	// the same pick is drawn once.
+	Key string
+	// Photo is the person's own photo, where KIE reads it.
+	Photo string
+	// With is a product or place this part of the video shows, or "".
+	With string
+	// Setting says where they are and what is happening.
+	Setting string
+}
+
+// PersonSheet returns what keeps a picked person in every shot: a scene drawn
+// from their own photo, and the photo itself as the close-up. It never waits.
+// An empty sheet means hidden stills are off, and the clip opens on the photo
+// as it always did.
+func (h *HeroPhotos) PersonSheet(ctx context.Context, userID string, pick PersonPick, aspectRatio string) (Sheet, error) {
+	if h == nil || h.Enabled == nil || !h.Enabled(ctx) || pick.Photo == "" {
+		return Sheet{}, nil
+	}
+	key := userID + "\x00person\x00" + aspectRatio + "\x00" + pick.Key
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry, err, settled := h.held(key)
+	if settled {
+		if err != nil || entry == nil {
+			return Sheet{}, err
+		}
+		return Sheet{Scene: entry.url, Portrait: pick.Photo}, nil
+	}
+	entry, err = h.begin(userID, key)
+	if err != nil {
+		return Sheet{}, err
+	}
+	go h.drawPerson(context.WithoutCancel(ctx), entry, pick, aspectRatio)
+	return Sheet{}, ErrHeroDrawing
+}
+
+// PersonScenePrompt is how a picked person's scene is drawn: the same person
+// as in their photo, never a new face.
+func PersonScenePrompt(setting string, withPicture bool) string {
+	prompt := "A candid photo taken on a phone of the person in the first reference picture, with exactly the same face, hair, skin tone and build. "
+	if withPicture {
+		prompt += "The second reference picture is the product or place to show: keep it exactly as it is, with the person beside it or in it. "
+	}
+	if setting != "" {
+		prompt += "Where they are and what is happening: " + setting + ". If that describes a different-looking person, the reference picture wins. "
+	}
+	return prompt + "Ordinary available light from a real source, true colours, no retouching or beauty filter. " +
+		"Nothing written anywhere, no logos, no frames or borders."
+}
+
+func (h *HeroPhotos) drawPerson(ctx context.Context, e *hero, pick PersonPick, aspectRatio string) {
+	defer close(e.done)
+	defer func() {
+		h.mu.Lock()
+		e.at = h.now()
+		h.mu.Unlock()
+	}()
+	ctx, cancel := context.WithTimeout(ctx, h.wait())
+	defer cancel()
+	references := []string{pick.Photo}
+	if pick.With != "" {
+		references = append(references, pick.With)
+	}
+	e.url, e.err = h.drawOne(ctx, PersonScenePrompt(pick.Setting, pick.With != ""), references, aspectRatio)
 }
 
 // Known returns the pictures already drawn for a look, with their close-up,

@@ -51,6 +51,10 @@ const (
 	Every = 10 * time.Second
 	// PausedEvery is how often a video waiting on credits tries again.
 	PausedEvery = time.Minute
+	// PausedGiveUpAfter stops a video still waiting on credits or a limit this
+	// long after it was made, so a top-up days later is not spent on a video the
+	// person has moved on from. What was made stays on the timeline.
+	PausedGiveUpAfter = 3 * 24 * time.Hour
 )
 
 var (
@@ -71,10 +75,12 @@ type Part struct {
 	Shots        []Shot    `json:"shots,omitempty"`
 	VoiceKey     string    `json:"voice_key,omitempty"`
 	ImageMediaID string    `json:"image_media_id,omitempty"`
-	JobID        string    `json:"job_id,omitempty"`
-	VoiceJobID   string    `json:"voice_job_id,omitempty"`
-	MediaID      string    `json:"media_id,omitempty"`
-	VoiceMediaID string    `json:"voice_media_id,omitempty"`
+	// PersonMediaID is a photo of the person the user picked, kept in every shot of the part.
+	PersonMediaID string `json:"person_media_id,omitempty"`
+	JobID         string `json:"job_id,omitempty"`
+	VoiceJobID    string `json:"voice_job_id,omitempty"`
+	MediaID       string `json:"media_id,omitempty"`
+	VoiceMediaID  string `json:"voice_media_id,omitempty"`
 	// InTake marks a part whose words are in the voice take of an earlier
 	// part, so one take runs across the cuts and it records none of its own.
 	InTake        bool    `json:"in_take,omitempty"`

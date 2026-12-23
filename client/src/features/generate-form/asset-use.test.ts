@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { footageNotes, unusedAssetNotes, videoShots, type AssetChoices, type UsableAsset } from "./asset-use.ts";
+import { footageNotes, keptPerson, personPhoto, unusedAssetNotes, videoShots, type AssetChoices, type UsableAsset } from "./asset-use.ts";
 
 const assets: UsableAsset[] = [
   { id: "f", label: "Ada", file_kind: "image" },
@@ -55,4 +55,17 @@ test("place videos that cannot play say why", () => {
   assert.deepEqual(footageNotes([{ label: "Hall", seconds: 12 }]), []);
   assert.match(footageNotes([{ label: "Blink", seconds: 2 }])[0] ?? "", /"Blink" is under 3 seconds/);
   assert.match(footageNotes([{ label: "Broken", seconds: null }])[0] ?? "", /"Broken" could not be read/);
+});
+
+test("a picked person's photo goes with every clip, and a person saved as a video does not", () => {
+  const saved = [
+    { id: "f", media_id: "m-ada", file_kind: "image" },
+    { id: "v", media_id: "m-clip", file_kind: "video" },
+  ];
+  assert.equal(personPhoto("f", saved), "m-ada");
+  assert.equal(personPhoto("v", saved), "");
+  assert.equal(personPhoto("", saved), "");
+  assert.equal(personPhoto("gone", saved), "");
+  assert.deepEqual(keptPerson({ personMediaId: "m-ada" }), { personMediaId: "m-ada" });
+  assert.deepEqual(keptPerson({ personMediaId: "" }), {});
 });

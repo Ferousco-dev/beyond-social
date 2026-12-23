@@ -38,7 +38,7 @@ func (a *App) editorID(w http.ResponseWriter, r *http.Request) (string, bool) {
 func (a *App) editorError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, editor.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, editor.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 	case errors.Is(err, editor.ErrStale):
@@ -57,7 +57,7 @@ func (a *App) listEditorProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, err := intParam(r, "limit", editor.MaxProjects, 1, editor.MaxProjects)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	items, err := a.deps.Editor.List(r.Context(), userID, limit)

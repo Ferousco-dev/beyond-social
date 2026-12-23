@@ -192,10 +192,20 @@ func run() error {
 		price, err := creditService.Quote(ctx, action)
 		return err == nil && price > 0
 	}), generate.GeminiPicker{Client: geminiClient})
-	mediaBuilders[generate.JobType] = generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}.Build
+	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
+	mediaBuilders[generate.JobType] = clipBuilder.Build
 	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher, Face: func(ctx context.Context, job jobs.Job) string {
 		req, err := generate.ParseArgs(job.Input)
-		if err != nil || req.Look == "" || req.ImageMediaID != "" {
+		if err != nil {
+			return ""
+		}
+		if req.PersonMediaID != "" {
+			if !heroPhotos.Enabled(ctx) {
+				return ""
+			}
+			return clipBuilder.PersonPhoto(ctx, job)
+		}
+		if req.Look == "" || req.ImageMediaID != "" {
 			return ""
 		}
 		ratio := req.AspectRatio
@@ -388,7 +398,7 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	sweeper := &credits.Sweeper{Open: creditStore, Jobs: jobBiller, Searches: searchBiller}
+	sweeper := &credits.Sweeper{Open: creditStore, Jobs: jobBiller, Searches: searchBiller, Requests: credits.NewActionBiller(creditService, credits.ActionEditorAssist)}
 	monitor := &providers.Monitor{
 		Checker: providers.NewChecker(), Key: vault.Key, Alerts: alertService,
 		Snapshot:  creditStore.SaveSnapshot,

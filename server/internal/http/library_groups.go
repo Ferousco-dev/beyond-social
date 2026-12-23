@@ -142,9 +142,9 @@ func (a *App) groupTarget(w http.ResponseWriter, r *http.Request) (auth.Identity
 func writeLibraryGroupError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, assetlib.ErrGroupNameTaken):
-		writeError(w, http.StatusConflict, "name_taken", err.Error())
+		writeError(w, http.StatusConflict, "name_taken", plain(err))
 	case errors.Is(err, assetlib.ErrTooManyGroups):
-		writeError(w, http.StatusConflict, "too_many_groups", err.Error())
+		writeError(w, http.StatusConflict, "too_many_groups", plain(err))
 	case errors.Is(err, assetlib.ErrGroupNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that group; it may have been deleted, so refresh the page")
 	default:

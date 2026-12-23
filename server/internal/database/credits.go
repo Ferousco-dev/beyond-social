@@ -190,6 +190,37 @@ func (s *CreditStore) OpenSearches(ctx context.Context, olderThan time.Duration,
 	return out, rows.Err()
 }
 
+// OpenRequestCharges lists reservations older than olderThan that were never
+// closed and belong to no job or search: work charged inside one request that
+// the process never finished. Each is refunded.
+func (s *CreditStore) OpenRequestCharges(ctx context.Context, olderThan time.Duration, limit int) ([]credits.OpenResource, error) {
+	rows, err := s.pool.Query(ctx, `
+		select r.id, l.user_id::text, false
+		from public.credit_ledger l
+		cross join lateral (select substr(l.idempotency_key, 9) as id) r
+		where l.kind = 'reserve'
+		  and l.idempotency_key like 'reserve:%'
+		  and l.created_at < now() - make_interval(secs => $1)
+		  and l.created_at > now() - interval '7 days'
+		  and not exists (select 1 from public.credit_ledger c where c.idempotency_key = 'close:' || r.id)
+		  and not exists (select 1 from public.jobs j where j.id::text = r.id)
+		  and not exists (select 1 from public.discoveries d where d.id::text = r.id)
+		limit $2`, olderThan.Seconds(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []credits.OpenResource{}
+	for rows.Next() {
+		var c credits.OpenResource
+		if err := rows.Scan(&c.ID, &c.UserID, &c.Delivered); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 func (s *CreditStore) DailyUsage(ctx context.Context, userID, limitKey string, since time.Time) (int, int, bool, error) {
 	var spent int
 	var limit *int

@@ -1,7 +1,8 @@
 "use client";
 
-import { Maximize2, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "@/components/icons";
+import { Eye, EyeOff, Maximize2, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "@/components/icons";
 
+import { MAX_BUBBLE_SIZE, MIN_BUBBLE_SIZE, bubbleOf, setBubbles, withBubble, type Bubble } from "../../core/bubble.ts";
 import { locate } from "../../core/find.ts";
 import { setSpeed, updateItem } from "../../core/ops.ts";
 import { type Item } from "../../core/types.ts";
@@ -15,7 +16,32 @@ function change(id: string, patch: Record<string, unknown>): void {
   useStudio.getState().edit((p) => updateItem(p, id, patch), `${id}:${Object.keys(patch).join(",")}`);
 }
 
-function Fields({ item }: { item: Item }) {
+/** The circle a video sits in over the main video: shown or hidden, its size and where it sits. */
+function BubbleFields({ id, bubble }: { id: string; bubble: Bubble }) {
+  const set = (patch: Partial<Bubble>): void => {
+    useStudio.getState().edit((p) => setBubbles(p, id, withBubble(bubble, patch)), `${id}:bubble:${Object.keys(patch).join(",")}`);
+  };
+  const hidden = bubble.hidden === true;
+  const Icon = hidden ? EyeOff : Eye;
+  return (
+    <Section title="Bubble">
+      <button
+        type="button"
+        aria-pressed={!hidden}
+        onClick={() => set({ hidden: !hidden })}
+        className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-hairline bg-canvas text-sm font-medium text-ink hover:bg-cloud"
+      >
+        <Icon className="size-4" aria-hidden />
+        {hidden ? "Show on video" : "Hide from video"}
+      </button>
+      <SliderRow label="Size" Icon={Maximize2} unit="%" min={MIN_BUBBLE_SIZE * 100} max={MAX_BUBBLE_SIZE * 100} value={Math.round(bubble.size * 100)} disabled={hidden} onChange={(v) => set({ size: v / 100 })} />
+      <SliderRow label="Across" Icon={MoveHorizontal} unit="%" min={2} max={98} value={Math.round(bubble.x * 100)} disabled={hidden} onChange={(v) => set({ x: v / 100 })} />
+      <SliderRow label="Down" Icon={MoveVertical} unit="%" min={2} max={98} value={Math.round(bubble.y * 100)} disabled={hidden} onChange={(v) => set({ y: v / 100 })} />
+    </Section>
+  );
+}
+
+function Fields({ item, bubble }: { item: Item; bubble: Bubble | undefined }) {
   switch (item.kind) {
     case "caption":
     case "text":
@@ -53,6 +79,7 @@ function Fields({ item }: { item: Item }) {
       if (item.kind !== "video" && item.kind !== "audio") return null;
       return (
         <>
+          {bubble ? <BubbleFields id={item.id} bubble={bubble} /> : null}
           <Section title="Basic" onReset={() => change(item.id, { volume: 1 })}>
             <SliderRow label="Volume" Icon={Volume2} unit="%" min={0} max={100} value={Math.round(Math.min(1, item.volume) * 100)} onChange={(v) => change(item.id, { volume: v / 100 })} />
           </Section>
@@ -67,7 +94,8 @@ function Fields({ item }: { item: Item }) {
 export function InspectorPanel() {
   const project = useStudio(selectProject);
   const selection = useStudio((s) => s.selection);
-  const item = selection ? locate(project, selection)?.item : undefined;
+  const located = selection ? locate(project, selection) : null;
+  const item = located?.item;
 
   if (!item) {
     return (
@@ -83,7 +111,7 @@ export function InspectorPanel() {
       <p className="font-mono text-xs text-ink-soft">
         {formatTimecode(item.start)} · {item.duration.toFixed(1)}s
       </p>
-      <Fields item={item} />
+      <Fields item={item} bubble={located ? bubbleOf(located.track, item) : undefined} />
     </div>
   );
 }

@@ -7,13 +7,14 @@ import { Select } from "@/components/ui/select";
 import type { LibraryAsset } from "@/features/asset-library/types";
 import { useLibrary } from "@/features/asset-library/use-library";
 
-import { footageNotes, unusedAssetNotes, videoShots } from "./asset-use";
+import { footageNotes, personPhoto, unusedAssetNotes, videoShots } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
 import { shortestForShots, type Shot } from "./long-video";
 import { splitsIntoParts } from "./scene-quotes";
 import { MoreShots } from "./more-shots";
+import { tourNote, tourOf } from "./tour";
 import type { GenerateFormValues } from "./types";
 
 /**
@@ -62,13 +63,13 @@ export function StepAssets({
       .filter((asset): asset is LibraryAsset => asset !== undefined && (asset.file_kind === "image" || isPlaceVideo(asset)));
     const shotsNow = (): Shot[] =>
       usable.flatMap((asset) => {
-        if (asset.file_kind === "image") return [{ mediaId: asset.media_id }];
+        if (asset.file_kind === "image") return [asset.kind === "face" ? { mediaId: asset.media_id, person: true } : { mediaId: asset.media_id }];
         const seconds = knownLength(asset.media_id);
         return typeof seconds === "number" ? [{ mediaId: asset.media_id, footageSeconds: seconds }] : [];
       });
     const talking = next.faceAssetId !== "" && next.voiceAssetId !== "";
     const firstFrameId = usable.find((asset) => asset.file_kind === "image")?.media_id ?? "";
-    onChange({ ...patch, firstFrameId, assetShots: talking ? [] : shotsNow() });
+    onChange({ ...patch, firstFrameId, personMediaId: talking ? "" : personPhoto(next.faceAssetId, assets), assetShots: talking ? [] : shotsNow() });
     const unread = usable.filter((asset) => isPlaceVideo(asset) && knownLength(asset.media_id) === undefined);
     if (talking || unread.length === 0) return;
     const ticket = latestPick.current + 1;
@@ -80,11 +81,20 @@ export function StepAssets({
 
   const notes = unusedAssetNotes(values, assets);
   const shots = videoShots(values);
-  const needed = shortestForShots(shots);
+  const tour = tourOf(shots);
+  const needed = tour ? tour.seconds : shortestForShots(shots);
+  const byMedia = (mediaId: string): LibraryAsset | undefined => assets.find((asset) => asset.media_id === mediaId);
+  const tourNotes = tour
+    ? tourNote(tour, {
+        person: byMedia(tour.faceMediaId)?.label ?? "",
+        unused: shots.flatMap((shot) => (shot.footageSeconds === undefined && shot.mediaId !== tour.faceMediaId ? [byMedia(shot.mediaId)?.label ?? "A picture"] : [])),
+      })
+    : [];
   const placeVideos = [values.environmentAssetId, ...values.moreShots.map((shot) => shot.assetId)]
     .map((id) => assets.find((asset) => asset.id === id))
     .filter((asset): asset is LibraryAsset => asset !== undefined && isPlaceVideo(asset));
   const allNotes = [
+    ...tourNotes,
     ...notes,
     ...footageNotes(
       placeVideos.flatMap((asset) => {

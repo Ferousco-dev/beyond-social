@@ -96,6 +96,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-3** Every request checks sign-in and ownership on the server. Every guard is proven: break it on purpose, show a test fails, put it back.
 - **SEC-4** Single-use and money paths get a concurrency test (many racers, one winner).
 - **SEC-5** After sign-in, only same-site redirects, through `safeRedirect` (`safe-redirect.test.ts`). Connecting a social account is finished only by the signed-in person who started it (`TestASignInLinkSomeoneElseStartedCannotAttachYourAccountToTheirs`).
+- **SEC-13** People never see a Go error's own text, a browser's exception text, or a signed storage link (`TestNoHandlerSendsAnErrorsOwnTextToPeople`, `export-error.test.ts`, `TestAFailedDownloadNeverCarriesTheSignedLinkIntoLogs`).
 - **SEC-6** The owner's email and personal details never go to outside services.
 - **SEC-7** A form with a password or key says `method="post"`, and its submit button stays disabled until the page script runs. Before that, the browser sends the form itself and would put every field in the address. Checked by the `secret-forms-post` guard.
 - **SEC-8** Every page and route the app ships is on the served list in `client/src/lib/availability.ts`. Checked by `availability.test.ts`.
@@ -104,6 +105,12 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **SEC-11** The credit ledger only gains rows. The database refuses edits and deletes, and refuses deleting a profile that has credit history; a mistake is fixed with a correcting row (a credit adjustment). Closing an account soft-deletes the sign-in so nothing cascades. A nightly check alerts an admin if any balance is not the sum of its ledger. Held by `TestTheCreditLedgerRefusesEditsAndDeletes`, `TestAProfileWithCreditHistoryCannotBeHardDeleted`, `TestTheLedgerCheckFindsABalanceThatDoesNotMatchItsHistory` and `TestRemoveUserSoftDeletesSoTheProfileAndCreditHistoryStay`.
 - **SEC-10** A payment adds credits or plan time only when Stripe's signed message shows exactly the amount and currency we asked for, and only once however often it arrives. The browser names a plan, an interval and a method, never a price. Held by `TestAPlanPaymentForTheWrongAmountAddsNothing`, `TestAPackPaidForTheWrongAmountAddsNothing`, `TestManyCopiesOfOnePaidMessageAddCreditsAndTimeExactlyOnce` and `TestBillingEndpoints`.
 
+## VIDEO: How videos are put together
+
+- **VIDEO-1** A person and their own place video are one video, never two parts. The place video plays whole and untouched as the base, and the person talks over all of it in a bubble on the overlay track. No clip is made of the person alone, and no AI redraws the footage. Client complaint, 22 Dec 2026. Held by `tour.test.ts`, `long-schedule.test.ts` and `TestATourMakesOnlyThePresenterTalkingNeverAClipOfThePlace`.
+- **VIDEO-2** A video on the overlay track is always a bubble, so it can never cover the main video. Moving, resizing or hiding it holds for every clip of that presenter. Preview and export draw it with the same code (`drawFrame`). Held by `bubble.test.ts` and `long-layout.test.ts`.
+- **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
+
 ## COST: Paid services
 
 - **COST-1** Never start a real video, avatar or voice generation while testing without asking. Credits are limited and not refunded.
@@ -111,6 +118,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **COST-3** `client/.env.local` and `server/.env` point at production. Never submit sign-up, sign-in or payment forms from a local site, and never press buttons that spend credits.
 - **COST-4** A page never gives up on a paid job before the server does, and a status read that failed because the API was slow or asleep never ends a wait. Held by `search-timing.test.ts`, `job-timing.test.ts` and `read-failure.test.ts`.
 - **COST-5** A search is charged only when its owner gets the results. Empty searches are refunded at once, unread ones after 30 minutes. Held by `charge_test.go` (discovery) and `TestASearchNobodyReadIsRefundedOnlyAfterItHasWaitedToBeSeen`.
+- **COST-6** Every charge closes, even when the process stops mid-request: the sweeper refunds request charges after 15 minutes. A retry never pays again for a part that already finished. Held by `TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning` and `TestAFailedClipIsMadeAgainWithoutPayingForItsFinishedVoiceAgain`.
 
 ## CAST: One path for video
 
@@ -143,6 +151,9 @@ Every video is going onto one path: Cast, Script, Shots, Clips, Edit. The plan a
 - **CAST-25** Recording an episode never holds up or fails a video (`client/src/features/series/record.ts`; the plan is tested in `series-view.test.ts`).
 - **CAST-26** There is one shot planner. The storyboard planner and its route are retired and stay gone (`TestTheRetiredStoryboardRouteStaysGone`).
 - **CAST-27** The chat, workflow, rewrite and sentence-edit routes are retired and stay gone. Video has one path (`TestTheRetiredRoutesStayGone`).
+- **CAST-28** A person picked from someone's own photos is kept in every shot of every part, not only where a clip opens: their photo and a scene drawn from it go to the model the same way a saved cast does (`TestAPickedPersonIsKeptInEveryShotNotOnlyWhereTheClipOpens`, `TestAPickedPersonIsKeptOnEveryVideoModel`).
+- **CAST-29** A part that shows a product or a place still shows the picked person: its scene is drawn from both pictures, and the person goes with every part the browser or the server starts (`TestAPartThatShowsAProductStillShowsThePickedPerson`, `TestAPickedPersonGoesWithEveryPartEvenOneThatShowsAProduct`, `server-long-video.test.ts`).
+- **CAST-30** A clip made with a picked person is checked against their own photo. With hidden stills switched off the clip opens on the photo as before and no face check runs (`TestAPickedPersonsPhotoIsWhatTheFinishedClipIsCheckedAgainst`, `TestWithHiddenStillsOffAPickedPersonStillOpensTheClip`).
 
 ## TEST: Testing and done
 

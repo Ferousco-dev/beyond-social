@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -51,5 +52,28 @@ func writeUnavailable(w http.ResponseWriter, r *http.Request, err error, message
 
 func writeUnauthorized(w http.ResponseWriter) {
 	w.Header().Set("WWW-Authenticate", `Bearer realm="beyond-social"`)
-	writeError(w, http.StatusUnauthorized, "unauthorized", "a valid access token is required")
+	writeError(w, http.StatusUnauthorized, "unauthorized", "sign in again to continue")
+}
+
+// refusal is what our own code said about a refused request, without the
+// internal label in front of it ("invalid discovery request: "). A bare label
+// says nothing useful, so it becomes a plain ask to check the input.
+func refusal(err, label error) string {
+	text := err.Error()
+	if text == label.Error() {
+		return "check what you entered and try again"
+	}
+	return strings.TrimPrefix(text, label.Error()+": ")
+}
+
+// plain is the last part of an error our own checks wrote, without the labels
+// wrapping put in front ("invalid long video: "). Only for errors that a
+// handler already knows came from checking what was sent, never for a database
+// or provider error.
+func plain(err error) string {
+	text := err.Error()
+	if i := strings.LastIndex(text, ": "); i >= 0 {
+		text = text[i+2:]
+	}
+	return text
 }

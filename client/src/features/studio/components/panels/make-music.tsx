@@ -12,7 +12,7 @@ import { invalidateLibrary } from "@/features/asset-library/use-library";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 
 import { jobSettled } from "../../core/job-state.ts";
-import { AUDIO_JOB_WAIT_MS } from "../../core/job-timing.ts";
+import { EDITOR_JOB_WAIT_MS } from "../../core/job-timing.ts";
 import { startMusic } from "../../assist-actions";
 import { MAX_MUSIC_WORDS, musicLabel, musicSeconds, musicStyle } from "../../core/ai-music.ts";
 import { mediaRef } from "../../lib/media-ref";
@@ -42,7 +42,7 @@ async function makeMusic(words: string, seconds: number, show: (step: Step) => v
     jobId: started.jobId,
     check: () => musicStatus(started.jobId),
     isDone: (s) => jobSettled(s.state),
-    timeoutMs: AUDIO_JOB_WAIT_MS,
+    timeoutMs: EDITOR_JOB_WAIT_MS,
     alive: () => true,
   });
   if (status === null) return { step: { kind: "failed", message: "This is taking longer than usual. Try again in a few minutes." } };

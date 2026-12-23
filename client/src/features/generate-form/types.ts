@@ -72,6 +72,8 @@ export interface GenerateFormValues {
   attachments: IdeaAttachment[];
   /** The media the clip starts from: an attached photo, or the chosen face, product or environment picture. */
   firstFrameId: string;
+  /** The picked person's photo, kept in every part of the video. Empty when no person is picked or theirs is not a picture. */
+  personMediaId: string;
   faceAssetId: string;
   voiceAssetId: string;
   productAssetId: string;
@@ -120,6 +122,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   cta: "",
   attachments: [],
   firstFrameId: "",
+  personMediaId: "",
   faceAssetId: "",
   voiceAssetId: "",
   productAssetId: "",

@@ -54,6 +54,55 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Everything into main, and the picked person fix (23 Dec 2026)
+
+Branch `chore/bring-all-work-into-main`, one pull request. The owner asked for all loose work in one place and merged the same day.
+
+Brought in:
+- The "fix soon" list (section below). It had been left uncommitted in the main folder: 56 files that were not live. Merging it found one more handler sending an error's own text (`cast.go`), now fixed.
+- Agent over the tour (section further down): the person in a bubble over your own video. It had been uncommitted on its own branch.
+- The pricing proposal and the deployment plan (docs only).
+- Not brought in: `feat/site-seo`. Main already gives each page its own title, description and search address a different way (`PAGE_META`, `pageMetadata(path)`), so that branch is an older, unfinished attempt at the same thing.
+- Long videos now have both behaviours: a failed clip keeps its paid voice and a failed voice keeps its clip (from the fix-soon list), and each failed try is logged with its reason (from the one-path work). A video still waiting on credits after 3 days stops.
+
+The picked person fix (the client's "I added my pictures and the character was not there"):
+- Before: a person picked from Assets was only the opening frame of a clip. A part that opened on the product or the place had no person in it, later cuts worked from words alone, and the face check did not run.
+- Now: the picked person's photo goes with every clip (`person_media_id`). The server draws one scene from the photo (with the part's product or place picture when it has one) and sends the photo and that scene to the video model as the person to keep, the same shape a saved cast uses on Kling 3.0, Kling 4.0, Seedance and HappyWan. The finished clip is checked against the photo.
+- No database change: the person is stored inside each part.
+- Costs us one hidden still per different picture in a video (about $0.09 each), not charged to the user. It counts toward the 12 stills an hour limit.
+- With hidden stills switched off in Admin, nothing changes: the clip opens on the photo as before.
+- A person saved as a video is still not used; only pictures are.
+
+Checked: server gofmt, vet and every test on a throwaway Postgres; web typecheck, lint, tests, guards and build. Each new test was seen failing on the old code first.
+
+Not checked: a real paid video. Nothing here was run against kie.ai, so whether the face really holds is unproven until one test render (about 150 credits). The form was not opened signed in, because the local site points at production.
+
+Now: one paid test video with a picked person, a product and a place.
+Next: the person from a short video instead of a photo; talking and conversation videos onto the one path.
+
+## Voice consent and the "fix soon" list (22 Dec 2026)
+
+Done (sat uncommitted in the main folder until 23 Dec, then merged with everything else, see "Everything into main"):
+- Voice consent: voice recordings show as slim sound rows since 7e84d2b, and those rows lost the "Confirm consent" button, so a voice could never be picked. Every tile now shows the consent step. Check: `consent-on-every-tile.test.ts`.
+- Small AI actions (captions, autofill, week plan, editor assistant, chat) charged inside a request are refunded by the sweeper if a restart cut them off, after 15 minutes. Check: `TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning`.
+- Long videos: a failed clip keeps its finished voice and a failed voice keeps its clip, so neither is paid for twice. A video still paused for credits 3 days after it was made stops, so a later top-up is not spent on it. Checks in `longvideo/service_test.go`.
+- Video analysis: a step that runs out of time counts as a try and waits before the next, instead of starting over at once with no limit. A shutdown still leaves the job alone.
+- Admin credit changes: one key per change from the form, so a double click applies once, and at most 1,000,000 credits per change.
+- "Resend code" on the sign-up code screen now sends a new code.
+- Editor AI scenes wait 31 minutes like music and voiceover.
+- Errors: no handler sends a Go error's own text (`TestNoHandlerSendsAnErrorsOwnTextToPeople`), a failed download no longer puts the signed storage link in logs, a slow answer no longer says "check your internet connection", and export failures show only our own messages.
+- Sign-out ends API access within 5 seconds instead of 30.
+- A missing `return` after "not found" when updating an asset group.
+
+Not done, needs the owner:
+- Password reset abuse (#16): the API cannot tell visitors apart, since the website calls it for everyone. A real fix needs a shared secret set on Vercel and Render.
+- Whether to drop voice and face consent altogether (the client asked). It records that the person agreed to their face or voice being used.
+- Stripe (#13): disputes, renewal amounts and wrong-amount payments, before the keys go in.
+- Sign-in tokens readable by page scripts, and the session check switching itself off when it cannot read sessions (#19, large).
+- Speed items (#20).
+
+Not checked: the consent button, Resend code and the admin form in a browser (the local site points at production, so no sign-in was tried).
+
 ## Audit fixes: the "fix now" list (22 Dec 2026)
 
 Done (not yet committed or deployed):
@@ -287,6 +336,11 @@ Found by clicking through the live site as the admin, without generating anythin
   brand blue and a pill button. Talking videos now send "your video is ready"
   when the person ticked "email me" (short clips and long videos already did).
   Conversations still send none: each speaker is its own video.
+- Proposed (16 Dec 2026), waiting for client approval: pricing in S$
+  (Starter S$129, Creator S$249, Studio S$499, each keeping at least S$100 a
+  month) in `client-comments-dec-2026/m04-pricing-proposal.md`, and moving off
+  Supabase, Render and Vercel to one OVH server plus Cloudflare for about
+  US$17 a month in `deployment-plan.md`. Nothing built yet.
 - Done (16 Dec 2026), fixes from testing as a real user: each voice has a
   play button with a stored sample; the trending window is wider; TikTok posts
   play through TikTok's own player (their file links refuse browsers); video
@@ -528,3 +582,16 @@ Branch `feat/hero-video`, pull request 63.
 - Checked in the browser at desktop and phone width: it plays, with no side scroll.
 - Open: the recording shows other people's TikTok videos and the owner's name in the sidebar.
 
+## Agent over the tour (22 Dec 2026)
+
+Why: a property client picked a person, their own home video and a reference video, and got two separate scenes. The person was never in the home.
+
+- Done: a photo of a person plus a place video now makes one video. The home video plays whole as the base, nothing redraws it. The person talks over all of it in a round bubble, in clips of up to 15 seconds each, made by the long-video runner that already makes talking parts. The home video is muted under their voice.
+- Done: the editor's overlay track ("On top") holds video. The bubble can be dragged, resized and hidden, and a change holds for the whole video. Preview and browser export draw it with the same code.
+- Done: captions come from the script when each clip lands, so nothing is listened to or paid for. Their timing is estimated; "Generate captions" still gives exact ones.
+- Done: the planner writes the words room by room. The home video is watched once (one "study a video" charge, in the price shown) and each stretch of words is matched to what is in view. If watching or planning is slow, the script is shared out evenly.
+- Done: the form says in one sentence how the person and the place are combined, and which picks are left out. The price shown is the talking, the voices and the one watch.
+- Checked: unit tests, and by hand in a browser on test clips: the bubble over the video, drag, resize, hide, two clips in a row, captions, and a real browser export (1080x1920, 30 s, sound, bubble and captions in the file). Shots in `docs/proof/dec-2026/agent-over-tour`.
+- Not checked: the whole journey on the local stack with fake providers (the Supabase images are not downloaded), the form note on the live form, and a real talking clip from kie.ai.
+- Now: owner review, then an end to end test in `client/e2e` once the local stack can run.
+- Next: use a short selfie video instead of a photo (needs a video lip-sync model checked on kie.ai). A cut-out with the background removed instead of a bubble (needs a background-removal model checked). One paid 30 second talking test, only after the owner says yes. Later and optional: true AI insertion of the person into the footage.

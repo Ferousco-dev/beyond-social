@@ -27,7 +27,7 @@ import { DRAFT_KEY, readDraft } from "./draft";
 import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { QuickForm } from "./quick-form";
-import { videoShots } from "./asset-use";
+import { personPhoto, videoShots } from "./asset-use";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
@@ -111,6 +111,7 @@ export function GenerateFormShell({
       productAssetId: find(pack.product),
       environmentAssetId: find(pack.environment),
       ...(face?.file_kind === "image" ? { firstFrameId: face.media_id } : {}),
+      personMediaId: personPhoto(find(pack.face), library.assets),
     }));
   }
 
@@ -206,6 +207,7 @@ export function GenerateFormShell({
           if (current.hookKind === kindAtStart) filledFor.current = next.seconds;
           return {
             ...next,
+            personMediaId: personPhoto(next.faceAssetId, assets),
             firstFrameId:
               result.brief.first_frame_media_id ||
               (frame?.media_id ?? next.firstFrameId),

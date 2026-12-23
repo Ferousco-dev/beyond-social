@@ -91,7 +91,7 @@ export function StudioScreen({ id, title, version, document, backHref, generatio
     return (
       <div className="flex h-svh items-center justify-center p-6 text-center">
         <p role="alert" className="max-w-sm text-sm text-ink-soft">
-          This project could not be opened: {opened.error}
+          This project could not be opened. Refresh the page to try again.
         </p>
       </div>
     );

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { arrangeParts } from "./long-layout.ts";
+import { arrangeParts, captionArrivals } from "./long-layout.ts";
 import { type Item, type Project } from "./types.ts";
 import { emptyProject } from "./validate.ts";
 
@@ -70,4 +70,51 @@ test("pieces of one long video each play their own stretch, and stay apart when 
       [14, 14, 13],
     ],
   );
+});
+
+test("the agent's clip lands on the overlay track as a bubble, over the tour and not after it", () => {
+  const bubble = { x: 0.76, y: 0.17, size: 0.36 };
+  const placed = arrangeParts(emptyProject(), [
+    { src: "media:tour", name: "Your video", kind: "video", start: 0, duration: 15, volume: 0, sourceSeconds: 30 },
+    { src: "media:agent", name: "Agent 1", kind: "video", start: 0, duration: 12, volume: 1, speech: true, track: "overlay", bubble },
+  ], ids());
+  assert.ok(placed.ok);
+  assert.equal(videoAt(placed.value, "media:agent"), undefined, "never on the main video track");
+  const over = placed.value.tracks.find((t) => t.kind === "overlay")?.items[0];
+  assert.ok(over?.kind === "video");
+  assert.deepEqual(over.bubble, bubble);
+  assert.equal(over.start, 0);
+  assert.equal(videoAt(placed.value, "media:tour")?.start, 0);
+});
+
+test("a bubble the person moved or hid stays that way when the parts are arranged again", () => {
+  const first = arrangeParts(emptyProject(), [{ src: "media:agent", name: "Agent 1", kind: "video", start: 0, duration: 12, volume: 1, track: "overlay", bubble: { x: 0.76, y: 0.17, size: 0.36 } }], ids());
+  assert.ok(first.ok);
+  const moved: Project = {
+    ...first.value,
+    tracks: first.value.tracks.map((t) => ({ ...t, items: t.items.map((i) => (i.kind === "video" ? { ...i, bubble: { x: 0.2, y: 0.8, size: 0.5, hidden: true } } : i)) })),
+  };
+  const again = arrangeParts(moved, [{ src: "media:agent", name: "Agent 1", kind: "video", start: 3, duration: 12, volume: 1, track: "overlay", bubble: { x: 0.76, y: 0.17, size: 0.36 } }], ids());
+  assert.ok(again.ok);
+  const over = again.value.tracks.find((t) => t.kind === "overlay")?.items[0];
+  assert.ok(over?.kind === "video");
+  assert.deepEqual(over.bubble, { x: 0.2, y: 0.8, size: 0.5, hidden: true });
+  assert.equal(over.start, 3);
+});
+
+test("a spoken clip gets captions from the script once, when it lands, and never again", () => {
+  const empty = emptyProject();
+  const newId = ids();
+  const agent = { src: "media:agent", name: "Presenter 1", kind: "video" as const, start: 0, duration: 8, volume: 1, track: "overlay" as const, bubble: { x: 0.76, y: 0.17, size: 0.36 } };
+  const landed = arrangeParts(empty, [agent], newId);
+  assert.ok(landed.ok);
+  const spoken = [{ src: "media:agent", says: "Welcome in. This is the living room.", start: 0, duration: 8 }];
+  const captioned = captionArrivals(empty, landed.value, spoken, newId);
+  assert.ok(captioned.ok);
+  const captions = (project: Project): Item[] => project.tracks.find((t) => t.kind === "caption")?.items ?? [];
+  assert.ok(captions(captioned.value).length > 0);
+  const cleared: Project = { ...captioned.value, tracks: captioned.value.tracks.map((t) => (t.kind === "caption" ? { ...t, items: [] } : t)) };
+  const again = captionArrivals(cleared, cleared, spoken, newId);
+  assert.ok(again.ok);
+  assert.equal(captions(again.value).length, 0, "captions the person removed stay removed");
 });

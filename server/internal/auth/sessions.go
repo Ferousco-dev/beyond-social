@@ -6,10 +6,15 @@ import (
 	"time"
 )
 
-// SessionTTL is how long a session's answer is remembered. A token from a
+// SessionTTL is how long a live session's answer is remembered. A token from a
 // session that has signed out stops working within this long, instead of
-// lasting until the token itself expires.
-const SessionTTL = 30 * time.Second
+// lasting until the token itself expires. One indexed lookup per person every
+// few seconds is cheap.
+const SessionTTL = 5 * time.Second
+
+// endedSessionTTL is how long an ended session's answer is remembered. A
+// session never comes back once ended, so this only bounds memory.
+const endedSessionTTL = 10 * time.Minute
 
 // SessionChecker says whether a sign-in session still exists. Supabase deletes
 // the session when the person signs out, or when it is revoked.
@@ -58,7 +63,11 @@ func (c *sessionCache) alive(ctx context.Context, id string) (bool, error) {
 			c.entries = map[string]sessionEntry{}
 		}
 	}
-	c.entries[id] = sessionEntry{alive: alive, until: now.Add(SessionTTL)}
+	ttl := SessionTTL
+	if !alive {
+		ttl = endedSessionTTL
+	}
+	c.entries[id] = sessionEntry{alive: alive, until: now.Add(ttl)}
 	return alive, nil
 }
 

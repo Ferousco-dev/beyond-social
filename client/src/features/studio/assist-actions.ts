@@ -85,6 +85,8 @@ const sceneSchema = z.object({
   sound: z.boolean().default(false),
   notifyEmail: z.boolean().default(false),
   imageMediaId: z.string().uuid().optional(),
+  /** The picked person's photo, kept in every shot. */
+  personMediaId: z.string().uuid().optional(),
   /** Who is on camera and where, the same for every part of a long video. */
   look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
@@ -101,7 +103,7 @@ export type SceneStart = { readonly ok: true; readonly jobId: string } | { reado
 export async function startScene(input: z.input<typeof sceneSchema>): Promise<SceneStart> {
   const parsed = sceneSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Describe the scene in a sentence or two." };
-  const { key, aspectRatio, sound, notifyEmail, imageMediaId, ...body } = parsed.data;
+  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, ...body } = parsed.data;
   const result = await goApi("/api/v1/editor/scenes", jobResponse, {
     method: "POST",
     headers: { "Idempotency-Key": key },
@@ -111,6 +113,7 @@ export async function startScene(input: z.input<typeof sceneSchema>): Promise<Sc
       sound,
       notify_email: notifyEmail,
       ...(imageMediaId ? { image_media_id: imageMediaId } : {}),
+      ...(personMediaId ? { person_media_id: personMediaId } : {}),
     },
   });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
@@ -208,8 +211,9 @@ const longPlanResponse = z.object({
 export type PlannedPart = z.infer<typeof longPlanResponse>["data"][number];
 
 /** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
-export async function planLong(input: { setting: string; story: string; seconds: readonly number[] }): Promise<readonly PlannedPart[] | null> {
-  const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds }, timeoutMs: 60_000 });
+export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[] }): Promise<readonly PlannedPart[] | null> {
+  const tour = input.tour === true ? { tour: true, rooms: (input.rooms ?? []).map((room) => room.slice(0, 400)) } : {};
+  const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds, ...tour }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;
   return result.data.data;
 }

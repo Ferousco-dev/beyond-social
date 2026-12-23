@@ -71,3 +71,18 @@ export function footageNotes(videos: readonly { readonly label: string; readonly
         : [],
   );
 }
+
+/**
+ * The photo of the picked person, sent with every part so they stay in the
+ * video. Empty when no person is picked or theirs is not a picture.
+ */
+export function personPhoto(faceAssetId: string, assets: readonly { readonly id: string; readonly media_id: string; readonly file_kind: string }[]): string {
+  if (faceAssetId === "") return "";
+  const face = assets.find((asset) => asset.id === faceAssetId);
+  return face?.file_kind === "image" ? face.media_id : "";
+}
+
+/** The picked person, sent with every clip so they are in all of it, not only where it opens. */
+export function keptPerson(values: { readonly personMediaId: string }): { personMediaId?: string } {
+  return values.personMediaId !== "" ? { personMediaId: values.personMediaId } : {};
+}

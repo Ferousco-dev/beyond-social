@@ -9,6 +9,8 @@ import { quoteScene, readPrices } from "@/lib/parallel-calls/calls";
 import { isFootage, partSeconds, planShots, type Shot } from "./long-video";
 import { mostPartsCost } from "./part-cost";
 import { LENGTHS, LONG_LENGTHS } from "./pacing";
+import { tourCost } from "./part-cost";
+import { tourOf, tourParts } from "./tour";
 
 /**
  * Prices change rarely, so one answer per length serves a few minutes and
@@ -103,17 +105,24 @@ export function splitsIntoParts(seconds: number, shots: readonly Shot[]): boolea
 
 /** Names the shots for a cache key: the same pictures and footage give the same price. */
 export function shotsKey(shots: readonly Shot[]): string {
-  return shots.map((shot) => `${shot.mediaId}/${shot.footageSeconds ?? ""}`).join(",");
+  return shots.map((shot) => `${shot.mediaId}/${shot.footageSeconds ?? ""}${shot.person ? "/person" : ""}`).join(",");
 }
 
 /**
  * What a clip video costs: only the AI clips are paid for, never the person's
  * own footage. When the planner may give parts words (`mayTalk`), each part is
  * priced at the most it can cost: its voice, plus the dearer of a plain clip
- * or a lip-synced one. The real charge is never above this.
+ * or a lip-synced one. The real charge is never above this. A person talking
+ * over their own footage pays for the talking and the voice only.
  */
 export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[], mayTalk = false): Promise<number | null> {
   if (!splitsIntoParts(seconds, shots)) return cachedSceneQuote(seconds, sound);
+  const tour = tourOf(shots);
+  if (tour) {
+    const rates = await readPrices().catch(() => null);
+    const talks = tourParts(tour).filter((part) => part.over).map((part) => part.seconds);
+    return tourCost(talks, tour.footage.length, { talkSecond: rates?.["talking_photo_second"], voice: rates?.["speech_thousand_chars"], watch: rates?.["video_analysis"] });
+  }
   const parts = planShots(seconds, shots).filter((part) => !part.footage);
   const quotes = await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, sound)));
   if (quotes.some((quote) => quote === null)) return null;

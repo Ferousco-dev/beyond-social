@@ -41,7 +41,7 @@ func (a *App) createVoiceover(w http.ResponseWriter, r *http.Request) {
 		args["voice"] = v
 	}
 	if _, err := kietools.ParseSpeech(args); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), kietools.ErrInvalid.Error()+": "))
+		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(plain(err), kietools.ErrInvalid.Error()+": "))
 		return
 	}
 	job, isNew, err := a.deps.Voiceover.Submit(r.Context(), identity.UserID, kietools.JobSpeech, args, r.Header.Get("Idempotency-Key"))
