@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { ArrowRight, ArrowUp, Check, ChevronDown, Lightbulb, Music2, Play, SlidersHorizontal, TrendingUp } from "@/components/icons";
 
-import { IPhone, PHOTO, Photo } from "./frames";
+import { PHOTO, Photo, RealScreen, SCREEN } from "./frames";
 
 /*
  * Features: the four things Beyond Social does. Each card is a crop of the
@@ -65,28 +65,10 @@ function IdeasArt(): ReactNode {
   );
 }
 
-function OnePressArt(): ReactNode {
+function ScriptArt(): ReactNode {
   return (
     <div className="bs-ft-art" aria-hidden>
-      <div className="bs-crop !top-[72px] !h-auto w-[250px] p-4 max-[560px]:!top-[48px] max-[560px]:w-[156px] max-[560px]:p-3">
-        <span className="text-[12.5px] font-semibold text-[#71717a]">New video</span>
-        <p className="mt-2 text-[15px] leading-snug">Three things to check before you buy your first home</p>
-        <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] font-medium text-[#3f3f46]">
-          <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1">Vertical</span>
-          <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1">20 seconds</span>
-          <span className="rounded-full bg-[#f4f4f5] px-2.5 py-1">Warm voice</span>
-        </div>
-        <span className="mt-4 flex items-center justify-center gap-1.5 rounded-full bg-[#0066ff] py-2 text-[13px] font-semibold text-white">
-          Make video <ArrowUp className="size-3.5 rotate-90" />
-        </span>
-      </div>
-      <IPhone full className="press !left-auto !right-[6%] !top-[40px] ![transform:none]">
-        <Photo src={PHOTO.talking} sizes="(max-width: 560px) 420px, 440px" className="!absolute inset-0" imgClassName="object-[50%_30%]" />
-        <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(0_0_0/0.45)_100%)]" />
-        <span className="absolute inset-x-6 top-[52%] text-center text-[34px] font-black uppercase leading-[1.15] text-white [text-shadow:0_2px_10px_rgb(0_0_0/0.5)]">
-          3 checks before you <span className="rounded-[8px] bg-[#ffd84d] px-2 text-[#111]">buy</span> a home
-        </span>
-      </IPhone>
+      <RealScreen url="dashboard/new" src={SCREEN.script} />
     </div>
   );
 }
@@ -213,7 +195,7 @@ interface Feature {
 
 const FEATURES: readonly Feature[] = [
   { title: "Ideas made for your business", body: "Every week you get a fresh list of video ideas, each with a hook, a script and a length. They come from your own best videos and from what people in your field are watching now, so you never start from a blank page.", art: <IdeasArt /> },
-  { title: "A real video in one press", body: "Type one sentence or add a photo. You get a finished video with a person on screen, a natural voice, captions and music. Use your own face and voice, so it looks and sounds like you.", art: <OnePressArt /> },
+  { title: "A real video in one press", body: "Type one sentence or add a photo. You get a finished video with a person on screen, a natural voice, captions and music. Use your own face and voice, so it looks and sounds like you.", art: <ScriptArt /> },
   { title: "Edit by asking", body: "Want a different scene, new captions or calmer music? Type it the way you would tell an editor, and it is done. It remembers what you change, so the next video starts closer to your style.", art: <EditArt /> },
   { title: "Post and see what worked", body: "Schedule each video to TikTok, Instagram and YouTube from one screen. After it posts, see the views, likes and shares side by side, and make more of what your viewers watch.", art: <ResultsArt /> },
 ];

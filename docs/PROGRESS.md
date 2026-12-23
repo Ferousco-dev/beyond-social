@@ -524,6 +524,7 @@ Branch `feat/hero-video`, pull request 63.
 - Made from five recordings with ffmpeg: the Safari bar and black edges cropped away, the first half second of the fifth clip cut, sized to 1280 by 800. MyCut has no crop tool yet, so it was not used.
 - A test keeps the file under 4 MB.
 - The browser keeps the video and its first picture for a year, so a returning visitor does not download them again. The file name carries a number (`hero-tour-1.mp4`); a new video takes the next number.
+- Cards: the first three "How it works" cards and the "A real video in one press" feature card now show stills of the real app, cut from the same recording (new video, configure, final review, script). The cards for editing, posting and results stay drawn, because the recording has no such screen.
 - Checked in the browser at desktop and phone width: it plays, with no side scroll.
 - Open: the recording shows other people's TikTok videos and the owner's name in the sidebar.
 
