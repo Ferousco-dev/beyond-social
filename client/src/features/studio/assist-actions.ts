@@ -206,8 +206,9 @@ const longPlanResponse = z.object({ data: z.array(z.object({ shows: z.string(), 
 export type PlannedPart = { readonly shows: string; readonly says: string; readonly talk: boolean };
 
 /** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
-export async function planLong(input: { setting: string; story: string; seconds: readonly number[] }): Promise<readonly PlannedPart[] | null> {
-  const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds }, timeoutMs: 60_000 });
+export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[] }): Promise<readonly PlannedPart[] | null> {
+  const tour = input.tour === true ? { tour: true, rooms: (input.rooms ?? []).map((room) => room.slice(0, 400)) } : {};
+  const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds, ...tour }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;
   return result.data.data;
 }

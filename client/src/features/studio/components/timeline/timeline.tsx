@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 const TRACK_LOOK: Record<TrackKind, { label: string; Icon: IconComponent; colour: string }> = {
   text: { label: "Text", Icon: Type, colour: "bg-clip-text" },
   caption: { label: "Captions", Icon: Captions, colour: "bg-clip-caption" },
-  overlay: { label: "Images", Icon: ImageIcon, colour: "bg-clip-image" },
+  overlay: { label: "On top", Icon: ImageIcon, colour: "bg-clip-image" },
   video: { label: "Video", Icon: Film, colour: "bg-clip-video" },
   audio: { label: "Audio", Icon: AudioLines, colour: "bg-clip-audio" },
 };

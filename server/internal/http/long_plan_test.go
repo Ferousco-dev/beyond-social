@@ -39,6 +39,20 @@ func TestALongVideoIsPlannedWithItsTalkingParts(t *testing.T) {
 	}
 }
 
+func TestATourPlanCarriesWhatEachPartOfTheFootageShows(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	planner := &fakeLongPlanner{}
+	h.deps.LongPlans = planner
+	h.rebuild()
+	res := h.post("/api/v1/editor/long-plan", h.token(t, alice), `{"story":"Come and see.","seconds":[10,10],"tour":true,"rooms":["Hallway","Kitchen"]}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("plan: %d %s", res.Code, res.Body)
+	}
+	if !planner.got.Tour || len(planner.got.Rooms) != 2 || planner.got.Rooms[1] != "Kitchen" {
+		t.Fatalf("the planner got %+v", planner.got)
+	}
+}
+
 func TestALongPlanTheModelGetsWrongTellsTheBrowserToCutItItself(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
 	h.deps.LongPlans = &fakeLongPlanner{err: longplan.ErrBadPlan}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LongPart } from "../core/types.ts";
-import { allReady, firstGap, partReady, slotStarts, stopsAt } from "./long-schedule.ts";
+import { allReady, firstGap, partReady, partStarts, slotStarts, stopsAt, videoSeconds } from "./long-schedule.ts";
 
 const part = (state: LongPart["state"], extra: Partial<LongPart> = {}): LongPart => ({ key: "00000000-0000-4000-8000-000000000000", prompt: "x", seconds: 10, state, ...extra });
 
@@ -37,4 +37,22 @@ test("playing stops on reaching the gap, but not when it starts inside it or pas
   assert.equal(stopsAt(gap, 14.5, 14.6), null);
   assert.equal(stopsAt(gap, 10, 11), null);
   assert.equal(stopsAt(null, 13.9, 14.1), null);
+});
+
+test("the agent's clips play over the tour, where their words belong, and never on top of each other", () => {
+  const tour = [
+    part("completed", { mediaId: "t1", seconds: 15, sourceSeconds: 30 }),
+    part("completed", { mediaId: "t2", seconds: 15, sourceSeconds: 30, trimIn: 15 }),
+    part("pending", { over: true, overAt: 0, seconds: 15, says: "Welcome in.", talk: true }),
+    part("pending", { over: true, overAt: 15, seconds: 12, says: "Here is the kitchen.", talk: true }),
+  ];
+  assert.deepEqual(partStarts(tour, 4), [4, 19, 4, 19]);
+  const slow = tour.map((p, i) => (i === 2 ? { ...p, seconds: 17 } : p));
+  assert.deepEqual(partStarts(slow, 0), [0, 15, 0, 17], "a clip that runs long pushes the next one back");
+  assert.equal(videoSeconds(tour), 30, "the video is as long as the tour, not the tour plus the agent");
+});
+
+test("playback does not stop for an agent clip that is still being made", () => {
+  const tour = [part("completed", { mediaId: "t1", seconds: 15, sourceSeconds: 15 }), part("running", { over: true, overAt: 0, seconds: 15, says: "Hi", talk: true })];
+  assert.equal(firstGap(tour, 0), null);
 });

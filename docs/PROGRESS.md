@@ -340,3 +340,17 @@ Found by clicking through the live site as the admin, without generating anythin
 - The price shown before making a clip is the dearest model Gemini may choose, so no one pays more than shown.
 - Both new models stay off for now: their price rows (the migration that adds them) wait until the database backup is set up, since a deploy that changes the database needs a backup first. Then add the rows back, set the real kie.ai price, and switch either on.
 - Not yet checked: a real render on either model, and Gemini's real choices. Both need the paid comparison test.
+
+## Agent over the tour (22 Dec 2026)
+
+Why: a property client picked a person, their own home video and a reference video, and got two separate scenes. The person was never in the home.
+
+- Done: a photo of a person plus a place video now makes one video. The home video plays whole as the base, nothing redraws it. The person talks over all of it in a round bubble, in clips of up to 15 seconds each, made by the long-video runner that already makes talking parts. The home video is muted under their voice.
+- Done: the editor's overlay track ("On top") holds video. The bubble can be dragged, resized and hidden, and a change holds for the whole video. Preview and browser export draw it with the same code.
+- Done: captions come from the script when each clip lands, so nothing is listened to or paid for. Their timing is estimated; "Generate captions" still gives exact ones.
+- Done: the planner writes the words room by room. The home video is watched once (one "study a video" charge, in the price shown) and each stretch of words is matched to what is in view. If watching or planning is slow, the script is shared out evenly.
+- Done: the form says in one sentence how the person and the place are combined, and which picks are left out. The price shown is the talking, the voices and the one watch.
+- Checked: unit tests, and by hand in a browser on test clips: the bubble over the video, drag, resize, hide, two clips in a row, captions, and a real browser export (1080x1920, 30 s, sound, bubble and captions in the file). Shots in `docs/proof/dec-2026/agent-over-tour`.
+- Not checked: the whole journey on the local stack with fake providers (the Supabase images are not downloaded), the form note on the live form, and a real talking clip from kie.ai.
+- Now: owner review, then an end to end test in `client/e2e` once the local stack can run.
+- Next: use a short selfie video instead of a photo (needs a video lip-sync model checked on kie.ai). A cut-out with the background removed instead of a bubble (needs a background-removal model checked). One paid 30 second talking test, only after the owner says yes. Later and optional: true AI insertion of the person into the footage.

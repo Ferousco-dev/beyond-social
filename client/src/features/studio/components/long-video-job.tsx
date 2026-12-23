@@ -10,9 +10,10 @@ import { longVideoStatus } from "@/lib/parallel-calls/calls";
 import { handOverLongVideo } from "../assist-actions";
 import { mergeServerParts, partsChanged, type ServerLongVideo } from "../core/server-long-video.ts";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
-import { allReady, partReady, slotStarts } from "../lib/long-schedule.ts";
+import { allReady, partReady, partStarts, videoSeconds } from "../lib/long-schedule.ts";
+import { DEFAULT_BUBBLE } from "../core/bubble.ts";
 import { endOf } from "../core/find.ts";
-import { arrangeParts, type PartPlacement } from "../core/long-layout.ts";
+import { arrangeParts, captionArrivals, type PartPlacement, type SpokenClip } from "../core/long-layout.ts";
 import { makeId } from "../lib/format";
 import { mediaRef } from "../lib/media-ref";
 import { useStudio } from "../store/editor-store";
@@ -48,11 +49,20 @@ function placeArrivedParts(): void {
   if (!parts || generation.state !== "running" || !parts.some((part) => part.mediaId !== undefined)) return;
   const videoTrack = store.history.present.tracks.find((track) => track.kind === "video");
   const base = generation.timelineStart ?? videoTrack?.items.reduce((latest, item) => Math.max(latest, endOf(item)), 0) ?? 0;
-  const starts = slotStarts(parts.map((part) => part.seconds), base);
-  const muted = generation.voiceoverMediaId !== undefined;
-  const placements: PartPlacement[] = parts.flatMap((part, index) => {
+  const starts = partStarts(parts, base);
+  /** With a presenter talking over it, the person's own video plays silent under their voice. */
+  const presented = parts.some((part) => part.over === true);
+  const muted = generation.voiceoverMediaId !== undefined || presented;
+  const spoken: SpokenClip[] = [];
+  const placements: PartPlacement[] = parts.flatMap((part, index): PartPlacement[] => {
     const start = starts[index] ?? base;
     const name = `Part ${index + 1}`;
+    if (part.over === true) {
+      if (!part.mediaId) return [];
+      const src = mediaRef(part.mediaId);
+      spoken.push({ src, says: part.says ?? "", start, duration: part.seconds });
+      return [{ src, name: "Presenter", kind: "video" as const, start, duration: part.seconds, volume: 1, speech: true, track: "overlay" as const, bubble: DEFAULT_BUBBLE }];
+    }
     return [
       ...(part.mediaId
         ? [{ src: mediaRef(part.mediaId), name, kind: "video" as const, start, duration: part.seconds, volume: muted ? 0 : 1, ...(part.talk ? { speech: true } : {}), ...(part.sourceSeconds ? { sourceSeconds: part.sourceSeconds } : {}), ...(part.trimIn ? { trimIn: part.trimIn } : {}) }]
@@ -61,13 +71,14 @@ function placeArrivedParts(): void {
     ];
   });
   const finished = allReady(parts);
-  const total = parts.reduce((sum, part) => sum + part.seconds, 0);
+  const total = videoSeconds(parts);
   if (finished && generation.voiceoverMediaId) {
     const length = Math.max(1, generation.voiceoverSeconds ?? total);
     placements.push({ src: mediaRef(generation.voiceoverMediaId), name: "Voiceover", kind: "audio", start: base, duration: length, volume: 1, speech: true });
   }
   const error = store.edit((project) => {
-    const arranged = arrangeParts(project, placements, makeId);
+    const laidOut = arrangeParts(project, placements, makeId);
+    const arranged = laidOut.ok ? captionArrivals(project, laidOut.value, spoken, makeId) : laidOut;
     if (!arranged.ok || !arranged.value.generation) return arranged;
     const next = { ...arranged.value.generation, timelineStart: base, ...(finished ? { state: "completed" as const, message: "Every part is on your timeline, in order." } : {}) };
     return { ok: true, value: { ...arranged.value, generation: next } };
@@ -137,7 +148,7 @@ export function LongVideoJob() {
 
   if (!generation || parts.length === 0) return null;
   const done = parts.filter(partReady).length;
-  const total = parts.reduce((sum, part) => sum + part.seconds, 0);
+  const total = videoSeconds(parts);
   const complete = generation.state === "completed";
   const failed = generation.state === "failed";
   const paused = video?.state === "paused";

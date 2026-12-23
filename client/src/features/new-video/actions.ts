@@ -22,7 +22,8 @@ export interface AnalysisContent {
   readonly pacing: string;
   readonly voiceover: string;
   readonly whyItWorks: string;
-  readonly scenes: readonly { readonly visual: string; readonly action: string }[];
+  /** `start` and `end` are seconds into the video; absent on analyses read before they were kept. */
+  readonly scenes: readonly { readonly visual: string; readonly action: string; readonly start?: number; readonly end?: number }[];
   /** People heard talking; 0 when nobody speaks or on older analyses. */
   readonly speakers: number;
   /** Absent on analyses made before the audience was suggested. */
@@ -38,7 +39,11 @@ const analysisContentSchema = z.object({
   voiceover: z.string().catch(""),
   why_it_works: z.string().catch(""),
   scenes: z
-    .array(z.object({ visual: z.string().catch(""), action: z.string().catch("") }).catch({ visual: "", action: "" }))
+    .array(
+      z
+        .object({ visual: z.string().catch(""), action: z.string().catch(""), start_seconds: z.number().min(0).optional().catch(undefined), end_seconds: z.number().min(0).optional().catch(undefined) })
+        .catch({ visual: "", action: "" }),
+    )
     .catch([]),
   speakers: z.number().int().min(0).catch(0).default(0),
   audience: z
@@ -62,7 +67,11 @@ function toContent(raw: z.infer<typeof analysisContentSchema>): AnalysisContent 
     pacing: raw.pacing,
     voiceover: raw.voiceover,
     whyItWorks: raw.why_it_works,
-    scenes: raw.scenes,
+    scenes: raw.scenes.map((scene) => ({
+      visual: scene.visual,
+      action: scene.action,
+      ...(scene.start_seconds !== undefined && scene.end_seconds !== undefined ? { start: scene.start_seconds, end: scene.end_seconds } : {}),
+    })),
     speakers: raw.speakers,
     audience: raw.audience
       ? { gender: raw.audience.gender, ageMin: raw.audience.age_min, ageMax: raw.audience.age_max, interests: raw.audience.interests }

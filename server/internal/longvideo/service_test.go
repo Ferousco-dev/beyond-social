@@ -450,3 +450,37 @@ func TestAVideosOwnLookIsKept(t *testing.T) {
 		t.Fatalf("a long first direction is cut to the look's limit, got %d", len([]rune(got)))
 	}
 }
+
+func TestATourMakesOnlyThePresenterTalkingNeverAClipOfThePlace(t *testing.T) {
+	s, store, w := setup()
+	face, home := uuid.NewString(), uuid.NewString()
+	tour := video(
+		Part{Prompt: "Your own footage", Seconds: 14, MediaID: home, SourceSeconds: 28},
+		Part{Prompt: "Your own footage", Seconds: 14, MediaID: home, SourceSeconds: 28, TrimIn: 14},
+		Part{Prompt: "Talking to the camera", Seconds: 14, Says: "Welcome in. This is the hallway.", Talk: true, ImageMediaID: face},
+		Part{Prompt: "Talking to the camera", Seconds: 14, Says: "And here is the kitchen.", Talk: true, ImageMediaID: face},
+	)
+	tour.Sound, tour.ImageMediaID = false, face
+	created, _, err := s.Create(context.Background(), tour, uuid.NewString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("state = %s: %+v", done.State, done.Parts)
+	}
+	if len(w.scenes) != 0 {
+		t.Fatalf("%d clips were drawn; the person's own video must play as it is", len(w.scenes))
+	}
+	if w.voices != 2 || w.talks != 2 {
+		t.Fatalf("voices = %d, talks = %d, want one of each for both talking parts", w.voices, w.talks)
+	}
+	for _, talk := range w.talked {
+		if talk.ImageMediaID != face {
+			t.Fatalf("the talking part used %q, not the person's photo", talk.ImageMediaID)
+		}
+	}
+	if done.Parts[0].MediaID != home || done.Parts[1].TrimIn != 14 {
+		t.Fatalf("the footage was changed: %+v", done.Parts[:2])
+	}
+}

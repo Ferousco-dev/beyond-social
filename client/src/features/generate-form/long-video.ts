@@ -149,6 +149,8 @@ function partLine(index: number, count: number, ownPictures: boolean): string {
 export interface Shot {
   readonly mediaId: string;
   readonly footageSeconds?: number;
+  /** A picture of the person, who can talk over the footage instead of opening the video in a clip of their own. */
+  readonly person?: boolean;
 }
 
 /** A part of the planned video: its length, the picture it starts from, or the footage it plays. */

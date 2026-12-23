@@ -65,3 +65,50 @@ func TestAPlanWithTheWrongNumberOfPartsIsRefused(t *testing.T) {
 		t.Fatalf("err = %v, want ErrBadPlan", err)
 	}
 }
+
+type systemStub struct {
+	stubModel
+	system string
+}
+
+func (s *systemStub) GenerateJSON(ctx context.Context, system, user string, schema *genai.Schema) ([]byte, gemini.Usage, error) {
+	s.system = system
+	return s.stubModel.GenerateJSON(ctx, system, user, schema)
+}
+
+func TestATourIsSpokenByThePresenterOverTheirOwnFootageRoomByRoom(t *testing.T) {
+	model := &systemStub{stubModel: stubModel{reply: `{"parts":[
+		{"shows":"","says":"Welcome in. Look at this hallway.","on_camera":false},
+		{"shows":"The kitchen","says":"","on_camera":true}]}`}}
+	parts, err := New(model).Plan(context.Background(), Input{
+		Setting: "Warm and friendly", Story: "Come and see this home.", Seconds: []int{10, 10},
+		Tour: true, Rooms: []string{"Front door and hallway", "Kitchen with an island"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !parts[0].Talk || parts[1].Talk {
+		t.Fatalf("every spoken part of a tour is said by the presenter, a silent one is not: %+v", parts)
+	}
+	if parts[0].Shows == "" {
+		t.Fatal("a tour part with no note of what it shows was refused or left empty")
+	}
+	if !strings.Contains(model.user, "Part 1 shows: Front door and hallway") || !strings.Contains(model.user, "Part 2 shows: Kitchen with an island") {
+		t.Fatalf("the model was not told what each part of the footage shows: %s", model.user)
+	}
+	if !strings.Contains(model.system, "their own video") {
+		t.Fatalf("the model was not told this is a tour: %s", model.system)
+	}
+}
+
+func TestRoomsMustMatchThePartsAndStayShort(t *testing.T) {
+	model := &stubModel{reply: `{"parts":[{"shows":"x","says":"Hi","on_camera":true}]}`}
+	for name, in := range map[string]Input{
+		"wrong count": {Story: "x", Seconds: []int{10}, Tour: true, Rooms: []string{"a", "b"}},
+		"too long":    {Story: "x", Seconds: []int{10}, Tour: true, Rooms: []string{strings.Repeat("r", MaxRoomRunes+1)}},
+	} {
+		if _, err := New(model).Plan(context.Background(), in); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s: err = %v, want ErrInvalid", name, err)
+		}
+	}
+}

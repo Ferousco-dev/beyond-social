@@ -25,6 +25,32 @@ export function slotStarts(seconds: readonly number[], base: number): number[] {
   });
 }
 
+/**
+ * Where every part starts. A part of the video itself follows the parts
+ * before it. A part that plays over the video, the agent in their bubble,
+ * starts where its words belong, or when the bubble clip before it ends if
+ * that one ran long, so two never play at once.
+ */
+export function partStarts(parts: readonly LongPart[], base: number): number[] {
+  let at = base;
+  let overFree = base;
+  return parts.map((part) => {
+    if (part.over === true) {
+      const start = Math.max(base + (part.overAt ?? 0), overFree);
+      overFree = start + part.seconds;
+      return start;
+    }
+    const start = at;
+    at += part.seconds;
+    return start;
+  });
+}
+
+/** How long the video runs: its own parts, not the clips that play over them. */
+export function videoSeconds(parts: readonly LongPart[]): number {
+  return parts.reduce((sum, part) => sum + (part.over === true ? 0 : part.seconds), 0);
+}
+
 /** Where the first part with no clip yet sits: its number, counted from 1, and its slot's start. */
 export interface Gap {
   readonly part: number;
@@ -34,8 +60,8 @@ export interface Gap {
 /** The first empty slot of a long video being made, or null when nothing is placed yet or none is empty. */
 export function firstGap(parts: readonly LongPart[], base: number | undefined): Gap | null {
   if (base === undefined) return null;
-  const starts = slotStarts(parts.map((part) => part.seconds), base);
-  const index = parts.findIndex((part) => part.mediaId === undefined);
+  const starts = partStarts(parts, base);
+  const index = parts.findIndex((part) => part.mediaId === undefined && part.over !== true);
   const start = starts[index];
   return index < 0 || start === undefined ? null : { part: index + 1, start };
 }
