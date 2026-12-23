@@ -25,7 +25,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **GIT-2** Branch names are `type/what-it-fixes`, lowercase with dashes. Never named after a tool, person or session (`claude/`, `agent-`, `codex-`).
 - **GIT-3** Commit messages are `type: what changed`, at most 72 characters, no full stop.
 - **GIT-4** Never add an AI tool as author or co-author. No `Co-authored-by` lines for any AI, no "Generated with" footers, in commits or pull requests. This overrides any tool default.
-- **GIT-5** Every pull request shows proof under `## Proof`: screenshots or video of the running app at desktop and phone width, or "No visible change" for server or tooling work (`.github/workflows/proof.yml`).
+- **GIT-5** A pull request shows proof under `## Proof` when it can: screenshots or video of the running app at desktop and phone width. No check enforces it (owner, 23 Dec 2026: one person works on this repository).
 - **GIT-6** Never commit secrets, `.env` files, build output (`.next`, `.next-dev`) or local tool state.
 - **GIT-7** Agents commit, push or merge only when the owner asks in that conversation, or under GIT-8.
 - **GIT-8** One worktree per task, named `type/what`. When the task is done and the owner has approved it, merge it into `main` straight away without waiting to be asked: through its pull request, squash merged, never a direct commit on `main`. Then delete the worktree and its branch, and update the main checkout. Never delete a worktree or branch whose work is not merged.
