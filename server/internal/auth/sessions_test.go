@@ -50,6 +50,26 @@ func TestATokenFromASignedOutSessionIsRefused(t *testing.T) {
 	}
 }
 
+func TestSignOutEndsAccessWithinSecondsNotHalfAMinute(t *testing.T) {
+	if SessionTTL > 5*time.Second {
+		t.Fatalf("a signed-out token keeps working for up to %s; sign-out must end access within seconds", SessionTTL)
+	}
+}
+
+func TestASignedOutAnswerIsKeptLongerSinceAnEndedSessionNeverComesBack(t *testing.T) {
+	sessions := &fakeSessions{alive: map[string]bool{}}
+	now := time.Now()
+	cache := &sessionCache{checker: sessions, now: func() time.Time { return now }, entries: map[string]sessionEntry{}}
+	if alive, _ := cache.alive(context.Background(), "gone"); alive {
+		t.Fatal("an ended session counted as alive")
+	}
+	now = now.Add(time.Minute)
+	_, _ = cache.alive(context.Background(), "gone")
+	if sessions.calls != 1 {
+		t.Fatalf("the database was asked %d times about a session that already ended", sessions.calls)
+	}
+}
+
 func TestASessionThatCannotBeCheckedIsRefused(t *testing.T) {
 	key := newECKey(t)
 	srv := newJWKSServer(t, map[string]*ecdsa.PrivateKey{"k1": key})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
@@ -147,6 +148,10 @@ func (a *App) userLedger(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, map[string]any{"balance": balance, "history": rows, "has_more": more})
 }
 
+// MaxCreditAdjustment caps one admin change, so a mistyped amount cannot hand
+// out or remove a fortune in one click. Larger changes are made in steps.
+const MaxCreditAdjustment = 1_000_000
+
 func (a *App) adjustCredits(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Amount int    `json:"amount"`
@@ -161,8 +166,18 @@ func (a *App) adjustCredits(w http.ResponseWriter, r *http.Request) {
 	if !ok || !decodeAdminBody(w, r, &body) {
 		return
 	}
-	// A fresh key per request: an adjustment is deliberate, never deduplicated.
-	balance, err := a.deps.CreditLedger.Adjust(r.Context(), id, body.Amount, "adjust:"+uuid.NewString(), body.Reason, identity.UserID)
+	// The form makes one key per change it means to apply, so a double click or
+	// a retried request applies it once. Without a key the two cannot be told apart.
+	click, err := uuid.Parse(r.Header.Get("Idempotency-Key"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "refresh the page and apply the change again")
+		return
+	}
+	if body.Amount > MaxCreditAdjustment || body.Amount < -MaxCreditAdjustment {
+		writeError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("a single change can add or take back at most %d credits", MaxCreditAdjustment))
+		return
+	}
+	balance, err := a.deps.CreditLedger.Adjust(r.Context(), id, body.Amount, "adjust:"+id+":"+click.String(), body.Reason, identity.UserID)
 	switch {
 	case errors.Is(err, credits.ErrInsufficient):
 		writeError(w, http.StatusConflict, "insufficient_credits", "that would take the balance below zero, so it was not applied")
@@ -179,7 +194,7 @@ func (a *App) adjustCredits(w http.ResponseWriter, r *http.Request) {
 func (a *App) creditUsage(w http.ResponseWriter, r *http.Request) {
 	days, err := intParam(r, "days", 7, 1, 90)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	rows, err := a.deps.CreditAdmin.Usage(r.Context(), days)
@@ -198,7 +213,7 @@ type SpendReader interface {
 func (a *App) adminSpend(w http.ResponseWriter, r *http.Request) {
 	days, err := intParam(r, "days", 30, 1, 90)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	report, err := a.deps.Spend.Report(r.Context(), days)

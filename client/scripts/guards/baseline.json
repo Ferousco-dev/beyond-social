@@ -103,7 +103,7 @@
     "src/features/studio/hooks/draft-backup.ts": 2,
     "src/features/studio/hooks/use-assistant.ts": 3,
     "src/features/studio/hooks/use-autosave.ts": 7,
-    "src/features/studio/hooks/use-export-flow.ts": 5,
+    "src/features/studio/hooks/use-export-flow.ts": 4,
     "src/features/studio/hooks/use-media-urls.ts": 2,
     "src/features/studio/hooks/use-playback.ts": 11,
     "src/features/studio/hooks/use-timeline-actions.ts": 1,

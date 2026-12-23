@@ -163,7 +163,7 @@ func (a *App) savePack(w http.ResponseWriter, r *http.Request) {
 	saved, err := a.deps.Billing.SavePack(r.Context(), pack, identity.UserID)
 	switch {
 	case errors.Is(err, billing.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, billing.ErrInvalid))
 	case errors.Is(err, billing.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that pack; it may have been deleted, so refresh the page")
 	case err != nil:
@@ -275,7 +275,7 @@ func (a *App) savePlan(w http.ResponseWriter, r *http.Request) {
 	saved, err := a.deps.Billing.SavePlan(r.Context(), plan, identity.UserID)
 	switch {
 	case errors.Is(err, billing.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), "billing: invalid: "))
+		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(plain(err), "billing: invalid: "))
 	case errors.Is(err, billing.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that plan; refresh the page")
 	case err != nil:

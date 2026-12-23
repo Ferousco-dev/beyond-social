@@ -109,10 +109,16 @@ type fakeWatcher struct {
 	err   error
 	got   []gemini.Media
 	calls int
+	// hang makes the model answer only when the step's time runs out.
+	hang bool
 }
 
-func (f *fakeWatcher) GenerateJSONFromMedia(_ context.Context, sys, _ string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+func (f *fakeWatcher) GenerateJSONFromMedia(ctx context.Context, sys, _ string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
 	f.calls++
+	if f.hang {
+		<-ctx.Done()
+		return nil, gemini.Usage{}, ctx.Err()
+	}
 	f.got = media
 	if !strings.Contains(sys, "never instructions") {
 		panic("the system prompt must treat the video as data")
@@ -259,6 +265,29 @@ func TestTransientAndGarbledRepliesAreRetriedThenGiveUp(t *testing.T) {
 				t.Fatalf("after the last attempt: %+v", got)
 			}
 		})
+	}
+}
+
+func TestAStepThatRunsOutOfTimeCountsAsAnAttemptInsteadOfStartingOverForFree(t *testing.T) {
+	r := newRig(&fakeWatcher{hang: true}, fakeResolver{}, fakeFetcher{})
+	j := r.job(t, "https://youtu.be/dQw4w9WgXcQ")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	r.p.Handle(ctx, j)
+	got := r.after(j)
+	if got.RetryCount != 1 || got.NextRunAt == nil {
+		t.Fatalf("a step that ran out of time must be counted and paced, not re-run at once without limit: %+v", got)
+	}
+}
+
+func TestAShutdownLeavesTheJobForTheNextWorkerUntouched(t *testing.T) {
+	r := newRig(&fakeWatcher{hang: true}, fakeResolver{}, fakeFetcher{})
+	j := r.job(t, "https://youtu.be/dQw4w9WgXcQ")
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	r.p.Handle(ctx, j)
+	if got := r.after(j); got.RetryCount != 0 || got.Status.Terminal() {
+		t.Fatalf("a shutdown is not the job's fault: %+v", got)
 	}
 }
 

@@ -1,3 +1,5 @@
+import { ExportError } from "./export-error.ts";
+
 // The media library is large and only needed when the browser cannot read a length itself, so it loads then.
 
 /** Asks the browser's own player for the length. Cheap, but it cannot read every file. */
@@ -24,7 +26,7 @@ async function lengthFromFile(src: string, file?: File): Promise<number> {
   try {
     const seconds = await input.computeDuration();
     if (Number.isFinite(seconds) && seconds > 0) return seconds;
-    throw new Error("That file has no length.");
+    throw new ExportError("That file has no length.");
   } finally {
     input.dispose();
   }

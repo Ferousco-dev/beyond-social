@@ -20,6 +20,7 @@ import { levelPoints, musicIds, speechSpans, type Span } from "../core/voices.ts
 import { drawFrame, type VideoFrame } from "./compose";
 import { exportBitrate } from "./export-bitrate.ts";
 import { resolveSrc } from "./media-ref";
+import { ExportError } from "./export-error.ts";
 
 const AUDIO_BITRATE = 128_000;
 const SAMPLE_RATE = 48_000;
@@ -78,9 +79,9 @@ const nameOf = (project: Project, item: Media): string =>
 /** Decodes a whole file, for the rare codec the streaming reader cannot handle. Refuses very large files. */
 async function decodeWhole(url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error("The file could not be fetched.");
+  if (!response.ok) throw new ExportError("The file could not be fetched.");
   const length = Number(response.headers.get("content-length") ?? 0);
-  if (length > WHOLE_FILE_LIMIT_BYTES) throw new Error("The file is too large to decode.");
+  if (length > WHOLE_FILE_LIMIT_BYTES) throw new ExportError("The file is too large to decode.");
   return new OfflineAudioContext(2, 1, SAMPLE_RATE).decodeAudioData(await response.arrayBuffer());
 }
 
@@ -189,9 +190,9 @@ export async function mixSpeech(project: Project, urls: ExportOptions["urls"]): 
 /** Renders the project to an MP4 in the browser: each frame is drawn on a canvas and encoded as it goes. */
 export async function exportProject(project: Project, { urls, onProgress, signal }: ExportOptions): Promise<ExportResult> {
   const seconds = projectDuration(project);
-  if (seconds <= 0) throw new Error("There is nothing on the timeline to export.");
+  if (seconds <= 0) throw new ExportError("There is nothing on the timeline to export.");
   if (!(await canEncodeVideo("avc", { width: project.width, height: project.height }))) {
-    throw new Error("This browser cannot encode video. Use a recent version of Chrome or Edge.");
+    throw new ExportError("This browser cannot encode video. Use a recent version of Chrome or Edge.");
   }
   const cancelled = (): void => {
     if (signal.aborted) throw new ExportCancelled();
@@ -201,7 +202,7 @@ export async function exportProject(project: Project, { urls, onProgress, signal
   canvas.width = project.width;
   canvas.height = project.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("This browser cannot draw the video.");
+  if (!ctx) throw new ExportError("This browser cannot draw the video.");
 
   const sinks = new Map<string, Sink>();
   const images = new Map<string, HTMLImageElement>();
@@ -213,10 +214,10 @@ export async function exportProject(project: Project, { urls, onProgress, signal
   try {
     for (const item of mediaOf(project, "video")) {
       const url = resolveSrc(item.src, urls);
-      if (!url) throw new Error("A video is still loading. Try again in a moment.");
+      if (!url) throw new ExportError("A video is still loading. Try again in a moment.");
       const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
-      if (!track) throw new Error("A clip has no picture to export.");
+      if (!track) throw new ExportError("A clip has no picture to export.");
       sinks.set(item.id, { input, sink: new CanvasSink(track, { width: project.width, height: project.height, fit: "contain" }) });
     }
     for (const track of project.tracks) {
@@ -264,7 +265,7 @@ export async function exportProject(project: Project, { urls, onProgress, signal
     }
     video.close();
     await output.finalize();
-    if (!target.buffer) throw new Error("The export produced no file.");
+    if (!target.buffer) throw new ExportError("The export produced no file.");
     return { blob: new Blob([target.buffer], { type: "video/mp4" }), warnings };
   } finally {
     for (const { input } of sinks.values()) input.dispose();

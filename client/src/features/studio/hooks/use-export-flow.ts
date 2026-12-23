@@ -9,6 +9,7 @@ import { env } from "@/lib/env";
 import { exportBlocker } from "../core/export-ready.ts";
 import { postExport } from "../export-actions";
 import { useStudio } from "../store/editor-store";
+import { ExportError, exportFailureMessage } from "../lib/export-error.ts";
 
 export type Platform = "youtube" | "tiktok" | "instagram";
 
@@ -54,12 +55,12 @@ function download(blob: Blob, name: string): void {
 /** Uploads the exported file to the user's own storage and returns its id. */
 async function upload(blob: Blob, title: string): Promise<string> {
   const slot = await requestAttachmentUpload({ name: `${title || "video"}.mp4`, mimeType: "video/mp4", size: blob.size });
-  if (slot.status !== "ok") throw new Error(slot.message);
+  if (slot.status !== "ok") throw new ExportError(slot.message);
   const storage = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   const { error } = await storage.storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "video/mp4" });
-  if (error) throw new Error("The upload did not finish. Try again.");
+  if (error) throw new ExportError("The upload did not finish. Try again.");
   const confirmed = await confirmAttachment(slot.id);
-  if (confirmed.status !== "ok") throw new Error(confirmed.message);
+  if (confirmed.status !== "ok") throw new ExportError(confirmed.message);
   return slot.id;
 }
 
@@ -117,9 +118,7 @@ export function useExportFlow(): { state: FlowState; start: (to: Destination) =>
       setState({ phase: "done", message: `${what} Follow it in Schedule.${problem}${noteOf(warnings)}` });
     } catch (error) {
       if (error instanceof ExportCancelled) return setState({ phase: "idle" });
-      // A refused file request (no CORS headers, or offline) surfaces as a bare TypeError from fetch.
-      const message = error instanceof TypeError ? "A file could not be fetched for the export. Check your connection and try again." : error instanceof Error ? error.message : "The export failed.";
-      setState({ phase: "failed", message });
+      setState({ phase: "failed", message: exportFailureMessage(error) });
     } finally {
       abort.current = null;
     }

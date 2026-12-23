@@ -119,7 +119,7 @@ func (a *App) createBlogPost(w http.ResponseWriter, r *http.Request) {
 	post, err := a.deps.Blog.Create(r.Context(), toBlogInput(req))
 	switch {
 	case errors.Is(err, blog.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, blog.ErrSlugTaken):
 		writeError(w, http.StatusConflict, "slug_taken", "another post already uses that web address; change it")
 	case err != nil:
@@ -142,7 +142,7 @@ func (a *App) updatePost(w http.ResponseWriter, r *http.Request) {
 	post, err := a.deps.Blog.Update(r.Context(), id, toBlogInput(req))
 	switch {
 	case errors.Is(err, blog.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, blog.ErrSlugTaken):
 		writeError(w, http.StatusConflict, "slug_taken", "another post already uses that web address; change it")
 	case errors.Is(err, blog.ErrNotFound):

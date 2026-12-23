@@ -54,6 +54,29 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Voice consent and the "fix soon" list (22 Dec 2026)
+
+Done (not yet committed or deployed):
+- Voice consent: voice recordings show as slim sound rows since 7e84d2b, and those rows lost the "Confirm consent" button, so a voice could never be picked. Every tile now shows the consent step. Check: `consent-on-every-tile.test.ts`.
+- Small AI actions (captions, autofill, week plan, editor assistant, chat) charged inside a request are refunded by the sweeper if a restart cut them off, after 15 minutes. Check: `TestAnAIChargeCutOffByARestartIsRefundedOnlyOnceNoRequestCouldStillBeRunning`.
+- Long videos: a failed clip keeps its finished voice and a failed voice keeps its clip, so neither is paid for twice. A video still paused for credits 3 days after it was made stops, so a later top-up is not spent on it. Checks in `longvideo/service_test.go`.
+- Video analysis: a step that runs out of time counts as a try and waits before the next, instead of starting over at once with no limit. A shutdown still leaves the job alone.
+- Admin credit changes: one key per change from the form, so a double click applies once, and at most 1,000,000 credits per change.
+- "Resend code" on the sign-up code screen now sends a new code.
+- Editor AI scenes wait 31 minutes like music and voiceover.
+- Errors: no handler sends a Go error's own text (`TestNoHandlerSendsAnErrorsOwnTextToPeople`), a failed download no longer puts the signed storage link in logs, a slow answer no longer says "check your internet connection", and export failures show only our own messages.
+- Sign-out ends API access within 5 seconds instead of 30.
+- A missing `return` after "not found" when updating an asset group.
+
+Not done, needs the owner:
+- Password reset abuse (#16): the API cannot tell visitors apart, since the website calls it for everyone. A real fix needs a shared secret set on Vercel and Render.
+- Whether to drop voice and face consent altogether (the client asked). It records that the person agreed to their face or voice being used.
+- Stripe (#13): disputes, renewal amounts and wrong-amount payments, before the keys go in.
+- Sign-in tokens readable by page scripts, and the session check switching itself off when it cannot read sessions (#19, large).
+- Speed items (#20).
+
+Not checked: the consent button, Resend code and the admin form in a browser (the local site points at production, so no sign-in was tried).
+
 ## Audit fixes: the "fix now" list (22 Dec 2026)
 
 Done (not yet committed or deployed):

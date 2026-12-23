@@ -29,7 +29,7 @@ func (a *App) createMusic(w http.ResponseWriter, r *http.Request) {
 	}
 	args := map[string]any{"style": strings.TrimSpace(req.Style), "seconds": float64(req.Seconds)}
 	if _, err := kietools.ParseMusic(args); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), kietools.ErrInvalid.Error()+": "))
+		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(plain(err), kietools.ErrInvalid.Error()+": "))
 		return
 	}
 	job, isNew, err := a.deps.Voiceover.Submit(r.Context(), identity.UserID, kietools.JobMusic, args, r.Header.Get("Idempotency-Key"))

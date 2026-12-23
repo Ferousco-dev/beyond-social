@@ -143,7 +143,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 	created, isNew, err := a.deps.LongVideos.Create(r.Context(), v, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, longvideo.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, longvideo.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
 	case writeCreditError(w, err):

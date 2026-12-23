@@ -86,7 +86,7 @@ func (a *App) mediaError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, media.ErrUnsupported):
 		writeError(w, http.StatusUnsupportedMediaType, "unsupported_file", "that file type is not supported; use a JPEG, PNG or WebP picture, an MP4, MOV or WebM video, or MP3, M4A, WAV, WebM or OGG audio")
 	case errors.Is(err, media.ErrTooLarge):
-		writeError(w, http.StatusRequestEntityTooLarge, "file_too_large", err.Error())
+		writeError(w, http.StatusRequestEntityTooLarge, "file_too_large", plain(err))
 	case errors.Is(err, media.ErrNotUploaded):
 		writeError(w, http.StatusConflict, "not_uploaded", "the file has not finished uploading")
 	case errors.Is(err, media.ErrInvalid):

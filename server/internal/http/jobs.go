@@ -89,7 +89,7 @@ func (a *App) createTransform(w http.ResponseWriter, r *http.Request) {
 	job, isNew, err := a.deps.Transform.Submit(r.Context(), identity.UserID, req.VideoID, req.Prompt, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, transform.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, transform.ErrVideoNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that video; it may have been deleted, so refresh the page")
 	case errors.Is(err, transform.ErrTooManyBusy):

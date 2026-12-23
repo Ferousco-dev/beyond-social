@@ -20,10 +20,11 @@ import (
 
 // Messages the person may see. Plain, and never a provider's own words.
 const (
-	msgOutOfCredits = "You ran out of credits. It carries on by itself once you top up."
-	msgLimit        = "You reached your plan's limit for now. It carries on by itself when it refills."
-	msgPartGaveUp   = "One part could not be made after a few tries. Its credits were returned."
-	msgDone         = "Every part is on your timeline, in order."
+	msgOutOfCredits  = "You ran out of credits. It carries on by itself once you top up."
+	msgLimit         = "You reached your plan's limit for now. It carries on by itself when it refills."
+	msgPartGaveUp    = "One part could not be made after a few tries. Its credits were returned."
+	msgDone          = "Every part is on your timeline, in order."
+	msgWaitedTooLong = "This video waited too long for credits, so it stopped. The parts already made are on your timeline."
 )
 
 // Service runs long videos. NewKey makes idempotency keys; tests fix it.
@@ -36,6 +37,15 @@ type Service struct {
 	Media    Media
 	Notifier Notifier
 	NewKey   func() string
+	// Now is the clock; tests fix it.
+	Now func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 func (s *Service) newKey() string {
@@ -106,6 +116,9 @@ func (s *Service) step(ctx context.Context, v Video) (Video, time.Duration, erro
 	if v.State == StateCompleted || v.State == StateFailed {
 		return v, 0, nil
 	}
+	if v.State == StatePaused && !v.CreatedAt.IsZero() && s.now().Sub(v.CreatedAt) > PausedGiveUpAfter {
+		return s.stopWaiting(v), 0, nil
+	}
 	for i := range v.Parts {
 		if v.Parts[i].State == PartRunning {
 			s.check(ctx, v, &v.Parts[i])
@@ -153,6 +166,18 @@ func (s *Service) step(ctx context.Context, v Video) (Video, time.Duration, erro
 		break
 	}
 	return s.settle(v), s.wait(v), refused
+}
+
+// stopWaiting ends a video that waited too long: parts not yet started are
+// dropped, so nothing more is charged, and the video is marked stopped.
+func (s *Service) stopWaiting(v Video) Video {
+	for i := range v.Parts {
+		if v.Parts[i].State == PartPending {
+			v.Parts[i].State, v.Parts[i].Message = PartFailed, msgWaitedTooLong
+		}
+	}
+	v.State, v.Message = StateFailed, msgWaitedTooLong
+	return v
 }
 
 // settle marks the video finished once every part is in or nothing is left to try.
@@ -236,6 +261,12 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 			p.State = PartRunning
 			return nil
 		}
+	}
+	if p.Talk && p.VoiceJobID != "" || p.JobID != "" {
+		// Kept from a try whose other half failed: a talking clip is made from
+		// its voice once that is read, and a clip already made is not made again.
+		p.State = PartRunning
+		return nil
 	}
 	image := p.ImageMediaID
 	if image == "" {
@@ -323,7 +354,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case job.Status == jobs.StatusFailed:
 			slog.Warn("long video: voice failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
 			p.Why = job.Error
-			retry(p, s.newKey)
+			retryVoice(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted && p.Talk:
 			image := p.ImageMediaID
@@ -336,7 +367,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 			if err == nil {
 				p.JobID = clip.ID
 			} else if k := kind(err); k == refusalPermanent || k == refusalOther {
-				retry(p, s.newKey)
+				retryClip(p, s.newKey)
 				return
 			}
 		case job.Status == jobs.StatusCompleted:
@@ -357,7 +388,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case job.Status == jobs.StatusFailed:
 			slog.Warn("long video: clip failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
 			p.Why = job.Error
-			retry(p, s.newKey)
+			retryClip(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted:
 			source, _ := job.Result["video_url"].(string)
@@ -387,23 +418,36 @@ func voiced(v Video) bool {
 	return false
 }
 
-// retry makes a failed part again with fresh keys, so the server does not
-// hand back the failed job, until it has had its tries.
-func retry(p *Part, newKey func() string) {
+// retryClip makes a failed clip again with a fresh key, so the server does not
+// hand back the failed job, until the part has had its tries. Its voice is
+// kept: it is paid for and nothing was wrong with it.
+func retryClip(p *Part, newKey func() string) {
+	if !tryAgain(p) {
+		return
+	}
+	p.Key, p.JobID, p.MediaID = newKey(), "", ""
+}
+
+// retryVoice makes a failed voice again with a fresh key and keeps the clip.
+func retryVoice(p *Part, newKey func() string) {
+	if !tryAgain(p) {
+		return
+	}
+	p.VoiceKey, p.VoiceJobID, p.VoiceMediaID = newKey(), "", ""
+	if p.Talk {
+		p.Key, p.JobID, p.MediaID = newKey(), "", ""
+	}
+}
+
+// tryAgain counts a failed try and reports whether the part has tries left.
+func tryAgain(p *Part) bool {
 	p.Attempts++
 	if p.Attempts >= MaxAttempts {
 		giveUp(p)
-		return
+		return false
 	}
-	p.State, p.Key = PartPending, newKey()
-	p.JobID, p.MediaID, p.Message = "", "", ""
-	if p.voicedOver() && p.VoiceMediaID != "" {
-		return
-	}
-	if p.Says != "" {
-		p.VoiceKey = newKey()
-	}
-	p.VoiceJobID, p.VoiceMediaID = "", ""
+	p.State, p.Message = PartPending, ""
+	return true
 }
 
 // takeText is what the voice says in the take that starts at a part: its own

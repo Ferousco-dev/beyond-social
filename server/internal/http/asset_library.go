@@ -120,11 +120,11 @@ func libraryAssetTarget(w http.ResponseWriter, r *http.Request) (auth.Identity, 
 func writeLibraryAssetError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, assetlib.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, assetlib.ErrLabelTaken):
-		writeError(w, http.StatusConflict, "label_taken", err.Error())
+		writeError(w, http.StatusConflict, "label_taken", plain(err))
 	case errors.Is(err, assetlib.ErrMediaNotUsable):
-		writeError(w, http.StatusUnprocessableEntity, "unusable_media", err.Error())
+		writeError(w, http.StatusUnprocessableEntity, "unusable_media", plain(err))
 	case errors.Is(err, assetlib.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset; it may have been deleted, so refresh the page")
 	default:

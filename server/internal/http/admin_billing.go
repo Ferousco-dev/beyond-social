@@ -27,7 +27,7 @@ func (a *App) billingOverview(w http.ResponseWriter, r *http.Request) {
 func (a *App) billingRevenueHistory(w http.ResponseWriter, r *http.Request) {
 	days, err := intParam(r, "days", 30, 7, 90)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
 	points, err := a.deps.RevenueHistory.RevenueHistory(r.Context(), days)

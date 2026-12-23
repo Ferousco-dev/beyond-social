@@ -24,6 +24,9 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) Create(_ context.Context, v Video, _ string) (Video, bool, error) {
+	if v.CreatedAt.IsZero() {
+		v.CreatedAt = time.Now()
+	}
 	v.ID = uuid.NewString()
 	f.videos[v.ID] = v
 	return v, true, nil
@@ -691,5 +694,59 @@ func TestAVideoHandedBackKeepsItsTakesAndNeverMixesOldVoices(t *testing.T) {
 	}
 	if forged.Parts[1].InTake {
 		t.Fatal("a part cannot ride on a take that does not exist")
+	}
+}
+
+func TestAFailedClipIsMadeAgainWithoutPayingForItsFinishedVoiceAgain(t *testing.T) {
+	for name, talk := range map[string]bool{"heard over the pictures": false, "said to the camera": true} {
+		t.Run(name, func(t *testing.T) {
+			s, store, w := setup()
+			created, _, err := s.Create(context.Background(), video(Part{Prompt: "Kitchen", Seconds: 5, Says: "Look at this light.", Talk: talk}), "k1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.finish(created.Parts[0].VoiceJobID, jobs.StatusCompleted)
+			s.Handle(context.Background(), store.videos[created.ID])
+			clip := store.videos[created.ID].Parts[0].JobID
+			if clip == "" {
+				t.Fatal("the clip did not start")
+			}
+			w.finish(clip, jobs.StatusFailed)
+			s.Handle(context.Background(), store.videos[created.ID])
+
+			done := run(t, s, store, created.ID, w, finishAll(w))
+			if done.State != StateCompleted {
+				t.Fatalf("video %s", done.State)
+			}
+			if w.voices != 1 {
+				t.Fatalf("the voice was made %d times; a failed clip must reuse the finished voice", w.voices)
+			}
+		})
+	}
+}
+
+func TestAVideoPausedForDaysStopsSoALaterTopUpIsNotSpentOnIt(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(4)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finishAll(w)()
+	w.refuse = credits.ErrInsufficient
+	s.Handle(context.Background(), store.videos[created.ID])
+	if got := store.videos[created.ID].State; got != StatePaused {
+		t.Fatalf("video %s, want paused", got)
+	}
+
+	s.Now = func() time.Time { return created.CreatedAt.Add(PausedGiveUpAfter + time.Hour) }
+	w.refuse = nil
+	started := len(w.scenes)
+	s.Handle(context.Background(), store.videos[created.ID])
+	stopped := store.videos[created.ID]
+	if stopped.State != StateFailed || stopped.Message != msgWaitedTooLong {
+		t.Fatalf("video %s %q, want stopped after waiting too long", stopped.State, stopped.Message)
+	}
+	if len(w.scenes) != started {
+		t.Fatalf("a top-up after the wait started %d old parts", len(w.scenes)-started)
 	}
 }

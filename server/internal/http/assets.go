@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/assets"
@@ -55,9 +56,9 @@ func (a *App) createAssetGroup(w http.ResponseWriter, r *http.Request) {
 	group, err := a.deps.AssetGroups.Create(r.Context(), identity.UserID, req.Name)
 	switch {
 	case errors.Is(err, assets.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, assets.ErrNameTaken):
-		writeError(w, http.StatusConflict, "name_taken", err.Error())
+		writeError(w, http.StatusConflict, "name_taken", plain(err))
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
@@ -114,6 +115,7 @@ func (a *App) updateAssetGroup(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, assets.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
+		return
 	case err != nil:
 		writeInternal(w, r, err)
 		return
@@ -199,11 +201,12 @@ func (a *App) consentAssetGroup(w http.ResponseWriter, r *http.Request) {
 func writeAssetGroupError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, assets.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		writeError(w, http.StatusBadRequest, "invalid_request", refusal(err, assets.ErrInvalid))
 	case errors.Is(err, assets.ErrNameTaken):
-		writeError(w, http.StatusConflict, "name_taken", err.Error())
+		writeError(w, http.StatusConflict, "name_taken", assets.ErrNameTaken.Error())
 	case errors.Is(err, assets.ErrMediaNotUsable):
-		writeError(w, http.StatusUnprocessableEntity, "unusable_media", err.Error())
+		slog.Warn("asset group file not usable", "error", err)
+		writeError(w, http.StatusUnprocessableEntity, "unusable_media", "one of those files can no longer be used; pick another")
 	case errors.Is(err, assets.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that asset group; it may have been deleted, so refresh the page")
 	default:
