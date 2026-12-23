@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Select } from "@/components/ui/select";
 
 import { saveVideoSettings, type VideoSettings } from "../actions";
+import { sameChoice, settle } from "../save-choice";
 
 const ENGINES = [
   { value: "", label: "Kling 3.0" },
@@ -39,26 +40,27 @@ const VOICES = [
  */
 export function VideoModelForm({ settings }: { readonly settings: VideoSettings }): ReactNode {
   const [current, setCurrent] = useState<VideoSettings>(settings);
-  const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState<VideoSettings>(settings);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   async function save(next: VideoSettings): Promise<void> {
-    setPending(true);
+    setCurrent(next);
+    if (sameChoice(next, saved)) return;
     setNote(null);
-    const result = await saveVideoSettings(next);
-    setPending(false);
+    const result = await settle(() => saveVideoSettings(next));
     if (!result.ok) {
+      setCurrent(saved);
       setNote({ tone: "error", text: result.message });
       return;
     }
-    setCurrent(next);
+    setSaved(next);
     setNote({ tone: "ok", text: "Saved. New videos use this from now on." });
   }
 
   return (
     <section className="rounded-xl border border-hairline bg-paper p-4">
       <h2 className="text-sm font-semibold text-ink">Which model makes new videos</h2>
-      <fieldset className="mt-3" disabled={pending}>
+      <fieldset className="mt-3">
         <legend className="sr-only">Which model makes new videos</legend>
         <div className="flex flex-wrap gap-4">
           {ENGINES.map((option) => (
@@ -85,7 +87,7 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
         </div>
       </fieldset>
       {current.engine === "auto" ? (
-        <fieldset className="mt-3 rounded-lg border border-hairline p-3" disabled={pending}>
+        <fieldset className="mt-3 rounded-lg border border-hairline p-3">
           <legend className="px-1 text-xs text-ink-soft">Gemini chooses from</legend>
           <div className="flex flex-wrap gap-4">
             {AUTO_CHOICES.map((option) => (
@@ -114,7 +116,7 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
         <input
           type="checkbox"
           checked={current.heroPhotos}
-          disabled={pending}
+         
           onChange={(event) => void save({ ...current, heroPhotos: event.target.checked })}
           className="mt-0.5 size-4"
         />
@@ -131,7 +133,7 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
           <Select
             aria-label="Talking faces"
             value={current.lipSync}
-            disabled={pending}
+           
             onValueChange={(lipSync) => void save({ ...current, lipSync: LIP_SYNCS.find((o) => o.value === lipSync)?.value ?? "" })}
             options={LIP_SYNCS.map((option) => ({ value: option.value, label: option.label }))}
             className="h-8 w-56 text-[13px]"
@@ -142,7 +144,7 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
           <Select
             aria-label="Voice"
             value={current.voiceModel}
-            disabled={pending}
+           
             onValueChange={(voiceModel) => void save({ ...current, voiceModel: VOICES.find((o) => o.value === voiceModel)?.value ?? "" })}
             options={VOICES.map((option) => ({ value: option.value, label: option.label }))}
             className="h-8 w-56 text-[13px]"

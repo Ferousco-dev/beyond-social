@@ -54,6 +54,16 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Admin model switch no longer sticks (23 Dec 2026)
+
+Branch `fix/admin-model-switch-stuck`.
+
+- Before: on Admin, Pricing, changing "Talking faces", "Voice" or the video model greyed the whole box while it saved. If the save threw (a page left open across a deploy), the box stayed grey for good with no message. Picking the value already chosen also started a save.
+- Now: the choice shows at once and saves behind it. A save that fails puts the old choice back and says "That did not save. Refresh the page and try again." Picking what is already chosen does nothing.
+- Check: `save-choice.test.ts` (seen failing with the catch removed).
+
+Not checked: the signed-in admin page in a browser, and how long a save really takes on the live API.
+
 ## Everything into main, and the picked person fix (23 Dec 2026)
 
 Branch `chore/bring-all-work-into-main`, one pull request. The owner asked for all loose work in one place and merged the same day.
