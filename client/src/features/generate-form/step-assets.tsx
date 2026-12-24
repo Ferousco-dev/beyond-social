@@ -7,13 +7,13 @@ import { Select } from "@/components/ui/select";
 import type { LibraryAsset } from "@/features/asset-library/types";
 import { useLibrary } from "@/features/asset-library/use-library";
 
-import { footageNotes, personPhoto, personVoice, unusedAssetNotes, videoShots } from "./asset-use";
+import { footageNotes, personPhoto, personVoice, pickedShots, unusedAssetNotes, videoShots } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
 import { shortestForShots, type Shot } from "./long-video";
 import { splitsIntoParts } from "./scene-quotes";
-import { MoreShots } from "./more-shots";
+import { AddShotButtons, MoreShots } from "./more-shots";
 import { tourNote, tourOf } from "./tour";
 import { isTalking, type GenerateFormValues } from "./types";
 
@@ -61,12 +61,7 @@ export function StepAssets({
     const usable = [next.faceAssetId, next.productAssetId, next.environmentAssetId, ...next.moreShots.map((shot) => shot.assetId)]
       .map((id) => assets.find((asset) => asset.id === id))
       .filter((asset): asset is LibraryAsset => asset !== undefined && (asset.file_kind === "image" || isPlaceVideo(asset)));
-    const shotsNow = (): Shot[] =>
-      usable.flatMap((asset) => {
-        if (asset.file_kind === "image") return [asset.kind === "face" ? { mediaId: asset.media_id, person: true } : { mediaId: asset.media_id }];
-        const seconds = knownLength(asset.media_id);
-        return typeof seconds === "number" ? [{ mediaId: asset.media_id, footageSeconds: seconds }] : [];
-      });
+    const shotsNow = (): Shot[] => pickedShots(usable.map((asset) => asset.id), assets, knownLength);
     const photo = personPhoto(next.faceAssetId, assets);
     const talking = isTalking({ ...next, personMediaId: photo });
     const firstFrameId = usable.find((asset) => asset.file_kind === "image")?.media_id ?? "";
@@ -123,16 +118,21 @@ export function StepAssets({
   const inGroup = (groupId: string): boolean =>
     [values.faceAssetId, values.productAssetId].some((id) => id !== "" && assets.find((asset) => asset.id === id)?.group_id === groupId);
 
-  const has = (kind: string): boolean => assets.some((asset) => asset.kind === kind);
-  const missing = [
-    has("face") ? "" : "people",
-    has("product") ? "" : "products",
-    has("environment") ? "" : "places",
-  ].filter(Boolean);
   const currentGroup = groups.find((group) => inGroup(group.id))?.id ?? "";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-ink">Assets</h2>
+        {values.speakerMode === "conversation" || isTalking(values) ? null : (
+          <AddShotButtons
+            shots={values.moreShots}
+            assets={assets}
+            used={[values.faceAssetId, values.productAssetId, values.environmentAssetId].filter((id) => id !== "").length}
+            onChange={(moreShots) => pick({ moreShots })}
+          />
+        )}
+      </div>
       {/* One person or a conversation is decided by the AI when it fills in the video, so nobody is asked. */}
       {values.speakerMode === "conversation" ? (
         <ConversationTurns assets={assets} turns={values.turns} onChange={(turns) => onChange({ turns })} />
@@ -170,23 +170,22 @@ export function StepAssets({
         <MoreShots
           shots={values.moreShots}
           assets={assets}
-          used={[values.faceAssetId, values.productAssetId, values.environmentAssetId].filter((id) => id !== "").length}
           onChange={(moreShots) => pick({ moreShots })}
         />
       )}
       {splitsIntoParts(values.seconds, shots) && shots.length > 0 && values.seconds < needed ? (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
-          This needs at least {needed}s to fit everything.
+        <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+          Needs at least {needed}s.
           <button type="button" onClick={() => onChange({ seconds: needed })} className="cursor-pointer font-medium text-primary underline underline-offset-2">
             Use {needed}s
           </button>
         </p>
       ) : null}
-      {missing.length > 0 ? (
+      {assets.length === 0 ? (
         <p className="text-xs text-ink-soft">
-          No saved {missing.join(" or ")} yet.{" "}
+          Nothing saved yet.{" "}
           <Link href="/dashboard/assets" className="text-primary underline-offset-2 hover:underline">
-            Add them in Assets
+            Add in Assets
           </Link>
         </p>
       ) : null}

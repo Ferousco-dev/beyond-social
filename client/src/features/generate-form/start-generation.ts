@@ -12,7 +12,7 @@ import { watchTour } from "./tour-watch";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
-import { keptPerson, keptVoice, videoShots } from "./asset-use";
+import { keptPerson, keptVoice, roomPhotos, videoShots } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -94,6 +94,7 @@ type FirstPart = {
   readonly imageMediaId?: string;
   readonly personMediaId?: string;
   readonly personVoiceMediaId?: string;
+  readonly placeMediaIds?: readonly string[];
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
@@ -126,6 +127,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
     ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
     ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
+    ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -263,7 +265,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
       if (result.status !== "ok") return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,
-        generation: { jobId: result.job.id, script, state: "running", generator: "live-avatar", faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, direction },
+        generation: { jobId: result.job.id, script, state: "running", generator: "live-avatar", faceAssetId: values.faceAssetId, voiceAssetId: values.voiceAssetId, direction, notifyEmail: values.notifyEmail },
       };
     }
     case "clip": {
@@ -316,7 +318,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           const part = made[nextMade];
           const picture = aiSlots[nextMade]?.mediaId;
           nextMade += 1;
-          return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}) }] : [];
+          return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}), ...roomPhotos(shots, picture, values.personMediaId) }] : [];
         });
         const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };

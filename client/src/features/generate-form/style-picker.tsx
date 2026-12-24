@@ -17,12 +17,12 @@ export function StylePicker({ value, onChange }: { value: string; onChange: (sty
   const [ownOpen, setOwnOpen] = useState(value !== "" && !chosen);
   const own = ownOpen || (value !== "" && !chosen);
 
-  const item = "group flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1 focus-visible:outline-none";
-  const circle = "relative block size-11 overflow-hidden rounded-full transition";
+  const item = "group flex w-10 shrink-0 cursor-pointer flex-col items-center gap-1.5 focus-visible:outline-none";
+  const circle = "relative block size-9 overflow-hidden rounded-full transition";
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Look">
+      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Look">
         {STYLE_CARDS.map((card) => {
           const selected = value === card.value;
           return (

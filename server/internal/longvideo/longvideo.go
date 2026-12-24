@@ -84,10 +84,13 @@ type Part struct {
 	// PersonVoiceMediaID is a recording of that person talking, so the words
 	// the video model says in a spoken part are in their voice.
 	PersonVoiceMediaID string `json:"person_voice_media_id,omitempty"`
-	JobID              string `json:"job_id,omitempty"`
-	VoiceJobID         string `json:"voice_job_id,omitempty"`
-	MediaID            string `json:"media_id,omitempty"`
-	VoiceMediaID       string `json:"voice_media_id,omitempty"`
+	// PlaceMediaIDs are more of the person's own photos of the place this part
+	// shows, such as other sides of the same room.
+	PlaceMediaIDs []string `json:"place_media_ids,omitempty"`
+	JobID         string   `json:"job_id,omitempty"`
+	VoiceJobID    string   `json:"voice_job_id,omitempty"`
+	MediaID       string   `json:"media_id,omitempty"`
+	VoiceMediaID  string   `json:"voice_media_id,omitempty"`
 	// InTake marks a part whose words are in the voice take of an earlier
 	// part, so one take runs across the cuts and it records none of its own.
 	InTake        bool    `json:"in_take,omitempty"`

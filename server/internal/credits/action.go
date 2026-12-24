@@ -35,8 +35,11 @@ const ActionKling4Second = "video_generate_k4_second"
 // ActionSeedanceSecond and ActionHappyWanSecond price a second of video from
 // those models. They start switched off until an admin sets a real price.
 const (
-	ActionSeedanceSecond = "video_generate_seedance_second"
-	ActionHappyWanSecond = "video_generate_happywan_second"
+	ActionSeedanceSecond      = "video_generate_seedance_second"
+	ActionSeedance2Second     = "video_generate_seedance2_second"
+	ActionSeedance2FastSecond = "video_generate_seedance2_fast_second"
+	ActionSeedance2MiniSecond = "video_generate_seedance2_mini_second"
+	ActionHappyWanSecond      = "video_generate_happywan_second"
 )
 
 // EngineAction is the priced action for a model other than Kling 3.0, or ""
@@ -47,6 +50,12 @@ func EngineAction(engine string) string {
 		return ActionKling4Second
 	case generate.EngineSeedance:
 		return ActionSeedanceSecond
+	case generate.EngineSeedance2:
+		return ActionSeedance2Second
+	case generate.EngineSeedance2Fast:
+		return ActionSeedance2FastSecond
+	case generate.EngineSeedance2Mini:
+		return ActionSeedance2MiniSecond
 	case generate.EngineHappyWan:
 		return ActionHappyWanSecond
 	}

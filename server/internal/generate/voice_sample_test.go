@@ -3,6 +3,8 @@ package generate
 import (
 	"context"
 	"encoding/binary"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
@@ -89,5 +91,40 @@ func TestAVoiceNeedsAPickedPerson(t *testing.T) {
 	r.VoiceMediaID, r.PersonMediaID = "not-an-id", adaPhoto
 	if err := r.Validate(); err == nil {
 		t.Fatal("a voice that is not a media id was accepted")
+	}
+}
+
+// sentVoice records what a voice sample was when it was hosted for the model.
+type sentVoice struct {
+	mime string
+	data []byte
+}
+
+func (s *sentVoice) Upload(_ context.Context, name, mime string, data []byte) (string, error) {
+	if strings.HasPrefix(name, adaVoice) {
+		s.mime, s.data = mime, data
+	}
+	return "https://kie.example/up/" + name, nil
+}
+
+func TestAVoiceIsLeveledBeforeTheModelCopiesIt(t *testing.T) {
+	sent := &sentVoice{}
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte) ([]byte, error) {
+		return []byte("leveled"), nil
+	}}
+	buildWhenReady(t, b, speakingJob(true))
+	if string(sent.data) != "leveled" || sent.mime != "audio/mp4" {
+		t.Fatalf("the model is sent the leveled voice, got %q as %s", sent.data, sent.mime)
+	}
+}
+
+func TestAVoiceThatCannotBeLeveledIsSentAsSaved(t *testing.T) {
+	sent := &sentVoice{}
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte) ([]byte, error) {
+		return nil, errors.New("no ffmpeg")
+	}}
+	buildWhenReady(t, b, speakingJob(true))
+	if sent.mime != "audio/wav" || len(sent.data) == 0 {
+		t.Fatalf("the saved voice is still sent, got %d bytes as %s", len(sent.data), sent.mime)
 	}
 }

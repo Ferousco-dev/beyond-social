@@ -36,6 +36,8 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		VoiceMediaID string `json:"voice_media_id"`
 		// Look says who is on camera and where, the same for every part of a long video.
 		Look string `json:"look"`
+		// PlaceMediaIDs are the person's own photos of the real place the clip is set in.
+		PlaceMediaIDs []string `json:"place_media_ids"`
 		// Shots, when given, are the planned cuts of the clip, each with its own
 		// description and length; they replace prompt and seconds.
 		Shots []struct {
@@ -62,6 +64,7 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		PersonMediaID: req.PersonMediaID,
 		VoiceMediaID:  req.VoiceMediaID,
 		Look:          strings.TrimSpace(req.Look),
+		PlaceMediaIDs: req.PlaceMediaIDs,
 	}, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):

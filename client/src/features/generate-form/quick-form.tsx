@@ -3,18 +3,11 @@
 import { Check, Lightbulb } from "@/components/icons";
 import { type ReactNode } from "react";
 
-import { Chip } from "@/components/ui/choice-chips";
-import { listSeries } from "@/features/series/actions";
-import { useLoad } from "@/lib/hooks/use-load";
-import { Select } from "@/components/ui/select";
 
-import { COUNTRIES } from "./countries";
-import { LengthScroller } from "./length-scroller";
+import { LengthNotes, LengthSelect } from "./length-scroller";
 import { spokenText } from "./pacing";
-import { SeriesPick } from "./series-pick";
 import { FormatPicker } from "./format-picker";
-import { CAMERA_KINDS } from "./camera-kinds";
-import { HOOK_KINDS } from "./hook-kinds";
+import { CameraPicker } from "./camera-picker";
 import { StepAssets } from "./step-assets";
 import { ScriptEditor } from "./script-editor";
 import { type GenerateFormValues } from "./types";
@@ -58,17 +51,12 @@ export function QuickForm({
   onChange,
   ideaError,
   extras,
-  cost,
-  balance,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
   ideaError: string | null;
   extras: ExtrasState;
-  cost: number | null;
-  balance: number | null;
 }) {
-  const series = useLoad(() => listSeries(), "series");
   return (
     <div className="flex flex-col gap-6">
       {ideaError ? (
@@ -80,97 +68,45 @@ export function QuickForm({
         </p>
       ) : null}
 
-      <Section title="Title">
-        <input
-          value={values.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-          maxLength={120}
-          placeholder={
-            values.objective.trim().slice(0, 120) || "Untitled project"
-          }
-          aria-label="Project title"
-          className={areaClass}
-        />
-      </Section>
-
       <div data-tour="video-basics" className="flex flex-col gap-6">
-        <Section title="Length">
-          <LengthScroller
-            value={values.seconds}
-            onChange={(seconds) => onChange({ seconds })}
-            spoken={spokenText(values)}
-            cost={cost}
-            balance={balance}
-          />
-        </Section>
-
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <Section title="Format">
-            <FormatPicker
-              platform={values.platform}
-              ratio={values.aspectRatio}
-              onChange={onChange}
-            />
-          </Section>
-          <div className="flex flex-col gap-2 sm:items-end">
-            <h2 className="text-sm font-medium text-ink">Country</h2>
-            <Select
-              aria-label="Country"
-              value={values.country}
-              onValueChange={(country) => onChange({ country })}
-              options={[{ value: "", label: "Anywhere" }, ...COUNTRIES]}
-              className="h-8 w-44 text-[13px]"
-            />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-56 flex-1">
+              <Section title="Title">
+                <input
+                  value={values.title}
+                  onChange={(event) => onChange({ title: event.target.value })}
+                  maxLength={120}
+                  placeholder={values.objective.trim().slice(0, 120) || "Untitled project"}
+                  aria-label="Project title"
+                  className="h-9 w-full rounded-[10px] border border-hairline bg-paper px-3 text-[13px] text-ink placeholder:text-ink-soft/70 focus:border-ink/30 focus:outline-none focus:ring-4 focus:ring-ink/5"
+                />
+              </Section>
+            </div>
+            <Section title="Length">
+              <LengthSelect value={values.seconds} onChange={(seconds) => onChange({ seconds })} />
+            </Section>
           </div>
+          <LengthNotes value={values.seconds} onChange={(seconds) => onChange({ seconds })} spoken={spokenText(values)} />
         </div>
+
+        <Section title="Format">
+          <FormatPicker platform={values.platform} ratio={values.aspectRatio} onChange={onChange} />
+        </Section>
       </div>
 
-      <Section title="Look" hint="Optional">
-        <StylePicker
-          value={values.visualStyle}
-          onChange={(visualStyle) => onChange({ visualStyle })}
-        />
-      </Section>
-
-      <Section title="Camera">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Camera">
-          {CAMERA_KINDS.map((kind) => (
-            <Chip
-              key={kind.value || "phone"}
-              small
-              selected={values.camera === kind.value}
-              onClick={() => onChange({ camera: kind.value })}
-            >
-              {kind.label}
-            </Chip>
-          ))}
-        </div>
-      </Section>
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-6">
+        <Section title="Look">
+          <StylePicker value={values.visualStyle} onChange={(visualStyle) => onChange({ visualStyle })} />
+        </Section>
+        <Section title="Camera">
+          <CameraPicker value={values.camera} onChange={(camera) => onChange({ camera })} />
+        </Section>
+      </div>
 
       <div data-tour="video-assets">
-        <Section title="Assets">
-          <StepAssets values={values} onChange={onChange} />
-        </Section>
+        <StepAssets values={values} onChange={onChange} />
       </div>
-
-      <Section title="Series" hint="Optional">
-        <SeriesPick series={series.status === "done" ? series.value : []} values={values} onChange={onChange} />
-      </Section>
-
-      <Section title="Hook">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hook">
-          {HOOK_KINDS.map((kind) => (
-            <Chip
-              key={kind.value || "ai"}
-              small
-              selected={values.hookKind === kind.value}
-              onClick={() => onChange({ hookKind: kind.value })}
-            >
-              {kind.label}
-            </Chip>
-          ))}
-        </div>
-      </Section>
 
       <ScriptEditor values={values} onChange={onChange} />
 

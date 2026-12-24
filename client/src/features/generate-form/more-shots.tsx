@@ -19,19 +19,13 @@ const iconButton =
 export function MoreShots({
   shots,
   assets,
-  used,
   onChange,
 }: {
   shots: readonly MoreShot[];
   assets: readonly LibraryAsset[];
-  used: number;
   onChange: (shots: MoreShot[]) => void;
 }) {
-  const kinds = (["environment", "face"] as const).filter((kind) =>
-    assets.some((asset) => asset.kind === kind && usableFor(kind, asset)),
-  );
-  if (kinds.length === 0) return null;
-  const full = used + shots.length >= MAX_SHOTS;
+  if (shots.length === 0) return null;
   const counted = (index: number, kind: MoreShot["kind"]): number =>
     shots.slice(0, index + 1).filter((shot) => shot.kind === kind).length + 1;
 
@@ -80,21 +74,38 @@ export function MoreShots({
           </button>
         </div>
       ))}
-      {full ? null : (
-        <div className="flex flex-wrap gap-2">
-          {kinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => onChange([...shots, { kind, assetId: "" }])}
-              className="btn btn-secondary btn-sm"
-            >
-              <Plus aria-hidden />
-              Add a {NOUN[kind].toLowerCase()}
-            </button>
-          ))}
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Adds one more place or person to the video, until it holds as many shots as it can. */
+export function AddShotButtons({
+  shots,
+  assets,
+  used,
+  onChange,
+}: {
+  shots: readonly MoreShot[];
+  assets: readonly LibraryAsset[];
+  used: number;
+  onChange: (shots: MoreShot[]) => void;
+}) {
+  const kinds = (["environment", "face"] as const).filter((kind) => assets.some((asset) => asset.kind === kind && usableFor(kind, asset)));
+  if (kinds.length === 0 || used + shots.length >= MAX_SHOTS) return null;
+  return (
+    <div className="flex items-center gap-1">
+      {kinds.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          onClick={() => onChange([...shots, { kind, assetId: "" }])}
+          aria-label={`Add a ${NOUN[kind].toLowerCase()}`}
+          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-cloud hover:text-ink [&_svg]:size-3.5"
+        >
+          <Plus aria-hidden />
+          {NOUN[kind]}
+        </button>
+      ))}
     </div>
   );
 }

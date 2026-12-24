@@ -1,0 +1,113 @@
+package generate
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
+	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
+)
+
+const (
+	livingRoom = "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c21"
+	kitchen    = "9c2e4a6b-3d5f-4a7c-9e1b-2f4a6c8e0d32"
+)
+
+// tourJob is an agent explaining their own home: their photo, their photos of
+// two rooms and their recorded voice.
+func tourJob(engine string) jobs.Job {
+	return jobs.Job{ID: "j1", UserID: "u1", Input: Request{
+		Scenes: []Scene{{Prompt: "She walks in from the hallway and points at the window\nSays: This is the living room.", Seconds: 8}},
+		Sound:  true, Engine: engine, PersonMediaID: adaPhoto, VoiceMediaID: adaVoice, PlaceMediaIDs: []string{livingRoom, kitchen},
+	}.Args()}
+}
+
+func realTour(t *testing.T, engine string, voiceSeconds int) transform.Prepared {
+	t.Helper()
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{voiceSeconds}, Uploader: namedUploads{}}
+	return buildWhenReady(t, b, tourJob(engine))
+}
+
+func TestSeedanceFilmsTheRealPersonInTheirRealRoomsInTheirOwnVoice(t *testing.T) {
+	models := map[string]string{
+		EngineSeedance: ModelSeedance, EngineSeedance2: ModelSeedance2, EngineSeedance2Fast: ModelSeedance2Fast, EngineSeedance2Mini: ModelSeedance2Mini,
+	}
+	for engine, model := range models {
+		got := realTour(t, engine, 10)
+		pictures, _ := got.Input["reference_image_urls"].([]string)
+		if got.Model != model || len(pictures) != 3 || !strings.Contains(pictures[0], adaPhoto) || !strings.Contains(pictures[1], livingRoom) || !strings.Contains(pictures[2], kitchen) {
+			t.Fatalf("%s is sent the person first, then each room, as they are: model %s pictures %v", engine, got.Model, pictures)
+		}
+		voices, _ := got.Input["reference_audio_urls"].([]string)
+		if len(voices) != 1 || !strings.Contains(voices[0], adaVoice) {
+			t.Fatalf("%s is sent the person's own voice: %v", engine, voices)
+		}
+		if _, opens := got.Input["first_frame_url"]; opens {
+			t.Fatalf("%s cannot open on a picture and follow references in one request", engine)
+		}
+		if got.Input["resolution"] != "720p" || got.Input["generate_audio"] != true || got.Input["duration"] != 8 {
+			t.Fatalf("%s is asked for 8 seconds at 720p with sound: %+v", engine, got.Input)
+		}
+		prompt, _ := got.Input["prompt"].(string)
+		if !strings.Contains(prompt, "Picture 1 is the person") || !strings.Contains(prompt, "Pictures 2 to 3 are real") || !strings.Contains(prompt, "This is the living room.") {
+			t.Fatalf("%s is told what each picture is and the exact words said: %q", engine, prompt)
+		}
+	}
+}
+
+func TestOnlySeedance25IsToldHowItsPicturesAreUsed(t *testing.T) {
+	if got := realTour(t, EngineSeedance, 10); got.Input["omni_reference_task_type"] != "reference" {
+		t.Fatalf("Seedance 2.5 is told its pictures are references: %+v", got.Input)
+	}
+	if _, sent := realTour(t, EngineSeedance2, 10).Input["omni_reference_task_type"]; sent {
+		t.Fatal("Seedance 2.0 has no such field and must not be sent it")
+	}
+}
+
+func TestAVoiceTooLongForTheModelIsLeftOutAndTheClipIsStillMade(t *testing.T) {
+	if _, sent := realTour(t, EngineSeedance2, 20).Input["reference_audio_urls"]; sent {
+		t.Fatal("Seedance 2.0 takes a voice of up to 15 seconds; a 20 second one was sent")
+	}
+	if _, sent := realTour(t, EngineSeedance, 20).Input["reference_audio_urls"]; !sent {
+		t.Fatal("Seedance 2.5 takes a voice of up to 30 seconds; a 20 second one was left out")
+	}
+	if _, sent := realTour(t, EngineSeedance, 1).Input["reference_audio_urls"]; sent {
+		t.Fatal("a 1 second recording is too short to follow")
+	}
+}
+
+func TestPlacePhotosAreBoundedAndSurviveTheJob(t *testing.T) {
+	r := Request{Scenes: []Scene{{Prompt: "A room", Seconds: 5}}, PersonMediaID: adaPhoto, PlaceMediaIDs: []string{livingRoom, kitchen}}
+	back, err := ParseArgs(r.Args())
+	if err != nil || len(back.PlaceMediaIDs) != 2 || back.PlaceMediaIDs[1] != kitchen {
+		t.Fatalf("the place photos are kept through the job: %+v %v", back.PlaceMediaIDs, err)
+	}
+	for range MaxPlacePhotos {
+		r.PlaceMediaIDs = append(r.PlaceMediaIDs, livingRoom)
+	}
+	if err := r.Validate(); err == nil {
+		t.Fatalf("%d place photos were accepted; the model takes %d with the person", len(r.PlaceMediaIDs), MaxPlacePhotos+1)
+	}
+	r.PlaceMediaIDs = []string{"not-an-id"}
+	if err := r.Validate(); err == nil {
+		t.Fatal("a place photo that is not a media id was accepted")
+	}
+}
+
+func TestAProductOrPlaceTheClipShowsIsFollowedAsItIsToo(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: pictures{}, Uploader: namedUploads{}}
+	got := buildWhenReady(t, b, personJob(EngineSeedance2, soapPhoto, twoShots...))
+	shown, _ := got.Input["reference_image_urls"].([]string)
+	if len(shown) != 2 || !strings.Contains(shown[0], adaPhoto) || !strings.Contains(shown[1], soapPhoto) {
+		t.Fatalf("the person and the real product are both followed, with nothing drawn in between: %v", shown)
+	}
+}
+
+func TestEveryPartOfARealTourIsFramedTheSame(t *testing.T) {
+	for _, engine := range []string{EngineSeedance, EngineSeedance2, EngineSeedance2Fast, EngineSeedance2Mini} {
+		prompt, _ := realTour(t, engine, 8).Input["prompt"].(string)
+		if !strings.Contains(prompt, sameFraming) {
+			t.Fatalf("%s: every part holds one camera distance so joins do not jump: %q", engine, prompt)
+		}
+	}
+}

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
 import { GenerationProgress } from "../generation-progress";
-import { personChoices, sceneLook, videoPersonImage, type SceneLook } from "../../core/scene-person.ts";
+import { personChoices, pictureChoices, remakeLook, remakePerson, type SceneLook } from "../../core/scene-person.ts";
 import { mediaId } from "../../lib/media-ref";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { type SceneProposal } from "../../hooks/use-assistant";
@@ -26,13 +26,19 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
       const id = mediaId(asset.src);
       return id ? [{ mediaId: id, label: asset.name }] : [];
     });
-  const people = personChoices(project, savedFaces, projectImages);
+  const own = remakePerson(project, scene.replaces);
+  const people = personChoices(project, [...(own ? [{ mediaId: own, label: "Same person as this video" }] : []), ...savedFaces], projectImages);
+  const savedPlaces = library.status === "ready"
+    ? library.assets.filter((asset) => asset.kind === "environment" && asset.file_kind === "image").map((asset) => ({ mediaId: asset.media_id, label: asset.label }))
+    : [];
+  const pictures = pictureChoices(savedPlaces, projectImages);
   const [picked, setPicked] = useState<string | null>(null);
-  const person = picked ?? videoPersonImage(project) ?? "";
+  const [picture, setPicture] = useState("");
+  const person = picked ?? own ?? "";
   if (scene.state === "dismissed") return <p className="text-xs text-ink-soft">Scene skipped.</p>;
   return (
     <div className="w-full space-y-2 rounded-xl border border-hairline bg-canvas p-3">
-      <p className="text-xs text-ink-soft">New scene · {scene.seconds}s</p>
+      <p className="text-xs text-ink-soft">{scene.replaces ? "Scene again" : "New scene"} · {scene.seconds}s</p>
       <p className="text-sm text-ink">{scene.prompt}</p>
       {people.length > 0 && scene.state === "ready" ? (
         <label className="block text-xs font-medium text-ink-soft">
@@ -45,9 +51,20 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
           />
         </label>
       ) : null}
+      {pictures.length > 0 && scene.state === "ready" ? (
+        <label className="block text-xs font-medium text-ink-soft">
+          Picture
+          <Select
+            value={picture}
+            onValueChange={setPicture}
+            className="mt-1.5 h-10"
+            options={[{ value: "", label: "None" }, ...pictures.map((choice) => ({ value: choice.mediaId, label: choice.label }))]}
+          />
+        </label>
+      ) : null}
       {scene.state === "ready" ? (
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={scene.credits === null} onClick={() => onConfirm(sceneLook(project, person))}>
+          <Button size="sm" disabled={scene.credits === null} onClick={() => onConfirm(remakeLook(project, scene.replaces, person, picture))}>
             {scene.credits === null ? "Price unavailable. Ask again" : priceLabel("Generate", scene.credits)}
           </Button>
           <Button size="sm" variant="ghost" onClick={onDismiss}>
@@ -64,7 +81,7 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
           <GenerationProgress reported={0} running label="Scene generation" />
         </div>
       ) : null}
-      {scene.state === "done" ? <p className="text-xs text-success">Added to the timeline.</p> : null}
+      {scene.state === "done" ? <p className="text-xs text-success">{scene.replaces ? "Swapped on the timeline." : "Added to the timeline."}</p> : null}
       {scene.state === "failed" ? (
         <p role="alert" className="text-xs text-destructive">
           {scene.message} <ErrorHelp code={scene.code} className="font-medium text-ink underline underline-offset-2" />

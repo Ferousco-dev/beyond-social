@@ -1,39 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type KeyboardEvent } from "react";
 
-import { Chip } from "@/components/ui/choice-chips";
+import { Select } from "@/components/ui/select";
 
 import { PacingNote } from "./length-picker";
 import { LENGTHS, LONG_LENGTHS, clampLength } from "./pacing";
 
 const OPTIONS: readonly number[] = [...LENGTHS, ...LONG_LENGTHS];
+const CUSTOM = "custom";
 
-const label = (length: number): string =>
-  length >= 60 ? `${length / 60} min` : `${length}s`;
+const label = (length: number): string => (length >= 60 ? `${length / 60} min` : `${length}s`);
+
+const CHOICES = [...OPTIONS.map((length) => ({ value: String(length), label: label(length) })), { value: CUSTOM, label: "Custom" }];
 
 /**
- * Video length as small chips, short to long, plus Custom for any whole number
- * of seconds. Under them, what it costs against what the person has.
+ * Video length as one dropdown, short to long, with Custom for any whole
+ * number of seconds typed beside it.
  */
-export function LengthScroller({
-  value,
-  onChange,
-  spoken,
-  cost,
-  balance,
-}: {
-  value: number;
-  onChange: (seconds: number) => void;
-  spoken: string;
-  cost: number | null;
-  balance: number | null;
-}) {
+export function LengthSelect({ value, onChange }: { value: number; onChange: (seconds: number) => void }) {
   const [customOpen, setCustomOpen] = useState(() => !OPTIONS.includes(value));
-  const [draft, setDraft] = useState(() =>
-    OPTIONS.includes(value) ? "" : String(value),
-  );
+  const [draft, setDraft] = useState(() => (OPTIONS.includes(value) ? "" : String(value)));
   const custom = customOpen || !OPTIONS.includes(value);
 
   const commit = (): void => {
@@ -49,39 +36,28 @@ export function LengthScroller({
       commit();
     }
   };
-  const short = cost !== null && balance !== null && cost > balance;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div
-        role="group"
+    <div className="flex items-center gap-2">
+      <Select
         aria-label="Video length"
-        className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
-      >
-        {OPTIONS.map((length) => (
-          <Chip
-            key={length}
-            small
-            selected={!custom && value === length}
-            onClick={() => {
-              setCustomOpen(false);
-              onChange(length);
-            }}
-          >
-            <span className="tabular-nums">{label(length)}</span>
-          </Chip>
-        ))}
-        <Chip small selected={custom} onClick={() => setCustomOpen(true)}>
-          Custom
-        </Chip>
-      </div>
+        value={custom ? CUSTOM : String(value)}
+        onValueChange={(picked) => {
+          if (picked === CUSTOM) {
+            setCustomOpen(true);
+            return;
+          }
+          setCustomOpen(false);
+          onChange(Number(picked));
+        }}
+        options={CHOICES}
+        className="h-9 w-24 text-[13px] tabular-nums"
+      />
       {custom ? (
-        <label className="flex h-8 w-fit items-center gap-1 rounded-full border border-hairline bg-paper pl-3 pr-2.5 text-[13px] text-ink-soft focus-within:border-primary">
+        <label className="flex h-9 w-fit items-center gap-1 rounded-[10px] border border-hairline bg-paper pl-3 pr-2.5 text-[13px] text-ink-soft focus-within:border-ink/30">
           <input
             value={draft}
-            onChange={(event) =>
-              setDraft(event.target.value.replace(/\D/gu, "").slice(0, 3))
-            }
+            onChange={(event) => setDraft(event.target.value.replace(/\D/gu, "").slice(0, 3))}
             onBlur={commit}
             onKeyDown={onKey}
             inputMode="numeric"
@@ -93,30 +69,22 @@ export function LengthScroller({
           sec
         </label>
       ) : null}
-      {cost !== null ? (
-        <p
-          role="status"
-          className={
-            short ? "text-xs text-destructive" : "text-xs text-ink-soft"
-          }
-        >
-          <span className="tabular-nums">About {cost} credits</span>
-          {balance !== null ? (
-            <span className="tabular-nums"> · you have {balance}</span>
-          ) : null}
-          {short ? (
-            <>
-              {" · "}
-              <Link
-                href="/dashboard/settings/billing"
-                className="font-medium underline underline-offset-2"
-              >
-                Top up
-              </Link>
-            </>
-          ) : null}
-        </p>
-      ) : null}
+    </div>
+  );
+}
+
+/** Whether the words fit in this length. */
+export function LengthNotes({
+  value,
+  onChange,
+  spoken,
+}: {
+  value: number;
+  onChange: (seconds: number) => void;
+  spoken: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2 empty:hidden">
       <PacingNote spoken={spoken} seconds={value} onPick={onChange} />
     </div>
   );

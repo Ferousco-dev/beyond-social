@@ -12,6 +12,9 @@ const ENGINES = [
   { value: "", label: "Kling 3.0" },
   { value: "kling-4.0", label: "Kling 4.0" },
   { value: "seedance-2.5", label: "Seedance 2.5" },
+  { value: "seedance-2.0", label: "Seedance 2.0" },
+  { value: "seedance-2.0-fast", label: "Seedance 2.0 Fast" },
+  { value: "seedance-2.0-mini", label: "Seedance 2.0 Mini" },
   { value: "happywan", label: "HappyWan" },
   { value: "auto", label: "Gemini picks" },
 ] as const;
@@ -20,6 +23,9 @@ const AUTO_CHOICES = [
   { value: "kling-3.0", label: "Kling 3.0" },
   { value: "kling-4.0", label: "Kling 4.0" },
   { value: "seedance-2.5", label: "Seedance 2.5" },
+  { value: "seedance-2.0", label: "Seedance 2.0" },
+  { value: "seedance-2.0-fast", label: "Seedance 2.0 Fast" },
+  { value: "seedance-2.0-mini", label: "Seedance 2.0 Mini" },
   { value: "happywan", label: "HappyWan" },
 ] as const;
 

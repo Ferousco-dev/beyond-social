@@ -14,7 +14,7 @@ test("real progress from the job wins over the usual time", () => {
 
 test("near the end it says so, and past the usual time it says it is still going", () => {
   assert.equal(timeLeft({ elapsedSeconds: 36, typicalSeconds: 40, reported: 0 }), "Almost done");
-  assert.equal(timeLeft({ elapsedSeconds: 90, typicalSeconds: 40, reported: 0 }), "Taking longer than usual, still working");
+  assert.equal(timeLeft({ elapsedSeconds: 90, typicalSeconds: 40, reported: 0 }), "Taking a little longer than usual. You can leave this page.");
 });
 
 test("the bar moves forward but never claims to be finished", () => {
@@ -31,4 +31,13 @@ test("coming back to a job carries on from when it started, not from zero", () =
 test("a job with no saved start, or one from the future, counts from when the page opened", () => {
   assert.equal(elapsedSeconds({ openedAt: 5_000, now: 9_000 }), 4);
   assert.equal(elapsedSeconds({ startedAt: 99_000, openedAt: 5_000, now: 9_000 }), 4);
+});
+
+test("a wait over ten minutes is never put in numbers, and says how the person will hear", () => {
+  const remade = { elapsedSeconds: 24_000, typicalSeconds: 150, reported: 92 };
+  assert.equal(timeLeft(remade), "This one takes a while. You can leave this page.");
+  assert.equal(timeLeft({ ...remade, emailed: true }), "This one takes a while. We'll email you when it's ready.");
+  assert.equal(timeLeft({ elapsedSeconds: 0, typicalSeconds: 1_800, reported: 0 }), "This one takes a while. You can leave this page.");
+  assert.equal(timeLeft({ elapsedSeconds: 0, typicalSeconds: 600, reported: 0 }), "About 10 min left");
+  assert.equal(timeLeft({ elapsedSeconds: 900, typicalSeconds: 600, reported: 0, emailed: true }), "Taking a little longer than usual. We'll email you when it's ready.");
 });

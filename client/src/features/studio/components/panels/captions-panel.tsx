@@ -2,7 +2,7 @@
 
 import { markSpeakers } from "../../core/voices.ts";
 import { PaidButton } from "@/components/billing/paid-button";
-import { Loader2 } from "@/components/icons";
+import { Loader2, ZoomIn } from "@/components/icons";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ import { captionsFromWords, DEFAULT_CAPTION_STYLE } from "../../core/captions.ts
 import { projectDuration } from "../../core/find.ts";
 import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
 import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
+import { hasZooms, removeZooms, zoomOnSpeech } from "../../core/speech-zooms.ts";
 import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/types.ts";
 import { makeId } from "../../lib/format";
 import { selectProject, useStudio } from "../../store/editor-store";
@@ -97,6 +98,8 @@ export function CaptionsPanel() {
         {step.kind === "failed" ? <p role="alert" className="text-xs text-destructive">{step.message}</p> : null}
       </div>
 
+      <ZoomButton project={project} />
+
       <Field label="Style">
         <div className="grid grid-cols-3 gap-1.5">
           {CAPTION_PRESETS.map((preset) => (
@@ -129,6 +132,26 @@ export function CaptionsPanel() {
 
       <Segmented label="Size" options={SIZES} value={style.size} onPick={(size) => restyle({ size })} />
       <Segmented label="Position" options={POSITIONS} value={style.y} onPick={(y) => restyle({ y })} />
+    </div>
+  );
+}
+
+/** Brings the picture in closer as phrases are said, or puts it back. It costs nothing: no video is made again. */
+function ZoomButton({ project }: { project: Project }) {
+  const [error, setError] = useState<string | null>(null);
+  const zoomed = hasZooms(project);
+  return (
+    <div className="space-y-1.5">
+      <button
+        type="button"
+        aria-pressed={zoomed}
+        onClick={() => setError(useStudio.getState().edit(zoomed ? removeZooms : zoomOnSpeech, "captions:zoom"))}
+        className="btn btn-secondary btn-sm w-full"
+      >
+        <ZoomIn className="size-3.5" aria-hidden />
+        {zoomed ? "Remove zooms" : "Zoom on speech"}
+      </button>
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }

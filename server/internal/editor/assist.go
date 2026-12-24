@@ -37,9 +37,10 @@ const (
 	OpWatchClip   = "watch_clip"
 	OpNextScene   = "next_scene"
 	OpSetSpeed    = "set_speed"
+	OpRemakeScene = "remake_scene"
 )
 
-var allOps = []string{OpAddText, OpUpdateText, OpDeleteItem, OpSplitItem, OpTrimItem, OpMoveItem, OpSetVolume, OpSeek, OpSetCaptions, OpWatchClip, OpNextScene, OpSetSpeed}
+var allOps = []string{OpAddText, OpUpdateText, OpDeleteItem, OpSplitItem, OpTrimItem, OpMoveItem, OpSetVolume, OpSeek, OpSetCaptions, OpWatchClip, OpNextScene, OpSetSpeed, OpRemakeScene}
 
 // Operation is one requested change. Which fields matter depends on Op.
 type Operation struct {
@@ -99,6 +100,7 @@ Operations (fill only the fields an operation uses, leave the rest as 0 or empty
 - seek: at. Move the playhead so the user can see a moment.
 - watch_clip: item_id. Watches a video clip so you and the user know what happens in it. Uploaded videos are never watched on their own: use this only when the user asks you to watch, look at, check or understand a clip. Notes from clips already watched appear in the project state.
 - next_scene: text (what the next scene shows), duration (3 to 15 seconds). Proposes a new AI-made scene to follow the video on the timeline. Nothing is made or charged until the user confirms, so describe it well, continuing the style and story of what the notes say.
+- remake_scene: item_id (a video clip on the timeline), text (what that scene shows, described again in full). Proposes making that one scene again, for when the user wants a different picture, room or person in it, such as "in this scene use this picture instead". The user picks the picture on the card you propose, so never ask them which one. Nothing is made or charged until the user confirms, and the old clip stays until the new one is ready.
 - set_speed: item_id, speed (0.25 to 4, 1 is normal) for a video or audio clip. A faster clip gets shorter on the timeline.
 - set_caption_style: item_id (a caption or text item), color (hex like #FFD400), size (24 to 160), y (0.05 to 0.95, 0 is the top). Leave a field at 0 or empty to keep it.
 

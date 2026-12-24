@@ -192,7 +192,13 @@ func run() error {
 		price, err := creditService.Quote(ctx, action)
 		return err == nil && price > 0
 	}), generate.GeminiPicker{Client: geminiClient})
+	mixer := ffmpeg.Find()
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
+	if mixer.Available() {
+		clipBuilder.Level = mixer.Leveled
+	} else {
+		slog.Warn("ffmpeg not found; voice samples are sent at the loudness they were recorded")
+	}
 	mediaBuilders[generate.JobType] = clipBuilder.Build
 	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher, Face: func(ctx context.Context, job jobs.Job) string {
 		req, err := generate.ParseArgs(job.Input)
@@ -222,7 +228,6 @@ func run() error {
 	}
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
-	mixer := ffmpeg.Find()
 	editFinisher := videoedit.Finisher{Files: mediaService}
 	if mixer.Available() {
 		editFinisher.Mix = mixer.WithSound

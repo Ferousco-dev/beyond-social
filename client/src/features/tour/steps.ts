@@ -1,8 +1,8 @@
 /**
  * The guided tours, as data.
  *
- * "first-video" walks a new person from New Video to the Generate button,
- * across two pages; "editor" points out the editor's four areas. Each step
+ * "first-video" takes a new person to Assets to add their face, then, on the
+ * video page, to the Generate button; "editor" points out the editor's four areas. Each step
  * spotlights the element carrying `data-tour="<target>"`.
  */
 
@@ -23,26 +23,18 @@ export interface TourStep {
 export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
   "first-video": [
     {
-      target: "new-video-idea",
-      page: "/dashboard/new",
-      title: "Make your first video",
-      body: "Start here. All you need is a sentence about your video.",
-      side: "bottom",
-      clickToContinue: true,
-    },
-    {
-      target: "idea-text",
-      page: "/dashboard/new",
-      title: "Say what it is about",
-      body: "One or two sentences, like “A 15-second promo for my bakery’s new chocolate cake.”",
+      target: "assets-new-group",
+      page: "/dashboard/assets",
+      title: "Start with a group",
+      body: "Make one for a home you are selling. Your face, your voice and pictures of the rooms go in it.",
       side: "bottom",
     },
     {
-      target: "idea-continue",
-      page: "/dashboard/new",
-      title: "Tap Continue",
-      body: "We write the script and fill in the details for you.",
-      side: "top",
+      target: "assets-add",
+      page: "/dashboard/assets",
+      title: "Add your face",
+      body: "A clear photo, looking at the camera. Every video is made from it.",
+      side: "bottom",
       clickToContinue: true,
     },
     {

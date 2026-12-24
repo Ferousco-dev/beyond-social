@@ -282,6 +282,7 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		Sound:         sound,
 		ImageMediaID:  image,
 		PersonMediaID: p.PersonMediaID,
+		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 	}, p.Key)
 	if err != nil {
@@ -309,6 +310,7 @@ func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
 		ImageMediaID:  image,
 		PersonMediaID: p.PersonMediaID,
 		VoiceMediaID:  p.PersonVoiceMediaID,
+		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 	}, p.Key)
 	if err != nil {
@@ -648,7 +650,13 @@ func validate(v *Video) error {
 		if p.PersonMediaID == "" || !p.Spoken {
 			p.PersonVoiceMediaID = ""
 		}
-		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID} {
+		if p.PersonMediaID == "" {
+			p.PlaceMediaIDs = nil
+		}
+		if len(p.PlaceMediaIDs) > generate.MaxPlacePhotos {
+			return fmt.Errorf("%w: a part follows up to %d photos of its place", ErrInvalid, generate.MaxPlacePhotos)
+		}
+		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID}, p.PlaceMediaIDs...) {
 			if id == "" {
 				continue
 			}

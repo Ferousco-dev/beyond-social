@@ -336,3 +336,21 @@ test("an entrance plays over the first moments and is then done", () => {
   assert.ok(!setTransition(must(addItem(withClip(), "audio", clip("s", 0, 2, 0, "audio"))), "s", { type: "fade", duration: 1 }).ok);
   assert.equal(first(must(setTransition(must(setTransition(withClip(), "a", { type: "zoom", duration: 1 })), "a", null))).transition, undefined);
 });
+
+test("making a scene again proposes it in the old clip's place, changes nothing, and never runs longer than the clip", () => {
+  const project = must(addItem(emptyProject(), "video", clip("a", 0, 7.6)));
+  const asked = applyOperations(project, [op({ op: "remake_scene", item_id: "a", text: " Ada in the bedroom " })], nextId);
+  assert.deepEqual(asked.requests, [{ kind: "scene", prompt: "Ada in the bedroom", seconds: 7, replaces: "a" }]);
+  assert.equal(asked.project, project);
+
+  const long = must(addItem(emptyProject(), "video", clip("b", 0, 40)));
+  assert.deepEqual(applyOperations(long, [op({ op: "remake_scene", item_id: "b", text: "x" })], nextId).requests, [{ kind: "scene", prompt: "x", seconds: 15, replaces: "b" }]);
+
+  const short = must(addItem(emptyProject(), "video", clip("c", 0, 2)));
+  for (const bad of [op({ op: "remake_scene", item_id: "c", text: "x" }), op({ op: "remake_scene", item_id: "ghost", text: "x" })]) {
+    const refused = applyOperations(short, [bad], nextId);
+    assert.equal(refused.requests.length, 0);
+    assert.equal(refused.failures.length, 1);
+  }
+  assert.equal(applyOperations(project, [op({ op: "remake_scene", item_id: "a", text: "  " })], nextId).failures.length, 1);
+});

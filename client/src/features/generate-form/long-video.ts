@@ -200,6 +200,8 @@ export interface Shot {
   readonly footageSeconds?: number;
   /** A picture of the person, who can talk over the footage instead of opening the video in a clip of their own. */
   readonly person?: boolean;
+  /** More pictures of the same room, followed in the same clip. */
+  readonly also?: readonly string[];
 }
 
 /** A part of the planned video: its length, the picture it starts from, or the footage it plays. */

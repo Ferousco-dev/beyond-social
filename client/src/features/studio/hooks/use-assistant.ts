@@ -21,6 +21,7 @@ import { type Project } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
 import { placeGeneratedVideo } from "../lib/place-generated";
+import { onSayThis } from "../lib/say-this-bus";
 import { useStudio } from "../store/editor-store";
 import { EDITOR_JOB_WAIT_MS } from "../core/job-timing.ts";
 
@@ -29,6 +30,10 @@ export interface SceneProposal {
   readonly seconds: number;
   /** What it will cost, or null if the price could not be read. */
   readonly credits: number | null;
+  /** The clip on the timeline this scene takes the place of, when it is one made again. */
+  readonly replaces?: string;
+  /** The clip is made with sound, and priced with it, because words are said in it. */
+  readonly sound?: boolean;
   readonly state: "ready" | "working" | "done" | "failed" | "dismissed";
   readonly message?: string;
   readonly code?: string;
@@ -140,12 +145,14 @@ export function useAssistant(): Assistant {
   );
 
   const propose = useCallback(
-    async (prompt: string, seconds: number): Promise<void> => {
-      const credits = await quoteScene(seconds);
-      add({ role: "assistant", content: "", scene: { prompt, seconds, credits, state: "ready" } });
+    async (prompt: string, seconds: number, replaces?: string, sound = false): Promise<void> => {
+      const credits = await quoteScene(seconds, sound);
+      add({ role: "assistant", content: "", scene: { prompt, seconds, credits, state: "ready", ...(replaces ? { replaces } : {}), ...(sound ? { sound } : {}) } });
     },
     [add],
   );
+
+  useOnMount(() => onSayThis((request) => void propose(request.prompt, request.seconds, request.replaces, request.sound)));
 
   const askToWatch = useCallback(
     (itemId: string): void => void add({ role: "assistant", content: "", watch: { itemId, state: "ready" } }),
@@ -168,7 +175,7 @@ export function useAssistant(): Assistant {
   );
 
   const handle = useCallback(
-    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request.prompt, request.seconds)),
+    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request.prompt, request.seconds, request.replaces)),
     [askToWatch, propose],
   );
 
@@ -230,7 +237,9 @@ export function useAssistant(): Assistant {
         prompt: scene.prompt,
         seconds: scene.seconds,
         key: `scene-${id}`,
+        sound: scene.sound === true,
         ...look,
+        placeMediaIds: look.placeMediaIds ? [...look.placeMediaIds] : undefined,
       });
       creditsChanged();
       if (!started.ok) return patchScene(id, { state: "failed", message: started.message, code: started.code });
@@ -254,10 +263,10 @@ export function useAssistant(): Assistant {
       // The provider's link expires and cannot be exported from, so the clip is copied first.
       const copied = await adoptVideo(started.jobId);
       if (!copied.ok) return patchScene(id, { state: "failed", message: copied.message, code: copied.code });
-      const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene");
+      const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene", 1, undefined, scene.replaces);
       if (placed.error) return patchScene(id, { state: "failed", message: placed.error });
       patchScene(id, { state: "done" });
-      notify("Scene ready. It is at the end of your timeline.");
+      notify(scene.replaces ? "Scene ready. It took the old one's place." : "Scene ready. It is at the end of your timeline.");
     },
     [messages, patchScene],
   );

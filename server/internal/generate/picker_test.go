@@ -18,7 +18,10 @@ func TestSeedanceAndHappyWanGetTheirOwnFieldsAndKeepSoundAsAsked(t *testing.T) {
 	cases := []struct {
 		engine, model, sound, res string
 	}{
-		{EngineSeedance, ModelSeedance, "generate_audio", "1080p"},
+		{EngineSeedance, ModelSeedance, "generate_audio", "720p"},
+		{EngineSeedance2, ModelSeedance2, "generate_audio", "720p"},
+		{EngineSeedance2Fast, ModelSeedance2Fast, "generate_audio", "720p"},
+		{EngineSeedance2Mini, ModelSeedance2Mini, "generate_audio", "720p"},
 		{EngineHappyWan, ModelHappyWan, "audio", "1080P"},
 	}
 	for _, c := range cases {
@@ -137,5 +140,39 @@ func TestEveryPartOfALongVideoGetsTheSameModel(t *testing.T) {
 	}
 	if made[0] != EngineHappyWan || made[1] != EngineHappyWan || made[2] != EngineHappyWan || len(picker.asked) != 0 {
 		t.Fatalf("parts of one video keep one model so the person stays the same: %v, asked %v", made, picker.asked)
+	}
+}
+
+func TestGeminiChoosesTheSeedanceModelForEachShotOfARealPerson(t *testing.T) {
+	on := []string{EngineKling3, EngineHappyWan, EngineSeedance, EngineSeedance2, EngineSeedance2Fast, EngineSeedance2Mini}
+	shot := Request{PersonMediaID: adaPhoto, Look: "Ada in her listing", Scenes: []Scene{{Prompt: "Ada walks into the kitchen", Seconds: 8}}}
+
+	picker, repo := &stubPicker{pick: EngineSeedance2Fast}, &recordJobs{}
+	if _, _, err := autoService(repo, on, picker).Submit(context.Background(), "u1", shot, ""); err != nil {
+		t.Fatal(err)
+	}
+	if repo.input["engine"] != EngineSeedance2Fast || len(picker.asked) != 1 {
+		t.Fatalf("Gemini is asked once for this shot and its choice is used: %v %v", repo.input, picker.asked)
+	}
+	for _, offered := range picker.asked[0] {
+		if !IsSeedance(offered) {
+			t.Fatalf("a real person is only ever filmed by a Seedance model, offered %v", picker.asked[0])
+		}
+	}
+
+	picker, repo = &stubPicker{pick: EngineKling3}, &recordJobs{}
+	if _, _, err := autoService(repo, on, picker).Submit(context.Background(), "u1", shot, ""); err != nil {
+		t.Fatal(err)
+	}
+	if repo.input["engine"] != EngineSeedance2 {
+		t.Fatalf("an answer outside the Seedance models falls back to Seedance 2.0, not the dearest: %v", repo.input)
+	}
+
+	picker, repo = &stubPicker{pick: EngineSeedance}, &recordJobs{}
+	if _, _, err := autoService(repo, []string{EngineKling3, EngineHappyWan}, picker).Submit(context.Background(), "u1", shot, ""); err != nil {
+		t.Fatal(err)
+	}
+	if repo.input["engine"] != EngineHappyWan || len(picker.asked) != 0 {
+		t.Fatalf("with no Seedance model switched on a long video keeps its one model: %v %v", repo.input, picker.asked)
 	}
 }

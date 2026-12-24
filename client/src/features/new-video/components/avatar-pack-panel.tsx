@@ -7,6 +7,8 @@ import { type Route } from "next";
 import { useMemo, useState } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
+import { GroupChecklist } from "@/features/asset-library/components/group-checklist";
+import { groupChoices, groupVideoStart } from "@/features/asset-library/group-video";
 import type { LibraryAsset, LibraryGroup } from "@/features/asset-library/types";
 import { clearDraft } from "@/features/generate-form/draft";
 import { useLibrary } from "@/features/asset-library/use-library";
@@ -22,6 +24,8 @@ export interface ChosenPerson {
   voice?: string;
   /** Their label, so the script is written for this person. */
   name: string;
+  /** The places of a video started from a group on Assets, which the AI fill leaves as they are. */
+  places?: readonly string[];
 }
 
 interface Person {
@@ -57,7 +61,16 @@ export function AvatarPackPanel() {
   const [picked, setPicked] = useState<Person | null>(null);
   // With only one saved person, they are already chosen.
   const chosen = picked ?? (people?.length === 1 ? (people[0] ?? null) : null);
+  const choices = useMemo<readonly LibraryAsset[]>(() => {
+    const groupId = chosen?.face.group_id;
+    if (!groupId || library.status !== "ready") return [];
+    return groupChoices(library.assets.filter((asset) => asset.group_id === groupId));
+  }, [chosen, library]);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const kept = choices.filter((choice) => !left.has(choice.id));
   const [idea, setIdea] = useState("");
+
+
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,8 +80,10 @@ export function AvatarPackPanel() {
     try {
       clearDraft();
       for (const key of ["bs:generate-draft", "bs:approved-script", "bs:quick-start"]) window.sessionStorage.removeItem(key);
-      const person: ChosenPerson = { face: chosen.face.id, name: chosen.group ?? chosen.face.label };
-      const own: OwnIdea = { objective: idea.trim() };
+      const name = chosen.group ?? chosen.face.label;
+      const made = groupVideoStart(name, [chosen.face, ...kept], idea);
+      const person: ChosenPerson = made ? made.start : { face: chosen.face.id, name };
+      const own: OwnIdea = { objective: made ? made.idea : idea.trim() };
       window.sessionStorage.setItem(AVATAR_PACK_KEY, JSON.stringify(person));
       window.sessionStorage.setItem(OWN_IDEA_KEY, JSON.stringify(own));
     } catch {
@@ -112,7 +127,10 @@ export function AvatarPackPanel() {
               <button
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setPicked(person)}
+                onClick={() => {
+                  setPicked(person);
+                  setLeft(new Set());
+                }}
                 className="group flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl p-1 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span
@@ -140,6 +158,13 @@ export function AvatarPackPanel() {
         })}
       </ul>
 
+      {choices.length > 0 ? (
+<fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium text-ink">In this video</legend>
+          <GroupChecklist choices={choices} left={left} onChange={setLeft} />
+        </fieldset>
+      ) : null}
+
       {chosen ? (
         <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
           What is the video about?
@@ -155,7 +180,7 @@ export function AvatarPackPanel() {
             maxLength={500}
             rows={3}
             autoFocus
-            placeholder={`e.g. ${chosen.group ?? chosen.face.label} showing my new glow serum, upbeat, ends with shop now`}
+            placeholder="e.g. A warm tour of this home for young families"
             className="field-sizing-content min-h-20 w-full resize-none rounded-[10px] border border-hairline bg-paper px-3 py-2.5 text-sm font-normal leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
           />
         </label>

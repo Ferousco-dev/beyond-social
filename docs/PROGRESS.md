@@ -37,6 +37,47 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Seedance for property tours, started from Assets (24 Dec 2026)
+
+Beyond Social is for property agents: the agent explains a home, using their own face, voice and pictures of the place. The owner chose Seedance for this, with Gemini choosing the model for each shot.
+
+Done:
+- Four Seedance models on kie.ai can make a clip: 2.5, 2.0, 2.0 Fast and 2.0 Mini. Each has its own Admin switch and price row (migration 073, priced at KIE's cost for 720p). Nothing uses them until an admin picks them. Every clip is 720p.
+- With a person's photo picked, Seedance is sent the real photo, the real pictures of the place this part shows, and the person's voice recording (2 to 15 seconds on 2.0, up to 30 on 2.5). No picture is drawn first, so the home in the clip is the home in the photo.
+- With "Gemini picks" on in Admin, Gemini chooses among the Seedance models that are on, per shot, and is told to pick the cheapest one that still looks real. If it cannot be asked, Seedance 2.0 is used, never the dearest.
+- On Assets, each group has one button. It reads "Add a face" or "Add a place" until the group has both, then "Make a video". That asks "What do you want?" and opens the video with the face, the voice and every place already in it, and the rooms named to the AI in order.
+- Pictures of one room share one shot. Two place pictures are the same room when their names match before the first comma, ignoring a number at the end ("Kitchen, morning" and "Kitchen 2"). The shot follows the first and up to 7 more.
+- In the editor chat, "use this picture in this scene" proposes that scene again. Its card has a Picture choice (saved places and this project's pictures). The new clip takes the old one's place when it is ready; the old one stays until then. Any proposed scene can be set in a picture the same way, with the person kept.
+- The first-visit tour starts on Assets: make a group, add your face. A new person landing on New Video is taken there once and never pulled back.
+- A real video of the home still plays as it is with the agent over it (the tour road). Nothing changed there.
+- Kling stays. It is the fallback while Seedance is unproven, and the agent talking over a real video still uses the Kling talking photo.
+
+Also done the same day:
+- Configure video is one page with a summary card on the right (picture, length, look, camera, places, cost, balance, Generate). Title and Length share a row; Format, Look and Camera are small circles. Series, Hook and Country are gone from the page.
+- In a group on Assets and in "Use a saved person", the person ticks which voices and places go into the video. The face always goes.
+- The progress banner never shows a wait over ten minutes. Past that, or when a job runs late, it says the video is still going and, where an email really is sent, that we will email.
+- A saved voice is brought to speaking loudness before a model copies it (ffmpeg, already in the server image). If that fails the recording is sent as saved.
+- Every part of a real tour is told one camera distance (waist up, eye level, about two metres), so joins do not jump.
+- Captions panel: "Zoom on speech" brings the picture in on every other spoken phrase; a second press removes the zooms. Free, nothing is made again.
+- Editor: change a caption's words and "Say this" appears. It opens a card in chat with the cost and waits for a yes. The clip is made again with sound, from the same face, voice and room pictures, unless someone else or another picture is picked.
+- The AI proposes 15 seconds or less unless the idea itself names a longer length.
+
+One paid test (24 Dec, owner's word): two 4-second Seedance 2.0 clips, a stock face, two Unsplash rooms and the owner's voice, joined with a fade. kie.ai accepted the face and the voice. The face, suit and rooms held in both clips. Each clip took about 3 min 40 s and cost 164 kie credits (41 a second, about $0.21). The owner said the voice was only partly like theirs; the recording was very quiet.
+
+Not checked:
+- Nothing longer than 8 seconds on Seedance, and no Seedance clip made through the app itself: the test called kie.ai directly with the same request the app builds.
+- A clip made again by "Say this", the zooms on a real clip, and phone width.
+- Lips drifting from the voice near the end of a clip (client, 24 Dec) is not fixed.
+- No end to end test was added for the new screens, and the existing ones were not run against the new Configure video page (owner's choice, 24 Dec).
+- Whether the AI keeps to 15 seconds every time: it is an instruction, with a test that it is sent.
+
+Left out on purpose:
+- A reference video for Seedance to copy. With a real video of the home played as it is, nothing in the product sends a video to Seedance, and KIE bills the reference by its seconds. It needs the owner's word on where it would be used.
+
+Next:
+- One 30-second test with a clean voice recording (owner's word first), then decide whether Kling is switched off for people.
+- Fewer words per part so the lips keep up, then "make it like this link".
+
 ### Deploys no longer wait for the checks (24 Dec 2026)
 
 The owner's rule: a merge to main deploys the API and the web app straight away. Typecheck, lint, tests, guards, the server tests and end to end run on pull requests only, or on a hand-run with "full" ticked when the owner asks. The malware scan and the database copy still hold a deploy. Nothing now stops a broken build from going live except the web build itself and the API's own start-up and smoke test, so run the checks on this machine before pushing.

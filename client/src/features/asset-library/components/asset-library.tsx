@@ -11,12 +11,13 @@ import { ASSET_KINDS, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAss
 import { useAssetLibrary, type ShownAsset } from "../use-asset-library";
 import { AddAssetPanel } from "./add-asset-panel";
 import { AssetTile } from "./asset-tile";
+import { GroupVideoButton, GroupWishForm } from "./group-video-start";
 
 type Tab = AssetKind | "all";
 const TABS: readonly Tab[] = ["all", ...ASSET_KINDS];
 
-/** Where the add panel files the new asset: a group, or none. */
-type Adding = { readonly groupId: string | null } | null;
+/** Where the add panel files the new asset: a group, or none, and the kind it opens on when a group asked for one. */
+type Adding = { readonly groupId: string | null; readonly kind?: AssetKind } | null;
 
 /**
  * Every asset, shown under the group it is filed in, with the rest below.
@@ -85,6 +86,7 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
           <button
             type="button"
             onClick={() => setNaming(true)}
+            data-tour="assets-new-group"
             className="btn btn-secondary btn-md"
           >
             <FolderPlus className="size-4" aria-hidden />
@@ -94,6 +96,7 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
             <button
               type="button"
               onClick={() => setAdding({ groupId: null })}
+              data-tour="assets-add"
               className="btn btn-primary btn-md"
             >
               <Plus className="size-4" aria-hidden />
@@ -125,9 +128,9 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
 
       {adding ? (
         <AddAssetPanel
-          key={`${tab}-${adding.groupId ?? ""}`}
-          initialKind={tab === "all" ? "face" : tab}
-          lockKind={tab !== "all"}
+          key={`${tab}-${adding.groupId ?? ""}-${adding.kind ?? ""}`}
+          initialKind={adding.kind ?? (tab === "all" ? "face" : tab)}
+          lockKind={tab !== "all" && adding.kind === undefined}
           groups={groups}
           initialGroupId={adding.groupId}
           onClose={() => setAdding(null)}
@@ -153,7 +156,9 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
               key={group.id}
               group={group}
               items={shown.filter((asset) => asset.group_id === group.id)}
+              all={assets.filter((asset) => asset.group_id === group.id && !asset.pending)}
               onAdd={() => setAdding({ groupId: group.id })}
+              onNeed={(kind) => setAdding({ groupId: group.id, kind })}
               onRename={(name) => void library.renameGroup(group, name)}
               onDelete={() => library.removeGroup(group)}
             >
@@ -178,19 +183,25 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
 function GroupSection({
   group,
   items,
+  all,
   onAdd,
+  onNeed,
   onRename,
   onDelete,
   children,
 }: {
   group: LibraryGroup;
   items: readonly ShownAsset[];
+  /** Everything in the group, whatever tab is showing, so its video is made from all of it. */
+  all: readonly ShownAsset[];
   onAdd: () => void;
+  onNeed: (kind: "face" | "environment") => void;
   onRename: (name: string) => void;
   onDelete: () => void;
   children: ReactNode;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const [asking, setAsking] = useState(false);
   const headingId = `group-${group.id}`;
 
   return (
@@ -217,6 +228,7 @@ function GroupSection({
         )}
         {renaming ? null : (
           <div className="flex shrink-0 items-center gap-1">
+            {asking ? null : <GroupVideoButton items={all} onNeed={onNeed} onAsk={() => setAsking(true)} />}
             <button
               type="button"
               onClick={onAdd}
@@ -248,6 +260,7 @@ function GroupSection({
           </div>
         )}
       </div>
+      {asking ? <GroupWishForm name={group.name} items={all} onClose={() => setAsking(false)} /> : null}
       {items.length > 0 ? (
         children
       ) : (
