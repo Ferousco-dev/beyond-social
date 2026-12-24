@@ -11,7 +11,7 @@ Decided 23 Dec 2026. The app had about nine ways to make a video, each with its 
 | 3. Review screen | The cast and every shot are shown before credits are spent | done for long videos, not yet tried signed in. Pick a saved cast member, read and change each shot and line, then confirm |
 | 4. Clips from the cast | Clips made from the saved cast pictures, short clean prompts | done for Kling 3.0, not yet tried with a paid render. A cast shot says only what happens and the light; no prompt asks for flaws |
 | 5. Stricter check | A bad clip is caught and only that part is made again | done, not yet tried with a paid render. The check compares each clip with the cast photo and no longer passes on doubt |
-| 6. One sound track | One voice take runs across the cuts | voice done, not yet heard on a paid render. Room sound waits on the owner (it costs more credits) |
+| 6. One sound track | One voice take runs across the cuts | voice done, not yet heard on a paid render. A quiet room made in the browser now runs under any video with a voice, with fades at joins and one voice level in the export (24 Dec). Real room sound from the model still waits on the owner (it costs more credits) |
 | 7. Series | Episodes share one cast. This is the drama feature | built, not yet tried signed in. Needs migration 072 on the live database |
 | 8. Retire the old paths | Move each onto this path, then delete it | started: the unused storyboard planner is deleted. The rest waits on the owner, see "Step 8" below |
 
@@ -81,7 +81,7 @@ Still open: a part that runs out of time is made again from nothing while KIE ma
 
 - One take covers a run of parts heard over the pictures. A part said to the camera still has its own take, because its lips are synced to it, so the voice can still change a little going into and out of those parts.
 - The take is laid from the first part of its run to the last. The words are planned to fit, but nothing stretches the voice, so a take that runs long is cut at the end of its run.
-- Room sound under the voice is not built. Kling 3.0 only makes sound when asked, that costs more credits per clip, and it may add speech of its own. Kling 4.0 clips already carry quiet room sound.
+- Real room sound from the model is not built; a quiet room made in the browser stands in for it (24 Dec, see PROGRESS.md). Kling 3.0 only makes sound when asked, that costs more credits per clip, and it may add speech of its own. Kling 4.0 clips already carry quiet room sound.
 - Videos started before this change keep their voice per part.
 - Not heard on a real video.
 

@@ -110,6 +110,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 
 - **VIDEO-1** A person and their own place video are one video, never two parts. The place video plays whole and untouched as the base, and the person talks over all of it in a bubble on the overlay track. No clip is made of the person alone, and no AI redraws the footage. Client complaint, 22 Dec 2026. Held by `tour.test.ts`, `long-schedule.test.ts` and `TestATourMakesOnlyThePresenterTalkingNeverAClipOfThePlace`.
 - **VIDEO-2** A video on the overlay track is always a bubble, so it can never cover the main video. Moving, resizing or hiding it holds for every clip of that presenter. Preview and export draw it with the same code (`drawFrame`). Held by `bubble.test.ts` and `long-layout.test.ts`.
+- **VIDEO-3** Sound is finished the same way in preview and export. Every clip and sound fades at its edges, except through a split. In the export every voice is brought to one level and music moves with them; sounds that are not speech are never turned up. A video with a voice has a quiet room under all of it. Held by `voices.test.ts`, `loudness.test.ts` and `room-tone.test.ts`.
 - **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
 
 ## COST: Paid services

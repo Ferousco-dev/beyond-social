@@ -1,4 +1,4 @@
-import { endOf } from "./find.ts";
+import { endOf, speedOf } from "./find.ts";
 import { MUSIC_TRACK_ID } from "./music.ts";
 import { type Item, type Project } from "./types.ts";
 
@@ -110,8 +110,69 @@ export function musicIds(project: Project): ReadonlySet<string> {
   return ids;
 }
 
-/** How loud a clip or sound plays at a moment: its own volume, capped at full, with music dipped under speech. */
+/** How long a sound takes to come in and go out at its edges, so a join never clicks or jumps. */
+export const EDGE_FADE = 0.03;
+
+const fadeOf = (item: Media): number => Math.min(EDGE_FADE, item.duration / 2);
+
+/** Whether `next` carries straight on from `item` in the same file, as the two halves of a split clip do. */
+function carriesOn(item: Media, next: Media): boolean {
+  return (
+    item.src === next.src &&
+    speedOf(item) === speedOf(next) &&
+    Math.abs(endOf(item) - next.start) < 1e-3 &&
+    Math.abs(item.trimIn + item.duration * speedOf(item) - next.trimIn) < 1e-2
+  );
+}
+
+interface Edges {
+  readonly fadesIn: boolean;
+  readonly fadesOut: boolean;
+}
+
+const edgesCache = new WeakMap<Project, ReadonlyMap<string, Edges>>();
+
+/** Which ends of each sound fade. A split clip plays through its split without a dip. */
+function edgesOf(project: Project): ReadonlyMap<string, Edges> {
+  const cached = edgesCache.get(project);
+  if (cached) return cached;
+  const edges = new Map<string, Edges>();
+  for (const track of project.tracks) {
+    const media = track.items.filter((item): item is Media => item.kind === "video" || item.kind === "audio");
+    media.forEach((item, index) => {
+      const before = media[index - 1];
+      const after = media[index + 1];
+      edges.set(item.id, { fadesIn: !(before && carriesOn(before, item)), fadesOut: !(after && carriesOn(item, after)) });
+    });
+  }
+  edgesCache.set(project, edges);
+  return edges;
+}
+
+/** How far a sound has come in or gone out at a moment: 0 at a faded edge, 1 once it is fully there. */
+export function edgeLevel(project: Project, item: Media, time: number): number {
+  const fade = fadeOf(item);
+  if (fade <= 0) return 1;
+  const edges = edgesOf(project).get(item.id) ?? { fadesIn: true, fadesOut: true };
+  const coming = edges.fadesIn ? (time - item.start) / fade : 1;
+  const going = edges.fadesOut ? (endOf(item) - time) / fade : 1;
+  return Math.max(0, Math.min(1, coming, going));
+}
+
+/** How loud a clip or sound plays at a moment: its own volume, capped at full, faded at its edges, with music dipped under speech. */
 export function playLevel(project: Project, item: Media, time: number): number {
-  const own = Math.min(1, item.volume);
+  const own = Math.min(1, item.volume) * edgeLevel(project, item, time);
   return musicIds(project).has(item.id) ? own * musicLevel(speechSpans(project), time) : own;
+}
+
+/**
+ * A sound's loudness as a line through these points, from `from` to `to`, for
+ * an export to follow: every moment its level turns a corner, so the file
+ * fades and dips exactly where the preview does.
+ */
+export function levelLine(project: Project, item: Media, from: number, to: number): readonly { readonly at: number; readonly level: number }[] {
+  const fade = fadeOf(item);
+  const dips = musicIds(project).has(item.id) ? speechSpans(project).flatMap(({ start, end }) => [start - DUCK_FADE, start, end, end + DUCK_FADE]) : [];
+  const corners = [item.start + fade, endOf(item) - fade, ...dips].filter((at) => at > from && at < to).sort((a, b) => a - b);
+  return [from, ...corners, to].map((at) => ({ at, level: playLevel(project, item, at) }));
 }

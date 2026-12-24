@@ -6,6 +6,7 @@ import { useAttached } from "@/lib/hooks/use-attached";
 
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
+import { roomLevel } from "../core/room-tone.ts";
 import { playLevel } from "../core/voices.ts";
 import { drawFrame, type FrameSources } from "../lib/compose";
 import { firstGap, stopsAt } from "../lib/long-schedule.ts";
@@ -13,6 +14,7 @@ import { FrameDecoder } from "../lib/frame-decoder";
 import { retryWithoutCors } from "../lib/cors-retry";
 import { resolveSrc } from "../lib/media-ref";
 import { driftAllowed, holdsClock } from "../lib/playback-rules.ts";
+import { roomUrl } from "../lib/room-sound.ts";
 import { useStudio } from "../store/editor-store";
 
 type Media = Extract<Item, { kind: "video" | "audio" }>;
@@ -137,7 +139,24 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
     const stale = (element: HTMLMediaElement, wanted: number): boolean =>
       element.seeking && Math.abs((asked.get(element) ?? element.currentTime) - seekTarget(element, wanted)) > RESEEK_SECONDS;
 
+    /** The quiet room under a video with a voice, heard in the preview as it is in the export. */
+    let room: HTMLAudioElement | null = null;
+    const steerRoom = (project: Project, time: number, playing: boolean): void => {
+      const level = roomLevel(project, time);
+      if (level <= 0 || !playing) {
+        if (room && !room.paused) room.pause();
+        return;
+      }
+      if (!room) {
+        room = new Audio(roomUrl());
+        room.loop = true;
+      }
+      if (Math.abs(room.volume - level) > 0.005) room.volume = level;
+      if (room.paused) void room.play().catch(() => undefined);
+    };
+
     const steer = (project: Project, time: number, playing: boolean): void => {
+      steerRoom(project, time, playing);
       for (const item of mediaItems(project)) {
         const element = elements.current.get(item.id);
         if (!element) continue;
@@ -272,6 +291,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
       unsubscribe();
       decoder.dispose();
       for (const element of playing.values()) element.pause();
+      room?.pause();
       playing.clear();
       pictures.clear();
     };

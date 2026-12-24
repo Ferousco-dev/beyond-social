@@ -53,7 +53,7 @@ Paid fixes (need one test render each, owner approves the credits first):
 | 9 | Identity pack saved with the video (face, close-up, product, place) and sent as tagged Kling references to every part; stop instead of guessing when a picture fails | +$0.09 to $0.18 |
 | 10 | A checked opening still for each part | +$0.36 per 60 s |
 | 11 | Chain parts: part N's last frame opens part N+1 | $0, slower |
-| 12 | Room sound under voice-over, level loudness, short audio fades at joins | +$2.40 or $0 with a room-tone bed |
+| 12 | Room sound under voice-over, level loudness, short audio fades at joins | +$2.40 or $0 with a room-tone bed. The $0 version was built on 24 Dec 2026 (see PROGRESS.md); the paid one, real sound from the model, is not |
 | 13 | Upscale and light grain as the last step | from $0.0075 a second |
 | 14 | "Use my things": one still with person, outfit, product and place, checked by Gemini, then animated with every item as a reference | +6 to 12 credits |
 
