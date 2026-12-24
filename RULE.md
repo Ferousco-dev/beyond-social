@@ -166,7 +166,7 @@ Every video is going onto one path: Cast, Script, Shots, Clips, Edit. The plan a
 - **TEST-2** Before asking for review: type check, lint, `guard`, `pnpm test`, Go tests (`TEST_DATABASE_URL` on a throwaway `*_test` database when you touched the database), and the build.
 - **TEST-3** Check UI changes in a real browser at phone and desktop width. Say what you could not check.
 - **TEST-4** End to end runs on the local stack only (`e2e/stack.sh up`, fake providers, local Supabase). Nothing real is generated or paid for.
-- **TEST-5** End to end runs on every pull request. A merge to main deploys without running it again, so a release takes minutes (owner, 23 Dec 2026); the server, web and malware checks still hold a deploy. Tick "full" on a hand-run to run it first (`scripts/guards/deploy-workflow.test.mjs`).
+- **TEST-5** The checks and end to end run on every pull request. A merge to main deploys the API and the web app without waiting for them, so a release takes minutes (owner, 24 Dec 2026). Only the malware scan and the database copy still hold a deploy. Tick "full" on a hand-run to run everything first; the owner says when (`scripts/guards/deploy-workflow.test.mjs`).
 
 ## DOC: Docs
 
