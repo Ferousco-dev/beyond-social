@@ -25,6 +25,9 @@ type recentLongVideo struct {
 	Progress  int    `json:"progress"`
 }
 
+// maxPartPlacePhotos mirrors generate.MaxPlacePhotos; the long video service checks it again.
+const maxPartPlacePhotos = 8
+
 func (a *App) recentLongVideos(w http.ResponseWriter, r *http.Request) {
 	identity, ok := auth.IdentityFromContext(r.Context())
 	if !ok {
@@ -86,21 +89,22 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		ImageMediaID string `json:"image_media_id"`
 		NotifyEmail  bool   `json:"notify_email"`
 		Parts        []struct {
-			Key           string  `json:"key"`
-			VoiceKey      string  `json:"voice_key"`
-			VoiceMediaID  string  `json:"voice_media_id"`
-			InTake        bool    `json:"in_take"`
-			Prompt        string  `json:"prompt"`
-			Seconds       int     `json:"seconds"`
-			Says          string  `json:"says"`
-			Talk          bool    `json:"talk"`
-			Spoken        bool    `json:"spoken"`
-			ImageMediaID  string  `json:"image_media_id"`
-			PersonMediaID string  `json:"person_media_id"`
-			PersonVoiceID string  `json:"person_voice_media_id"`
-			MediaID       string  `json:"media_id"`
-			SourceSeconds float64 `json:"source_seconds"`
-			TrimIn        float64 `json:"trim_in"`
+			Key           string   `json:"key"`
+			VoiceKey      string   `json:"voice_key"`
+			VoiceMediaID  string   `json:"voice_media_id"`
+			InTake        bool     `json:"in_take"`
+			Prompt        string   `json:"prompt"`
+			Seconds       int      `json:"seconds"`
+			Says          string   `json:"says"`
+			Talk          bool     `json:"talk"`
+			Spoken        bool     `json:"spoken"`
+			ImageMediaID  string   `json:"image_media_id"`
+			PersonMediaID string   `json:"person_media_id"`
+			PersonVoiceID string   `json:"person_voice_media_id"`
+			PlaceMediaIDs []string `json:"place_media_ids"`
+			MediaID       string   `json:"media_id"`
+			SourceSeconds float64  `json:"source_seconds"`
+			TrimIn        float64  `json:"trim_in"`
 			Shots         []struct {
 				Prompt  string `json:"prompt"`
 				Seconds int    `json:"seconds"`
@@ -124,7 +128,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		files = append(files, req.ImageMediaID)
 	}
 	for i, p := range req.Parts {
-		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, Spoken: p.Spoken, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID, PersonVoiceMediaID: p.PersonVoiceID,
+		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, Spoken: p.Spoken, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID, PersonVoiceMediaID: p.PersonVoiceID, PlaceMediaIDs: p.PlaceMediaIDs,
 			MediaID: p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 		if len(p.Shots) > scenes.MaxShots {
 			writeError(w, http.StatusBadRequest, "invalid_request", "a part has at most 5 shots")
@@ -133,7 +137,11 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		for _, shot := range p.Shots {
 			v.Parts[i].Shots = append(v.Parts[i].Shots, longvideo.Shot{Prompt: shot.Prompt, Seconds: shot.Seconds})
 		}
-		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceID, p.MediaID, p.VoiceMediaID} {
+		if len(p.PlaceMediaIDs) > maxPartPlacePhotos {
+			writeError(w, http.StatusBadRequest, "invalid_request", "a part follows at most 8 photos of its place")
+			return
+		}
+		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceID, p.MediaID, p.VoiceMediaID}, p.PlaceMediaIDs...) {
 			if id != "" {
 				files = append(files, id)
 			}

@@ -5,9 +5,11 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { useOpened } from "@/lib/hooks/use-opened";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { cn } from "@/lib/utils";
 
+import { onSayThis } from "../lib/say-this-bus";
 import { AiPanel } from "./panels/ai-panel";
 const InspectorPanel = dynamic(() => import("./panels/inspector-panel").then((m) => m.InspectorPanel), {
   loading: () => <div className="m-3 h-32 animate-pulse rounded-lg bg-cloud" aria-hidden />,
@@ -23,6 +25,7 @@ const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
 export function RightPanel() {
   const [tab, setTab] = useState<Tab>("ai");
   const opened = useOpened(tab);
+  useOnMount(() => onSayThis(() => setTab("ai")));
   return (
     <section aria-label="Chat and editor" data-tour="studio-ai" className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border border-hairline bg-paper">
       <div role="tablist" className="flex h-11 shrink-0 items-center gap-1 border-b border-hairline px-2">

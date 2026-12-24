@@ -10,7 +10,7 @@ function Layer({ background, className = "" }: { background: string; className?:
 const SHORT: Readonly<Record<string, string>> = {
   "Bright and clean": "Bright",
   "Cinematic": "Cinematic",
-  "Handheld, UGC feel": "Phone-shot",
+  "Handheld, UGC feel": "Phone",
   "Minimal studio": "Studio",
   "Warm and natural": "Warm",
   "Bold and high energy": "Bold",
@@ -19,7 +19,7 @@ const SHORT: Readonly<Record<string, string>> = {
 export const STYLE_CARDS = [
   {
     value: "Bright and clean",
-    hint: "Daylight and a tidy room. Good for products.",
+    hint: "Daylight and a tidy room.",
     art: (
       <>
         <Layer background="linear-gradient(180deg, #f7faff, #d3e3fb)" />
@@ -44,7 +44,7 @@ export const STYLE_CARDS = [
     art: (
       <>
         <Layer background="linear-gradient(135deg, #fde7a8, #f5a65b)" />
-        <span aria-hidden className="absolute left-1/2 top-1/2 block h-6 w-[14px] -translate-x-1/2 -translate-y-1/2 -rotate-6 rounded-[4px] border-2 border-white/90 shadow-sm" />
+        <span aria-hidden className="absolute left-1/2 top-1/2 block h-5 w-3 -translate-x-1/2 -translate-y-1/2 -rotate-6 rounded-[4px] border-2 border-white/90 shadow-sm" />
       </>
     ),
   },
@@ -76,7 +76,7 @@ export const STYLE_CARDS = [
         <Layer background="linear-gradient(135deg, #ff2d78 0%, #7a1dff 55%, #1a0b4d 100%)" />
         <Layer background="linear-gradient(115deg, rgba(255,214,10,0) 38%, rgba(255,214,10,0.95) 38%, rgba(255,214,10,0.95) 52%, rgba(255,214,10,0) 52%)" />
         <span aria-hidden className="absolute inset-0 flex items-center justify-center">
-          <Zap className="size-4 fill-white text-white drop-shadow" />
+          <Zap className="size-3.5 fill-white text-white drop-shadow" />
         </span>
       </>
     ),

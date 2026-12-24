@@ -24,10 +24,19 @@ function secondsLeft(job: { readonly elapsedSeconds: number; readonly typicalSec
   return job.typicalSeconds - job.elapsedSeconds;
 }
 
-/** "About 2 min left", "About 30 seconds left", "Almost done", or that it is running late. */
-export function timeLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number }): string {
+/** The longest wait ever put in numbers. Past it, a number only worries people and is usually wrong. */
+export const LONGEST_SHOWN_SECONDS = 600;
+
+/**
+ * "About 2 min left", "About 30 seconds left" or "Almost done". A wait over
+ * ten minutes, or one that has run past its usual time, is never given a
+ * number: it says the job is still going and how the person will hear.
+ */
+export function timeLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number; readonly emailed?: boolean | undefined }): string {
   const left = secondsLeft(job);
-  if (left < -job.typicalSeconds * 0.25) return "Taking longer than usual, still working";
+  const hear = job.emailed ? "We'll email you when it's ready." : "You can leave this page.";
+  if (left < -job.typicalSeconds * 0.25) return `Taking a little longer than usual. ${hear}`;
+  if (left > LONGEST_SHOWN_SECONDS) return `This one takes a while. ${hear}`;
   if (left < 10) return "Almost done";
   if (left < 55) return `About ${Math.max(10, Math.round(left / 10) * 10)} seconds left`;
   return `About ${Math.max(1, Math.round(left / 60))} min left`;

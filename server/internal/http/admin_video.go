@@ -228,6 +228,12 @@ func engineLabel(engine string) string {
 		return "Kling 4.0"
 	case generate.EngineSeedance:
 		return "Seedance 2.5"
+	case generate.EngineSeedance2:
+		return "Seedance 2.0"
+	case generate.EngineSeedance2Fast:
+		return "Seedance 2.0 Fast"
+	case generate.EngineSeedance2Mini:
+		return "Seedance 2.0 Mini"
 	case generate.EngineHappyWan:
 		return "HappyWan"
 	}

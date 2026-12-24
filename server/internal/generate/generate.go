@@ -67,6 +67,9 @@ type Request struct {
 	// Look says who is on camera and where, the same for every part of a long
 	// video. With a hero photo on, it is drawn once and every part follows it.
 	Look string
+	// PlaceMediaIDs are the person's own photos of the real place this clip is
+	// set in, such as the rooms of a home. Seedance follows them as they are.
+	PlaceMediaIDs []string
 }
 
 // Engines.
@@ -74,14 +77,33 @@ const (
 	EngineKling3   = ""
 	EngineKling4   = "kling-4.0"
 	EngineSeedance = "seedance-2.5"
-	EngineHappyWan = "happywan"
+	// The Seedance 2.0 family: the same request as 2.5 at a lower price, in
+	// clips of up to 15 seconds.
+	EngineSeedance2     = "seedance-2.0"
+	EngineSeedance2Fast = "seedance-2.0-fast"
+	EngineSeedance2Mini = "seedance-2.0-mini"
+	EngineHappyWan      = "happywan"
 	// EngineAuto is an admin setting, never a clip's engine: Gemini picks one
 	// of the models switched on for automatic choice, per clip.
 	EngineAuto = "auto"
 )
 
 // Engines lists every model a clip can be made with, Kling 3.0 first.
-var Engines = []string{EngineKling3, EngineKling4, EngineSeedance, EngineHappyWan}
+var Engines = []string{EngineKling3, EngineKling4, EngineSeedance, EngineSeedance2, EngineSeedance2Fast, EngineSeedance2Mini, EngineHappyWan}
+
+// IsSeedance says whether the model is one of the Seedance family, which take
+// a person's real photo, real photos of the place and a voice recording.
+func IsSeedance(engine string) bool {
+	switch engine {
+	case EngineSeedance, EngineSeedance2, EngineSeedance2Fast, EngineSeedance2Mini:
+		return true
+	}
+	return false
+}
+
+// MaxPlacePhotos is how many photos of the real place one clip can follow.
+// Seedance 2.0 takes nine pictures in all; one is kept for the person.
+const MaxPlacePhotos = 8
 
 // KnownEngine says whether a clip can be made with this model.
 func KnownEngine(engine string) bool {
@@ -136,6 +158,14 @@ func (r Request) Validate() error {
 	if r.AspectRatio != "" && !aspectRatios[r.AspectRatio] {
 		return fmt.Errorf("%w: unsupported aspect ratio", ErrInvalid)
 	}
+	if len(r.PlaceMediaIDs) > MaxPlacePhotos {
+		return fmt.Errorf("%w: a clip follows up to %d photos of the place", ErrInvalid, MaxPlacePhotos)
+	}
+	for _, id := range r.PlaceMediaIDs {
+		if _, err := uuid.Parse(id); err != nil {
+			return fmt.Errorf("%w: unknown picture", ErrInvalid)
+		}
+	}
 	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID} {
 		if id == "" {
 			continue
@@ -156,7 +186,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -188,6 +218,19 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Engine, _ = args["engine"].(string)
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
+	if places, given := args["place_media_ids"]; given {
+		list, ok := places.([]any)
+		if !ok {
+			return Request{}, fmt.Errorf("%w: the place photos are malformed", ErrInvalid)
+		}
+		for _, raw := range list {
+			id, ok := raw.(string)
+			if !ok {
+				return Request{}, fmt.Errorf("%w: the place photos are malformed", ErrInvalid)
+			}
+			r.PlaceMediaIDs = append(r.PlaceMediaIDs, id)
+		}
+	}
 	return r, r.Validate()
 }
 
@@ -233,6 +276,13 @@ func (r Request) Args() map[string]any {
 	}
 	if r.Look != "" {
 		args["look"] = r.Look
+	}
+	if len(r.PlaceMediaIDs) > 0 {
+		places := make([]any, len(r.PlaceMediaIDs))
+		for i, id := range r.PlaceMediaIDs {
+			places[i] = id
+		}
+		args["place_media_ids"] = places
 	}
 	return args
 }

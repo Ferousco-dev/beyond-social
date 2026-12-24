@@ -174,6 +174,8 @@ export const longPartSchema = z.object({
   personMediaId: z.string().uuid().optional(),
   /** A recording of that person talking, so the words they say in a spoken part are in their voice. */
   personVoiceMediaId: z.string().uuid().optional(),
+  /** More of the person's own pictures of the room this part shows. */
+  placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
   sourceSeconds: z.number().positive().max(3600).optional(),
   /** Where in that footage this part starts, when a long video is cut into several parts. */

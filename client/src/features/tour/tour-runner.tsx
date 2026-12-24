@@ -1,6 +1,6 @@
 "use client";
 
-import { mayStartTour } from "./start-gate";
+import { mayStartTour, sendsToStart } from "./start-gate";
 import "driver.js/dist/driver.css";
 import "./tour.css";
 
@@ -49,6 +49,24 @@ function write(tour: TourId, progress: TourProgress): void {
   }
 }
 
+const sentKey = (tour: TourId): string => `bs:tour-sent:${tour}`;
+
+function wasSent(tour: TourId): boolean {
+  try {
+    return window.localStorage.getItem(sentKey(tour)) !== null;
+  } catch {
+    return true;
+  }
+}
+
+function markSent(tour: TourId): void {
+  try {
+    window.localStorage.setItem(sentKey(tour), "1");
+  } catch {
+    return;
+  }
+}
+
 /** Starts a tour again from its first step, opening the page it starts on. */
 export function replayTour(tour: TourId): void {
   write(tour, { step: 0, done: false });
@@ -85,6 +103,10 @@ function TourOnPage({ tour, pathname, replayed }: { tour: TourId; pathname: stri
     if (!run) {
       // A replay from another page goes to where the tour starts.
       if (replayed && progress.step === 0) router.push(steps[0]!.page as Route);
+      else if (sendsToStart(progress, pathname, steps[0]!.page, wasSent(tour))) {
+        markSent(tour);
+        router.push(steps[0]!.page as Route);
+      }
       return;
     }
     const [first, last] = run;

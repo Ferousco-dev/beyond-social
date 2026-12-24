@@ -5,21 +5,22 @@ import { TOURS, onPage, pageRun, pageStart, parseProgress } from "./steps.ts";
 
 const steps = TOURS["first-video"];
 
-test("the first-video tour starts on New Video and ends on the Generate button", () => {
-  assert.equal(steps[0]?.page, "/dashboard/new");
+test("the first-video tour starts on Assets with the person's face and ends on the Generate button", () => {
+  assert.equal(steps[0]?.page, "/dashboard/assets");
+  assert.equal(steps[1]?.target, "assets-add");
   assert.equal(steps.at(-1)?.target, "video-generate");
 });
 
 test("a page run covers only that page's steps, from where the person is", () => {
-  assert.deepEqual(pageRun(steps, 0, "/dashboard/new"), [0, 2]);
-  assert.deepEqual(pageRun(steps, 1, "/dashboard/new"), [1, 2]);
-  assert.deepEqual(pageRun(steps, 3, "/dashboard/videos/new"), [3, 6]);
+  assert.deepEqual(pageRun(steps, 0, "/dashboard/assets"), [0, 1]);
+  assert.deepEqual(pageRun(steps, 1, "/dashboard/assets"), [1, 1]);
+  assert.deepEqual(pageRun(steps, 2, "/dashboard/videos/new"), [2, 5]);
 });
 
 test("a step waiting on another page shows nothing here", () => {
-  assert.equal(pageRun(steps, 3, "/dashboard/new"), null);
+  assert.equal(pageRun(steps, 2, "/dashboard/assets"), null);
   assert.equal(pageRun(steps, 0, "/dashboard/projects"), null);
-  assert.equal(pageRun(steps, steps.length, "/dashboard/new"), null);
+  assert.equal(pageRun(steps, steps.length, "/dashboard/assets"), null);
 });
 
 test("the editor tour matches any project page", () => {
@@ -36,7 +37,7 @@ test("saved progress is read defensively", () => {
 });
 
 test("coming back mid-page starts that page's steps again", () => {
-  assert.equal(pageStart(steps, 2), 0);
-  assert.equal(pageStart(steps, 5), 3);
+  assert.equal(pageStart(steps, 1), 0);
+  assert.equal(pageStart(steps, 4), 2);
   assert.equal(pageStart(steps, 0), 0);
 });

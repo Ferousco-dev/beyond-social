@@ -1,5 +1,5 @@
 import { endOf } from "../core/find.ts";
-import { addAsset, addItem } from "../core/ops.ts";
+import { addAsset, addItem, deleteItem } from "../core/ops.ts";
 import { useStudio } from "../store/editor-store";
 import { makeId } from "./format";
 import { mediaRef } from "./media-ref";
@@ -16,7 +16,7 @@ export interface Placed {
  * track and selects it. A clip that plays under a voiceover is placed muted,
  * so its own sound never talks over the voice.
  */
-export function placeGeneratedVideo(mediaId: string, seconds: number, name: string, volume = 1, speech?: boolean): Placed {
+export function placeGeneratedVideo(mediaId: string, seconds: number, name: string, volume = 1, speech?: boolean, replaces?: string): Placed {
   const store = useStudio.getState();
   const src = mediaRef(mediaId);
   const clipId = makeId();
@@ -26,12 +26,16 @@ export function placeGeneratedVideo(mediaId: string, seconds: number, name: stri
     store.select(existing.id);
     return { error: null, start: existing.start };
   }
-  const start = track?.items.reduce((latest, i) => Math.max(latest, endOf(i)), 0) ?? 0;
+  const old = replaces === undefined ? undefined : track?.items.find((item) => item.kind === "video" && item.id === replaces);
+  const start = old ? old.start : (track?.items.reduce((latest, i) => Math.max(latest, endOf(i)), 0) ?? 0);
+  const length = old ? Math.min(seconds, old.duration) : seconds;
   const error = store.edit((p) => {
     const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds, ...(speech === undefined ? {} : { speech }) });
-    return withAsset.ok
-      ? addItem(withAsset.value, track?.id ?? "video", { kind: "video", id: clipId, start, duration: seconds, src, trimIn: 0, sourceDuration: seconds, volume })
-      : withAsset;
+    if (!withAsset.ok) return withAsset;
+    const cleared = old ? deleteItem(withAsset.value, old.id) : withAsset;
+    return cleared.ok
+      ? addItem(cleared.value, track?.id ?? "video", { kind: "video", id: clipId, start, duration: length, src, trimIn: 0, sourceDuration: seconds, volume })
+      : cleared;
   });
   if (error) return { error };
   store.select(clipId);

@@ -8,7 +8,7 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** What the server sends back. Fields an operation does not use arrive as 0 or empty. */
 export const operationSchema = z.object({
-  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed"]),
+  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed", "remake_scene"]),
   item_id: z.string(),
   text: z.string(),
   at: z.number(),
@@ -26,7 +26,7 @@ export type Operation = z.infer<typeof operationSchema>;
 /** Things the assistant asked for that are not edits: they need the server and, for a new scene, the user's say-so. */
 export type Request =
   | { readonly kind: "watch"; readonly itemId: string }
-  | { readonly kind: "scene"; readonly prompt: string; readonly seconds: number };
+  | { readonly kind: "scene"; readonly prompt: string; readonly seconds: number; readonly replaces?: string };
 
 export interface Applied {
   readonly project: Project;
@@ -38,6 +38,8 @@ export interface Applied {
 }
 
 const NEW_TEXT_SECONDS = 3;
+const MIN_SCENE_SECONDS = 3;
+const MAX_SCENE_SECONDS = 15;
 
 function applyOne(project: Project, op: Operation, newId: () => string): Result<Project> | { seek: number } | { request: Request } {
   switch (op.op) {
@@ -72,6 +74,13 @@ function applyOne(project: Project, op: Operation, newId: () => string): Result<
       const seconds = Math.round(op.duration);
       if (!op.text.trim() || seconds < 3 || seconds > 15) return { ok: false, error: "A new scene needs a description and 3 to 15 seconds." };
       return { request: { kind: "scene", prompt: op.text.trim(), seconds } };
+    }
+    case "remake_scene": {
+      const found = locate(project, op.item_id);
+      if (!found || found.item.kind !== "video") return { ok: false, error: "That is not a clip I can make again." };
+      if (!op.text.trim()) return { ok: false, error: "Making a scene again needs a description of it." };
+      if (found.item.duration < MIN_SCENE_SECONDS) return { ok: false, error: "That clip is under 3 seconds, too short to make again." };
+      return { request: { kind: "scene", prompt: op.text.trim(), seconds: Math.min(MAX_SCENE_SECONDS, Math.floor(found.item.duration)), replaces: op.item_id } };
     }
     case "set_caption_style": {
       const found = locate(project, op.item_id);

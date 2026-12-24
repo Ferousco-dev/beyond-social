@@ -118,3 +118,18 @@ Left:
 ## A person you pick (23 Dec 2026)
 
 A person picked from your own photos now takes the same route as a saved cast: their photo and one scene drawn from it are sent with every part, so they are in every shot, and the finished clip is checked against the photo. See RULE.md CAST-28 to CAST-30. Not yet proven on a paid render.
+
+## Property tours on Seedance (24 Dec 2026)
+
+The product is narrowed to property agents. The road for a home from photos:
+
+1. On Assets the agent files a face, a voice and the places in one group, and presses "Make a video" on it.
+2. They answer "What do you want?". The places are named to the planner in order, by the label each was saved under.
+3. Each place is its own part. On a Seedance model the part is sent the agent's real photo, that place's real picture and the agent's voice.
+4. Gemini picks the Seedance model per shot when Admin is set to "Gemini picks".
+
+A real video of the home is not remade: it plays as it is with the agent over it.
+
+Pictures of one room (same name before the comma) share one part. In the editor chat a scene can be made again in another picture.
+
+Limits: untested with real money, and no reference video (see PROGRESS).

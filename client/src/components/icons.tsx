@@ -1,6 +1,7 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Activity01Icon,
+  CameraTripodIcon,
   Heading02Icon,
   Heading03Icon,
   LeftToRightListBulletIcon,
@@ -268,6 +269,7 @@ export const UserGroup = hugeicon(UserGroupIcon, "UserGroup");
 export const UserPlus = hugeicon(UserPlusIcon, "UserPlus");
 export const UserRound = hugeicon(UserRoundIcon, "UserRound");
 export const Users = hugeicon(UsersIcon, "Users");
+export const CameraTripod = hugeicon(CameraTripodIcon, "CameraTripod");
 export const Video = hugeicon(Video01Icon, "Video");
 export const Volume2 = hugeicon(VolumeHighIcon, "Volume2");
 export const Whatsapp = hugeicon(WhatsappIcon, "Whatsapp");

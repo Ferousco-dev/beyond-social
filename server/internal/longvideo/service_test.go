@@ -888,3 +888,42 @@ func TestAPickedPersonsVoiceGoesWithEveryPartTheySpeakInAndNoOther(t *testing.T)
 		t.Fatal("a voice that is not a media id was accepted")
 	}
 }
+
+func TestMorePhotosOfARoomGoWithItsPartAndOnlyWithAPickedPerson(t *testing.T) {
+	s, store, w := setup()
+	ada, island, sink := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c21", "9c2e4a6b-3d5f-4a7c-9e1b-2f4a6c8e0d32"
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada in the kitchen", Seconds: 8, Says: "This is the kitchen.", Spoken: true, PersonMediaID: ada, PlaceMediaIDs: []string{island, sink}},
+		Part{Prompt: "Ada by the island", Seconds: 6, PersonMediaID: ada, PlaceMediaIDs: []string{island}},
+		Part{Prompt: "A street", Seconds: 5, PlaceMediaIDs: []string{island}},
+	), "k-rooms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 3 {
+		t.Fatalf("%d clips made, want 3", len(w.scenes))
+	}
+	for _, scene := range w.scenes {
+		want := 0
+		switch {
+		case strings.Contains(scene.Scenes[0].Prompt, "kitchen"):
+			want = 2
+		case scene.PersonMediaID == ada:
+			want = 1
+		}
+		if len(scene.PlaceMediaIDs) != want {
+			t.Fatalf("a part with a picked person is sent its room's photos and no other part is: %+v", scene)
+		}
+	}
+	nine := make([]string, generate.MaxPlacePhotos+1)
+	for i := range nine {
+		nine[i] = island
+	}
+	if _, _, err := s.Create(context.Background(), video(Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, PlaceMediaIDs: nine}), "k-nine"); err == nil {
+		t.Fatal("more photos of a place than the model takes were accepted")
+	}
+	if _, _, err := s.Create(context.Background(), video(Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, PlaceMediaIDs: []string{"not-an-id"}}), "k-bad-room"); err == nil {
+		t.Fatal("a place photo that is not a media id was accepted")
+	}
+}

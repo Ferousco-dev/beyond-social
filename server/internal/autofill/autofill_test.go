@@ -146,7 +146,7 @@ func TestLengthIsNeverTooShortForTheWords(t *testing.T) {
 }
 
 func TestThePromptAsksForTheShortestFittingLengthAndExactWords(t *testing.T) {
-	for _, rule := range []string{"word for word", "shortest allowed length that fits", "12 words fit 5 seconds"} {
+	for _, rule := range []string{"word for word", "shortest allowed length that fits", "12 words fit 5 seconds", "never pick more than 15 seconds unless the idea itself names a longer length"} {
 		if !strings.Contains(system, rule) {
 			t.Fatalf("the instructions lost %q", rule)
 		}

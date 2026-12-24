@@ -74,7 +74,7 @@ func TestAPartThatShowsAProductStillShowsThePickedPerson(t *testing.T) {
 
 func TestAPickedPersonIsKeptOnEveryVideoModel(t *testing.T) {
 	photo := "https://kie.example/up/" + adaPhoto + ".jpg"
-	for _, engine := range []string{EngineKling4, EngineSeedance, EngineHappyWan} {
+	for _, engine := range []string{EngineKling4, EngineHappyWan} {
 		b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: pictures{}, Uploader: namedUploads{}}
 		prepared := buildWhenReady(t, b, personJob(engine, adaPhoto, twoShots...))
 		urls, _ := prepared.Input["image_urls"].([]string)

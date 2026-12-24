@@ -34,7 +34,7 @@ export function ProgressBar({ value, label, className }: { value: number; label:
  * before the real job does, and real progress always wins when it is higher.
  * Pass the job's saved start time so a reload carries on, not starts over.
  */
-export function useEstimatedProgress(reported: number, running: boolean, typicalSeconds = 150, startedAt?: number): { value: number; estimated: boolean; left: string } {
+export function useEstimatedProgress(reported: number, running: boolean, typicalSeconds = 150, startedAt?: number, emailed = false): { value: number; estimated: boolean; left: string } {
   const [openedAt] = useState(() => Date.now());
   const [now, setNow] = useState(openedAt);
 
@@ -43,6 +43,6 @@ export function useEstimatedProgress(reported: number, running: boolean, typical
   if (!running) return { value: reported, estimated: false, left: "" };
   const elapsed = elapsedSeconds({ startedAt, openedAt, now });
   const eased = easedPercent(elapsed, typicalSeconds);
-  const left = timeLeft({ elapsedSeconds: elapsed, typicalSeconds, reported });
+  const left = timeLeft({ elapsedSeconds: elapsed, typicalSeconds, reported, emailed });
   return eased > reported ? { value: eased, estimated: true, left } : { value: reported, estimated: false, left };
 }

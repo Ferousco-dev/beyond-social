@@ -28,7 +28,7 @@ export default async function VideosNewPage(): Promise<ReactNode> {
   const proPrice = user.plan === "free" && cheapest ? formatPrice(cheapest.cents, cheapest.currency) : null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
       <Link
         href={"/dashboard/new" as Route}
         prefetch

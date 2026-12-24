@@ -114,6 +114,18 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-4** A planned part with words is filmed with the words in it: the video model makes the voice and the lips in one clip. It is never sent to a recorded voice and a lip-synced photo; only a tour keeps that road. The price shown first covers a clip with its sound on. Held by `TestWordsTheVideoModelSaysAreFilmedWithSoundAndNeverSentToTheVoiceOrThePhoto`, `long-video.test.ts`, `server-long-video.test.ts` and `part-cost.test.ts`.
 - **VIDEO-5** A person's voice recording goes to the video model only with their photo, only in a part they speak in with the sound on, and only when it is 5 to 30 seconds long. Anything else is left out and the clip is still made. Held by `voice_sample_test.go`, `TestAPickedPersonsVoiceGoesWithEveryPartTheySpeakInAndNoOther`, `asset-use.test.ts` and `server-long-video.test.ts`.
 - **VIDEO-6** A person's photo picked with their saved voice goes down the clip road and is filmed speaking; it is not a talking photo (owner, 24 Dec 2026). Held by `asset-use.test.ts`.
+- **VIDEO-7** A Seedance clip with a picked person follows real things only: the person's own photo first, then the real pictures of what the part shows, then their voice. Nothing is drawn in between, and a first frame is never sent with references. Clips are 720p. Held by `seedance_real_test.go`.
+- **VIDEO-8** With automatic choice on, a clip with a picked person is only ever offered the Seedance models that are switched on and priced, per shot. No answer, or an answer outside them, falls back to Seedance 2.0 before 2.0 Fast, 2.5 and Mini. Held by `TestGeminiChoosesTheSeedanceModelForEachShotOfARealPerson`.
+- **VIDEO-9** A group on Assets makes a video only when it has a consented face photo and a place. Its one button adds what is missing first. Held by `group-video.test.ts`.
+- **VIDEO-10** Place pictures named for the same room share one shot, the first and up to 7 more, and they go only with a picked person. Held by `asset-use.test.ts`, `group-video.test.ts` and `TestMorePhotosOfARoomGoWithItsPartAndOnlyWithAPickedPerson`.
+- **VIDEO-11** A scene made again from the chat changes nothing until its new clip is ready, takes the old clip's place, and never runs longer than it. Held by `core.test.ts` and `scene-person.test.ts`.
+- **VIDEO-12** A wait is shown as a number only up to ten minutes. Past that, or late, the banner says the job is still going, and promises an email only where one is sent. Held by `time-left.test.ts`.
+- **VIDEO-13** A voice sample is leveled to speaking loudness before a model copies it; when that fails it is sent as saved, never dropped. Held by `voice_sample_test.go` and `ffmpeg_test.go`.
+- **VIDEO-14** Every part of a real tour carries the same camera distance. Held by `seedance_real_test.go`.
+- **VIDEO-15** Zooms follow the captions, never touch a person in a bubble, never show past the picture's edge, and keep fades set by hand. Held by `speech-zooms.test.ts`.
+- **VIDEO-16** Changing a caption spends nothing. "Say this" only proposes; the clip is made again with its own face, voice and rooms, and none of those is sent when someone else or another picture is picked. Held by `say-this.test.ts` and `scene-person.test.ts`.
+- **VIDEO-17** The AI proposes 15 seconds or less unless the idea names a longer length. Held by `autofill_test.go`.
+- **TOUR-1** A new person is taken to the tour's first page once, from the landing page only, and never pulled back. Held by `start-gate.test.ts`.
 - **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
 
 ## COST: Paid services

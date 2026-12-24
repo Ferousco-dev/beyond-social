@@ -1,16 +1,24 @@
 "use client";
 
-import { Eye, EyeOff, Maximize2, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "@/components/icons";
+import { Eye, EyeOff, Maximize2, Mic, MoveHorizontal, MoveVertical, Palette, SlidersHorizontal, Type, Volume2 } from "@/components/icons";
+
+import { useState } from "react";
 
 import { MAX_BUBBLE_SIZE, MIN_BUBBLE_SIZE, bubbleOf, setBubbles, withBubble, type Bubble } from "../../core/bubble.ts";
 import { locate } from "../../core/find.ts";
 import { setSpeed, updateItem } from "../../core/ops.ts";
+import { sayRequest } from "../../core/say-this.ts";
 import { type Item } from "../../core/types.ts";
 import { formatTimecode } from "../../lib/format";
+import { askToSay } from "../../lib/say-this-bus";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { INPUT } from "./field";
 import { Section, SliderRow } from "./slider-row";
 import { SpeedField } from "./speed-field";
+
+/** A round dot of the chosen colour. The browser's own grey frame and inner border are switched off. */
+const SWATCH =
+  "size-7 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-hairline bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0";
 
 function change(id: string, patch: Record<string, unknown>): void {
   useStudio.getState().edit((p) => updateItem(p, id, patch), `${id}:${Object.keys(patch).join(",")}`);
@@ -41,6 +49,32 @@ function BubbleFields({ id, bubble }: { id: string; bubble: Bubble }) {
   );
 }
 
+/**
+ * Shown once a caption's words are changed: the clip still says the old ones.
+ * Pressing it spends nothing; the chat shows the cost and waits for a yes.
+ */
+function SayThis({ id, text }: { id: string; text: string }) {
+  const [said, setSaid] = useState(text);
+  const [error, setError] = useState<string | null>(null);
+  if (text.trim() === said.trim()) return null;
+  const ask = (): void => {
+    const request = sayRequest(useStudio.getState().history.present, id);
+    if (!request.ok) return setError(request.error);
+    setError(null);
+    setSaid(text);
+    askToSay(request.value);
+  };
+  return (
+    <div className="space-y-1.5">
+      <button type="button" onClick={ask} className="btn btn-primary btn-sm w-full">
+        <Mic className="size-3.5" aria-hidden />
+        Say this
+      </button>
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
 function Fields({ item, bubble }: { item: Item; bubble: Bubble | undefined }) {
   switch (item.kind) {
     case "caption":
@@ -56,10 +90,11 @@ function Fields({ item, bubble }: { item: Item; bubble: Bubble | undefined }) {
               onChange={(e) => change(item.id, { text: e.target.value })}
               className={`${INPUT} h-auto py-2`}
             />
+            {item.kind === "caption" ? <SayThis key={item.id} id={item.id} text={item.text} /> : null}
             <label className="flex items-center gap-3" title="Colour">
               <Palette className="size-4 shrink-0 text-ink-soft" aria-hidden />
-              <input type="color" aria-label="Caption colour" value={item.style.color} onChange={(e) => change(item.id, { style: { ...item.style, color: e.target.value } })} className="h-8 min-w-0 flex-1 cursor-pointer rounded-md border border-hairline bg-canvas p-0.5" />
-              <span className="flex h-8 w-[4.5rem] shrink-0 items-center justify-end rounded-md bg-cloud px-2 font-mono text-xs uppercase text-ink">{item.style.color}</span>
+              <input type="color" aria-label="Caption colour" value={item.style.color} onChange={(e) => change(item.id, { style: { ...item.style, color: e.target.value } })} className={SWATCH} />
+              <span className="font-mono text-xs uppercase text-ink">{item.style.color}</span>
             </label>
           </Section>
           <Section title="Layout">

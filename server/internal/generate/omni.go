@@ -3,45 +3,125 @@ package generate
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
 
-// Seedance 2.5 and HappyWan on KIE share one shape: a first frame or
+// The Seedance family and HappyWan on KIE share one shape: a first frame or
 // reference pictures, never both, a prompt that holds every planned cut, and
-// sound that can be switched off. Fields from docs.kie.ai, 16 Dec 2026.
+// sound that can be switched off. Fields, limits and prices from docs.kie.ai,
+// read 16 and 24 Dec 2026.
 const (
-	ModelSeedance = "bytedance/seedance-2-5"
-	ModelHappyWan = "happywan/video"
+	ModelSeedance      = "bytedance/seedance-2-5"
+	ModelSeedance2     = "bytedance/seedance-2"
+	ModelSeedance2Fast = "bytedance/seedance-2-fast"
+	ModelSeedance2Mini = "bytedance/seedance-2-mini"
+	ModelHappyWan      = "happywan/video"
 
 	seedanceMinSeconds = 4
+	// seedanceResolution keeps every Seedance clip at 720p: 1080p costs about
+	// two and a half times as much a second, and Fast and Mini stop at 720p.
+	seedanceResolution = "720p"
+	// A voice recording Seedance follows runs 2 seconds to this many.
+	seedanceMinVoice  = 2
+	seedance2MaxVoice = 15
+	seedance5MaxVoice = 30
 )
 
 type omniModel struct {
 	model      string
 	resolution string
 	soundField string
-	taskField  string
+	// taskField names how references are used; "" for a model with no such field.
+	taskField string
+	// maxVoice is the longest voice recording the model takes, 0 for none.
+	maxVoice float64
 }
 
 var omniModels = map[string]omniModel{
-	EngineSeedance: {model: ModelSeedance, resolution: "1080p", soundField: "generate_audio", taskField: "omni_reference_task_type"},
-	EngineHappyWan: {model: ModelHappyWan, resolution: "1080P", soundField: "audio", taskField: "reference_task_type"},
+	EngineSeedance:      {model: ModelSeedance, resolution: seedanceResolution, soundField: "generate_audio", taskField: "omni_reference_task_type", maxVoice: seedance5MaxVoice},
+	EngineSeedance2:     {model: ModelSeedance2, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
+	EngineSeedance2Fast: {model: ModelSeedance2Fast, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
+	EngineSeedance2Mini: {model: ModelSeedance2Mini, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
+	EngineHappyWan:      {model: ModelHappyWan, resolution: "1080P", soundField: "audio", taskField: "reference_task_type"},
 }
 
 // fits says whether the model can make a clip this long.
 func fits(engine string, req Request) bool {
-	return engine != EngineSeedance || req.TotalSeconds() >= seedanceMinSeconds
+	return !IsSeedance(engine) || req.TotalSeconds() >= seedanceMinSeconds
 }
 
-// buildOmni makes the task for a Seedance 2.5 or HappyWan clip. A picture the
+// sameFraming holds the camera at one distance in every part of a video.
+// Parts are made apart, and without it one comes back as a close selfie and
+// the next from across the room, which jumps at the join.
+const sameFraming = "Framing: the person is seen from the waist up, at eye level, from about two metres away. Hold this same distance for the whole clip."
+
+// buildReal makes a Seedance clip from the real things a person saved: their
+// own photo, their photos of the place, and a recording of their voice. No
+// picture is drawn first, so the home in the clip is the home in the photos.
+func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omniModel) (transform.Prepared, error) {
+	person, err := b.picture(ctx, job.UserID, req.PersonMediaID)
+	if err != nil {
+		return transform.Prepared{}, err
+	}
+	pictures := []string{person}
+	shown := req.PlaceMediaIDs
+	if req.ImageMediaID != "" && req.ImageMediaID != req.PersonMediaID && !slices.Contains(shown, req.ImageMediaID) && len(shown) < MaxPlacePhotos {
+		// The product or place this part shows is followed as it is too.
+		shown = append([]string{req.ImageMediaID}, shown...)
+	}
+	for _, id := range shown {
+		place, err := b.picture(ctx, job.UserID, id)
+		if err != nil {
+			return transform.Prepared{}, err
+		}
+		pictures = append(pictures, place)
+	}
+	input := map[string]any{
+		"duration":             req.TotalSeconds(),
+		"resolution":           m.resolution,
+		m.soundField:           req.Sound,
+		"aspect_ratio":         ratioOf(req),
+		"reference_image_urls": pictures,
+	}
+	if m.taskField != "" {
+		input[m.taskField] = "reference"
+	}
+	var prompt strings.Builder
+	prompt.WriteString("Picture 1 is the person on camera. Keep their face, hair and build exactly as in that picture in every shot.\n")
+	if places := len(pictures) - 1; places == 1 {
+		prompt.WriteString("Picture 2 is real and is what the clip shows. Keep it exactly as it is: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n")
+	} else if places > 1 {
+		fmt.Fprintf(&prompt, "Pictures 2 to %d are real and are what the clip shows. Keep them exactly as they are: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", len(pictures))
+	}
+	prompt.WriteString(sameFraming + "\n")
+	if voice := b.voiceSample(ctx, job, req, seedanceMinVoice, m.maxVoice); voice != "" {
+		input["reference_audio_urls"] = []string{voice}
+		prompt.WriteString("The audio clip is this person's own voice. Every word they say is in that voice.\n")
+	}
+	if len(req.Scenes) == 1 {
+		prompt.WriteString(b.castShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, MaxSingleRunes))
+	} else {
+		for i, s := range req.Scenes {
+			fmt.Fprintf(&prompt, "Shot %d, %d seconds: %s\n", i+1, s.Seconds, b.castShot(ctx, s.Prompt, s.Seconds, MaxShotRunes))
+		}
+	}
+	input["prompt"] = strings.TrimSpace(prompt.String())
+	return transform.Prepared{Model: m.model, Input: input}, nil
+}
+
+// buildOmni makes the task for a Seedance or HappyWan clip. A picture the
 // person attached, or a still drawn for a clip on its own, opens the clip; a
 // long video's sheet goes in as reference pictures so every part keeps the
 // same person and place.
 func (b Builder) buildOmni(ctx context.Context, job jobs.Job, req Request) (transform.Prepared, error) {
 	m := omniModels[req.Engine]
+	if IsSeedance(req.Engine) && req.PersonMediaID != "" {
+		return b.buildReal(ctx, job, req, m)
+	}
 	refs, err := b.references(ctx, job, req)
 	if err != nil {
 		return transform.Prepared{}, err
@@ -60,11 +140,11 @@ func (b Builder) buildOmni(ctx context.Context, job jobs.Job, req Request) (tran
 		input["aspect_ratio"] = "adaptive"
 	case refs.keepsPerson():
 		input["reference_image_urls"] = []string{refs.Sheet.Scene, refs.Sheet.Portrait}
-		input[m.taskField] = "reference"
+		setTask(input, m)
 		lead = "The first picture shows who is on camera and where, and the second is a close-up of that person. Keep that person, their clothes and the place exactly the same in every shot."
 	case refs.Sheet.Scene != "":
 		input["reference_image_urls"] = []string{refs.Sheet.Scene}
-		input[m.taskField] = "reference"
+		setTask(input, m)
 		lead = "The picture shows who is on camera and where. Keep that person, their clothes and the place exactly the same in every shot."
 	}
 	var prompt strings.Builder
@@ -80,4 +160,11 @@ func (b Builder) buildOmni(ctx context.Context, job jobs.Job, req Request) (tran
 	}
 	input["prompt"] = strings.TrimSpace(prompt.String())
 	return transform.Prepared{Model: m.model, Input: input}, nil
+}
+
+// setTask says the pictures are references, for a model that has a field for it.
+func setTask(input map[string]any, m omniModel) {
+	if m.taskField != "" {
+		input[m.taskField] = "reference"
+	}
 }

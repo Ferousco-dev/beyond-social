@@ -34,6 +34,8 @@ export interface AvatarPack {
   readonly voice?: string;
   readonly product?: string;
   readonly environment?: string;
+  /** Every place of a video started from a group on Assets, in order. */
+  readonly places?: readonly string[];
 }
 
 export function readJSON<T>(key: string): T | null {

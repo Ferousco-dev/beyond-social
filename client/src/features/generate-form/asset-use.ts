@@ -61,6 +61,64 @@ export function videoShots(values: { readonly firstFrameId: string; readonly ass
   });
 }
 
+/** What the shots need to know about a saved asset. */
+export interface ShotAsset {
+  readonly id: string;
+  readonly media_id: string;
+  readonly kind: string;
+  readonly file_kind: string;
+  readonly label?: string;
+}
+
+/** One clip follows the room's first picture and up to this many more. */
+export const MAX_ROOM_EXTRAS = 7;
+
+/**
+ * The room a place picture shows, from the name it was saved under: the words
+ * before the first comma, without a number at the end. "Kitchen, morning" and
+ * "Kitchen 2" are the same room. A picture with no name is a room of its own.
+ */
+export function roomOf(label: string | undefined): string {
+  return (label ?? "").split(",")[0]!.replace(/[\s#.-]*\d+\s*$/u, "").trim().toLowerCase();
+}
+
+/**
+ * The shots the picked assets make, in the order picked. A picture starts its
+ * own shot, and a face is marked as the person. Pictures of the same room share
+ * one shot. A video of a place plays as it is once its length is known.
+ * Anything else makes no shot.
+ */
+export function pickedShots(ids: readonly string[], assets: readonly ShotAsset[], lengthOf: (mediaId: string) => number | null | undefined): Shot[] {
+  const shots: Shot[] = [];
+  const rooms = new Map<string, number>();
+  for (const id of ids) {
+    const asset = id === "" ? undefined : assets.find((candidate) => candidate.id === id);
+    if (!asset) continue;
+    if (asset.file_kind === "image" && asset.kind === "face") shots.push({ mediaId: asset.media_id, person: true });
+    else if (asset.file_kind === "image") {
+      const room = asset.kind === "environment" ? roomOf(asset.label) : "";
+      const at = room === "" ? undefined : rooms.get(room);
+      const first = at === undefined ? undefined : shots[at];
+      if (at === undefined || first === undefined) {
+        if (room !== "") rooms.set(room, shots.length);
+        shots.push({ mediaId: asset.media_id });
+      } else if (first.mediaId !== asset.media_id && !(first.also ?? []).includes(asset.media_id) && (first.also ?? []).length < MAX_ROOM_EXTRAS) {
+        shots[at] = { ...first, also: [...(first.also ?? []), asset.media_id] };
+      }
+    } else if (asset.kind === "environment" && asset.file_kind === "video") {
+      const seconds = lengthOf(asset.media_id);
+      if (typeof seconds === "number") shots.push({ mediaId: asset.media_id, footageSeconds: seconds });
+    }
+  }
+  return shots;
+}
+
+/** The other pictures of the room a part shows, sent with the part. Nothing without a picked person to film there. */
+export function roomPhotos(shots: readonly Shot[], imageMediaId: string | undefined, personMediaId: string): { placeMediaIds?: string[] } {
+  const also = imageMediaId === undefined || personMediaId === "" ? [] : (shots.find((shot) => shot.mediaId === imageMediaId)?.also ?? []);
+  return also.length > 0 ? { placeMediaIds: [...also] } : {};
+}
+
 /** Place videos that cannot play: too short, or their length could not be read. */
 export function footageNotes(videos: readonly { readonly label: string; readonly seconds: number | null }[]): string[] {
   return videos.flatMap((video) =>

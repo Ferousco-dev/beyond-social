@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { footageNotes, keptPerson, keptVoice, personPhoto, personVoice, unusedAssetNotes, videoShots, type AssetChoices, type UsableAsset } from "./asset-use.ts";
+import { footageNotes, keptPerson, keptVoice, personPhoto, personVoice, pickedShots, roomOf, roomPhotos, type AssetChoices, type UsableAsset, unusedAssetNotes, videoShots } from "./asset-use.ts";
 import { isTalking } from "./types.ts";
 
 const assets: UsableAsset[] = [
@@ -98,4 +98,46 @@ test("a person's recording goes only with the parts they speak in, and never wit
   assert.deepEqual(keptVoice(picked, false), {});
   assert.deepEqual(keptVoice({ personMediaId: "", personVoiceMediaId: "m-voice" }, true), {});
   assert.deepEqual(keptVoice({ personMediaId: "m-ada", personVoiceMediaId: "" }, true), {});
+});
+
+test("picked assets make their shots in order: the face as the person, each picture, and a place video once its length is known", () => {
+  const assets = [
+    { id: "ada", media_id: "m-ada", kind: "face", file_kind: "image" },
+    { id: "kitchen", media_id: "m-kitchen", kind: "environment", file_kind: "image" },
+    { id: "walk", media_id: "m-walk", kind: "environment", file_kind: "video" },
+    { id: "clip", media_id: "m-clip", kind: "product", file_kind: "video" },
+    { id: "voice", media_id: "m-voice", kind: "voice", file_kind: "audio" },
+  ];
+  const lengths = new Map<string, number | null>([["m-walk", 24]]);
+  const shots = pickedShots(["ada", "", "kitchen", "walk", "clip", "voice", "gone"], assets, (id) => lengths.get(id));
+  assert.deepEqual(shots, [{ mediaId: "m-ada", person: true }, { mediaId: "m-kitchen" }, { mediaId: "m-walk", footageSeconds: 24 }]);
+  assert.deepEqual(pickedShots(["walk"], assets, () => undefined), []);
+  assert.deepEqual(pickedShots(["walk"], assets, () => null), []);
+});
+
+test("pictures saved under the same room name share one shot, up to the model's limit", () => {
+  assert.equal(roomOf("Kitchen, morning light"), "kitchen");
+  assert.equal(roomOf("Kitchen 2"), "kitchen");
+  assert.equal(roomOf("  Living Room #3 "), "living room");
+  assert.equal(roomOf(""), "");
+  const place = (id: string, label: string) => ({ id, media_id: `m-${id}`, kind: "environment", file_kind: "image", label });
+  const assets = [{ id: "ada", media_id: "m-ada", kind: "face", file_kind: "image", label: "Kitchen" }, place("k1", "Kitchen"), place("bed", "Bedroom"), place("k2", "Kitchen, the island"), place("x", ""), place("y", "")];
+  assert.deepEqual(pickedShots(["ada", "k1", "bed", "k2", "k2", "x", "y"], assets, () => undefined), [
+    { mediaId: "m-ada", person: true },
+    { mediaId: "m-k1", also: ["m-k2"] },
+    { mediaId: "m-bed" },
+    { mediaId: "m-x" },
+    { mediaId: "m-y" },
+  ]);
+  const many = Array.from({ length: 12 }, (_, index) => place(`h${index}`, `Hall ${index}`));
+  const [hall] = pickedShots(many.map((asset) => asset.id), many, () => undefined);
+  assert.equal(hall?.also?.length, 7);
+});
+
+test("a part is sent its room's other pictures only when a person is picked to film there", () => {
+  const shots = [{ mediaId: "m-ada", person: true }, { mediaId: "m-k1", also: ["m-k2"] }, { mediaId: "m-bed" }];
+  assert.deepEqual(roomPhotos(shots, "m-k1", "m-ada"), { placeMediaIds: ["m-k2"] });
+  assert.deepEqual(roomPhotos(shots, "m-k1", ""), {});
+  assert.deepEqual(roomPhotos(shots, "m-bed", "m-ada"), {});
+  assert.deepEqual(roomPhotos(shots, undefined, "m-ada"), {});
 });

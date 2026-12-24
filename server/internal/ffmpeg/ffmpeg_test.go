@@ -3,6 +3,7 @@ package ffmpeg
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -94,5 +95,57 @@ func TestWithSoundRefusesGarbage(t *testing.T) {
 func TestMissingFfmpegIsReported(t *testing.T) {
 	if _, err := (Runner{}).WithSound(context.Background(), nil, nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
+	}
+}
+
+// meanVolume reads how loud a sound file is, in dB, from ffmpeg itself.
+func meanVolume(t *testing.T, r Runner, data []byte) float64 {
+	t.Helper()
+	f := filepath.Join(t.TempDir(), "x.bin")
+	if err := os.WriteFile(f, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := exec.Command(r.Path, "-hide_banner", "-nostdin", "-i", f, "-af", "volumedetect", "-f", "null", "-").CombinedOutput()
+	_, after, ok := strings.Cut(string(b), "mean_volume: ")
+	if !ok {
+		t.Fatalf("no volume read: %s", b)
+	}
+	var db float64
+	if _, err := fmt.Sscanf(after, "%f", &db); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestAQuietVoiceIsBroughtUpToSpeechLevel(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	quiet := filepath.Join(t.TempDir(), "quiet.m4a")
+	if b, err := exec.Command(r.Path, "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=6", "-af", "volume=-40dB", "-c:a", "aac", quiet).CombinedOutput(); err != nil {
+		t.Skipf("cannot render a test voice: %v %s", err, b)
+	}
+	data, err := os.ReadFile(quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := meanVolume(t, r, data)
+	leveled, err := r.Leveled(context.Background(), data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := meanVolume(t, r, leveled)
+	if before > -40 {
+		t.Fatalf("the test voice should start quiet, it is %.1f dB", before)
+	}
+	if after < -24 || after > -12 {
+		t.Fatalf("a quiet voice (%.1f dB) is brought to speech level, got %.1f dB", before, after)
+	}
+}
+
+func TestLevelingWithoutFfmpegSaysSo(t *testing.T) {
+	if _, err := (Runner{}).Leveled(context.Background(), []byte("x")); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("want ErrUnavailable, got %v", err)
 	}
 }

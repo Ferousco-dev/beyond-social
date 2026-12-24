@@ -26,8 +26,10 @@ import { attachmentIds, attachmentKey } from "./attachments.ts";
 import { DRAFT_KEY, readDraft } from "./draft";
 import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
+import { VideoSummary } from "./video-summary";
 import { QuickForm } from "./quick-form";
-import { personPhoto, videoShots } from "./asset-use";
+import { personPhoto, personVoice, pickedShots, videoShots } from "./asset-use";
+import { knownLength, readLength } from "./footage-length";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
@@ -103,16 +105,36 @@ export function GenerateFormShell({
             ?.id ?? "")
         : "";
     const face = library.assets.find((a) => a.id === find(pack.face));
+    const photo = personPhoto(find(pack.face), library.assets);
+    const places = (pack.places ?? []).map(find).filter((id) => id !== "");
+    const voice = photo !== "" && pack.places ? find(pack.voice) : "";
+    const picked = [find(pack.face), find(pack.product), ...places];
+    const fromGroup = pack.places
+      ? {
+          environmentAssetId: places[0] ?? "",
+          moreShots: places.slice(1).map((assetId) => ({ kind: "environment" as const, assetId })),
+          personVoiceMediaId: personVoice(photo, voice, library.assets),
+          assetShots: pickedShots(picked, library.assets, knownLength),
+        }
+      : {};
     setValues((current) => ({
       ...current,
       speakerMode: "single",
       faceAssetId: find(pack.face),
-      voiceAssetId: "",
+      voiceAssetId: voice,
       productAssetId: find(pack.product),
       environmentAssetId: find(pack.environment),
       ...(face?.file_kind === "image" ? { firstFrameId: face.media_id } : {}),
-      personMediaId: personPhoto(find(pack.face), library.assets),
+      personMediaId: photo,
+      ...fromGroup,
     }));
+    const unread = library.assets.filter((a) => places.includes(a.id) && a.file_kind === "video" && knownLength(a.media_id) === undefined);
+    if (unread.length > 0) {
+      const assets = library.assets;
+      void Promise.all(unread.map((a) => readLength(a.media_id, a.url))).then(() =>
+        setValues((current) => ({ ...current, assetShots: pickedShots(picked, assets, knownLength) })),
+      );
+    }
   }
 
   useOnMount(() => {
@@ -189,7 +211,10 @@ export function GenerateFormShell({
               ? {
                   speakerMode: "single" as const,
                   faceAssetId: chosen.face,
-                  voiceAssetId: "",
+                  voiceAssetId: chosen.places ? current.voiceAssetId : "",
+                  ...(chosen.places
+                    ? { productAssetId: current.productAssetId, environmentAssetId: current.environmentAssetId }
+                    : {}),
                 }
               : {}),
           };
@@ -558,14 +583,38 @@ export function GenerateFormShell({
           </button>
         </div>
       ) : null}
-      <QuickForm
-        values={values}
-        onChange={patch}
-        ideaError={ideaError}
-        extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")}
-        cost={cost}
-        balance={balance}
-      />
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+        <QuickForm
+          values={values}
+          onChange={patch}
+          ideaError={ideaError}
+          extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")}
+        />
+        <div className="lg:sticky lg:top-6">
+          <VideoSummary values={values} cost={cost} balance={balance}>
+            <button
+              type="button"
+              onClick={() => void generate()}
+              data-tour="video-generate"
+              disabled={writing || refining === "working" || filling === "working"}
+              className="btn btn-primary btn-md"
+            >
+              {refining === "working" ? (
+                <>
+                  <Spinner className="size-4" />
+                  {values.attachments.length > 0
+                    ? "Reading your files…"
+                    : "Adding your extras…"}
+                </>
+              ) : writing ? (
+                "Writing your script…"
+              ) : (
+                "Generate video"
+              )}
+            </button>
+          </VideoSummary>
+        </div>
+      </div>
 
       {refining === "failed" ? (
         <div
@@ -592,30 +641,6 @@ export function GenerateFormShell({
           </button>
         </div>
       ) : null}
-
-      <div className="flex items-center gap-3 border-t border-hairline pt-4">
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={() => void generate()}
-          data-tour="video-generate"
-          disabled={writing || refining === "working" || filling === "working"}
-          className="btn btn-primary btn-md"
-        >
-          {refining === "working" ? (
-            <>
-              <Spinner className="size-4" />
-              {values.attachments.length > 0
-                ? "Reading your files…"
-                : "Adding your extras…"}
-            </>
-          ) : writing ? (
-            "Writing your script…"
-          ) : (
-            "Generate video"
-          )}
-        </button>
-      </div>
 
       <OptionSheet
         open={reviewing}
