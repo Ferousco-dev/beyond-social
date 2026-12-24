@@ -17,3 +17,9 @@ test("a tour costs the talking, the voices and one watch of the video, never the
   assert.equal(tourCost([14, 14, 14], 1, { talkSecond: 2, voice: 3, watch: 5 }), 42 * 2 + 3 * 3 + 5);
   assert.equal(tourCost([10], 1, { talkSecond: undefined, voice: 3, watch: 5 }), null, "no price, no promise");
 });
+
+test("a part the person speaks in is never quoted below its clip with the sound on", () => {
+  assert.equal(mostPartsCost([90, 90], [15, 15], 7, 2, [120, 120]), 240);
+  assert.equal(mostPartsCost([120], [15], 7, 2, [120]), 122);
+  assert.equal(mostPartsCost([90], [15], 7, 2), 107);
+});

@@ -87,6 +87,8 @@ const sceneSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   /** The picked person's photo, kept in every shot. */
   personMediaId: z.string().uuid().optional(),
+  /** A recording of that person, so the words said in the clip are in their voice. */
+  voiceMediaId: z.string().uuid().optional(),
   /** Who is on camera and where, the same for every part of a long video. */
   look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
@@ -103,7 +105,7 @@ export type SceneStart = { readonly ok: true; readonly jobId: string } | { reado
 export async function startScene(input: z.input<typeof sceneSchema>): Promise<SceneStart> {
   const parsed = sceneSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Describe the scene in a sentence or two." };
-  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, ...body } = parsed.data;
+  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, voiceMediaId, ...body } = parsed.data;
   const result = await goApi("/api/v1/editor/scenes", jobResponse, {
     method: "POST",
     headers: { "Idempotency-Key": key },
@@ -114,6 +116,7 @@ export async function startScene(input: z.input<typeof sceneSchema>): Promise<Sc
       notify_email: notifyEmail,
       ...(imageMediaId ? { image_media_id: imageMediaId } : {}),
       ...(personMediaId ? { person_media_id: personMediaId } : {}),
+      ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
     },
   });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };

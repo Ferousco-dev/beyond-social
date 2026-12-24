@@ -37,6 +37,20 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Words are said in the clip itself (24 Dec 2026)
+
+A paid test of a 30 second video with a picked person showed three faults. All the words landed in the second half, the last line was cut off, and the talking half was one photo with a moving mouth and a stock voice.
+
+- A planned part with words is now filmed by the video model with its sound on and the words in the shot. No voice is recorded apart from it and no photo is lip-synced. A tour still uses the presenter road.
+- A part with no words keeps its sound beside parts that speak in their own clips.
+- The price shown before making is never below a clip with its sound on.
+- The planner is told to start the words in the first part and spread them by length.
+- A recording of the picked person (5 to 30 seconds) can go with their photo, so the video model has their voice to copy in every part they speak in. A recording that is too short, too long or unreadable is left out and the clip is still made.
+
+Not checked: no video was made after the change, on the owner's instruction. How well the model holds one voice across parts is unknown, and so is whether it really copies the voice from the recording: the provider's page does not say so outright. The planner change is wording only; no test proves a plan spreads its words.
+
+- A person's photo picked with their saved voice is now filmed like any other clip, with the recording sent along (owner, 24 Dec 2026). The product, the place and extra shots are used again for that choice. The separate talking video is left only for a person with no photo to film from.
+
 - M1 started: verified Go build + client typecheck green on pulled branch.
 - M1 done: PROGRESS.md created, foundation verified, credit policy reported, env docs audited.
 - M2 started: blog backend built (035_blog_posts, internal/blog, store, 7 routes, tests green on real PG).

@@ -32,6 +32,8 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		ImageMediaID string `json:"image_media_id"`
 		// PersonMediaID is a photo of the person the user picked, kept in every shot.
 		PersonMediaID string `json:"person_media_id"`
+		// VoiceMediaID is a recording of that person, so the words said in the clip are in their voice.
+		VoiceMediaID string `json:"voice_media_id"`
 		// Look says who is on camera and where, the same for every part of a long video.
 		Look string `json:"look"`
 		// Shots, when given, are the planned cuts of the clip, each with its own
@@ -58,6 +60,7 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		NotifyEmail:   req.NotifyEmail,
 		ImageMediaID:  req.ImageMediaID,
 		PersonMediaID: req.PersonMediaID,
+		VoiceMediaID:  req.VoiceMediaID,
 		Look:          strings.TrimSpace(req.Look),
 	}, r.Header.Get("Idempotency-Key"))
 	switch {

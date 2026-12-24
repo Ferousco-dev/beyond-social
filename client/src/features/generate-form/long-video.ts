@@ -155,6 +155,22 @@ export function partsFromPlan(setting: string, planned: readonly { shows: string
   });
 }
 
+/**
+ * What a spoken part is filmed from: what it shows, then its words word for
+ * word. The same line the server writes (longvideo.SpokenPrompt), so a part
+ * the browser starts and one the server starts are the same request.
+ */
+export function spokenPrompt(prompt: string, says: string): string {
+  return `${prompt.trim()}\nSays: ${says.trim().split(/\s+/).join(" ")}`;
+}
+
+/** How a planned part's words are made: none, or said by the person in the clip itself, voice and lips in one take. */
+export function wordsOf(part: { readonly says?: string }): { says?: string; talk?: boolean; spoken?: boolean } {
+  if (part.says === undefined) return {};
+  const says = part.says.trim().slice(0, 400);
+  return says === "" ? { says: "", talk: false } : { says, talk: true, spoken: true };
+}
+
 /** The shortest video that gives every picture its own clip. */
 export function shortestForPictures(pictures: number): number {
   return Math.max(1, pictures) * MIN_PART_SECONDS;

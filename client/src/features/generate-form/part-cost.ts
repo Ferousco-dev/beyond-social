@@ -1,11 +1,12 @@
 /**
- * The most a long video's parts can cost when any of them may be spoken. Each
- * spoken part pays for its voice (at most 400 characters, one voice unit) and
- * then either a plain clip or a lip-synced one, whichever is dearer. The real
- * charge is never above this.
+ * The most a long video's parts can cost when any of them may be spoken. A
+ * spoken part is either a voice (at most 400 characters, one voice unit) with
+ * a plain clip or a lip-synced one, or one clip the person speaks in with its
+ * sound on (`speaking`), whichever is dearest. The real charge is never above
+ * this.
  */
-export function mostPartsCost(scenes: readonly number[], seconds: readonly number[], talkSecond: number, voice: number): number {
-  return scenes.reduce((sum, scene, index) => sum + voice + Math.max(scene, talkSecond * (seconds[index] ?? 0)), 0);
+export function mostPartsCost(scenes: readonly number[], seconds: readonly number[], talkSecond: number, voice: number, speaking: readonly number[] = []): number {
+  return scenes.reduce((sum, scene, index) => sum + Math.max(voice + Math.max(scene, talkSecond * (seconds[index] ?? 0)), speaking[index] ?? 0), 0);
 }
 
 /**

@@ -111,8 +111,8 @@ export function shotsKey(shots: readonly Shot[]): string {
 /**
  * What a clip video costs: only the AI clips are paid for, never the person's
  * own footage. When the planner may give parts words (`mayTalk`), each part is
- * priced at the most it can cost: its voice, plus the dearer of a plain clip
- * or a lip-synced one. The real charge is never above this. A person talking
+ * priced at the most it can cost: a clip the person speaks in with its sound
+ * on, or a voice with a plain or lip-synced clip. The real charge is never above this. A person talking
  * over their own footage pays for the talking and the voice only.
  */
 export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[], mayTalk = false): Promise<number | null> {
@@ -132,6 +132,8 @@ export async function clipQuote(seconds: number, sound: boolean, shots: readonly
   const talkSecond = prices?.["talking_photo_second"];
   const voice = prices?.["speech_thousand_chars"];
   if (talkSecond === undefined || voice === undefined) return null;
-  return mostPartsCost(scenes, parts.map((part) => part.seconds), talkSecond, voice);
+  const speaking = sound ? quotes : await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, true)));
+  if (speaking.some((quote) => quote === null)) return null;
+  return mostPartsCost(scenes, parts.map((part) => part.seconds), talkSecond, voice, speaking.map((quote) => quote ?? 0));
 }
 

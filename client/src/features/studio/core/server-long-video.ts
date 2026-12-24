@@ -32,13 +32,14 @@ export function handoverBody(projectId: string, generation: ProjectGeneration, n
     const failed = part.state === "failed";
     return {
       key: failed ? newKey() : part.key,
-      ...(part.voiceKey || (failed && part.says) ? { voice_key: failed ? newKey() : part.voiceKey } : {}),
+      ...(part.spoken !== true && (part.voiceKey || (failed && part.says)) ? { voice_key: failed ? newKey() : part.voiceKey } : {}),
       prompt: part.prompt,
       seconds: part.seconds,
-      ...(part.says ? { says: part.says, talk: part.talk === true } : {}),
+      ...(part.says ? { says: part.says, talk: part.talk === true, ...(part.spoken === true ? { spoken: true } : {}) } : {}),
       ...(part.shots ? { shots: part.shots } : {}),
       ...(part.imageMediaId ? { image_media_id: part.imageMediaId } : {}),
       ...(part.personMediaId ? { person_media_id: part.personMediaId } : {}),
+      ...(part.personMediaId && part.personVoiceMediaId && part.spoken === true ? { person_voice_media_id: part.personVoiceMediaId } : {}),
       ...(!failed && part.mediaId ? { media_id: part.mediaId } : {}),
       ...(!failed && part.voiceMediaId ? { voice_media_id: part.voiceMediaId } : {}),
       ...(part.inTake ? { in_take: true } : {}),

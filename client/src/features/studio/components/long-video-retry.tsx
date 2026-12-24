@@ -25,7 +25,9 @@ async function retryCost(parts: readonly LongPart[], sound: boolean): Promise<nu
   const talkSecond = prices?.["talking_photo_second"];
   const voice = prices?.["speech_thousand_chars"];
   if (talkSecond === undefined || voice === undefined) return null;
-  return silent + mostPartsCost(spoken.map((index) => scenes[index] ?? 0), spoken.map((index) => parts[index]?.seconds ?? 0), talkSecond, voice);
+  const speaking = await Promise.all(spoken.map((index) => cachedSceneQuote(parts[index]?.seconds ?? 0, true)));
+  if (speaking.some((quote) => quote === null)) return null;
+  return silent + mostPartsCost(spoken.map((index) => scenes[index] ?? 0), spoken.map((index) => parts[index]?.seconds ?? 0), talkSecond, voice, speaking.map((quote) => quote ?? 0));
 }
 
 /** Sets the failed video going again in one edit, and lifts the half-made clips it replaces off the timeline. */

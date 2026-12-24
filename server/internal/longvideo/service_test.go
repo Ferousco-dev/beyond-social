@@ -812,3 +812,79 @@ func TestAPickedPersonGoesWithEveryPartEvenOneThatShowsAProduct(t *testing.T) {
 		t.Fatal("a picked person that is not a media id was accepted")
 	}
 }
+
+func TestWordsTheVideoModelSaysAreFilmedWithSoundAndNeverSentToTheVoiceOrThePhoto(t *testing.T) {
+	s, store, w := setup()
+	ada := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10"
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada at her desk", Seconds: 8, Says: "Can't focus at home?  Try this.", Spoken: true, PersonMediaID: ada, VoiceKey: uuid.NewString()},
+		Part{Prompt: "Ada puts her phone in a drawer", Seconds: 7, Says: "Put your phone away.", Spoken: true, PersonMediaID: ada},
+		Part{Prompt: "The tidy desk", Seconds: 5},
+	), "k-spoken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := run(t, s, store, created.ID, w, finishAll(w))
+	if done.State != StateCompleted {
+		t.Fatalf("video %s: %+v", done.State, done.Parts)
+	}
+	if w.voices != 0 || w.talks != 0 {
+		t.Fatalf("%d voices recorded and %d photos lip-synced; a spoken part is filmed, nothing else", w.voices, w.talks)
+	}
+	if len(w.scenes) != 3 {
+		t.Fatalf("%d clips made, want 3", len(w.scenes))
+	}
+	byPrompt := map[string]generate.Request{}
+	for _, scene := range w.scenes {
+		byPrompt[scene.Scenes[0].Prompt] = scene
+	}
+	first, ok := byPrompt["Ada at her desk\nSays: Can't focus at home? Try this."]
+	if !ok {
+		t.Fatalf("the first part was not filmed with its own words: %+v", w.scenes)
+	}
+	if !first.Sound || first.PersonMediaID != ada || len(first.Scenes) != 1 || first.Scenes[0].Seconds != 8 {
+		t.Fatalf("a spoken part is one take with the sound on and the person kept: %+v", first)
+	}
+	if _, ok := byPrompt["Ada puts her phone in a drawer\nSays: Put your phone away."]; !ok {
+		t.Fatalf("each spoken part carries only its own words: %+v", w.scenes)
+	}
+	if quiet := byPrompt["The tidy desk"]; !quiet.Sound {
+		t.Fatal("a part with no words went silent beside parts that speak in their own clips")
+	}
+	for _, p := range done.Parts {
+		if p.VoiceMediaID != "" || p.VoiceJobID != "" || p.VoiceKey != "" {
+			t.Fatalf("a spoken part kept a voice of its own: %+v", p)
+		}
+	}
+	if !done.Parts[0].Talk || done.Parts[2].Spoken {
+		t.Fatalf("a spoken part is marked as talking and a part with no words is not spoken: %+v", done.Parts)
+	}
+}
+
+func TestAPickedPersonsVoiceGoesWithEveryPartTheySpeakInAndNoOther(t *testing.T) {
+	s, store, w := setup()
+	ada, voice := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "3c5e7a91-0b2d-4e6f-8a1c-5d7e9f0b2c43"
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada at her desk", Seconds: 8, Says: "Try this.", Spoken: true, PersonMediaID: ada, PersonVoiceMediaID: voice},
+		Part{Prompt: "Ada by the window", Seconds: 7, Says: "And this.", Spoken: true, PersonMediaID: ada, PersonVoiceMediaID: voice},
+		Part{Prompt: "The tidy desk", Seconds: 5, PersonMediaID: ada, PersonVoiceMediaID: voice},
+		Part{Prompt: "A street", Seconds: 5, Says: "No one is picked here.", Spoken: true, PersonVoiceMediaID: voice},
+	), "k-voice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, store, created.ID, w, finishAll(w))
+	if len(w.scenes) != 4 {
+		t.Fatalf("%d clips made, want 4", len(w.scenes))
+	}
+	for _, scene := range w.scenes {
+		speaks := strings.Contains(scene.Scenes[0].Prompt, "\nSays: ") && scene.PersonMediaID == ada
+		if speaks != (scene.VoiceMediaID == voice) {
+			t.Fatalf("the person's voice goes with the parts they speak in and no other: %+v", scene)
+		}
+	}
+	bad := video(Part{Prompt: "x", Seconds: 5, Says: "Hi.", Spoken: true, PersonMediaID: ada, PersonVoiceMediaID: "not-an-id"})
+	if _, _, err := s.Create(context.Background(), bad, "k-bad-voice"); err == nil {
+		t.Fatal("a voice that is not a media id was accepted")
+	}
+}

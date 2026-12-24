@@ -247,6 +247,9 @@ func kind(err error) refusal {
 // start begins a pending part: its voice first when said to the camera, its
 // voice and its clip together when heard over the pictures, or just its clip.
 func (s *Service) start(ctx context.Context, v Video, p *Part) error {
+	if p.Spoken && p.Says != "" {
+		return s.startSpoken(ctx, v, p)
+	}
 	if p.Says != "" && !p.InTake && p.VoiceJobID == "" {
 		args := map[string]any{"text": takeText(v, p.Position)}
 		if v.Voice != "" {
@@ -279,6 +282,33 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		Sound:         sound,
 		ImageMediaID:  image,
 		PersonMediaID: p.PersonMediaID,
+		Look:          lookOf(v),
+	}, p.Key)
+	if err != nil {
+		return err
+	}
+	p.JobID, p.State = job.ID, PartRunning
+	return nil
+}
+
+// startSpoken films a part whose words the video model says itself: one take
+// with the sound on, the person kept by their photo and not opened on it.
+func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
+	if p.JobID != "" {
+		p.State = PartRunning
+		return nil
+	}
+	image := p.ImageMediaID
+	if image == "" {
+		image = v.ImageMediaID
+	}
+	job, _, err := s.Scenes.Submit(ctx, v.UserID, generate.Request{
+		Scenes:        []generate.Scene{{Prompt: SpokenPrompt(*p), Seconds: p.Seconds}},
+		AspectRatio:   v.AspectRatio,
+		Sound:         true,
+		ImageMediaID:  image,
+		PersonMediaID: p.PersonMediaID,
+		VoiceMediaID:  p.PersonVoiceMediaID,
 		Look:          lookOf(v),
 	}, p.Key)
 	if err != nil {
@@ -409,10 +439,12 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 	}
 }
 
-// voiced reports whether the video has spoken words; then its clips are silent so the voices are heard.
+// voiced reports whether the video has words recorded apart from its clips;
+// then its clips are silent so the voices are heard. Words the video model
+// says itself are part of their own clip and silence nothing.
 func voiced(v Video) bool {
 	for _, p := range v.Parts {
-		if p.Says != "" {
+		if p.Says != "" && !p.Spoken {
 			return true
 		}
 	}
@@ -613,7 +645,10 @@ func validate(v *Video) error {
 		if utf8.RuneCountInString(p.Prompt) > 2500 || utf8.RuneCountInString(p.Says) > 400 {
 			return fmt.Errorf("%w: a part's prompt or words are too long", ErrInvalid)
 		}
-		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.MediaID, p.VoiceMediaID} {
+		if p.PersonMediaID == "" || !p.Spoken {
+			p.PersonVoiceMediaID = ""
+		}
+		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID} {
 			if id == "" {
 				continue
 			}
@@ -626,7 +661,10 @@ func validate(v *Video) error {
 			return fmt.Errorf("%w: a footage part must fit inside its footage", ErrInvalid)
 		}
 		if p.Says == "" {
-			p.Talk, p.VoiceKey, p.VoiceMediaID = false, "", ""
+			p.Talk, p.Spoken, p.VoiceKey, p.VoiceMediaID = false, false, "", ""
+		}
+		if p.Spoken {
+			p.Talk, p.VoiceKey, p.VoiceMediaID = true, "", ""
 		}
 		if !p.voicedOver() {
 			p.InTake = false
@@ -648,7 +686,7 @@ func validate(v *Video) error {
 		}
 		p.State, p.SourceSeconds, p.TrimIn = PartPending, 0, 0
 		p.Key = fresh(p.Key)
-		if p.Says != "" {
+		if p.Says != "" && !p.Spoken {
 			p.VoiceKey = fresh(p.VoiceKey)
 		}
 	}

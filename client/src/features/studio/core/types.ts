@@ -151,8 +151,10 @@ export const longPartSchema = z.object({
   message: z.string().max(300).optional(),
   /** The words said in this part, planned with the video; absent on parts planned before voices were made per part. */
   says: z.string().max(400).optional(),
-  /** Said to the camera: the voice is made first and the face lip-synced to it. */
+  /** Said to the camera. With `spoken` the clip is filmed with the words in it; without, a voice is made first and a face lip-synced to it. */
   talk: z.boolean().optional(),
+  /** The video model films the person saying the words and makes the voice itself, in the same clip. */
+  spoken: z.boolean().optional(),
   /** The short cuts this part is filmed as, adding up to its length; absent when it is one take. */
   shots: z
     .array(z.object({ prompt: z.string().min(1).max(500), seconds: z.number().int().min(2).max(5) }))
@@ -170,6 +172,8 @@ export const longPartSchema = z.object({
   imageMediaId: z.string().uuid().optional(),
   /** The picked person's photo, kept in every shot of this part. */
   personMediaId: z.string().uuid().optional(),
+  /** A recording of that person talking, so the words they say in a spoken part are in their voice. */
+  personVoiceMediaId: z.string().uuid().optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
   sourceSeconds: z.number().positive().max(3600).optional(),
   /** Where in that footage this part starts, when a long video is cut into several parts. */

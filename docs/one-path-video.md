@@ -23,6 +23,7 @@ Decided 23 Dec 2026. The app had about nine ways to make a video, each with its 
 - The rewrite uses one recipe for every brand: clutter, blemishes, unreadable branded objects, people glancing away.
 - Form labels such as "Objective:" and "Part 2 of 4" reach the video model.
 - Each part has its own voice call; if any part speaks, the other clips are silent.
+- Changed 24 Dec 2026: a planned part with words is now filmed speaking by the video model, with the picked person's saved voice sent along when there is one. No separate voice call for those parts. Not yet seen on a paid render.
 - The clip check is told to pass when in doubt and never compares faces across parts.
 - Three shot planners, two long-video planners and two prompt rewriters disagree on limits.
 - Routes with no caller in the app: `/storyboard`, `/compose/rewrite`, `/compose/edit`, `/workflows`, `/conversations`.
