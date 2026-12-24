@@ -87,6 +87,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 
 - **DATA-1** No new or upgraded dependency without the owner's approval. Anything not in `client/scripts/guards/approved-deps.json` fails.
 - **DATA-2** Database changes are new numbered files in `server/migrations/`; never edit, rename or delete one that may be live (`server/scripts/migrations-unchanged.sh`, run by every check). They go live with the API: merging to `main` is the owner's approval, and the deploy takes a database copy first and stops if the copy fails (`.github/workflows/deploy.yml`, `backup.yml`).
+- **OPS-1** A deploy skips the server checks only when the server is plainly the same as the live one: `server/`, `.github/` and `render.yaml` are compared with the commit the live API reports, never only with the commit before. When that cannot be told, the checks run. The web checks, the malware scan and the database copy are never skipped (`server/scripts/server-changed.sh`, `client/scripts/guards/deploy-workflow.test.mjs`).
 - **DATA-3** Validate every input from outside: requests, files, AI replies.
 
 ## SEC: Security

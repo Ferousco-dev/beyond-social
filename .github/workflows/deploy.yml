@@ -19,6 +19,11 @@
 # scan still run and a deploy waits for them; the run summary says end to end did not run.
 # To run it before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
 #
+# The server checks run only when the server changed (the owner's choice, 24 Dec 2026, so a change
+# to the web app alone goes out in about four minutes). A pull request is compared with its base,
+# and a release with the commit the live API runs, so a server change that never went live is
+# still checked. When that cannot be told, the checks run (server/scripts/server-changed.sh).
+#
 # Optional for the malware alert: secret RESEND_API_KEY, and variables ALERT_FROM (a sender
 # verified in Resend) and ALERT_TO (defaults to the owner's address).
 #
@@ -50,7 +55,36 @@ env:
   GOVULNCHECK_VERSION: "v1.8.0"
 
 jobs:
+  server-changes:
+    # Finds out whether the server differs from what it is compared with: the base of a pull
+    # request, or the commit the live API runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: compare
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base=""
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
+          elif [ -n "$API_URL" ]; then
+            base=$(curl --silent --max-time 20 "${API_URL%/}/ready" | grep -o '"version":"[0-9a-f]\{40\}"' | cut -d'"' -f4 || true)
+          fi
+          changed=$(server/scripts/server-changed.sh "$base")
+          echo "Compared with '${base:-nothing}': server changed = $changed"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
   server:
+    # Skipped only when the comparison above says plainly that the server did not change.
+    needs: [server-changes]
+    if: ${{ !cancelled() && needs.server-changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -135,8 +169,12 @@ jobs:
         run: pnpm audit --prod --audit-level=high --ignore GHSA-fc5q-39xc-vjpf
 
   e2e:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)
-    needs: [server, client]
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)) &&
+      needs.client.result == 'success' &&
+      (needs.server.result == 'success' || (needs.server.result == 'skipped' && needs.server-changes.outputs.changed == 'false'))
+    needs: [server-changes, server, client]
     # Pinned: Playwright's browsers support Ubuntu 24.04, and ubuntu-latest moved past it.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -268,11 +306,12 @@ jobs:
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
+      (needs.server.result == 'success' || (needs.server.result == 'skipped' && needs.server-changes.outputs.changed == 'false')) &&
+      needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
       (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.database-changes.result == 'success' &&
       (needs.database-changes.outputs.changed == 'false' || needs.backup-before-database-change.result == 'success')
-    needs: [server, client, malware-scan, e2e, database-changes, backup-before-database-change]
+    needs: [server-changes, server, client, malware-scan, e2e, database-changes, backup-before-database-change]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -280,6 +319,10 @@ jobs:
         if: needs.e2e.result == 'skipped'
         run: |
           echo "### :warning: The end-to-end tests did not run for this release. They run on pull requests." >> "$GITHUB_STEP_SUMMARY"
+      - name: Say plainly when the server checks did not run
+        if: needs.server.result == 'skipped'
+        run: |
+          echo "### The server checks did not run for this release: the server is the same as the live one." >> "$GITHUB_STEP_SUMMARY"
       - name: Trigger the Render deploy for this commit
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -326,10 +369,11 @@ jobs:
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
+      (needs.server.result == 'success' || (needs.server.result == 'skipped' && needs.server-changes.outputs.changed == 'false')) &&
+      needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
       (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.deploy-api.result == 'success'
-    needs: [server, client, malware-scan, e2e, deploy-api]
+    needs: [server-changes, server, client, malware-scan, e2e, deploy-api]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

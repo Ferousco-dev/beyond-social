@@ -54,6 +54,17 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Deploys skip the server checks when the server did not change (24 Dec 2026)
+
+Branch `ci/skip-server-tests-web-only`. The owner asked for faster deploys.
+
+- Before: every release waited for the server checks, about 3 min 45 s, even when only the web app changed. A whole release took about 7 minutes.
+- Now: the server checks run only when `server/`, `.github/` or `render.yaml` differ from what they are compared with. A pull request is compared with its base. A release is compared with the commit the live API runs, so a server change that never went live is still checked after a later web change. When that cannot be told, the checks run.
+- Kept: the web checks, the malware scan, the database copy before a database change, and the smoke test after the API deploy. The run summary says when the server checks did not run.
+- Check: `client/scripts/guards/deploy-workflow.test.mjs` (11 tests; the two safety conditions were loosened on purpose and 2 tests failed). The script was tried on real commits: yesterday's live commit to today's sound fixes says "false", five releases back says "true". Rule OPS-1 in RULE.md.
+
+Not checked: a real release that skips the server checks. This change touches `.github/`, so its own release runs them; the next web-only release is the first real skip.
+
 ## Sound finish: fades, one voice level, a quiet room (24 Dec 2026)
 
 Branch `feat/export-sound-finish`. No credits spent; all of it runs in the browser.
