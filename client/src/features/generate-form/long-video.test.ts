@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, planShots, shareOut, shortestForPictures, shortestForShots } from "./long-video.ts";
+import { partCount, partSeconds, partsFromPlan, pictureFor, planLongVideo, planShots, shareOut, shortestForPictures, shortestForShots, spokenPrompt, wordsOf } from "./long-video.ts";
 
 test("a long video is cut into clips of at most 15 seconds that add up to the total", () => {
   for (const total of [16, 30, 45, 60, 90, 120, 179, 180]) {
@@ -146,4 +146,15 @@ test("a planned part carries its short cuts, and a part said to the camera stays
   ]);
   assert.equal(parts[2]?.shots, undefined, "a cut held for 9 seconds is not a short cut, so the part is one take");
   assert.equal(parts[3]?.shots, undefined);
+});
+
+test("a part with words is said by the person in the clip itself, with no voice bought apart from it", () => {
+  assert.deepEqual(wordsOf({ says: "  Put your phone away.  " }), { says: "Put your phone away.", talk: true, spoken: true });
+  assert.deepEqual(wordsOf({ says: "   " }), { says: "", talk: false });
+  assert.deepEqual(wordsOf({}), {});
+  assert.equal("voiceKey" in wordsOf({ says: "Hello." }), false);
+});
+
+test("a spoken part is filmed from what it shows and its own words, word for word", () => {
+  assert.equal(spokenPrompt(" Ada at her desk \n", "Can't focus  at home?\nTry this."), "Ada at her desk\nSays: Can't focus at home? Try this.");
 });

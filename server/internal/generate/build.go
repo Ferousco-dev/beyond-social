@@ -15,6 +15,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
+	"github.com/Ferousco-dev/beyond-social/server/internal/mediatime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
 
@@ -96,11 +97,15 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		input["multi_prompt"] = shots
 	}
 	if keep {
-		input["kling_elements"] = []map[string]any{{
+		person := map[string]any{
 			"name":               PersonElement,
 			"description":        "the person on camera and the place, the same in every shot",
 			"element_input_urls": []string{refs.Sheet.Portrait, refs.Sheet.Scene},
-		}}
+		}
+		if voice := b.personVoice(ctx, job, req); voice != "" {
+			person["element_input_audio_urls"] = []string{voice}
+		}
+		input["kling_elements"] = []map[string]any{person}
 	}
 	if opens {
 		// With a picture the clip follows its shape, so no aspect ratio is sent.
@@ -109,6 +114,51 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		input["aspect_ratio"] = ratioOf(req)
 	}
 	return transform.Prepared{Model: Model, Input: input}, nil
+}
+
+// The model takes a recording of the person of 5 to 30 seconds.
+const (
+	MinVoiceSampleSeconds = 5
+	MaxVoiceSampleSeconds = 30
+)
+
+// personVoice hosts the picked person's recording for a clip they speak in,
+// or returns "" when there is none, the clip is silent, or the recording is
+// not one the model takes. A clip is never held up for its voice: without it
+// the model picks a voice of its own.
+func (b Builder) personVoice(ctx context.Context, job jobs.Job, req Request) string {
+	if req.VoiceMediaID == "" || !req.Sound {
+		return ""
+	}
+	data, mime, err := b.Pictures.Load(ctx, job.UserID, req.VoiceMediaID, kie.MaxInputBytes)
+	if err != nil {
+		slog.Warn("person's voice could not be read, the model picks a voice", "job_id", job.ID, "error", err)
+		return ""
+	}
+	seconds, ok := mediatime.Seconds(data, mime)
+	if !ok || seconds < MinVoiceSampleSeconds || seconds > MaxVoiceSampleSeconds {
+		slog.Warn("person's voice is not 5 to 30 seconds, the model picks a voice", "job_id", job.ID, "seconds", seconds, "read", ok)
+		return ""
+	}
+	url, err := b.Uploader.Upload(ctx, req.VoiceMediaID+soundExtension(mime), mime, data)
+	if err != nil {
+		slog.Warn("person's voice could not be hosted, the model picks a voice", "job_id", job.ID, "error", err)
+		return ""
+	}
+	return url
+}
+
+func soundExtension(mime string) string {
+	base, _, _ := strings.Cut(mime, ";")
+	switch strings.ToLower(strings.TrimSpace(base)) {
+	case "audio/wav", "audio/x-wav":
+		return ".wav"
+	case "audio/mp4", "audio/aac":
+		return ".m4a"
+	case "audio/ogg":
+		return ".ogg"
+	}
+	return ".mp3"
 }
 
 // PersonElement names the person a long video keeps. Kling counts each

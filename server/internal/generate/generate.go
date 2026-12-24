@@ -52,6 +52,9 @@ type Request struct {
 	// PersonMediaID is a photo of the person the user picked. They are kept
 	// in every shot, not only where the clip opens.
 	PersonMediaID string
+	// VoiceMediaID is a recording of the picked person talking. It goes with
+	// their photo so the words the model says are in their voice.
+	VoiceMediaID string
 	// AspectRatio is ignored when there is a picture: the clip follows it.
 	AspectRatio string
 	// Sound asks the model for speech, effects and ambience, which costs more.
@@ -133,13 +136,16 @@ func (r Request) Validate() error {
 	if r.AspectRatio != "" && !aspectRatios[r.AspectRatio] {
 		return fmt.Errorf("%w: unsupported aspect ratio", ErrInvalid)
 	}
-	for _, id := range []string{r.ImageMediaID, r.PersonMediaID} {
+	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID} {
 		if id == "" {
 			continue
 		}
 		if _, err := uuid.Parse(id); err != nil {
 			return fmt.Errorf("%w: unknown picture", ErrInvalid)
 		}
+	}
+	if r.VoiceMediaID != "" && r.PersonMediaID == "" {
+		return fmt.Errorf("%w: a voice goes with a picked person", ErrInvalid)
 	}
 	return nil
 }
@@ -150,7 +156,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -175,6 +181,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	}
 	r.ImageMediaID, _ = args["image_media_id"].(string)
 	r.PersonMediaID, _ = args["person_media_id"].(string)
+	r.VoiceMediaID, _ = args["voice_media_id"].(string)
 	r.AspectRatio, _ = args["aspect_ratio"].(string)
 	r.Sound, _ = args["sound"].(bool)
 	r.NotifyEmail, _ = args["notify_email"].(bool)
@@ -208,6 +215,9 @@ func (r Request) Args() map[string]any {
 	}
 	if r.PersonMediaID != "" {
 		args["person_media_id"] = r.PersonMediaID
+	}
+	if r.VoiceMediaID != "" {
+		args["voice_media_id"] = r.VoiceMediaID
 	}
 	if r.AspectRatio != "" {
 		args["aspect_ratio"] = r.AspectRatio

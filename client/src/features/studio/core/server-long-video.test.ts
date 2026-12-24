@@ -97,3 +97,24 @@ test("a part's picked person is handed over with it, so the server keeps them in
   assert.equal(body.parts[1]?.image_media_id, id(22));
   assert.equal(body.parts[2]?.person_media_id, undefined);
 });
+
+test("a spoken part is handed over as spoken with no voice key, so the server films it and records no voice", () => {
+  const spoken: LongPart = { key: id(7), prompt: "Ada at her desk", seconds: 8, state: "pending", says: "Try this.", talk: true, spoken: true, voiceKey: id(8) };
+  const body = handoverBody(id(99), { ...generation, parts: [spoken, { ...spoken, key: id(9), state: "failed" }] }, () => id(300));
+  for (const part of body.parts) {
+    assert.equal(part.spoken, true);
+    assert.equal(part.talk, true);
+    assert.equal("voice_key" in part, false);
+  }
+  assert.equal(handoverBody(id(99), generation, () => id(300)).parts.some((part) => "spoken" in part), false);
+});
+
+test("a person's recording is handed over only with a spoken part that keeps the person", () => {
+  const spoken: LongPart = { key: id(7), prompt: "Ada at her desk", seconds: 8, state: "pending", says: "Try this.", talk: true, spoken: true, personMediaId: id(20), personVoiceMediaId: id(21) };
+  const silent: LongPart = { key: id(9), prompt: "The desk", seconds: 8, state: "pending", personMediaId: id(20), personVoiceMediaId: id(21) };
+  const alone: LongPart = { ...spoken, key: id(10), personMediaId: undefined };
+  const [first, second, third] = handoverBody(id(99), { ...generation, parts: [spoken, silent, alone] }, () => id(300)).parts;
+  assert.equal(first?.person_voice_media_id, id(21));
+  assert.equal(second !== undefined && "person_voice_media_id" in second, false);
+  assert.equal(third !== undefined && "person_voice_media_id" in third, false);
+});

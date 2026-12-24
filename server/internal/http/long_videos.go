@@ -94,8 +94,10 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 			Seconds       int     `json:"seconds"`
 			Says          string  `json:"says"`
 			Talk          bool    `json:"talk"`
+			Spoken        bool    `json:"spoken"`
 			ImageMediaID  string  `json:"image_media_id"`
 			PersonMediaID string  `json:"person_media_id"`
+			PersonVoiceID string  `json:"person_voice_media_id"`
 			MediaID       string  `json:"media_id"`
 			SourceSeconds float64 `json:"source_seconds"`
 			TrimIn        float64 `json:"trim_in"`
@@ -122,7 +124,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		files = append(files, req.ImageMediaID)
 	}
 	for i, p := range req.Parts {
-		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID,
+		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, Spoken: p.Spoken, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID, PersonVoiceMediaID: p.PersonVoiceID,
 			MediaID: p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 		if len(p.Shots) > scenes.MaxShots {
 			writeError(w, http.StatusBadRequest, "invalid_request", "a part has at most 5 shots")
@@ -131,7 +133,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		for _, shot := range p.Shots {
 			v.Parts[i].Shots = append(v.Parts[i].Shots, longvideo.Shot{Prompt: shot.Prompt, Seconds: shot.Seconds})
 		}
-		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.MediaID, p.VoiceMediaID} {
+		for _, id := range []string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceID, p.MediaID, p.VoiceMediaID} {
 			if id != "" {
 				files = append(files, id)
 			}

@@ -8,6 +8,7 @@ package longvideo
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
@@ -65,22 +66,28 @@ var (
 // Part is one clip of the video. A part of the person's own footage arrives
 // already completed, with its media and where in that footage it starts.
 type Part struct {
-	Position     int       `json:"position"`
-	Key          string    `json:"key"`
-	Prompt       string    `json:"prompt"`
-	Seconds      int       `json:"seconds"`
-	State        PartState `json:"state"`
-	Says         string    `json:"says,omitempty"`
-	Talk         bool      `json:"talk,omitempty"`
-	Shots        []Shot    `json:"shots,omitempty"`
-	VoiceKey     string    `json:"voice_key,omitempty"`
-	ImageMediaID string    `json:"image_media_id,omitempty"`
+	Position int       `json:"position"`
+	Key      string    `json:"key"`
+	Prompt   string    `json:"prompt"`
+	Seconds  int       `json:"seconds"`
+	State    PartState `json:"state"`
+	Says     string    `json:"says,omitempty"`
+	Talk     bool      `json:"talk,omitempty"`
+	// Spoken means the video model films the person saying Says and makes the
+	// voice itself, in the same clip. No voice is recorded apart from it.
+	Spoken       bool   `json:"spoken,omitempty"`
+	Shots        []Shot `json:"shots,omitempty"`
+	VoiceKey     string `json:"voice_key,omitempty"`
+	ImageMediaID string `json:"image_media_id,omitempty"`
 	// PersonMediaID is a photo of the person the user picked, kept in every shot of the part.
 	PersonMediaID string `json:"person_media_id,omitempty"`
-	JobID         string `json:"job_id,omitempty"`
-	VoiceJobID    string `json:"voice_job_id,omitempty"`
-	MediaID       string `json:"media_id,omitempty"`
-	VoiceMediaID  string `json:"voice_media_id,omitempty"`
+	// PersonVoiceMediaID is a recording of that person talking, so the words
+	// the video model says in a spoken part are in their voice.
+	PersonVoiceMediaID string `json:"person_voice_media_id,omitempty"`
+	JobID              string `json:"job_id,omitempty"`
+	VoiceJobID         string `json:"voice_job_id,omitempty"`
+	MediaID            string `json:"media_id,omitempty"`
+	VoiceMediaID       string `json:"voice_media_id,omitempty"`
 	// InTake marks a part whose words are in the voice take of an earlier
 	// part, so one take runs across the cuts and it records none of its own.
 	InTake        bool    `json:"in_take,omitempty"`
@@ -172,7 +179,13 @@ func (p Part) Done() bool {
 
 // voicedOver is a part whose words are heard over the pictures, not said to the camera.
 func (p Part) voicedOver() bool {
-	return p.Says != "" && !p.Talk
+	return p.Says != "" && !p.Talk && !p.Spoken
+}
+
+// SpokenPrompt is what a spoken part is filmed from: what it shows, then the
+// words word for word, which the shot writer keeps as they are.
+func SpokenPrompt(p Part) string {
+	return strings.TrimSpace(p.Prompt) + "\nSays: " + strings.Join(strings.Fields(p.Says), " ")
 }
 
 // Progress is the share of parts that are in, from 0 to 100.

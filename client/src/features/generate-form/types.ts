@@ -74,6 +74,8 @@ export interface GenerateFormValues {
   firstFrameId: string;
   /** The picked person's photo, kept in every part of the video. Empty when no person is picked or theirs is not a picture. */
   personMediaId: string;
+  /** A recording of the picked person talking, so a part they speak in is in their voice. */
+  personVoiceMediaId: string;
   faceAssetId: string;
   voiceAssetId: string;
   productAssetId: string;
@@ -123,6 +125,7 @@ export const EMPTY_FORM: GenerateFormValues = {
   attachments: [],
   firstFrameId: "",
   personMediaId: "",
+  personVoiceMediaId: "",
   faceAssetId: "",
   voiceAssetId: "",
   productAssetId: "",
@@ -144,9 +147,12 @@ export function purposeLabel(values: Pick<GenerateFormValues, "purpose" | "purpo
   return values.purpose === "other" ? values.purposeOther.trim() : values.purpose;
 }
 
-/** A face and a voice together make a talking video lip-synced to the saved recording. */
-export function isTalking(values: Pick<GenerateFormValues, "faceAssetId" | "voiceAssetId">): boolean {
-  return values.faceAssetId !== "" && values.voiceAssetId !== "";
+/**
+ * A person saved as a photo is filmed speaking in their own voice, so they stay on the clip road.
+ * Only a person with no photo to film from, picked with a voice, is a talking video lip-synced to the recording.
+ */
+export function isTalking(values: Pick<GenerateFormValues, "faceAssetId" | "voiceAssetId" | "personMediaId">): boolean {
+  return values.faceAssetId !== "" && values.voiceAssetId !== "" && values.personMediaId === "";
 }
 
 /** A conversation is ready when every turn has a face, a voice and its words. */

@@ -27,7 +27,7 @@ export function unusedAssetNotes(choices: AssetChoices, assets: readonly UsableA
   const environment = find(choices.environmentAssetId);
   const notes: string[] = [];
 
-  if (choices.speakerMode === "conversation" || (face !== undefined && choices.voiceAssetId !== "")) {
+  if (choices.speakerMode === "conversation" || (face !== undefined && face.file_kind !== "image" && choices.voiceAssetId !== "")) {
     // A talking video is the face and the recording, nothing else.
     const what = choices.speakerMode === "conversation" ? "a conversation" : "a talking video";
     for (const [asset, noun] of [[product, "product"], [environment, "environment"]] as const) {
@@ -83,6 +83,18 @@ export function personPhoto(faceAssetId: string, assets: readonly { readonly id:
 }
 
 /** The picked person, sent with every clip so they are in all of it, not only where it opens. */
+/** The recording that goes with a person's photo: the picked voice's file, and nothing when there is no photo to film from. */
+export function personVoice(photo: string, voiceAssetId: string, assets: readonly { readonly id: string; readonly media_id: string; readonly file_kind: string }[]): string {
+  if (photo === "" || voiceAssetId === "") return "";
+  const voice = assets.find((asset) => asset.id === voiceAssetId);
+  return voice && voice.file_kind === "audio" ? voice.media_id : "";
+}
+
 export function keptPerson(values: { readonly personMediaId: string }): { personMediaId?: string } {
   return values.personMediaId !== "" ? { personMediaId: values.personMediaId } : {};
+}
+
+/** The picked person's recording, sent with the parts they speak in. It means nothing without the person. */
+export function keptVoice(values: { readonly personMediaId: string; readonly personVoiceMediaId: string }, spoken: boolean): { personVoiceMediaId?: string } {
+  return spoken && values.personMediaId !== "" && values.personVoiceMediaId !== "" ? { personVoiceMediaId: values.personVoiceMediaId } : {};
 }

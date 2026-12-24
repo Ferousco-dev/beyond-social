@@ -5,14 +5,14 @@ import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { partsFromPlan, planLongVideo, planShots, shareOut, type LongPart as PlanPart } from "./long-video";
+import { partsFromPlan, planLongVideo, planShots, shareOut, spokenPrompt, wordsOf, type LongPart as PlanPart } from "./long-video";
 import type { DraftPart } from "./review-plan";
 import { fitWords, roomsFor, tourOf, tourParts, type Tour } from "./tour";
 import { watchTour } from "./tour-watch";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
-import { keptPerson, videoShots } from "./asset-use";
+import { keptPerson, keptVoice, videoShots } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -37,6 +37,11 @@ export function scriptOf(values: GenerateFormValues): string {
 /** Whether the clips are made with sound. */
 export function clipSound(values: GenerateFormValues): boolean {
   return hasSound(values);
+}
+
+function spokenVoice(values: GenerateFormValues, sound: boolean): { voiceMediaId?: string } {
+  const { personVoiceMediaId } = keptVoice(values, sound);
+  return personVoiceMediaId ? { voiceMediaId: personVoiceMediaId } : {};
 }
 
 /** Whether the planner may give the parts words, so the price is the most it can be rather than exact. */
@@ -84,9 +89,11 @@ type FirstPart = {
   readonly seconds: number;
   readonly says?: string;
   readonly talk?: boolean;
+  readonly spoken?: boolean;
   readonly voiceKey?: string;
   readonly imageMediaId?: string;
   readonly personMediaId?: string;
+  readonly personVoiceMediaId?: string;
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
@@ -101,22 +108,24 @@ type FirstStart =
  */
 async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound: boolean, sharedLook: { look?: string }): Promise<FirstStart> {
   const says = part.says ?? "";
-  if (says !== "") {
+  const filmedSpeaking = part.spoken === true && says !== "";
+  if (says !== "" && !filmedSpeaking) {
     const started = await startVoice({ text: says, key: part.voiceKey ?? crypto.randomUUID(), voice: values.voice });
     if (!started.ok) return started;
     return { ok: true, jobId: started.jobId, change: part.talk === true ? { state: "running", voiceJobId: started.jobId } : { state: "pending", voiceJobId: started.jobId } };
   }
   const started = await startScene({
     ...sharedLook,
-    prompt: part.prompt,
+    prompt: filmedSpeaking ? spokenPrompt(part.prompt, says) : part.prompt,
     seconds: part.seconds,
     key: part.key,
     aspectRatio: values.aspectRatio,
-    sound: part.says === undefined ? sound : false,
+    sound: filmedSpeaking || sound,
     notifyEmail: false,
-    ...(part.shots ? { shots: [...part.shots] } : {}),
+    ...(part.shots && !filmedSpeaking ? { shots: [...part.shots] } : {}),
     ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
     ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
+    ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -283,9 +292,10 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           prompt: part.prompt,
           seconds: part.seconds,
           state: "pending" as const,
-          ...(part.says !== undefined ? { says: part.says.slice(0, 400), talk: part.talk === true, voiceKey: crypto.randomUUID() } : {}),
-          ...(part.shots ? { shots: [...part.shots] } : {}),
+          ...wordsOf(part),
+          ...(part.shots && (part.says ?? "").trim() === "" ? { shots: [...part.shots] } : {}),
           ...keptPerson(values),
+          ...keptVoice(values, (part.says ?? "").trim() !== ""),
         }));
         const aiSlots = layout.filter((slot) => !slot.footage);
         let nextMade = 0;
@@ -334,7 +344,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
       const planned = usableShots(values);
       const briefs = planned ? shotBriefs(values, planned) : null;
       const cuts = briefs ? { shots: briefs } : {};
-      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...keptPerson(values), ...cuts });
+      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...keptPerson(values), ...spokenVoice(values, sound), ...cuts });
       if (!result.ok) return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,

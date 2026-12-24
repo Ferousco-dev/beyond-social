@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/select";
 import type { LibraryAsset } from "@/features/asset-library/types";
 import { useLibrary } from "@/features/asset-library/use-library";
 
-import { footageNotes, personPhoto, unusedAssetNotes, videoShots } from "./asset-use";
+import { footageNotes, personPhoto, personVoice, unusedAssetNotes, videoShots } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
@@ -15,7 +15,7 @@ import { shortestForShots, type Shot } from "./long-video";
 import { splitsIntoParts } from "./scene-quotes";
 import { MoreShots } from "./more-shots";
 import { tourNote, tourOf } from "./tour";
-import type { GenerateFormValues } from "./types";
+import { isTalking, type GenerateFormValues } from "./types";
 
 /**
  * Who and what appears, picked one by one from the saved library.
@@ -67,9 +67,10 @@ export function StepAssets({
         const seconds = knownLength(asset.media_id);
         return typeof seconds === "number" ? [{ mediaId: asset.media_id, footageSeconds: seconds }] : [];
       });
-    const talking = next.faceAssetId !== "" && next.voiceAssetId !== "";
+    const photo = personPhoto(next.faceAssetId, assets);
+    const talking = isTalking({ ...next, personMediaId: photo });
     const firstFrameId = usable.find((asset) => asset.file_kind === "image")?.media_id ?? "";
-    onChange({ ...patch, firstFrameId, personMediaId: talking ? "" : personPhoto(next.faceAssetId, assets), assetShots: talking ? [] : shotsNow() });
+    onChange({ ...patch, firstFrameId, personMediaId: photo, personVoiceMediaId: personVoice(photo, next.voiceAssetId, assets), assetShots: talking ? [] : shotsNow() });
     const unread = usable.filter((asset) => isPlaceVideo(asset) && knownLength(asset.media_id) === undefined);
     if (talking || unread.length === 0) return;
     const ticket = latestPick.current + 1;
@@ -165,7 +166,7 @@ export function StepAssets({
         <LibraryPicker kind="product" title="Product" assets={assets} value={values.productAssetId} onChange={(asset) => pick({ productAssetId: asset?.id ?? "" })} />
         <LibraryPicker kind="environment" title="Place" assets={assets} value={values.environmentAssetId} onChange={(asset) => pick({ environmentAssetId: asset?.id ?? "" })} />
       </div>
-      {values.speakerMode === "conversation" || values.voiceAssetId !== "" ? null : (
+      {values.speakerMode === "conversation" || isTalking(values) ? null : (
         <MoreShots
           shots={values.moreShots}
           assets={assets}
