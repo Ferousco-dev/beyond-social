@@ -14,9 +14,11 @@ import {
 } from "mediabunny";
 
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
+import { boosts, type Heard, levelOf, listen, nothingHeard, softLimit, speakers } from "../core/loudness.ts";
+import { hasRoom, roomLine, roomTone } from "../core/room-tone.ts";
 import { encodeWav, SPEECH_RATE, withoutMusic } from "../core/speech.ts";
 import { type Item, type Project } from "../core/types.ts";
-import { levelPoints, musicIds, speechSpans, type Span } from "../core/voices.ts";
+import { levelLine } from "../core/voices.ts";
 import { drawFrame, type VideoFrame } from "./compose";
 import { exportBitrate } from "./export-bitrate.ts";
 import { resolveSrc } from "./media-ref";
@@ -67,11 +69,15 @@ interface Voice {
   /** Reads just the part of the file that is asked for. Null when the whole file had to be decoded. */
   readonly sink: AudioBufferSink | null;
   readonly decoded: AudioBuffer | null;
-  /** When someone talks, for music to dip under; null for every other sound. */
-  readonly duck: readonly Span[] | null;
 }
 
-const duckFor = (project: Project, item: Media): readonly Span[] | null => (musicIds(project).has(item.id) ? speechSpans(project) : null);
+/** What finishes the sound of an export: each voice brought to one level, and a quiet room under them. */
+interface Finish {
+  readonly boosts: ReadonlyMap<string, number>;
+  readonly room: Float32Array | null;
+}
+
+const unfinished: Finish = { boosts: new Map(), room: null };
 
 const nameOf = (project: Project, item: Media): string =>
   project.assets?.find((asset) => asset.src === item.src)?.name ?? (item.kind === "audio" ? "A sound" : "A video");
@@ -114,10 +120,10 @@ async function prepareVoices(
         continue;
       }
       if (await track.canDecode()) {
-        voices.push({ item, name, sink: new AudioBufferSink(track), decoded: null, duck: duckFor(project, item) });
+        voices.push({ item, name, sink: new AudioBufferSink(track), decoded: null });
         continue;
       }
-      voices.push({ item, name, sink: null, decoded: await decodeWhole(url), duck: duckFor(project, item) });
+      voices.push({ item, name, sink: null, decoded: await decodeWhole(url) });
     } catch {
       warn(`${name}: its sound could not be read, so it is missing from the export.`);
     }
@@ -125,26 +131,71 @@ async function prepareVoices(
   return voices;
 }
 
+/**
+ * Listens to every voice once before the mix, so each can be brought to the
+ * same level. A voice that cannot be read is left at its own level; the mix
+ * reports it when it fails there too.
+ */
+async function measureVoices(project: Project, voices: readonly Voice[]): Promise<ReadonlyMap<string, number>> {
+  const wanted = new Set(speakers(project).map((item) => item.id));
+  const levels = new Map<string, number | null>();
+  for (const { item, sink, decoded } of voices) {
+    if (!wanted.has(item.id)) continue;
+    const from = item.trimIn;
+    const to = item.trimIn + item.duration * speedOf(item);
+    try {
+      if (sink) {
+        let heard: Heard | null = null;
+        for await (const piece of sink.buffers(from, to)) heard = listen(heard ?? nothingHeard(piece.buffer.sampleRate), piece.buffer.getChannelData(0));
+        levels.set(item.id, heard ? levelOf(heard) : null);
+      } else if (decoded) {
+        const rate = decoded.sampleRate;
+        levels.set(item.id, levelOf(listen(nothingHeard(rate), decoded.getChannelData(0).subarray(Math.round(from * rate), Math.round(to * rate)))));
+      }
+    } catch {
+      levels.set(item.id, null);
+    }
+  }
+  return boosts(project, levels);
+}
+
 /** Mixes one stretch of the timeline into stereo, reading only the pieces of each file that fall inside it. */
-async function mixWindow(voices: readonly Voice[], from: number, to: number, warn: (message: string) => void, rate = SAMPLE_RATE, channels = 2): Promise<AudioBuffer> {
+async function mixWindow(
+  project: Project,
+  voices: readonly Voice[],
+  from: number,
+  to: number,
+  warn: (message: string) => void,
+  finish: Finish = unfinished,
+  rate = SAMPLE_RATE,
+  channels = 2,
+): Promise<AudioBuffer> {
   const context = new OfflineAudioContext(channels, Math.max(1, Math.round((to - from) * rate)), rate);
-  for (const { item, name, sink, decoded, duck } of voices) {
+  if (finish.room) {
+    const buffer = context.createBuffer(1, finish.room.length, rate);
+    buffer.getChannelData(0).set(finish.room);
+    const room = context.createBufferSource();
+    room.buffer = buffer;
+    room.loop = true;
+    const gain = context.createGain();
+    const [first, ...rest] = roomLine(project, from, to);
+    if (first) gain.gain.setValueAtTime(first.level, 0);
+    for (const point of rest) gain.gain.linearRampToValueAtTime(point.level, point.at - from);
+    room.connect(gain).connect(context.destination);
+    room.start(0, from % buffer.duration);
+  }
+  for (const { item, name, sink, decoded } of voices) {
     const speed = speedOf(item);
     const lo = Math.max(from, item.start);
     const hi = Math.min(to, endOf(item));
     if (hi <= lo) continue;
-    // The same stretch, measured in the file's own seconds.
     const sourceFrom = item.trimIn + (lo - item.start) * speed;
     const sourceTo = item.trimIn + (hi - item.start) * speed;
     const gain = context.createGain();
-    // The preview player tops out at full volume, so the file does too.
-    const own = Math.min(1, item.volume);
-    gain.gain.value = own;
-    if (duck) {
-      const [first, ...rest] = levelPoints(duck, lo, hi);
-      if (first) gain.gain.setValueAtTime(own * first.level, first.at - from);
-      for (const point of rest) gain.gain.linearRampToValueAtTime(own * point.level, point.at - from);
-    }
+    const boost = finish.boosts.get(item.id) ?? 1;
+    const [first, ...rest] = levelLine(project, item, lo, hi);
+    if (first) gain.gain.setValueAtTime(boost * first.level, first.at - from);
+    for (const point of rest) gain.gain.linearRampToValueAtTime(boost * point.level, point.at - from);
     gain.connect(context.destination);
     const place = (buffer: AudioBuffer, bufferStart: number): void => {
       const begin = Math.max(bufferStart, sourceFrom);
@@ -154,7 +205,6 @@ async function mixWindow(voices: readonly Voice[], from: number, to: number, war
       node.buffer = buffer;
       node.playbackRate.value = speed;
       node.connect(gain);
-      // The last argument is in the file's seconds, so a faster clip reads more of it.
       node.start(Math.max(0, item.start + (begin - item.trimIn) / speed - from), begin - bufferStart, length);
     };
     try {
@@ -164,7 +214,9 @@ async function mixWindow(voices: readonly Voice[], from: number, to: number, war
       warn(`${name}: part of its sound could not be read, so it is missing from the export.`);
     }
   }
-  return context.startRendering();
+  const mixed = await context.startRendering();
+  if (finish !== unfinished) for (let channel = 0; channel < mixed.numberOfChannels; channel += 1) softLimit(mixed.getChannelData(channel));
+  return mixed;
 }
 
 /**
@@ -178,9 +230,10 @@ export async function mixSpeech(project: Project, urls: ExportOptions["urls"]): 
     if (!warnings.includes(message)) warnings.push(message);
   };
   try {
-    const voices = await prepareVoices(withoutMusic(project), urls, new Map(), opened, warn);
+    const heard = withoutMusic(project);
+    const voices = await prepareVoices(heard, urls, new Map(), opened, warn);
     if (voices.length === 0) return { wav: null, warnings };
-    const mixed = await mixWindow(voices, 0, projectDuration(project), warn, SPEECH_RATE, 1);
+    const mixed = await mixWindow(heard, voices, 0, projectDuration(project), warn, unfinished, SPEECH_RATE, 1);
     return { wav: new Blob([encodeWav(mixed.getChannelData(0))], { type: "audio/wav" }), warnings };
   } finally {
     for (const input of opened) input.dispose();
@@ -240,10 +293,11 @@ export async function exportProject(project: Project, { urls, onProgress, signal
     if (audio) output.addAudioTrack(audio);
     await output.start();
     if (audio) {
+      const finish: Finish = { boosts: await measureVoices(project, voices), room: hasRoom(project) ? roomTone(SAMPLE_RATE) : null };
       // Mixed and encoded a window at a time, so a long video never sits in memory whole.
       for (let from = 0; from < seconds; from += WINDOW_SECONDS) {
         cancelled();
-        await audio.add(await mixWindow(voices, from, Math.min(seconds, from + WINDOW_SECONDS), warn));
+        await audio.add(await mixWindow(project, voices, from, Math.min(seconds, from + WINDOW_SECONDS), warn, finish));
       }
       audio.close();
     }

@@ -54,6 +54,23 @@ Chat-first creation is retired; structured forms are the interface.
 - M5b frontend: groups pages, Live Avatar step flow, production build green.
 - M8 done: admin suspend/restore route, combined profit view with cost data, monitoring snapshot endpoint and dashboard page.
 
+## Sound finish: fades, one voice level, a quiet room (24 Dec 2026)
+
+Branch `feat/export-sound-finish`. No credits spent; all of it runs in the browser.
+
+- Before: a sound started and stopped at full volume, so joins could click. One voice could be much louder than the next. A voice over silent clips played over dead silence.
+- Fades: every clip and sound fades in and out over 0.03 s at its edges. The two halves of a split clip play through the split with no dip. Preview and export follow the same line (`levelLine` in `core/voices.ts`).
+- One voice level: before the mix, the export listens to each clip or sound marked as speech and brings them all to the same level, by at most 4 times up or down. Music moves with the voices, so the balance set between them is kept. Other sounds, such as the room in a clip, are left alone. Peaks are eased so added sounds never crackle (`core/loudness.ts`).
+- Room: a video with a voice in it gets a quiet room under all of it, fading at both ends. It is made in the browser, so nothing is downloaded or licensed (`core/room-tone.ts`). A video with no voice is left as it was.
+- Checks: `voices.test.ts`, `loudness.test.ts`, `room-tone.test.ts`. Each fix was switched off on purpose and the tests failed, then put back. Rule VIDEO-3 in RULE.md.
+- Checked for real: the real `exportProject` run in a browser on two test voices, one at 0.03 and one at 0.3. In the MP4 both came out at 0.100, the 1 s gap between them held the room at 0.0059, and the peak was 0.16. The same two sounds not marked as speech came out untouched (0.03 and 0.30, silent gap).
+
+Not checked:
+- The signed-in editor: the room in the preview has not been heard there, only its level line tested.
+- A real voice and real clips. The test sounds were steady tones, so how the room and the levelling sound to the ear is not yet judged.
+- The preview does not level voices (a browser player cannot go above full volume), so a quiet voice is louder in the export than in the preview.
+- There is no switch to turn the room off.
+
 ## Admin saves work again (23 Dec 2026)
 
 Branch `fix/admin-saves-fail`.

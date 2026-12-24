@@ -10,7 +10,7 @@
 - [x] **Remake prompt** asks for real phone footage instead of a "polished, cinematic look".
 - [x] **Pick a camera, not type it**. Built 16 Dec 2026: a "Camera" row on the video form (Phone in hand, Selfie, Friend filming, Tripod at home, Old camcorder). The choice goes into every shot as one line, the server turns it into camera words, and the director films it that way instead of the default handheld phone. Not clicked through in a browser (needs sign-in) and not seen in a real video yet.
 - [ ] **A more human voice**: newer ElevenLabs voice with breaths and pauses, one track per video.
-- [ ] **Room sound and finish**: background sound, a few effects, upscale and light grain.
+- [ ] **Room sound and finish**: background sound, a few effects, upscale and light grain. Done on 24 Dec: a quiet room under any video with a voice, fades at joins, one voice level. Still open: effects, upscale and grain.
 - [ ] Keep the client's goal in mind (Overall 4): realistic, professional, little effort.
 
 Notes
