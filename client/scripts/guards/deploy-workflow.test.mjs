@@ -15,20 +15,29 @@ test("end to end runs on every pull request", () => {
   assert.match(job("e2e"), /if: github\.event_name == 'pull_request' \|\|/u);
 });
 
-test("a deploy still waits for the server, web and malware checks", () => {
+test("the checks run on every pull request and when a full deploy is asked for", () => {
+  for (const name of ["server", "client"]) {
+    assert.ok(job(name).includes("if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)"), name);
+  }
+});
+
+test("a deploy goes out only from main and never past a failed malware scan", () => {
   for (const name of ["deploy-api", "deploy-web"]) {
     const text = job(name);
-    for (const check of ["server", "client", "malware-scan"]) assert.ok(text.includes(`needs.${check}.result == 'success'`), `${name} needs ${check}`);
+    assert.ok(text.includes("needs.malware-scan.result == 'success'"), `${name} needs the malware scan`);
     assert.ok(text.includes("github.ref == 'refs/heads/main'"), `${name} only from main`);
   }
+  assert.ok(job("deploy-api").includes("needs.backup-before-database-change.result == 'success'"), "a database change waits for its copy");
 });
 
-test("a deploy that asked for end to end does not go out without it", () => {
+test("a deploy that asked for every check does not go out without them, and one that ran a check never ignores its failure", () => {
   for (const name of ["deploy-api", "deploy-web"]) {
-    assert.ok(job(name).includes("(needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full))"), name);
+    for (const check of ["server", "client", "e2e"]) {
+      assert.ok(job(name).includes(`(needs.${check}.result == 'success' || (needs.${check}.result == 'skipped' && !inputs.full))`), `${name} and ${check}`);
+    }
   }
 });
 
-test("a deploy says so when end to end did not run", () => {
-  assert.match(job("deploy-api"), /if: needs\.e2e\.result == 'skipped'\n\s+run: \|\n\s+echo "### :warning: The end-to-end tests did not run/u);
+test("a deploy says so when the checks did not run", () => {
+  assert.match(job("deploy-api"), /if: needs\.server\.result == 'skipped' \|\| needs\.client\.result == 'skipped' \|\| needs\.e2e\.result == 'skipped'\n\s+run: \|\n\s+echo "### :warning: The checks and end-to-end tests did not run/u);
 });

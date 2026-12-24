@@ -1,4 +1,4 @@
-# Checks every push and pull request. A push to main that passes is deployed:
+# Checks every pull request. A push to main is deployed without waiting for the checks:
 # the API to Render (by deploy hook, naming the exact commit), then the web app to Vercel.
 # The web app goes second so it never ships against an API that does not have its endpoints yet.
 #
@@ -14,10 +14,11 @@
 # (e2e/stack.sh): local Supabase, the API, and fake kie.ai, Apify and Gemini, so nothing is
 # generated or paid for and no secrets are needed.
 #
-# A merge to main deploys without running end to end again (the owner's choice, 23 Dec 2026, so a
-# release takes minutes). Typecheck, lint, unit tests, guards, the server tests and the malware
-# scan still run and a deploy waits for them; the run summary says end to end did not run.
-# To run it before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
+# A merge to main deploys the API and the web app at once (the owner's choice, 24 Dec 2026, so a
+# release takes minutes). Typecheck, lint, unit tests, guards, the server tests and end to end do
+# not run on it; they run on pull requests. Only the malware scan and the database copy still
+# hold a deploy. The run summary says the checks did not run.
+# To run everything before a deploy: Actions > Check and deploy > Run workflow on main with "full" ticked.
 #
 # Optional for the malware alert: secret RESEND_API_KEY, and variables ALERT_FROM (a sender
 # verified in Resend) and ALERT_TO (defaults to the owner's address).
@@ -33,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: "Full deploy: run the end-to-end tests first"
+        description: "Full deploy: run every check and the end-to-end tests first"
         type: boolean
         default: false
 
@@ -51,6 +52,7 @@ env:
 
 jobs:
   server:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -110,6 +112,7 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} ./...
 
   client:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -263,12 +266,14 @@ jobs:
     secrets: inherit
 
   deploy-api:
-    # A deploy needs every check, end to end too when "full" was ticked, and a fresh copy of the
-    # database when it changes the database.
+    # A deploy needs a clean malware scan and a fresh copy of the database when it changes the
+    # database. It needs every check and end to end only when "full" was ticked.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
+      needs.malware-scan.result == 'success' &&
+      (needs.server.result == 'success' || (needs.server.result == 'skipped' && !inputs.full)) &&
+      (needs.client.result == 'success' || (needs.client.result == 'skipped' && !inputs.full)) &&
       (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.database-changes.result == 'success' &&
       (needs.database-changes.outputs.changed == 'false' || needs.backup-before-database-change.result == 'success')
@@ -276,10 +281,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Say plainly when end to end did not run
-        if: needs.e2e.result == 'skipped'
+      - name: Say plainly when the checks did not run
+        if: needs.server.result == 'skipped' || needs.client.result == 'skipped' || needs.e2e.result == 'skipped'
         run: |
-          echo "### :warning: The end-to-end tests did not run for this release. They run on pull requests." >> "$GITHUB_STEP_SUMMARY"
+          echo "### :warning: The checks and end-to-end tests did not run for this release. They run on pull requests." >> "$GITHUB_STEP_SUMMARY"
       - name: Trigger the Render deploy for this commit
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -322,11 +327,13 @@ jobs:
           check /api/v1/editor/projects 401
 
   deploy-web:
-    # A deploy needs every check, end to end too when "full" was ticked.
+    # A deploy needs a clean malware scan, and every check only when "full" was ticked.
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.server.result == 'success' && needs.client.result == 'success' && needs.malware-scan.result == 'success' &&
+      needs.malware-scan.result == 'success' &&
+      (needs.server.result == 'success' || (needs.server.result == 'skipped' && !inputs.full)) &&
+      (needs.client.result == 'success' || (needs.client.result == 'skipped' && !inputs.full)) &&
       (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && !inputs.full)) &&
       needs.deploy-api.result == 'success'
     needs: [server, client, malware-scan, e2e, deploy-api]

@@ -37,6 +37,10 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Deploys no longer wait for the checks (24 Dec 2026)
+
+The owner's rule: a merge to main deploys the API and the web app straight away. Typecheck, lint, tests, guards, the server tests and end to end run on pull requests only, or on a hand-run with "full" ticked when the owner asks. The malware scan and the database copy still hold a deploy. Nothing now stops a broken build from going live except the web build itself and the API's own start-up and smoke test, so run the checks on this machine before pushing.
+
 ### Words are said in the clip itself (24 Dec 2026)
 
 A paid test of a 30 second video with a picked person showed three faults. All the words landed in the second half, the last line was cut off, and the talking half was one photo with a moving mouth and a stock voice.
