@@ -126,3 +126,12 @@ func TestTheFormStillGetsItsSceneLinesAndDialogue(t *testing.T) {
 		t.Fatalf("spoken = %q", Spoken(p))
 	}
 }
+
+func TestWordsSaidToCameraArePacedSlowerSoLipsKeepUp(t *testing.T) {
+	if MaxToCameraWords(15) != 32 || MaxToCameraWords(4) != 10 {
+		t.Fatalf("2 words a second with two to spare: %d, %d", MaxToCameraWords(15), MaxToCameraWords(4))
+	}
+	if MaxToCameraWords(15) >= MaxWords(15) {
+		t.Fatal("words said to camera must be fewer than words heard over pictures")
+	}
+}

@@ -166,6 +166,7 @@ type CastDirector interface {
 
 const castDirectorSystem = `You write one shot for a text-to-video model. The person and the place already exist as reference pictures the model is given.
 Write only what happens in this shot, in one or two plain sentences: the framing (wide, medium, close-up or detail), the one thing the person does, and how the camera moves.
+If the brief has a "Framing:" line, that framing is fixed for the whole shot: keep it, never write a different framing or a camera move that changes the distance.
 Rules:
 - Do not describe the person's face, skin, hair, age, body or clothes, and do not describe the room or the light. The pictures decide those.
 - One subject, one action, slow natural movement. No lists of details, no style words, no camera brands.
@@ -199,11 +200,30 @@ func (d GeminiDirector) DirectCast(ctx context.Context, brief string, seconds in
 
 // castTail is the one line every cast shot ends with: the video's light, and
 // that it is filmed, not produced.
-func castTail(light string) string {
-	if light == "" {
-		return "Handheld phone footage, natural movement."
+func castTail(light string, framed bool) string {
+	filmed := "Handheld phone footage, natural movement."
+	if framed {
+		filmed = "Phone footage from that one distance, natural movement."
 	}
-	return "Lit by " + light + ". Handheld phone footage, natural movement."
+	if light == "" {
+		return filmed
+	}
+	return "Lit by " + light + ". " + filmed
+}
+
+// Speaks says whether the person in the clip says words out loud.
+func (r Request) Speaks() bool {
+	if !r.Sound {
+		return false
+	}
+	for _, s := range r.Scenes {
+		for _, line := range strings.Split(spokenLines(s.Prompt), "\n") {
+			if len(strings.Fields(line)) > 1 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // spokenLines are the brief's lines of words to be said, kept word for word.
@@ -219,15 +239,19 @@ func spokenLines(brief string) string {
 
 // castShot returns the prompt for one shot of a saved cast: what the camera
 // sees and what is said, written short, then the video's one light.
-func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRunes int) string {
+// framing, when set, is the one camera distance the shot must keep.
+func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRunes int, framing string) string {
 	seen := strings.TrimSpace(SceneText(look.Brief(brief)) + "\n" + spokenLines(brief))
 	if seen == "" {
 		seen = strings.TrimSpace(brief)
 	}
-	tail := castTail(b.light)
+	tail := castTail(b.light, framing != "")
 	room := maxRunes - utf8.RuneCountInString(tail) - 1
 	if writer, ok := b.Director.(CastDirector); ok {
 		directed := seen
+		if framing != "" {
+			directed = framing + "\n" + seen
+		}
 		if len(b.avoid) > 0 {
 			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
 		}

@@ -37,6 +37,18 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Lips, framing and agent wording (25 Dec 2026)
+
+Branch `fix/seedance-lips-and-framing`. Read through how a video is made, then fixed what pushed it toward looking fake or off-product. Nothing generated.
+
+- Lips: a clip where the person talks is now checked for lips that miss the words on Seedance too, not only Kling. A failed check remakes the clip once for free, so this can cost more kie credits.
+- Framing: the shot writer is told a real tour's camera distance and keeps it, and the shot is no longer also called "handheld".
+- Wording: the script and caption writers write for a property agent showing a home, not a small business selling a product.
+- Pace: words said to camera are capped at 2 a second plus two (32 in 15 seconds, was 39), on the server, the plan review and the tour's own word cutting. Words heard over pictures stay at 2.5.
+- Removed two unused planner settings.
+- Checked: server gofmt, vet, every test; web typecheck, lint, 495 tests, guards. Each fix was broken on purpose and its test failed.
+- Not checked: any real clip. Short videos (15 seconds or less) still allow 2.5 words a second.
+
 ### Seedance for property tours, started from Assets (24 Dec 2026)
 
 Beyond Social is for property agents: the agent explains a home, using their own face, voice and pictures of the place. The owner chose Seedance for this, with Gemini choosing the model for each shot.

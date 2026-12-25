@@ -63,6 +63,9 @@ const (
 	// wordsPerSecond is how fast a person speaks on camera, with a little room.
 	wordsPerSecond  = 2.5
 	extraWordsAllow = 2
+	// toCameraWordsPerSecond is slower: a video model that makes the person
+	// say the words keeps the lips on them only at an easy pace.
+	toCameraWordsPerSecond = 2
 )
 
 // MaxShotsFor is how many cuts a clip of this length carries: enough that the
@@ -83,6 +86,12 @@ func MaxShotsFor(total int) int {
 // MaxWords is the most words that can be said in this many seconds.
 func MaxWords(seconds int) int {
 	return int(float64(seconds)*wordsPerSecond) + extraWordsAllow
+}
+
+// MaxToCameraWords is the most words a person can say to the camera in this
+// many seconds and keep their lips on the words.
+func MaxToCameraWords(seconds int) int {
+	return seconds*toCameraWordsPerSecond + extraWordsAllow
 }
 
 // Cuts fits the shots of one part of a long video into its seconds: two to

@@ -1,6 +1,7 @@
 package generate
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -109,5 +110,28 @@ func TestEveryPartOfARealTourIsFramedTheSame(t *testing.T) {
 		if !strings.Contains(prompt, sameFraming) {
 			t.Fatalf("%s: every part holds one camera distance so joins do not jump: %q", engine, prompt)
 		}
+	}
+}
+
+func TestTheShotWriterNeverOverridesTheFramingOfARealTour(t *testing.T) {
+	d := &castDirector{castOut: "She walks in and points at the window. Says: This is the living room."}
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}, Director: d}
+	prompt, _ := buildWhenReady(t, b, tourJob(EngineSeedance2)).Input["prompt"].(string)
+	if !strings.Contains(d.cast, sameFraming) {
+		t.Fatalf("the shot writer is told the framing is fixed: %q", d.cast)
+	}
+	if !strings.Contains(castDirectorSystem, `"Framing:" line`) {
+		t.Fatal("the shot writer's rules say a given framing is kept, not replaced by its own")
+	}
+	if strings.Contains(prompt, "Handheld") {
+		t.Fatalf("a held distance is not also told to be handheld: %q", prompt)
+	}
+}
+
+func TestADrawnCastStillPicksItsOwnFraming(t *testing.T) {
+	d := &castDirector{castOut: "Close-up: Ada rinses the soap."}
+	Builder{Director: d}.castShot(context.Background(), partBrief, 5, MaxShotRunes-personTagCost, "")
+	if strings.Contains(d.cast, "Framing:") {
+		t.Fatalf("only a real tour fixes the framing: %q", d.cast)
 	}
 }

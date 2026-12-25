@@ -145,3 +145,25 @@ func TestRoomsMustMatchThePartsAndStayShort(t *testing.T) {
 		}
 	}
 }
+
+func TestAPartSaidToCameraHoldsFewerWordsThanOneHeardOverPictures(t *testing.T) {
+	words := strings.TrimSpace(strings.Repeat("word ", 36))
+	over := &stubModel{reply: `{"parts":[{"shows":"The kitchen","says":"` + words + `","on_camera":false}]}`}
+	if _, err := New(over).Plan(context.Background(), Input{Story: "x", Seconds: []int{15}}); err != nil {
+		t.Fatalf("36 words heard over pictures fit 15 seconds: %v", err)
+	}
+	for name, in := range map[string]Input{
+		"on camera": {Story: "x", Seconds: []int{15}},
+		"tour":      {Story: "x", Seconds: []int{15}, Tour: true},
+	} {
+		onCamera := &stubModel{reply: `{"parts":[{"shows":"She talks in the kitchen","says":"` + words + `","on_camera":true}]}`}
+		if _, err := New(onCamera).Plan(context.Background(), in); !errors.Is(err, ErrBadPlan) {
+			t.Fatalf("%s: 36 words said to camera in 15 seconds rush the lips, err = %v", name, err)
+		}
+	}
+	for name, prompt := range map[string]string{"plan": system, "tour": tourSystem} {
+		if !strings.Contains(prompt, "2 words for every second") {
+			t.Errorf("the %s writer is not told to pace words to camera at 2 a second", name)
+		}
+	}
+}

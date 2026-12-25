@@ -87,7 +87,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		if !keep {
 			return b.directShot(ctx, s.Prompt, s.Seconds, opens, cap)
 		}
-		return b.castShot(ctx, s.Prompt, s.Seconds, cap-personTagCost) + " " + PersonTag
+		return b.castShot(ctx, s.Prompt, s.Seconds, cap-personTagCost, "") + " " + PersonTag
 	}
 	if len(req.Scenes) == 1 {
 		input["multi_shots"] = false

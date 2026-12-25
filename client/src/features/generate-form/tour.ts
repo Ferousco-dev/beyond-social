@@ -85,8 +85,8 @@ export function roomsFor(scenes: readonly WatchedScene[], parts: readonly { read
   );
 }
 
-/** How many words fit in a second of natural speech. */
-const WORDS_A_SECOND = 2.5;
+/** How many words a presenter says in a second at a pace the lips can follow. */
+const WORDS_A_SECOND = 2;
 
 /** The words that can be said in the time, cut at a whole word. */
 export function fitWords(text: string, seconds: number): string {

@@ -125,6 +125,10 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-15** Zooms follow the captions, never touch a person in a bubble, never show past the picture's edge, and keep fades set by hand. Held by `speech-zooms.test.ts`.
 - **VIDEO-16** Changing a caption spends nothing. "Say this" only proposes; the clip is made again with its own face, voice and rooms, and none of those is sent when someone else or another picture is picked. Held by `say-this.test.ts` and `scene-person.test.ts`.
 - **VIDEO-17** The AI proposes 15 seconds or less unless the idea names a longer length. Held by `autofill_test.go`.
+- **VIDEO-18** A clip where the person says words is checked for lips that miss the words, on every model. Held by `TestAClipWhereThePersonTalksIsCheckedForLipsThatMissTheWords`.
+- **VIDEO-19** A real tour's framing is fixed: the shot writer is given it and never writes another, and the shot is not also called handheld. Held by `TestTheShotWriterNeverOverridesTheFramingOfARealTour`.
+- **VIDEO-20** The script and caption writers write for a property agent showing a home, never for a business selling a product. Held by `TestTheWritersWriteForAPropertyAgentShowingAHome`.
+- **VIDEO-21** Words said to camera are paced at 2 a second (2.5 for words heard over pictures), on the server and in the plan review. Held by `TestWordsSaidToCameraArePacedSlowerSoLipsKeepUp`, `TestAPartSaidToCameraHoldsFewerWordsThanOneHeardOverPictures`, `review-plan.test.ts` and `tour.test.ts`.
 - **TOUR-1** A new person is taken to the tour's first page once, from the landing page only, and never pulled back. Held by `start-gate.test.ts`.
 - **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
 

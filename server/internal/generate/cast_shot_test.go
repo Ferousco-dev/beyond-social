@@ -24,7 +24,7 @@ const partBrief = "Part 2 of 4 of one continuous video: the middle. Keep the sam
 func TestAShotOfASavedCastIsShortAndNeverDescribesThemAgain(t *testing.T) {
 	d := &castDirector{castOut: "Medium shot: Ada rinses a bar of soap under the tap, then looks up and smiles. The camera drifts in slowly."}
 	b := Builder{Director: d, shared: "Every shot of this video keeps the same person, clothes and place (Ada, 40, green apron) and the same light: warm ceiling lights in the room.", light: "warm ceiling lights in the room"}
-	got := b.castShot(context.Background(), partBrief, 5, MaxShotRunes-personTagCost)
+	got := b.castShot(context.Background(), partBrief, 5, MaxShotRunes-personTagCost, "")
 	if d.got != "" {
 		t.Fatal("a cast shot went to the long recipe that describes skin, clothes and rooms")
 	}
@@ -50,7 +50,7 @@ func TestAShotOfASavedCastIsShortAndNeverDescribesThemAgain(t *testing.T) {
 func TestACastShotWithNoWriterIsStillCleanAndInsideTheLimit(t *testing.T) {
 	long := partBrief + "\n" + strings.Repeat("She folds a towel. ", 60)
 	for _, d := range []Director{nil, &fakeDirector{out: "ignored"}, &castDirector{castOut: "  "}} {
-		got := Builder{Director: d, light: "soft daylight from a window on the left"}.castShot(context.Background(), long, 5, MaxShotRunes-personTagCost)
+		got := Builder{Director: d, light: "soft daylight from a window on the left"}.castShot(context.Background(), long, 5, MaxShotRunes-personTagCost, "")
 		if !strings.Contains(got, "Ada rinses a bar of soap") || strings.Contains(got, "Objective") || strings.Contains(got, "Part 2 of 4") {
 			t.Fatalf("the fallback is what the camera sees, nothing else: %s", got)
 		}
@@ -61,7 +61,7 @@ func TestACastShotWithNoWriterIsStillCleanAndInsideTheLimit(t *testing.T) {
 }
 
 func TestNoPromptAsksForFlaws(t *testing.T) {
-	texts := map[string]string{"director": directorSystem, "cast director": castDirectorSystem, "fallback": realismSuffix, "cast photo": ScenePrompt("Ada in her bakery"), "cast tail": castTail("x")}
+	texts := map[string]string{"director": directorSystem, "cast director": castDirectorSystem, "fallback": realismSuffix, "cast photo": ScenePrompt("Ada in her bakery"), "cast tail": castTail("x", false), "held tail": castTail("x", true)}
 	for name, text := range texts {
 		for _, flaw := range []string{"blemish", "oily", "lint", "cluttered", "messy", "scuffed", "pores"} {
 			if strings.Contains(strings.ToLower(text), flaw) {
