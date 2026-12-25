@@ -14,7 +14,7 @@ import (
 // SceneService makes one new AI video clip for the editor and says what it costs.
 type SceneService interface {
 	Submit(ctx context.Context, userID string, r generate.Request, key string) (jobs.Job, bool, error)
-	Quote(ctx context.Context, seconds int, sound bool) (int, error)
+	Quote(ctx context.Context, seconds int, sound, reference bool) (int, error)
 }
 
 func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +38,9 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		Look string `json:"look"`
 		// PlaceMediaIDs are the person's own photos of the real place the clip is set in.
 		PlaceMediaIDs []string `json:"place_media_ids"`
+		// ReferenceMediaID is a video whose camera moves the clip copies, from ReferenceStart seconds in.
+		ReferenceMediaID string  `json:"reference_media_id"`
+		ReferenceStart   float64 `json:"reference_start"`
 		// Shots, when given, are the planned cuts of the clip, each with its own
 		// description and length; they replace prompt and seconds.
 		Shots []struct {
@@ -56,15 +59,17 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, generate.Request{
-		Scenes:        shots,
-		AspectRatio:   req.AspectRatio,
-		Sound:         req.Sound,
-		NotifyEmail:   req.NotifyEmail,
-		ImageMediaID:  req.ImageMediaID,
-		PersonMediaID: req.PersonMediaID,
-		VoiceMediaID:  req.VoiceMediaID,
-		Look:          strings.TrimSpace(req.Look),
-		PlaceMediaIDs: req.PlaceMediaIDs,
+		Scenes:           shots,
+		AspectRatio:      req.AspectRatio,
+		Sound:            req.Sound,
+		NotifyEmail:      req.NotifyEmail,
+		ImageMediaID:     req.ImageMediaID,
+		PersonMediaID:    req.PersonMediaID,
+		VoiceMediaID:     req.VoiceMediaID,
+		Look:             strings.TrimSpace(req.Look),
+		PlaceMediaIDs:    req.PlaceMediaIDs,
+		ReferenceMediaID: req.ReferenceMediaID,
+		ReferenceStart:   req.ReferenceStart,
 	}, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):
@@ -93,7 +98,7 @@ func (a *App) sceneQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
-	credits, err := a.deps.Scenes.Quote(r.Context(), seconds, r.URL.Query().Get("sound") == "1")
+	credits, err := a.deps.Scenes.Quote(r.Context(), seconds, r.URL.Query().Get("sound") == "1", r.URL.Query().Get("reference") == "1")
 	if err != nil {
 		if !writeCreditError(w, err) {
 			writeInternal(w, r, err)

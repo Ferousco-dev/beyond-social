@@ -26,11 +26,12 @@ const cache = new Map<
 export function cachedSceneQuote(
   seconds: number,
   sound = false,
+  reference = false,
 ): Promise<number | null> {
-  const id = `${seconds}:${sound}`;
+  const id = `${seconds}:${sound}:${reference}`;
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.quote;
-  const pending = quoteScene(seconds, sound).catch(() => null);
+  const pending = quoteScene(seconds, sound, reference).catch(() => null);
   cache.set(id, { at: Date.now(), quote: pending });
   // A failed quote is not kept, so the next look asks again.
   void pending.then((credits) => {
@@ -88,14 +89,15 @@ export function useLengthQuote(
   seconds: number,
   sound = false,
   shots: readonly Shot[] = [],
+  reference = false,
 ): number | null {
   const presets = useSceneQuotes(sound);
   const exact = useLoad(
-    () => clipQuote(seconds, sound, shots),
-    `${seconds}:${sound}:${shotsKey(shots)}`,
+    () => clipQuote(seconds, sound, shots, false, reference),
+    `${seconds}:${sound}:${shotsKey(shots)}:${reference}`,
   );
   if (exact.status === "done") return exact.value;
-  return splitsIntoParts(seconds, shots) ? null : (presets[seconds] ?? null);
+  return splitsIntoParts(seconds, shots) || reference ? null : (presets[seconds] ?? null);
 }
 
 /** Whether the video is made as several parts: long, several shots, or the person's own footage. */
@@ -115,8 +117,8 @@ export function shotsKey(shots: readonly Shot[]): string {
  * on, or a voice with a plain or lip-synced clip. The real charge is never above this. A person talking
  * over their own footage pays for the talking and the voice only.
  */
-export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[], mayTalk = false): Promise<number | null> {
-  if (!splitsIntoParts(seconds, shots)) return cachedSceneQuote(seconds, sound);
+export async function clipQuote(seconds: number, sound: boolean, shots: readonly Shot[], mayTalk = false, reference = false): Promise<number | null> {
+  if (!splitsIntoParts(seconds, shots)) return cachedSceneQuote(seconds, sound, reference);
   const tour = tourOf(shots);
   if (tour) {
     const rates = await readPrices().catch(() => null);
@@ -124,7 +126,7 @@ export async function clipQuote(seconds: number, sound: boolean, shots: readonly
     return tourCost(talks, tour.footage.length, { talkSecond: rates?.["talking_photo_second"], voice: rates?.["speech_thousand_chars"], watch: rates?.["video_analysis"] });
   }
   const parts = planShots(seconds, shots).filter((part) => !part.footage);
-  const quotes = await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, sound)));
+  const quotes = await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, sound, reference)));
   if (quotes.some((quote) => quote === null)) return null;
   const scenes = quotes.map((quote) => quote ?? 0);
   if (!mayTalk) return scenes.reduce((sum, quote) => sum + quote, 0);
@@ -132,7 +134,7 @@ export async function clipQuote(seconds: number, sound: boolean, shots: readonly
   const talkSecond = prices?.["talking_photo_second"];
   const voice = prices?.["speech_thousand_chars"];
   if (talkSecond === undefined || voice === undefined) return null;
-  const speaking = sound ? quotes : await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, true)));
+  const speaking = sound ? quotes : await Promise.all(parts.map((part) => cachedSceneQuote(part.seconds, true, reference)));
   if (speaking.some((quote) => quote === null)) return null;
   return mostPartsCost(scenes, parts.map((part) => part.seconds), talkSecond, voice, speaking.map((quote) => quote ?? 0));
 }

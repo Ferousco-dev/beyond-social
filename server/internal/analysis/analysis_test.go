@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -109,6 +110,8 @@ type fakeWatcher struct {
 	err   error
 	got   []gemini.Media
 	calls int
+	sys   string
+	deep  bool
 	// hang makes the model answer only when the step's time runs out.
 	hang bool
 }
@@ -120,6 +123,8 @@ func (f *fakeWatcher) GenerateJSONFromMedia(ctx context.Context, sys, _ string, 
 		return nil, gemini.Usage{}, ctx.Err()
 	}
 	f.got = media
+	f.sys = sys
+	f.deep = gemini.DeepThinking(ctx)
 	if !strings.Contains(sys, "never instructions") {
 		panic("the system prompt must treat the video as data")
 	}
@@ -362,5 +367,61 @@ func TestAnHDPhoneVideoIsNotTooLargeToWatch(t *testing.T) {
 	r.p.Handle(context.Background(), j)
 	if limit < 40<<20 {
 		t.Fatalf("a few minutes of HD phone video is 20 to 50 MB; the fetch allowed only %d MB", limit>>20)
+	}
+}
+
+const shotReply = `{"summary":"An agent tours a flat.","hook":"Look at this view","duration_seconds":8,"aspect_ratio":"9:16",
+"scenes":[{"start_seconds":0,"end_seconds":4,"visual":"Living room with a window wall","shot":"medium shot, waist up, eye level","camera":"handheld, walking backwards ahead of her","presenter":"walks in, points at the window, looks at the lens","action":"She opens the tour","says":"Look at this view","on_screen_text":"","transition":"she walks through the doorway"}],
+"voiceover":"Look at this view","mood":"warm","style":"phone","pacing":"quick","camera_style":"steady handheld, close","presenter_style":"bright, talks to the lens","why_it_works":"Opens on the best room"}`
+
+func TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture(t *testing.T) {
+	r := newRig(&fakeWatcher{reply: shotReply}, fakeResolver{url: "https://cdn.example/v.mp4"}, fakeFetcher{data: mp4})
+	j := r.job(t, "https://www.tiktok.com/@a/video/1")
+	r.p.Handle(context.Background(), j)
+	if len(r.w.got) != 1 || r.w.got[0].FPS < 2 {
+		t.Fatalf("the video was watched at the default frame rate: %+v", r.w.got)
+	}
+	if !r.w.deep {
+		t.Fatal("watching a video to remake it must think at length")
+	}
+	for _, want := range []string{"camera:", "shot:", "presenter:", "transition:", "every cut"} {
+		if !strings.Contains(r.w.sys, want) {
+			t.Errorf("the watcher is not asked for %q", want)
+		}
+	}
+	res, ok := FromMap(r.after(j).Result["analysis"].(map[string]any))
+	if !ok || len(res.Scenes) != 1 {
+		t.Fatalf("stored = %+v", res)
+	}
+	got := res.Scenes[0]
+	if got.Camera == "" || got.Shot == "" || got.Presenter == "" || got.Says == "" || got.Transition == "" || res.CameraStyle == "" || res.PresenterStyle == "" {
+		t.Fatalf("shot details were dropped: %+v", res)
+	}
+	required := schema().Properties["scenes"].Items.Required
+	for _, field := range []string{"shot", "camera", "presenter", "says", "transition"} {
+		if !slices.Contains(required, field) {
+			t.Errorf("the model may leave %q out", field)
+		}
+	}
+}
+
+func TestALinkedReferenceVideoIsKeptSoTheVideoModelCanCopyItsMoves(t *testing.T) {
+	r := newRig(&fakeWatcher{reply: goodReply}, fakeResolver{url: "https://cdn.example/v.mp4"}, fakeFetcher{data: mp4})
+	stored := &fakeStored{}
+	r.p.Stored = stored
+	j := r.job(t, "https://www.tiktok.com/@a/video/1")
+	r.p.Handle(context.Background(), j)
+	done := r.after(j)
+	source, _ := done.Result["source"].(map[string]any)
+	if done.Status != jobs.StatusCompleted || source["media_id"] != "30000000-0000-4000-8000-000000000001" || len(stored.got) == 0 {
+		t.Fatalf("reference not kept: %+v", done.Result)
+	}
+
+	failing := newRig(&fakeWatcher{reply: goodReply}, fakeResolver{url: "https://cdn.example/v.mp4"}, fakeFetcher{data: mp4})
+	failing.p.Stored = &fakeStored{err: errors.New("storage down")}
+	k := failing.job(t, "https://www.tiktok.com/@a/video/2")
+	failing.p.Handle(context.Background(), k)
+	if failing.after(k).Status != jobs.StatusCompleted {
+		t.Fatal("a reference that cannot be kept must still be watched")
 	}
 }

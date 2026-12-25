@@ -72,8 +72,9 @@ export async function watchClip(url: string): Promise<WatchResult> {
 const quoteResponse = z.object({ data: z.object({ credits: z.number() }) });
 
 /** The credits a clip costs. A clip with sound is priced higher, so say when it has one. */
-export async function quoteScene(seconds: number, sound = false): Promise<number | null> {
-  const result = await goApi(`/api/v1/editor/scenes/quote?seconds=${Math.round(seconds)}${sound ? "&sound=1" : ""}`, quoteResponse);
+/** A clip that copies a reference video's moves is quoted with `reference`: the video model bills it twice. */
+export async function quoteScene(seconds: number, sound = false, reference = false): Promise<number | null> {
+  const result = await goApi(`/api/v1/editor/scenes/quote?seconds=${Math.round(seconds)}${sound ? "&sound=1" : ""}${reference ? "&reference=1" : ""}`, quoteResponse);
   return result.ok ? result.data.data.credits : null;
 }
 
@@ -91,6 +92,9 @@ const sceneSchema = z.object({
   voiceMediaId: z.string().uuid().optional(),
   /** More of the person's own pictures of the place this clip shows. */
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
+  /** A video whose camera moves the clip copies, from `referenceStart` seconds in. It costs double. */
+  referenceMediaId: z.string().uuid().optional(),
+  referenceStart: z.number().min(0).max(600).optional(),
   /** Who is on camera and where, the same for every part of a long video. */
   look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
@@ -107,7 +111,7 @@ export type SceneStart = { readonly ok: true; readonly jobId: string } | { reado
 export async function startScene(input: z.input<typeof sceneSchema>): Promise<SceneStart> {
   const parsed = sceneSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Describe the scene in a sentence or two." };
-  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, ...body } = parsed.data;
+  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, referenceMediaId, referenceStart, ...body } = parsed.data;
   const result = await goApi("/api/v1/editor/scenes", jobResponse, {
     method: "POST",
     headers: { "Idempotency-Key": key },
@@ -120,6 +124,7 @@ export async function startScene(input: z.input<typeof sceneSchema>): Promise<Sc
       ...(personMediaId ? { person_media_id: personMediaId } : {}),
       ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
       ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
+      ...(personMediaId && referenceMediaId ? { reference_media_id: referenceMediaId, ...(referenceStart ? { reference_start: referenceStart } : {}) } : {}),
     },
   });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };

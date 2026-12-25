@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -107,6 +108,45 @@ func (r Runner) Leveled(ctx context.Context, sound []byte) ([]byte, error) {
 		"-i", in, "-vn",
 		"-af", "highpass=f=70,loudnorm=I="+VoiceLevel+":TP=-2:LRA=11",
 		"-ac", "1", "-ar", "44100", "-c:a", "aac", "-b:a", "160k",
+		out,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(out)
+}
+
+// ReferencePixels is about how many pixels a reference clip has. Seedance takes
+// 409,600 to 927,408, whatever the shape, so the clip is sized by its area.
+const ReferencePixels = 900000
+
+// ReferenceClip cuts seconds of video from start, silent, at 30 frames a
+// second and about ReferencePixels in size, as an H.264 MP4: the form Seedance
+// takes a reference video in. The sound is dropped so nothing of the other
+// person's voice or words can be copied.
+func (r Runner) ReferenceClip(ctx context.Context, video []byte, start, seconds float64) ([]byte, error) {
+	if !r.Available() {
+		return nil, ErrUnavailable
+	}
+	if start < 0 || seconds <= 0 {
+		return nil, errors.New("ffmpeg: a reference clip needs a start and a length")
+	}
+	dir, err := os.MkdirTemp("", "bs-ref-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+
+	in, out := filepath.Join(dir, "ref.in"), filepath.Join(dir, "ref.mp4")
+	if err := os.WriteFile(in, video, 0o600); err != nil {
+		return nil, err
+	}
+	err = r.run(ctx,
+		"-ss", strconv.FormatFloat(start, 'f', 2, 64), "-i", in,
+		"-t", strconv.FormatFloat(seconds, 'f', 2, 64),
+		"-an", "-sn", "-dn",
+		"-vf", fmt.Sprintf("scale=trunc(sqrt(%d*iw/ih)/2)*2:-2,fps=30,format=yuv420p", ReferencePixels),
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart",
 		out,
 	)
 	if err != nil {

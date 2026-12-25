@@ -70,6 +70,12 @@ type Request struct {
 	// PlaceMediaIDs are the person's own photos of the real place this clip is
 	// set in, such as the rooms of a home. Seedance follows them as they are.
 	PlaceMediaIDs []string
+	// ReferenceMediaID is a video the person wants copied: its camera moves,
+	// framing and the way the presenter moves. Only Seedance is shown it, and
+	// only with a picked person; the clip then costs double.
+	ReferenceMediaID string
+	// ReferenceStart is where in the reference this clip's moves start, in seconds.
+	ReferenceStart float64
 }
 
 // Engines.
@@ -115,10 +121,29 @@ func KnownEngine(engine string) bool {
 	return false
 }
 
+// MaxReferenceStart is the latest point in a reference video a clip's moves
+// may start from: ten minutes, past the end of any short video.
+const MaxReferenceStart = 600
+
 // MaxLookRunes bounds the look line, as the form's continuity field does.
 const MaxLookRunes = 300
 
-// TotalSeconds is the length of the clip, and what it is charged for.
+// UsesReference says whether the video model is shown the reference video.
+// Only Seedance takes one, and only for a clip of a picked person.
+func (r Request) UsesReference() bool {
+	return r.ReferenceMediaID != "" && r.PersonMediaID != "" && IsSeedance(r.Engine)
+}
+
+// BilledSeconds is what the clip is charged for: its length, counted twice
+// when the video model is also shown the reference video.
+func (r Request) BilledSeconds() int {
+	if r.UsesReference() {
+		return 2 * r.TotalSeconds()
+	}
+	return r.TotalSeconds()
+}
+
+// TotalSeconds is the length of the clip.
 func (r Request) TotalSeconds() int {
 	total := 0
 	for _, s := range r.Scenes {
@@ -166,7 +191,13 @@ func (r Request) Validate() error {
 			return fmt.Errorf("%w: unknown picture", ErrInvalid)
 		}
 	}
-	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID} {
+	if r.ReferenceStart < 0 || r.ReferenceStart > MaxReferenceStart {
+		return fmt.Errorf("%w: the reference starts at 0 to %d seconds", ErrInvalid, MaxReferenceStart)
+	}
+	if r.ReferenceMediaID == "" && r.ReferenceStart != 0 {
+		return fmt.Errorf("%w: a reference start needs a reference video", ErrInvalid)
+	}
+	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID, r.ReferenceMediaID} {
 		if id == "" {
 			continue
 		}
@@ -186,7 +217,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -218,6 +249,14 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Engine, _ = args["engine"].(string)
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
+	r.ReferenceMediaID, _ = args["reference_media_id"].(string)
+	if start, given := args["reference_start"]; given {
+		n, ok := start.(float64)
+		if !ok {
+			return Request{}, fmt.Errorf("%w: the reference start is malformed", ErrInvalid)
+		}
+		r.ReferenceStart = n
+	}
 	if places, given := args["place_media_ids"]; given {
 		list, ok := places.([]any)
 		if !ok {
@@ -283,6 +322,12 @@ func (r Request) Args() map[string]any {
 			places[i] = id
 		}
 		args["place_media_ids"] = places
+	}
+	if r.ReferenceMediaID != "" {
+		args["reference_media_id"] = r.ReferenceMediaID
+		if r.ReferenceStart > 0 {
+			args["reference_start"] = r.ReferenceStart
+		}
 	}
 	return args
 }

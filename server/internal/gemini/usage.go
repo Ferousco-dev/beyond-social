@@ -62,3 +62,18 @@ func outputLimitFrom(ctx context.Context) int32 {
 	n, _ := ctx.Value(outputKey{}).(int32)
 	return n
 }
+
+type thinkingKey struct{}
+
+// WithDeepThinking lets one call think at length, for work where a careful
+// answer is worth the extra output tokens, such as watching a video shot by
+// shot so another model can remake it.
+func WithDeepThinking(ctx context.Context) context.Context {
+	return context.WithValue(ctx, thinkingKey{}, true)
+}
+
+// DeepThinking says whether a call was asked to think at length.
+func DeepThinking(ctx context.Context) bool {
+	deep, _ := ctx.Value(thinkingKey{}).(bool)
+	return deep
+}

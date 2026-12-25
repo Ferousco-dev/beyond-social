@@ -12,7 +12,7 @@ import { watchTour } from "./tour-watch";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
-import { keptPerson, keptVoice, roomPhotos, videoShots } from "./asset-use";
+import { keptPerson, keptVoice, referenceFor, roomPhotos, usesReference, videoShots, withReference } from "./asset-use";
 import { isTalking, type GenerateFormValues } from "./types";
 
 export type VideoKind = "clip" | "talking" | "conversation";
@@ -57,7 +57,7 @@ export async function quoteGeneration(values: GenerateFormValues): Promise<numbe
     case "talking":
       return quoteLiveAvatar({ voiceAssetIds: [values.voiceAssetId] });
     case "clip":
-      return clipQuote(values.seconds, clipSound(values), videoShots(values), mayTalk(values));
+      return clipQuote(values.seconds, clipSound(values), videoShots(values), mayTalk(values), usesReference(values));
   }
 }
 
@@ -95,6 +95,8 @@ type FirstPart = {
   readonly personMediaId?: string;
   readonly personVoiceMediaId?: string;
   readonly placeMediaIds?: readonly string[];
+  readonly referenceMediaId?: string;
+  readonly referenceStart?: number;
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
@@ -128,6 +130,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
     ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
     ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
+    ...(part.personMediaId && part.referenceMediaId ? { referenceMediaId: part.referenceMediaId, ...(part.referenceStart ? { referenceStart: part.referenceStart } : {}) } : {}),
   });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
@@ -301,7 +304,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
         }));
         const aiSlots = layout.filter((slot) => !slot.footage);
         let nextMade = 0;
-        const parts: LongPart[] = layout.flatMap((slot): LongPart[] => {
+        const laidOut: LongPart[] = layout.flatMap((slot): LongPart[] => {
           if (slot.footage && slot.mediaId !== undefined) {
             return [
               {
@@ -320,6 +323,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           nextMade += 1;
           return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}), ...roomPhotos(shots, picture, values.personMediaId) }] : [];
         });
+        const parts = withReference(values, laidOut);
         const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
         // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
@@ -346,7 +350,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
       const planned = usableShots(values);
       const briefs = planned ? shotBriefs(values, planned) : null;
       const cuts = briefs ? { shots: briefs } : {};
-      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...keptPerson(values), ...spokenVoice(values, sound), ...cuts });
+      const result = await startScene({ prompt: script, seconds: values.seconds, key, aspectRatio: values.aspectRatio, sound, notifyEmail: values.notifyEmail, ...image, ...keptPerson(values), ...spokenVoice(values, sound), ...cuts, ...referenceFor(values, 0, values.seconds) });
       if (!result.ok) return { ok: false, message: result.message, unsure: outcomeUnknown(result.code) };
       return {
         ok: true,

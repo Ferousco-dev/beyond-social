@@ -88,3 +88,17 @@ func TestTagKeepsTheUserAndSetsTheFeature(t *testing.T) {
 		t.Fatalf("job scope = %+v", job)
 	}
 }
+
+func TestAVideoWatchedToBeRemadeIsThoughtAboutAtLength(t *testing.T) {
+	var sent string
+	client := clientWith(t, &captureRecorder{}, func(_ int32, body string) *http.Response {
+		sent = body
+		return jsonResponse(http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"{}"}],"role":"model"}}]}`)
+	})
+	if _, _, err := client.GenerateJSON(WithDeepThinking(context.Background()), "sys", "user", testSchema()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sent, `"thinkingLevel":"HIGH"`) {
+		t.Fatalf("deep thinking not asked for: %s", sent)
+	}
+}
