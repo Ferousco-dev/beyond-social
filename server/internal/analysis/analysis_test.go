@@ -443,3 +443,31 @@ func TestTheKeptCopyIsShownWhileTheVideoIsStillBeingWatched(t *testing.T) {
 		t.Fatalf("kept copy not shown while watching: %+v", midway)
 	}
 }
+
+func TestTheReplyShapeIsSimpleEnoughForGeminiAndTheReplyIsTrimmedHere(t *testing.T) {
+	var walk func(*genai.Schema)
+	walk = func(s *genai.Schema) {
+		if s == nil {
+			return
+		}
+		if s.MaxLength != nil || s.MaxItems != nil {
+			t.Fatalf("a length or count limit makes Gemini refuse the schema as too complex: %+v", s)
+		}
+		for _, p := range s.Properties {
+			walk(p)
+		}
+		walk(s.Items)
+	}
+	walk(schema())
+
+	scene := `{"start_seconds":0,"end_seconds":1,"visual":"v","action":"a","on_screen_text":"","shot":"","camera":"","presenter":"","says":"","transition":""}`
+	scenes := strings.TrimSuffix(strings.Repeat(scene+",", maxScenes+5), ",")
+	reply := `{"summary":"` + strings.Repeat("x", maxLongField+50) + `","hook":"","duration_seconds":5,"aspect_ratio":"9:16","scenes":[` + scenes + `],"voiceover":"","mood":"","style":"","pacing":"","camera_style":"","presenter_style":"","why_it_works":""}`
+	got, err := Decode([]byte(reply))
+	if err != nil {
+		t.Fatalf("a long reply must be trimmed, not refused: %v", err)
+	}
+	if len(got.Scenes) != maxScenes || len([]rune(got.Summary)) != maxLongField {
+		t.Fatalf("the reply was not trimmed: %d scenes, %d characters", len(got.Scenes), len([]rune(got.Summary)))
+	}
+}
