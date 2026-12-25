@@ -8,7 +8,7 @@ import { isPassingReadFailure } from "@/lib/go-api/read-failure";
 import { jobResponse } from "@/lib/go-api/schemas";
 
 export type AnalysisResult =
-  | { readonly status: "ok"; readonly job: { readonly id: string; readonly state: string; readonly stage: string | null; readonly progress: number; readonly analysis: AnalysisContent | null; readonly error: string | null } }
+  | { readonly status: "ok"; readonly job: { readonly id: string; readonly state: string; readonly stage: string | null; readonly progress: number; readonly analysis: AnalysisContent | null; readonly error: string | null; readonly sourceMediaId?: string } }
   | { readonly status: "unconfigured" }
   | { readonly status: "error"; readonly message: string }
   /** The read itself failed (the API was slow or asleep); the job carries on and the wait tries again. */
@@ -177,6 +177,7 @@ function analysisResult(job: z.infer<typeof jobResponse>["data"]): AnalysisResul
       progress: job.progress,
       analysis: content,
       error: job.error ?? null,
+      ...(source.success ? { sourceMediaId: source.data.media_id } : {}),
     },
   };
 }

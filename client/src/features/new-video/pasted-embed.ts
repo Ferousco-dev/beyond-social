@@ -1,11 +1,11 @@
 import { instagramEmbedUrl } from "../../lib/instagram/url.ts";
-import { parseTikTokPost, tikTokEmbedUrl } from "../../lib/tiktok/url.ts";
 import { youTubeEmbedUrl } from "../../lib/youtube/url.ts";
 
-/** The platform's own player for a pasted TikTok, Instagram or YouTube link, so it plays at once. Null for anything else. */
+/**
+ * The platform's own player for a pasted Instagram or YouTube link, so it plays at once. Null for
+ * anything else. TikTok's player stays blank in a page, so a TikTok waits for our own copy instead.
+ */
 export function pastedEmbedUrl(link: string): string | null {
-  const tikTok = parseTikTokPost(link.trim());
-  if (tikTok) return tikTokEmbedUrl(tikTok.videoId);
   let parsed: URL;
   try {
     parsed = new URL(link.trim());

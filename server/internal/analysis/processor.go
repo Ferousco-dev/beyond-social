@@ -127,7 +127,7 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	}
 	media.Start, media.End = clipOf(job.Input)
 	media.FPS = watchFPS
-	p.advance(ctx, job, jobs.Update{Stage: ptr(stageWatching), Progress: ptr(40)})
+	p.advance(ctx, job, jobs.Update{Stage: ptr(stageWatching), Progress: ptr(40), Result: map[string]any{"source": source}})
 
 	watchStart := p.now()
 	data, _, err := p.Watcher.GenerateJSONFromMedia(gemini.WithDeepThinking(gemini.TagJob(ctx, "video_analysis", job.UserID, job.ID)), system, prompt(job), []gemini.Media{media}, schema())

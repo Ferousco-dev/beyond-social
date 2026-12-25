@@ -43,7 +43,12 @@ export type ReferenceState =
  * `setState`. `cancelled` turns true once the form closes or a retry starts a
  * newer run, and from then on nothing is reported.
  */
-function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void }): void {
+function analyse(
+  cancelled: () => boolean,
+  setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void,
+  ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void },
+  kept: { readonly current: (mediaId: string) => void },
+): void {
   let request: ReferenceRequest | null = null;
   try {
     const raw = window.localStorage.getItem(REFERENCE_KEY);
@@ -88,6 +93,7 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
         check: async () => {
           const result = await readAnalysis(waitFor);
           if (result.status === "ok") setState((current) => (current.phase === "working" ? { phase: "working", progress: result.job.progress } : current));
+          if (result.status === "ok" && result.job.sourceMediaId && !cancelled()) kept.current(result.job.sourceMediaId);
           return result;
         },
         isDone: (result) => result.status !== "unread" && (result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed"),
@@ -108,16 +114,21 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
  * the form, so nobody waits on a loading screen. The request is kept in storage
  * until it finishes, so a reload carries on instead of losing it.
  */
-export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds: number | null) => void): { state: ReferenceState; retry: () => void; dismiss: () => void } {
+export function useReferenceScript(
+  onReady: (analysis: AnalysisContent, seconds: number | null) => void,
+  onKept: (mediaId: string) => void = () => undefined,
+): { state: ReferenceState; retry: () => void; dismiss: () => void } {
   const [state, setState] = useState<ReferenceState>({ phase: "idle" });
   const ready = useRef(onReady);
   ready.current = onReady;
+  const kept = useRef(onKept);
+  kept.current = onKept;
 
   const runs = useRef(0);
   const begin = useCallback(() => {
     runs.current += 1;
     const run = runs.current;
-    analyse(() => runs.current !== run, setState, ready);
+    analyse(() => runs.current !== run, setState, ready, kept);
   }, []);
   useOnMount(() => {
     begin();

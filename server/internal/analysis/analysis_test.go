@@ -114,10 +114,15 @@ type fakeWatcher struct {
 	deep  bool
 	// hang makes the model answer only when the step's time runs out.
 	hang bool
+	// during runs while the model is watching, to look at the job mid-way.
+	during func()
 }
 
 func (f *fakeWatcher) GenerateJSONFromMedia(ctx context.Context, sys, _ string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
 	f.calls++
+	if f.during != nil {
+		f.during()
+	}
 	if f.hang {
 		<-ctx.Done()
 		return nil, gemini.Usage{}, ctx.Err()
@@ -423,5 +428,18 @@ func TestALinkedReferenceVideoIsKeptSoTheVideoModelCanCopyItsMoves(t *testing.T)
 	failing.p.Handle(context.Background(), k)
 	if failing.after(k).Status != jobs.StatusCompleted {
 		t.Fatal("a reference that cannot be kept must still be watched")
+	}
+}
+
+func TestTheKeptCopyIsShownWhileTheVideoIsStillBeingWatched(t *testing.T) {
+	w := &fakeWatcher{reply: goodReply}
+	r := newRig(w, fakeResolver{url: "https://cdn.example/v.mp4"}, fakeFetcher{data: mp4})
+	r.p.Stored = &fakeStored{}
+	j := r.job(t, "https://www.tiktok.com/@a/video/1")
+	var midway map[string]any
+	w.during = func() { midway, _ = r.after(j).Result["source"].(map[string]any) }
+	r.p.Handle(context.Background(), j)
+	if midway["media_id"] != "30000000-0000-4000-8000-000000000001" {
+		t.Fatalf("kept copy not shown while watching: %+v", midway)
 	}
 }
