@@ -61,17 +61,17 @@ export function VideoSummary({
           <ImageIcon className="size-8" aria-hidden />
         </span>
         {reference ? (
-          <video src={reference} autoPlay muted loop playsInline aria-label="The video being copied" className="absolute inset-0 size-full object-cover" />
+          <video src={reference} controls loop playsInline preload="metadata" aria-label="The video being copied" className="absolute inset-0 z-10 size-full bg-black object-contain" />
         ) : player ? (
           <iframe src={player} title="The video being copied" allow="autoplay; encrypted-media; picture-in-picture" className="absolute inset-0 size-full border-0" />
         ) : cover?.url ? (
           <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(cover.url)})` }} />
         ) : null}
-        <span className="absolute left-2.5 top-2.5 inline-flex h-7 items-center gap-1.5 rounded-full bg-black/60 px-2.5 text-xs font-medium text-white">
+        <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex h-7 items-center gap-1.5 rounded-full bg-black/60 px-2.5 text-xs font-medium text-white">
           {logo ? <PlatformLogo platform={logo} colour={false} className="size-3" /> : null}
           <span className="tabular-nums">{values.aspectRatio}</span>
         </span>
-        {title ? (
+        {title && !reference ? (
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-3 pt-10">
             <span className="line-clamp-2 text-sm font-medium leading-snug text-white">{title}</span>
           </span>
