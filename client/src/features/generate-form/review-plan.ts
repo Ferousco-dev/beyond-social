@@ -15,14 +15,15 @@ export interface DraftPart {
 
 /** The same limits the server holds a plan to (server/internal/scenes and longplan). */
 const WORDS_PER_SECOND = 2.5;
+const TO_CAMERA_WORDS_PER_SECOND = 2;
 const SPARE_WORDS = 2;
 export const MAX_CUT_CHARS = 240;
 export const MAX_SHOWS_CHARS = 600;
 export const MAX_SAYS_CHARS = 400;
 
 /** The most words that can be said in this many seconds. */
-export function maxWords(seconds: number): number {
-  return Math.floor(seconds * WORDS_PER_SECOND) + SPARE_WORDS;
+export function maxWords(seconds: number, toCamera = false): number {
+  return Math.floor(seconds * (toCamera ? TO_CAMERA_WORDS_PER_SECOND : WORDS_PER_SECOND)) + SPARE_WORDS;
 }
 
 function change(parts: readonly DraftPart[], index: number, edit: (part: DraftPart) => DraftPart): DraftPart[] {
@@ -50,8 +51,9 @@ export function planProblem(parts: readonly DraftPart[]): string | null {
     const name = `Part ${index + 1}`;
     if (length(part.shows) === 0 || part.cuts?.some((cut) => length(cut.shows) === 0)) return `${name} has an empty shot. Say what it shows.`;
     if (length(part.shows) > MAX_SHOWS_CHARS || part.cuts?.some((cut) => length(cut.shows) > MAX_CUT_CHARS)) return `${name} has a shot that is too long. Shorten it.`;
-    if (length(part.says) > MAX_SAYS_CHARS || count(part.says) > maxWords(part.seconds)) {
-      return `${name} has too many words for ${part.seconds} seconds. Keep it to ${maxWords(part.seconds)}.`;
+    const most = maxWords(part.seconds, part.talk);
+    if (length(part.says) > MAX_SAYS_CHARS || count(part.says) > most) {
+      return `${name} has too many words for ${part.seconds} seconds. Keep it to ${most}.`;
     }
   }
   return null;

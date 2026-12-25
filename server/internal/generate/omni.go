@@ -103,10 +103,10 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 		prompt.WriteString("The audio clip is this person's own voice. Every word they say is in that voice.\n")
 	}
 	if len(req.Scenes) == 1 {
-		prompt.WriteString(b.castShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, MaxSingleRunes))
+		prompt.WriteString(b.castShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, MaxSingleRunes, sameFraming))
 	} else {
 		for i, s := range req.Scenes {
-			fmt.Fprintf(&prompt, "Shot %d, %d seconds: %s\n", i+1, s.Seconds, b.castShot(ctx, s.Prompt, s.Seconds, MaxShotRunes))
+			fmt.Fprintf(&prompt, "Shot %d, %d seconds: %s\n", i+1, s.Seconds, b.castShot(ctx, s.Prompt, s.Seconds, MaxShotRunes, sameFraming))
 		}
 	}
 	input["prompt"] = strings.TrimSpace(prompt.String())

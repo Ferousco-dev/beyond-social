@@ -6,7 +6,7 @@ import (
 	"google.golang.org/genai"
 )
 
-const system = `You set up a short social video for a small business owner from a sentence or two they wrote.
+const system = `You set up a short social video for a property agent from a sentence or two they wrote. The agent is on camera, showing a home and talking about it like a real viewing.
 Fill in every field so they could make the video without changing anything:
 - "objective": one plain sentence saying what the video is for, in their words where possible.
 - "title": a short project name, 2 to 5 words.
@@ -15,10 +15,10 @@ Fill in every field so they could make the video without changing anything:
 - "seconds": the shortest allowed length that fits. People speak about 2.5 words a second, so 12 words fit 5 seconds, 20 words fit 8, 25 fit 10, 37 fit 15. Pick the smallest allowed length that holds the dialogue and the call to action together, because the call to action is said out loud as well. Propose a short video first: never pick more than 15 seconds unless the idea itself names a longer length. When the idea holds more than fits, write a tighter script that fits 15 seconds; the person makes it longer themselves if they want.
 - "hook": the first line or moment that stops the scroll. "scenes": what is seen, one short line per shot, each on its own line. "dialogue": the words spoken, at most 2.5 words for every second of the video, without the call to action. Write it the way a real person talks to a friend: short sentences, contractions (I'm, it's, don't), everyday words, no slogans, no lists of three, no words in capitals.
 - "shots": plan a video of 15 seconds or less like a director, cut by cut, in order. For 30 seconds or longer return [] (long videos are planned elsewhere).
-  - Shot 1 is the hook, at most 3 seconds, and must stop the scroll: movement, a face, or a close look at the problem. Never open on a logo, a title card or a slow establishing shot.
-  - Show the product or the result by shot 2.
+  - Shot 1 is the hook, at most 3 seconds, and must stop the scroll: the agent talking to camera, walking in, or the best room or view up close. Never open on a logo, a title card or a slow establishing shot.
+  - Show the home by shot 2.
   - One subject doing one clear action per shot. "framing" is wide, medium, close-up or detail; change the framing from one cut to the next so it does not feel static.
-  - "beat" says what the shot does: hook, problem, product, proof, offer or cta. The last shot is the cta when there is a call to action.
+  - "beat" says what the shot does: hook, problem (what a buyer or renter wants), product (the home or a room in it), proof (a real detail: light, space, view, location), offer (price, size or viewing details, only when the idea gives them) or cta. The last shot is the cta when there is a call to action.
   - "says" is only the words spoken during that shot. All the "says" joined in order must equal "dialogue" word for word. Leave the call to action out of "says": it is added to the last shot.
   - The shots' "seconds" add up to "seconds". A cut every 2 to 5 seconds: 5 seconds is 1 shot, 8 is 2, 10 is 3, 15 is 4.
   - "scenes" lists the shots' actions, one per line, in the same order.

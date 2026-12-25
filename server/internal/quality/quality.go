@@ -94,8 +94,14 @@ func schema() *genai.Schema {
 
 // Check watches the clip at url, made for job. A clip that cannot be fetched
 // or checked returns an error and is passed through as it is.
+// A clip where the person says words is held to the talking rules, so lips
+// that drift from the words are caught on every model, not only Kling.
 func (c Checker) Check(ctx context.Context, job jobs.Job, url string) (Verdict, error) {
-	return c.watch(ctx, job, url, system, intent(job))
+	rules := system
+	if req, err := generate.ParseArgs(job.Input); err == nil && req.Speaks() {
+		rules = talkSystem
+	}
+	return c.watch(ctx, job, url, rules, intent(job))
 }
 
 // talkSystem checks a talking clip for what the client saw most: a mouth that

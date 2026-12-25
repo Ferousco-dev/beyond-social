@@ -34,8 +34,8 @@ test("a shot left empty is caught before any credit is spent", () => {
 
 test("more words than a part has time for are caught before any credit is spent", () => {
   const words = Array.from({ length: 40 }, () => "word").join(" ");
-  assert.match(planProblem(editSays(parts, 0, words)) ?? "", /Part 1.*27/);
-  assert.equal(planProblem(editSays(parts, 0, Array.from({ length: 27 }, () => "word").join(" "))), null);
+  assert.match(planProblem(editSays(parts, 0, words)) ?? "", /Part 1.*22/);
+  assert.equal(planProblem(editSays(parts, 0, Array.from({ length: 22 }, () => "word").join(" "))), null);
 });
 
 test("a cut over 240 characters is caught, because the video model would lose the end", () => {
@@ -56,4 +56,10 @@ test("the picked cast member is the one whose look the video uses, word for word
   assert.equal(chosenCast(cast, " Mei, 30s, red coat, a tea shop ", "9:16")?.id, "a");
   assert.equal(chosenCast(cast, "Mei, 30s, blue coat", "9:16"), null);
   assert.equal(chosenCast(cast, "Mei, wide", "9:16"), null);
+});
+
+test("a part said to camera holds fewer words than one heard over pictures, so the lips keep up", () => {
+  const words = Array.from({ length: 36 }, () => "word").join(" ");
+  assert.equal(planProblem([{ seconds: 15, shows: "The kitchen", says: words, talk: false }]), null);
+  assert.equal(planProblem([{ seconds: 15, shows: "She talks in the kitchen", says: words, talk: true }]), "Part 1 has too many words for 15 seconds. Keep it to 32.");
 });

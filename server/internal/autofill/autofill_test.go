@@ -262,3 +262,19 @@ func TestAChosenHookKindTellsTheWriterHowToOpen(t *testing.T) {
 		t.Fatalf("an unknown kind is refused, got %v", err)
 	}
 }
+
+func TestTheWritersWriteForAPropertyAgentShowingAHome(t *testing.T) {
+	for name, prompt := range map[string]string{"script": system, "captions": captionSystem} {
+		if !strings.Contains(prompt, "property agent") {
+			t.Errorf("the %s writer is not told it writes for a property agent", name)
+		}
+		for _, off := range []string{"small business", "business owner", "Show the product"} {
+			if strings.Contains(prompt, off) {
+				t.Errorf("the %s writer still writes for %q", name, off)
+			}
+		}
+	}
+	if !strings.Contains(system, "Show the home by shot 2") {
+		t.Error("the script writer must open the home by shot 2")
+	}
+}

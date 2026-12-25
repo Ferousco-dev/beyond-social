@@ -62,6 +62,11 @@ test("each stretch of the tour is told what the home video shows in it", () => {
 });
 
 test("words that cannot be said in the time are cut at a whole word", () => {
-  assert.equal(fitWords("one two three four five six seven eight nine ten", 3), "one two three four five six seven");
+  assert.equal(fitWords("one two three four five six seven eight nine ten", 3), "one two three four five six");
   assert.equal(fitWords("Short line.", 10), "Short line.");
+});
+
+test("a tour is said to camera, so its words are paced at two a second", () => {
+  const words = Array.from({ length: 40 }, (_, i) => `w${i}`).join(" ");
+  assert.equal(fitWords(words, 15).split(" ").length, 30);
 });

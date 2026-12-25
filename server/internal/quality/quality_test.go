@@ -40,13 +40,14 @@ func TestAVerdictIsBounded(t *testing.T) {
 }
 
 type model struct {
+	rules string
 	user  string
 	media []gemini.Media
 	err   error
 }
 
-func (m *model) GenerateJSONFromMedia(_ context.Context, _, user string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
-	m.user, m.media = user, media
+func (m *model) GenerateJSONFromMedia(_ context.Context, rules, user string, media []gemini.Media, _ *genai.Schema) ([]byte, gemini.Usage, error) {
+	m.rules, m.user, m.media = rules, user, media
 	return []byte(`{"has_problems":false,"score":8,"problems":[]}`), gemini.Usage{}, m.err
 }
 
@@ -95,5 +96,26 @@ func TestTheCheckJudgesThePromptTheModelWasGiven(t *testing.T) {
 	}
 	if !strings.Contains(m.user, "soft window light from the left") || strings.Contains(m.user, "Objective") {
 		t.Fatalf("the check reads what the model was told, not the brief: %q", m.user)
+	}
+}
+
+func TestAClipWhereThePersonTalksIsCheckedForLipsThatMissTheWords(t *testing.T) {
+	talking := map[string]any{"sound": true, "scenes": []any{map[string]any{"prompt": "She walks into the kitchen\nSays: This is the kitchen.", "seconds": float64(8)}}}
+	silent := map[string]any{"sound": true, "scenes": []any{map[string]any{"prompt": "She walks into the kitchen", "seconds": float64(8)}}}
+	muted := map[string]any{"scenes": []any{map[string]any{"prompt": "She walks in\nSays: This is the kitchen.", "seconds": float64(8)}}}
+	for name, c := range map[string]struct {
+		input map[string]any
+		talk  bool
+	}{"talking": {talking, true}, "no words": {silent, false}, "sound off": {muted, false}} {
+		m := &model{}
+		if _, err := (Checker{Model: m, Fetcher: fetcher{data: mp4}}).Check(context.Background(), jobs.Job{Input: c.input}, "https://cdn.kie/out.mp4"); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.rules == talkSystem; got != c.talk {
+			t.Errorf("%s: checked for lips %v, want %v", name, got, c.talk)
+		}
+		if !strings.Contains(m.user, "She walks") {
+			t.Errorf("%s: the check still reads what was asked: %q", name, m.user)
+		}
 	}
 }
