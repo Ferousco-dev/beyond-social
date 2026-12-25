@@ -45,6 +45,14 @@ Branch `feat/add-place-in-copy-form`. The Place picker hid itself when no place 
 
 Quick checks only (TEST-6): typecheck, lint, guards, the form tests. Not checked in a browser.
 
+### Pop captions and a caption-aware editor assistant (25 Dec 2026)
+
+- New caption look "Pop", like property-tour TikToks: one to three big words at a time in the middle, popping in as they are said, key words in their own colour. It is now the default for new captions.
+- Key words (numbers, place names, home features) are coloured on their own when captions are made.
+- The editor assistant can switch every caption to a look and colour chosen words, without asking first, when asked for captions "like the TikTok".
+- The assistant's reply format no longer has length limits, the same fix as the video analysis; long replies are trimmed instead.
+- Not checked in a browser or in an export yet.
+
 ### One short path to copy a video (25 Dec 2026)
 
 Branch `feat/copy-video-one-path`. Seetoh said copying a video was hard to follow.

@@ -43,7 +43,7 @@ const mediaFields = {
   speed: z.number().min(0.25).max(4).optional(),
 };
 
-export const CAPTION_PRESETS = ["classic", "karaoke", "pill", "box", "minimal"] as const;
+export const CAPTION_PRESETS = ["pop", "classic", "karaoke", "pill", "box", "minimal"] as const;
 export type CaptionPreset = (typeof CAPTION_PRESETS)[number];
 
 /** A video shown small in a circle over the main video. Position is its centre; size is its width as a share of the frame's width. */
@@ -68,6 +68,8 @@ const captionStyleSchema = z.object({
   size: z.number().min(8).max(200),
   /** Vertical position as a fraction of the frame height, 0 at the top. */
   y: z.number().min(0).max(1),
+  /** Words drawn in their own colour, keyed by the word in lower case without punctuation. */
+  keywords: z.record(z.string().max(40), hex).optional(),
 });
 export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 

@@ -21,7 +21,7 @@ import { makeId } from "../../lib/format";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { Field } from "./field";
 
-const PRESET_LABEL: Record<CaptionPreset, string> = { karaoke: "Karaoke", pill: "Pill", classic: "Classic", box: "Box", minimal: "Minimal" };
+const PRESET_LABEL: Record<CaptionPreset, string> = { pop: "Pop", karaoke: "Karaoke", pill: "Pill", classic: "Classic", box: "Box", minimal: "Minimal" };
 const SIZES = [{ label: "Small", value: 48 }, { label: "Medium", value: 64 }, { label: "Large", value: 84 }] as const;
 const POSITIONS = [{ label: "Top", value: 0.15 }, { label: "Middle", value: 0.5 }, { label: "Bottom", value: 0.8 }] as const;
 

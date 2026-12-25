@@ -354,3 +354,31 @@ test("making a scene again proposes it in the old clip's place, changes nothing,
   }
   assert.equal(applyOperations(project, [op({ op: "remake_scene", item_id: "a", text: "  " })], nextId).failures.length, 1);
 });
+
+test("the assistant can turn every caption into the pop look and colour key words in all of them", () => {
+  const style = { color: "#ffffff", size: 48, y: 0.8 };
+  let project = must(addItem(emptyProject(), "captions", { kind: "caption", id: "c1", start: 0, duration: 2, text: "I love the West side", style }));
+  project = must(addItem(project, "captions", { kind: "caption", id: "c2", start: 2, duration: 2, text: "with a pool downstairs", style }));
+  const changed = applyOperations(
+    project,
+    [op({ op: "set_caption_preset", text: "Pop" }), op({ op: "emphasize_words", text: "West Side, pool", color: "#3ddc84" }), op({ op: "set_caption_preset", text: "sparkly" })],
+    nextId,
+  );
+  assert.equal(changed.applied, 2);
+  assert.equal(changed.failures.length, 1);
+  for (const item of items(changed.project, "captions")) {
+    assert.ok(item.kind === "caption");
+    assert.equal(item.style.preset, "pop");
+    assert.equal(item.style.keywords?.["pool"], "#3ddc84");
+    assert.equal(item.style.keywords?.["west"], "#3ddc84");
+  }
+});
+
+test("captions made from speech default to the pop look with key words already coloured", () => {
+  const source = clip("a", 0, 4, 0) as Extract<Item, { kind: "video" }>;
+  const words = "this home has a pool and is 5 minutes away".split(" ").map((text, i) => ({ text, start: i * 0.35, end: i * 0.35 + 0.3 }));
+  const made = captionsFromWords(words, source, nextId);
+  assert.ok(made.length > 0);
+  assert.equal(made[0]!.style.preset, "pop");
+  assert.ok(made[0]!.style.keywords && "pool" in made[0]!.style.keywords);
+});
