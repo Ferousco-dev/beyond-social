@@ -6,8 +6,8 @@ import { useState } from "react";
 import { useDocumentEvent } from "@/lib/hooks/use-event";
 import { useTimeout } from "@/lib/hooks/use-timers";
 
-/** Held briefly at the end so a fast navigation still reads as a completed pass. */
-const SETTLE_MS = 220;
+/** A click that never led anywhere stops showing as loading after this long. */
+const GIVE_UP_MS = 60_000;
 
 function isInternalNavigation(event: MouseEvent): boolean {
   if (event.button !== 0) return false;
@@ -25,41 +25,25 @@ function isInternalNavigation(event: MouseEvent): boolean {
   return link.origin === window.location.origin && link.pathname !== window.location.pathname;
 }
 
-/**
- * True from the moment an in-app link is clicked until the new route has
- * rendered, so the header can show how far along the navigation is.
- */
-export interface RouteProgress {
-  /** A navigation is still in flight, so the bar should keep advancing. */
-  readonly navigating: boolean;
-  /** The bar is on screen, including the brief completing pass. */
-  readonly visible: boolean;
-}
-
-export function useRouteProgress(): RouteProgress {
+/** True from the moment an in-app link is clicked until the new page is on screen. */
+export function useRouteProgress(): boolean {
   const pathname = usePathname();
-  const [navigating, setNavigating] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [seenPath, setSeenPath] = useState(pathname);
 
   useDocumentEvent(
     "click",
     (event) => {
-      if (isInternalNavigation(event)) setNavigating(true);
+      if (isInternalNavigation(event)) setOpening(true);
     },
     true,
   );
 
-  const [seenPath, setSeenPath] = useState(pathname);
-  const [visible, setVisible] = useState(false);
-  const [wasNavigating, setWasNavigating] = useState(navigating);
   if (seenPath !== pathname) {
     setSeenPath(pathname);
-    setNavigating(false);
+    setOpening(false);
   }
-  if (wasNavigating !== navigating) {
-    setWasNavigating(navigating);
-    if (navigating) setVisible(true);
-  }
-  useTimeout(() => setVisible(false), !navigating && visible ? SETTLE_MS : null, navigating);
+  useTimeout(() => setOpening(false), opening ? GIVE_UP_MS : null, opening);
 
-  return { navigating, visible };
+  return opening;
 }

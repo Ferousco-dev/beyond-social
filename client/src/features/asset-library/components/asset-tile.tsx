@@ -7,89 +7,69 @@ import { AudioLines, Check, FolderInput, MoreHorizontal, Pause, Play, ShieldChec
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
+import { givenName } from "../labels";
 import { KIND_META, needsConsent, type LibraryGroup } from "../types";
 import type { ShownAsset } from "../use-asset-library";
 
 /** One asset: its preview, an editable label, consent for people, and a menu to file or delete it. */
 export function AssetTile({
   asset,
-  showKind,
   groups,
+  everywhere = false,
   onRelabel,
   onConsent,
   onMove,
   onRemove,
 }: {
   asset: ShownAsset;
-  showKind: boolean;
   groups: readonly LibraryGroup[];
+  /** It is in every asset, so deleting it takes it out of all of them. */
+  everywhere?: boolean;
   onRelabel: (label: string) => void;
   onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(asset.label);
-  const meta = KIND_META[asset.kind];
+  const [draft, setDraft] = useState<string | null>(null);
 
   function commit(): void {
-    setEditing(false);
-    const label = draft.trim();
+    const label = draft?.trim() ?? "";
+    setDraft(null);
     if (label !== "" && label !== asset.label) onRelabel(label);
-    else setDraft(asset.label);
   }
 
   if (asset.file_kind === "audio") {
-    return <AudioTile asset={asset} showKind={showKind} groups={groups} onConsent={onConsent} onMove={onMove} onRemove={onRemove} />;
+    return <AudioTile asset={asset} groups={groups} everywhere={everywhere} onConsent={onConsent} onMove={onMove} onRemove={onRemove} />;
   }
 
   return (
-    <li className={cn("group flex flex-col overflow-hidden rounded-xl border border-hairline bg-paper", asset.pending && "opacity-70")}>
-      <div className="relative aspect-[4/5] bg-cloud">
+    <li className={cn("flex w-24 shrink-0 flex-col gap-1.5", asset.pending && "opacity-70")}>
+      <div className={cn("relative size-24 overflow-hidden bg-paper", asset.kind === "face" ? "rounded-full" : "rounded-2xl")}>
         <Preview asset={asset} />
         {asset.pending ? (
           <span className="absolute inset-0 flex items-center justify-center bg-paper/40" aria-label="Uploading">
             <Spinner className="size-5" />
           </span>
-        ) : (
-          <TileMenu asset={asset} groups={groups} onMove={onMove} onRemove={onRemove} />
-        )}
+        ) : null}
       </div>
-
-      <div className="flex flex-col gap-1.5 p-3">
-        {editing ? (
-          <input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") commit();
-              if (event.key === "Escape") {
-                setDraft(asset.label);
-                setEditing(false);
-              }
-            }}
-            maxLength={60}
-            aria-label="Label"
-            autoFocus
-            className="-mx-1 h-7 rounded-md border border-hairline bg-paper px-1 text-sm font-medium text-ink focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
-          />
-        ) : (
-          <button
-            type="button"
-            disabled={asset.pending}
-            onClick={() => setEditing(true)}
-            title="Rename"
-            className="-mx-1 cursor-text truncate rounded-md px-1 text-left text-sm font-medium text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:hover:bg-transparent"
-          >
-            {asset.label}
-          </button>
-        )}
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
-          <span className="capitalize">{showKind ? meta.singular : asset.file_kind || meta.singular}</span>
-          <ConsentBadge asset={asset} onConsent={onConsent} />
-        </div>
+      <div className="flex h-7 items-center">
+        <input
+          value={draft ?? givenName(asset.label)}
+          disabled={asset.pending}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") setDraft(null);
+          }}
+          maxLength={60}
+          aria-label={`Name of ${asset.label}`}
+          placeholder="Name it"
+          className="h-7 min-w-0 flex-1 truncate border-0 bg-transparent text-[13px] font-semibold text-ink placeholder:font-medium placeholder:text-ink-soft focus:shadow-[inset_0_-1.5px_0_currentColor] focus:outline-none"
+        />
+        {asset.pending ? null : <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} />}
       </div>
+      <ConsentBadge asset={asset} onConsent={onConsent} />
     </li>
   );
 }
@@ -97,15 +77,15 @@ export function AssetTile({
 /** A sound is a slim row: play, name, menu. A big picture card has nothing to show for it. */
 function AudioTile({
   asset,
-  showKind,
   groups,
+  everywhere,
   onConsent,
   onMove,
   onRemove,
 }: {
   asset: ShownAsset;
-  showKind: boolean;
   groups: readonly LibraryGroup[];
+  everywhere: boolean;
   onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
@@ -119,7 +99,7 @@ function AudioTile({
     else audio.pause();
   };
   return (
-    <li className={cn("flex items-center gap-3 rounded-xl border border-hairline bg-paper p-2.5", asset.pending && "opacity-70")}>
+    <li className={cn("flex min-w-56 items-center gap-3 rounded-full bg-paper p-1.5 pr-2", asset.pending && "opacity-70")}>
       <button
         type="button"
         onClick={toggle}
@@ -134,32 +114,22 @@ function AudioTile({
       ) : null}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{asset.label}</p>
-        <div className="flex items-center gap-3 text-xs text-ink-soft">
-          <span className="capitalize">{showKind ? KIND_META[asset.kind].singular : "Track"}</span>
-          <ConsentBadge asset={asset} onConsent={onConsent} />
-        </div>
+        <p className="text-xs text-ink-soft">{KIND_META[asset.kind].plural.replace(/s$/u, "")}</p>
+        <ConsentBadge asset={asset} onConsent={onConsent} />
       </div>
-      {asset.pending ? null : <TileMenu asset={asset} groups={groups} onMove={onMove} onRemove={onRemove} inline />}
+      {asset.pending ? null : <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} />}
     </li>
   );
 }
 
-/** The consent step for a face or voice: a button until it is given, then a tick. Every tile shows it. */
+/** The consent step for a face or voice, shown until it is given. Every tile has it. */
 function ConsentBadge({ asset, onConsent }: { asset: ShownAsset; onConsent: () => void }) {
-  if (!needsConsent(asset.kind) || asset.pending) return null;
-  if (asset.consent_at !== null) {
-    return (
-      <span className="inline-flex items-center gap-1 text-success">
-        <Check className="size-3.5" aria-hidden />
-        Consented
-      </span>
-    );
-  }
+  if (!needsConsent(asset.kind) || asset.pending || asset.consent_at !== null) return null;
   return (
     <button
       type="button"
       onClick={onConsent}
-      className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
     >
       <ShieldCheck className="size-3.5" aria-hidden />
       Confirm consent
@@ -195,28 +165,22 @@ const itemClass =
 function TileMenu({
   asset,
   groups,
+  everywhere,
   onMove,
   onRemove,
-  inline = false,
 }: {
   asset: ShownAsset;
   groups: readonly LibraryGroup[];
+  everywhere: boolean;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
-  /** Sits in a row and always shows, instead of floating over a picture on hover. */
-  inline?: boolean;
 }) {
   const current = asset.group_id ?? null;
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={`Options for ${asset.label}`}
-        className={cn(
-          "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-primary",
-          inline
-            ? "hover:bg-cloud"
-            : "absolute right-2 top-2 bg-paper/90 opacity-0 shadow-sm transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100",
-        )}
+        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none"
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </DropdownMenu.Trigger>
@@ -226,7 +190,7 @@ function TileMenu({
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger className={itemClass}>
                 <FolderInput className="size-4 text-ink-soft" aria-hidden />
-                Move to group
+                Move to
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.SubContent sideOffset={4} className="z-50 max-h-72 min-w-44 overflow-y-auto rounded-lg border border-hairline bg-paper p-1 text-ink shadow-card">
@@ -240,7 +204,7 @@ function TileMenu({
                     <>
                       <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
                       <DropdownMenu.Item onSelect={() => onMove(null)} className={itemClass}>
-                        Take out of group
+                        Other files
                       </DropdownMenu.Item>
                     </>
                   ) : null}
@@ -250,7 +214,7 @@ function TileMenu({
           ) : null}
           <DropdownMenu.Item onSelect={onRemove} className={cn(itemClass, "text-destructive")}>
             <Trash2 className="size-4" aria-hidden />
-            Delete
+            {everywhere ? "Delete from every asset" : "Delete"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

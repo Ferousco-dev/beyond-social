@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode } from "react";
 
 import { CircleDashed } from "@/components/icons";
-import { useDraft } from "@/features/generate-form/continue-draft";
+import { useDraft } from "@/features/generate-form/use-draft";
 import { cn } from "@/lib/utils";
 
 const NEW_VIDEO = "/dashboard/videos/new";

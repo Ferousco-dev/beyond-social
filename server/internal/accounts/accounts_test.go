@@ -12,6 +12,11 @@ type fakeStore struct{ p Profile }
 
 func (f fakeStore) Ensure(context.Context, string, string, string) (Profile, error) { return f.p, nil }
 
+func (f fakeStore) MarkEmailVerified(context.Context, string) (Profile, error) {
+	p, now := f.p, time.Now()
+	p.EmailVerifiedAt = &now
+	return p, nil
+}
 func (fakeStore) MarkGranted(context.Context, string) error { return nil }
 func (f fakeStore) SetDisplayName(_ context.Context, id, name string) (Profile, error) {
 	p := f.p
@@ -28,13 +33,13 @@ func (g *countingGranter) SignupGrant(context.Context, string, string) error {
 }
 
 func TestActiveGrantsOnlyUntilMarked(t *testing.T) {
-	g := &countingGranter{}
-	svc := NewService(fakeStore{p: Profile{ID: "u1"}}).WithGranter(g)
+	g, verified := &countingGranter{}, time.Now()
+	svc := NewService(fakeStore{p: Profile{ID: "u1", EmailVerifiedAt: &verified}}).WithGranter(g)
 	if _, err := svc.Active(context.Background(), "u1", "a@b.c", "A"); err != nil || g.calls != 1 {
 		t.Fatalf("calls=%d err=%v", g.calls, err)
 	}
 	granted := time.Now()
-	svc = NewService(fakeStore{p: Profile{ID: "u1", GrantedAt: &granted}}).WithGranter(g)
+	svc = NewService(fakeStore{p: Profile{ID: "u1", EmailVerifiedAt: &verified, GrantedAt: &granted}}).WithGranter(g)
 	if _, err := svc.Active(context.Background(), "u1", "a@b.c", "A"); err != nil || g.calls != 1 {
 		t.Fatalf("a granted profile must not be granted again: calls=%d", g.calls)
 	}
@@ -128,5 +133,18 @@ func TestDeletingNeedsTheEmailAndRemovesTheSignInFirst(t *testing.T) {
 	remover.err = nil
 	if err := svc.Delete(ctx, "u1", "a@b.c", " A@B.C ", remover); err != nil || !store.deleted {
 		t.Fatalf("delete: %v deleted=%v", err, store.deleted)
+	}
+}
+
+func TestWelcomeCreditsWaitForAProvenEmail(t *testing.T) {
+	g, ctx := &countingGranter{}, context.Background()
+	svc := NewService(fakeStore{p: Profile{ID: "u1"}}).WithGranter(g)
+	p, err := svc.ActiveWithDetails(ctx, "u1", "a@b.c", "A", RegistrationDetails{})
+	if err != nil || g.calls != 0 || p.EmailVerifiedAt != nil {
+		t.Fatalf("an unproven address earned credits: calls=%d verified=%v err=%v", g.calls, p.EmailVerifiedAt, err)
+	}
+	p, err = svc.ActiveWithDetails(ctx, "u1", "a@b.c", "A", RegistrationDetails{EmailProven: true})
+	if err != nil || g.calls != 1 || p.EmailVerifiedAt == nil {
+		t.Fatalf("a code from the inbox was not counted at once: calls=%d verified=%v err=%v", g.calls, p.EmailVerifiedAt, err)
 	}
 }

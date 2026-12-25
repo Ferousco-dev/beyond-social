@@ -40,6 +40,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
+	"github.com/Ferousco-dev/beyond-social/server/internal/onboarding"
 	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"github.com/Ferousco-dev/beyond-social/server/internal/providers"
 	"github.com/Ferousco-dev/beyond-social/server/internal/publish"
@@ -196,7 +197,6 @@ func run() error {
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
 	if mixer.Available() {
 		clipBuilder.Level = mixer.Leveled
-		clipBuilder.Reference = mixer.ReferenceClip
 	} else {
 		slog.Warn("ffmpeg not found; voice samples are sent at the loudness they were recorded")
 	}
@@ -333,6 +333,7 @@ func run() error {
 		Insights:               insightsService,
 		AssetGroups:            assetService,
 		AssetLibrary:           assetLibrary,
+		Onboarding:             onboarding.NewService(database.NewOnboardingStore(pool), assetLibrary),
 		Cast:                   cast.NewService(castStore, mediaService),
 		Series:                 series.NewService(database.NewSeriesStore(pool)),
 		VoiceLinks:             voicelink.NewService(database.NewVoiceLinkStore(pool)),

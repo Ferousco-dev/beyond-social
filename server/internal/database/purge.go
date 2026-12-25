@@ -86,7 +86,7 @@ func (s *PurgeStore) Erase(ctx context.Context, userID string) error {
 	// What is left of the profile is a stub the kept records point to.
 	if _, err := tx.Exec(ctx, `
 		update public.profiles
-		set email = 'deleted-' || id::text || '@deleted.invalid', display_name = '', purged_at = now()
+		set email = 'deleted-' || id::text || '@deleted.invalid', display_name = '', phone = '', business_name = '', purged_at = now()
 		where id = $1 and deleted_at is not null`, userID); err != nil {
 		return err
 	}

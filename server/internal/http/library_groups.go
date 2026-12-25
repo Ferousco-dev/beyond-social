@@ -16,6 +16,7 @@ type LibraryGroups interface {
 	ListGroups(ctx context.Context, userID string) ([]assetlib.Group, error)
 	CreateGroup(ctx context.Context, userID, name string) (assetlib.Group, error)
 	RenameGroup(ctx context.Context, userID, id, name string) (assetlib.Group, error)
+	NoteGroup(ctx context.Context, userID, id, about string) (assetlib.Group, error)
 	DeleteGroup(ctx context.Context, userID, id string) error
 	Assign(ctx context.Context, userID, assetID, groupID string) (assetlib.Asset, error)
 }
@@ -64,6 +65,26 @@ func (a *App) renameLibraryGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	group, err := a.deps.LibraryGroups.RenameGroup(r.Context(), identity.UserID, id, req.Name)
+	if err != nil {
+		writeLibraryGroupError(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, group)
+}
+
+// noteLibraryGroup saves what the person wrote about a group.
+func (a *App) noteLibraryGroup(w http.ResponseWriter, r *http.Request) {
+	identity, id, ok := a.groupTarget(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		About string `json:"about"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	group, err := a.deps.LibraryGroups.NoteGroup(r.Context(), identity.UserID, id, req.About)
 	if err != nil {
 		writeLibraryGroupError(w, r, err)
 		return

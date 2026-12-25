@@ -69,7 +69,7 @@ export function CreditShortfallDialog({
         <Dialog.Content className="fixed left-1/2 top-1/2 z-[60] max-h-[92dvh] w-[min(400px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-hairline bg-paper text-ink shadow-2xl focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
           <div className="relative bg-primary/10 px-5 pb-2 pt-5">
             <Dialog.Close asChild>
-              <button type="button" aria-label="Close" className="absolute right-2.5 top-2.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary pointer-coarse:size-11">
+              <button type="button" aria-label="Close" className="absolute right-2.5 top-2.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none pointer-coarse:size-11">
                 <X className="size-[18px]" aria-hidden />
               </button>
             </Dialog.Close>

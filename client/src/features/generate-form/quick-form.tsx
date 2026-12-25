@@ -14,7 +14,7 @@ import { type GenerateFormValues } from "./types";
 import { StylePicker } from "./style-picker";
 
 const areaClass =
-  "w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
+  "w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30";
 
 function Section({
   title,
@@ -113,7 +113,7 @@ export function QuickForm({
                   maxLength={120}
                   placeholder={values.objective.trim().slice(0, 120) || "Untitled project"}
                   aria-label="Project title"
-                  className="h-9 w-full rounded-[10px] border border-hairline bg-paper px-3 text-[13px] text-ink placeholder:text-ink-soft/70 focus:border-ink/30 focus:outline-none focus:ring-4 focus:ring-ink/5"
+                  className="h-9 w-full rounded-[10px] border border-hairline bg-paper px-3 text-[13px] text-ink placeholder:text-ink-soft/70 focus:border-ink/30 focus:outline-none"
                 />
               </Section>
             </div>

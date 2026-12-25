@@ -169,7 +169,7 @@ function PriceRowView({
               value={draft.credits}
               onChange={(event) => onChange({ ...draft, credits: event.target.value })}
               className={cn(
-                "h-8 w-14 rounded-lg border bg-paper px-2 text-right text-sm tabular-nums text-ink focus:outline-none focus:ring-4 focus:ring-ink/5",
+                "h-8 w-14 rounded-lg border bg-paper px-2 text-right text-sm tabular-nums text-ink focus:outline-none",
                 credits === null ? "border-destructive" : "border-hairline focus:border-ink/30",
               )}
             />

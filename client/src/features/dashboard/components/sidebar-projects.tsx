@@ -9,7 +9,7 @@ import { usePolling } from "@/lib/hooks/use-timers";
 
 import { recentLongVideos } from "../generating-actions";
 
-import { useDraft } from "@/features/generate-form/continue-draft";
+import { useDraft } from "@/features/generate-form/use-draft";
 
 import { SidebarDraftRow } from "./sidebar-draft-row";
 import { SidebarProjectRow } from "./sidebar-project-row";

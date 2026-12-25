@@ -23,11 +23,16 @@ export type LibraryAsset = z.infer<typeof libraryAssetSchema>;
 export const libraryGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** "person" is the face and voice saved at setup. Every asset shares it. */
+  kind: z.string().default(""),
+  /** What the person noted about it. The script reads it. */
+  about: z.string().default(""),
   created_at: z.string(),
 });
 export type LibraryGroup = z.infer<typeof libraryGroupSchema>;
 
 export const MAX_GROUP_NAME = 40;
+export const MAX_GROUP_NOTES = 500;
 
 interface KindMeta {
   readonly plural: string;

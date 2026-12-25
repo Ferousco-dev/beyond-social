@@ -1,8 +1,5 @@
 "use client";
 
-import { env } from "@/lib/env";
-import { createClient } from "@/lib/supabase/client";
-
 /** A safety check in case a push is missed, for example while the socket reconnects. */
 const BACKSTOP_MS = 15_000;
 
@@ -49,14 +46,13 @@ export function waitForJob<T>({ jobId, check, isDone, timeoutMs, alive, events =
     const backstop = setInterval(() => void look(), BACKSTOP_MS);
     const deadline = setTimeout(() => finish(null), timeoutMs);
 
-    const base = env.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
-    if (base === "") return;
-    void createClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (settled || !data.session) return;
-        const token = data.session.access_token;
-        socket = new WebSocket(`${base.replace(/^http/, "ws")}/ws`);
+    void look();
+    void import("./socket-session")
+      .then((module) => module.socketSession())
+      .then((session) => {
+        if (settled || !session) return;
+        const { url, token } = session;
+        socket = new WebSocket(url);
         socket.onopen = () => socket?.send(JSON.stringify({ type: "auth", token }));
         socket.onmessage = (message: MessageEvent<string>) => {
           try {
@@ -68,7 +64,7 @@ export function waitForJob<T>({ jobId, check, isDone, timeoutMs, alive, events =
             // Not an event we understand.
           }
         };
-      });
-    void look();
+      })
+      .catch(() => undefined);
   });
 }

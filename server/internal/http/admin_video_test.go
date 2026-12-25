@@ -8,6 +8,7 @@ import (
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/accounts"
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 )
 
 func TestKling4CannotBeTurnedOnWithoutItsPriceAndStaysHiddenWhileOff(t *testing.T) {
@@ -38,6 +39,18 @@ func TestKling4CannotBeTurnedOnWithoutItsPriceAndStaysHiddenWhileOff(t *testing.
 	}
 	if res := send(h, http.MethodPut, "/api/v1/admin/video-settings", h.token(t, alice), `{"engine":"","hero_photos":false}`); res.Code == http.StatusOK || settings.values[VideoEngineKey] != "kling-4.0" {
 		t.Fatalf("only an admin switches models: %d", res.Code)
+	}
+}
+
+func TestSeedanceIsTheModelUntilAnAdminPicksAnother(t *testing.T) {
+	settings := &memEmail{values: map[string]string{}}
+	engine := VideoEngine(settings)
+	if got := engine(t.Context()); got != generate.EngineSeedance2 {
+		t.Fatalf("nothing picked is Seedance 2.0, got %q", got)
+	}
+	settings.values[VideoEngineKey] = generate.EngineKling3
+	if got := engine(t.Context()); got != generate.EngineKling3 {
+		t.Fatalf("an admin can still pick Kling 3.0, got %q", got)
 	}
 }
 

@@ -1,10 +1,9 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { useCallback, useRef, useState } from "react";
 
 import { confirmAttachment, requestAttachmentUpload } from "@/features/conversation/media-actions";
-import { env } from "@/lib/env";
+import { browserSupabase } from "@/lib/supabase/on-demand";
 
 import { exportBlocker } from "../core/export-ready.ts";
 import { postExport } from "../export-actions";
@@ -56,8 +55,8 @@ function download(blob: Blob, name: string): void {
 async function upload(blob: Blob, title: string): Promise<string> {
   const slot = await requestAttachmentUpload({ name: `${title || "video"}.mp4`, mimeType: "video/mp4", size: blob.size });
   if (slot.status !== "ok") throw new ExportError(slot.message);
-  const storage = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-  const { error } = await storage.storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "video/mp4" });
+  const supabase = await browserSupabase();
+  const { error } = await supabase.storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "video/mp4" });
   if (error) throw new ExportError("The upload did not finish. Try again.");
   const confirmed = await confirmAttachment(slot.id);
   if (confirmed.status !== "ok") throw new ExportError(confirmed.message);

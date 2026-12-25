@@ -173,39 +173,3 @@ func probeVideo(t *testing.T, r Runner, data []byte) (width, height int, fps str
 	fmt.Sscan(fields[3], &seconds)
 	return width, height, fields[2], seconds
 }
-
-func TestAReferenceClipIsCutSilentAndSizedTheWaySeedanceTakesIt(t *testing.T) {
-	r := Find()
-	if !r.Available() {
-		t.Skip("ffmpeg not installed")
-	}
-	out := filepath.Join(t.TempDir(), "tall.mp4")
-	render := []string{"-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1080x1920:rate=25:duration=6", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", out}
-	if b, err := exec.Command(r.Path, render...).CombinedOutput(); err != nil {
-		t.Skipf("cannot render a test clip: %v %s", err, b)
-	}
-	tall, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	clip, err := r.ReferenceClip(context.Background(), tall, 1, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := streams(t, r, clip); got != "video" {
-		t.Fatalf("the reference keeps more than its picture: %s", got)
-	}
-	w, h, fps, seconds := probeVideo(t, r, clip)
-	if pixels := w * h; pixels < 409600 || pixels > 927408 {
-		t.Fatalf("%dx%d is outside the size Seedance takes", w, h)
-	}
-	if ratio := float64(w) / float64(h); ratio < 0.5 || ratio > 0.62 {
-		t.Fatalf("the shape changed: %dx%d", w, h)
-	}
-	if fps != "30/1" {
-		t.Fatalf("frame rate = %s", fps)
-	}
-	if seconds < 2.8 || seconds > 3.2 {
-		t.Fatalf("cut to %.2f seconds, not 3", seconds)
-	}
-}

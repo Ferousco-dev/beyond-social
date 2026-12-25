@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,10 @@ type claims struct {
 	Role  string `json:"role"`
 	// SessionID is the sign-in session the token belongs to. Signing out ends it.
 	SessionID string `json:"session_id"`
+	// Methods is how the person signed in. A code from their inbox is "otp".
+	Methods []struct {
+		Method string `json:"method"`
+	} `json:"amr"`
 	// Supabase copies the sign-up metadata (name) into the access token.
 	Meta struct {
 		FullName     string `json:"full_name"`
@@ -102,6 +107,11 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Identity, error) {
 	return Identity{
 		UserID: c.Subject, Email: c.Email, Role: c.Role, Name: name, SessionID: c.SessionID,
 		Phone: c.Meta.Phone, BusinessName: c.Meta.BusinessName, Industry: c.Meta.Industry,
+		EmailProven: slices.ContainsFunc(c.Methods, func(m struct {
+			Method string `json:"method"`
+		}) bool {
+			return m.Method == "otp"
+		}),
 	}, nil
 }
 

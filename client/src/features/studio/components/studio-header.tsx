@@ -67,7 +67,7 @@ export function StudioHeader({ backHref }: { backHref: string }) {
             if (window.location.pathname === from) window.location.assign(backHref);
           }, LEAVE_FALLBACK_MS);
         }}
-        className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none"
       >
         {leaving ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowLeft className="size-4" aria-hidden />}
       </Link>

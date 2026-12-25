@@ -70,12 +70,41 @@ type Request struct {
 	// PlaceMediaIDs are the person's own photos of the real place this clip is
 	// set in, such as the rooms of a home. Seedance follows them as they are.
 	PlaceMediaIDs []string
-	// ReferenceMediaID is a video the person wants copied: its camera moves,
-	// framing and the way the presenter moves. Only Seedance is shown it, and
-	// only with a picked person; the clip then costs double.
-	ReferenceMediaID string
-	// ReferenceStart is where in the reference this clip's moves start, in seconds.
-	ReferenceStart float64
+	// OnScreen says what the clip shows when the person checked it line by
+	// line: OnScreenPerson or OnScreenPlace. The clip is then made from their
+	// saved pictures and the words they read, with nothing drawn or rewritten.
+	// Empty leaves both to the server.
+	OnScreen string
+}
+
+const (
+	// OnScreenPerson is the person talking to the camera in their own photo.
+	OnScreenPerson = "person"
+	// OnScreenPlace is a saved picture on its own. The person is heard over
+	// it and never seen.
+	OnScreenPlace = "place"
+)
+
+// checkOnScreen holds a checked clip to the pictures it needs.
+func (r Request) checkOnScreen() error {
+	switch r.OnScreen {
+	case "":
+		return nil
+	case OnScreenPerson:
+		if r.PersonMediaID != "" {
+			return nil
+		}
+	case OnScreenPlace:
+		if r.PersonMediaID != "" && r.ImageMediaID != "" && r.ImageMediaID != r.PersonMediaID {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: what is on screen does not match the pictures", ErrInvalid)
+}
+
+// ShowsPerson says whether the picked person is seen in the clip.
+func (r Request) ShowsPerson() bool {
+	return r.PersonMediaID != "" && r.OnScreen != OnScreenPlace
 }
 
 // Engines.
@@ -92,6 +121,9 @@ const (
 	// EngineAuto is an admin setting, never a clip's engine: Gemini picks one
 	// of the models switched on for automatic choice, per clip.
 	EngineAuto = "auto"
+	// DefaultEngine makes every clip until an admin picks another model: it
+	// takes the person's real photo, their real rooms and their own voice.
+	DefaultEngine = EngineSeedance2
 )
 
 // Engines lists every model a clip can be made with, Kling 3.0 first.
@@ -121,27 +153,8 @@ func KnownEngine(engine string) bool {
 	return false
 }
 
-// MaxReferenceStart is the latest point in a reference video a clip's moves
-// may start from: ten minutes, past the end of any short video.
-const MaxReferenceStart = 600
-
 // MaxLookRunes bounds the look line, as the form's continuity field does.
 const MaxLookRunes = 300
-
-// UsesReference says whether the video model is shown the reference video.
-// Only Seedance takes one, and only for a clip of a picked person.
-func (r Request) UsesReference() bool {
-	return r.ReferenceMediaID != "" && r.PersonMediaID != "" && IsSeedance(r.Engine)
-}
-
-// BilledSeconds is what the clip is charged for: its length, counted twice
-// when the video model is also shown the reference video.
-func (r Request) BilledSeconds() int {
-	if r.UsesReference() {
-		return 2 * r.TotalSeconds()
-	}
-	return r.TotalSeconds()
-}
 
 // TotalSeconds is the length of the clip.
 func (r Request) TotalSeconds() int {
@@ -191,13 +204,7 @@ func (r Request) Validate() error {
 			return fmt.Errorf("%w: unknown picture", ErrInvalid)
 		}
 	}
-	if r.ReferenceStart < 0 || r.ReferenceStart > MaxReferenceStart {
-		return fmt.Errorf("%w: the reference starts at 0 to %d seconds", ErrInvalid, MaxReferenceStart)
-	}
-	if r.ReferenceMediaID == "" && r.ReferenceStart != 0 {
-		return fmt.Errorf("%w: a reference start needs a reference video", ErrInvalid)
-	}
-	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID, r.ReferenceMediaID} {
+	for _, id := range []string{r.ImageMediaID, r.PersonMediaID, r.VoiceMediaID} {
 		if id == "" {
 			continue
 		}
@@ -208,7 +215,7 @@ func (r Request) Validate() error {
 	if r.VoiceMediaID != "" && r.PersonMediaID == "" {
 		return fmt.Errorf("%w: a voice goes with a picked person", ErrInvalid)
 	}
-	return nil
+	return r.checkOnScreen()
 }
 
 // ParseArgs reads a request from workflow step arguments, which arrive as
@@ -217,7 +224,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start", "on_screen":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -249,14 +256,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Engine, _ = args["engine"].(string)
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
-	r.ReferenceMediaID, _ = args["reference_media_id"].(string)
-	if start, given := args["reference_start"]; given {
-		n, ok := start.(float64)
-		if !ok {
-			return Request{}, fmt.Errorf("%w: the reference start is malformed", ErrInvalid)
-		}
-		r.ReferenceStart = n
-	}
+	r.OnScreen, _ = args["on_screen"].(string)
 	if places, given := args["place_media_ids"]; given {
 		list, ok := places.([]any)
 		if !ok {
@@ -323,11 +323,8 @@ func (r Request) Args() map[string]any {
 		}
 		args["place_media_ids"] = places
 	}
-	if r.ReferenceMediaID != "" {
-		args["reference_media_id"] = r.ReferenceMediaID
-		if r.ReferenceStart > 0 {
-			args["reference_start"] = r.ReferenceStart
-		}
+	if r.OnScreen != "" {
+		args["on_screen"] = r.OnScreen
 	}
 	return args
 }
@@ -346,7 +343,7 @@ type Service struct {
 }
 
 func NewService(j Jobs) *Service {
-	return &Service{jobs: j, engine: func(context.Context) string { return EngineKling3 }}
+	return &Service{jobs: j, engine: func(context.Context) string { return DefaultEngine }}
 }
 
 // WithEngine reads the video model an admin chose for new clips.
@@ -368,7 +365,7 @@ func (s *Service) Engine(ctx context.Context) string {
 	if engine := s.engine(ctx); engine == EngineAuto || KnownEngine(engine) {
 		return engine
 	}
-	return EngineKling3
+	return DefaultEngine
 }
 
 // Candidates are the models a new clip may be made with: the admin's choice,
@@ -387,7 +384,7 @@ func (s *Service) Candidates(ctx context.Context) []string {
 		}
 	}
 	if len(out) == 0 {
-		return []string{EngineKling3}
+		return []string{DefaultEngine}
 	}
 	return out
 }

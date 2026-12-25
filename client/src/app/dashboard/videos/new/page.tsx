@@ -1,25 +1,17 @@
 import { type Metadata } from "next";
-import { type Route } from "next";
-import { ArrowLeft } from "@/components/icons";
-import Link from "next/link";
 import { type ReactNode } from "react";
 
 import { formatPrice } from "@/features/billing/format";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { goApi } from "@/lib/go-api/client";
-import { creditsResponse, plansResponse } from "@/lib/go-api/schemas";
-import { GenerateFormShell } from "@/features/generate-form/generate-form-shell";
+import { plansResponse } from "@/lib/go-api/schemas";
+import { MakeVideo } from "@/features/check-video/components/make-video";
 
-export const metadata: Metadata = { title: "Configure video" };
+export const metadata: Metadata = { title: "Your video" };
 
-/**
- * Main generation page: Configure video on one screen. Selections that need a backend read
- * it here; the brief and approved script arrive from the New Video flow
- * through the browser.
- */
+/** Where a video is checked before it is made. What it is about arrives from New Video through the browser. */
 export default async function VideosNewPage(): Promise<ReactNode> {
-  const [credits, user, plans] = await Promise.all([
-    goApi("/api/v1/credits", creditsResponse),
+  const [user, plans] = await Promise.all([
     getCurrentUser(),
     goApi("/api/v1/plans", plansResponse, { anonymous: true }),
   ]);
@@ -29,20 +21,7 @@ export default async function VideosNewPage(): Promise<ReactNode> {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
-      <Link
-        href={"/dashboard/new" as Route}
-        prefetch
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-hairline bg-paper pl-2.5 pr-3.5 text-xs font-medium text-ink transition-colors hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink/40"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden />
-        New Video
-      </Link>
-      <header className="mt-5">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Configure video</h1>
-      </header>
-      <div className="mt-6">
-        <GenerateFormShell balance={credits.ok ? credits.data.data.balance : null} proPrice={proPrice} />
-      </div>
+      <MakeVideo balance={user.credits} proPrice={proPrice} />
     </div>
   );
 }

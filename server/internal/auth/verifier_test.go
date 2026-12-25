@@ -41,6 +41,22 @@ func TestVerifyCarriesRegistrationMetadataFromSignedClaims(t *testing.T) {
 	}
 }
 
+func TestOnlyACodeFromTheInboxProvesTheEmail(t *testing.T) {
+	key := newECKey(t)
+	srv := newJWKSServer(t, map[string]*ecdsa.PrivateKey{"k1": key})
+	v := newTestVerifier(srv.URL, "")
+	for method, want := range map[string]bool{"password": false, "otp": true, "": false} {
+		claims := baseClaims()
+		if method != "" {
+			claims["amr"] = []map[string]any{{"method": method, "timestamp": 1}}
+		}
+		id, err := v.Verify(t.Context(), signES256(t, "k1", key, claims))
+		if err != nil || id.EmailProven != want {
+			t.Errorf("signed in by %q: proven = %v, %v", method, id.EmailProven, err)
+		}
+	}
+}
+
 func TestVerifyRejectsInvalidTokens(t *testing.T) {
 	key := newECKey(t)
 	other := newECKey(t)

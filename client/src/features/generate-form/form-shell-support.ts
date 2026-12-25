@@ -36,6 +36,8 @@ export interface AvatarPack {
   readonly environment?: string;
   /** Every place of a video started from a group on Assets, in order. */
   readonly places?: readonly string[];
+  /** The shape picked in the box. */
+  readonly ratio?: GenerateFormValues["aspectRatio"];
 }
 
 export function readJSON<T>(key: string): T | null {

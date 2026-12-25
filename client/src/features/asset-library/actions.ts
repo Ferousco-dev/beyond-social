@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 
-import { ASSET_KINDS, MAX_GROUP_NAME, libraryAssetSchema, libraryGroupSchema, type LibraryAsset, type LibraryGroup } from "./types";
+import { ASSET_KINDS, MAX_GROUP_NAME, MAX_GROUP_NOTES, libraryAssetSchema, libraryGroupSchema, type LibraryAsset, type LibraryGroup } from "./types";
 
 type Failure = { readonly status: "unconfigured" } | { readonly status: "error"; readonly message: string };
 export type AssetResult = { readonly status: "ok"; readonly asset: LibraryAsset } | Failure;
@@ -20,6 +20,18 @@ export async function listLibraryAssets(): Promise<{ readonly status: "ok"; read
   if (!isGoApiConfigured()) return unconfigured;
   const result = await goApi("/api/v1/assets", listResponse);
   return result.ok ? { status: "ok", assets: result.data.data } : { status: "error", message: result.message };
+}
+
+export interface SavedLibrary {
+  readonly list: Awaited<ReturnType<typeof listLibraryAssets>>;
+  readonly groups: readonly LibraryGroup[];
+  readonly readAt: number;
+}
+
+/** Everything saved, read while a page is being made so it arrives with it. */
+export async function readLibrary(): Promise<SavedLibrary> {
+  const [list, groups] = await Promise.all([listLibraryAssets(), listLibraryGroups()]);
+  return { list, groups, readAt: Date.now() };
 }
 
 const createSchema = z.object({ kind: z.enum(ASSET_KINDS), label: labelSchema, mediaId: idSchema, groupId: idSchema.optional() });
@@ -87,6 +99,14 @@ export async function renameLibraryGroup(id: string, name: string): Promise<Grou
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the name." };
   if (!isGoApiConfigured()) return unconfigured;
   const result = await goApi(`/api/v1/assets/groups/${parsed.data.id}`, groupOne, { method: "PATCH", body: { name: parsed.data.name } });
+  return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
+}
+
+export async function noteLibraryGroup(id: string, about: string): Promise<GroupResult> {
+  const parsed = z.object({ id: idSchema, about: z.string().trim().max(MAX_GROUP_NOTES, `Notes run up to ${MAX_GROUP_NOTES} characters`) }).safeParse({ id, about });
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the notes." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const result = await goApi(`/api/v1/assets/groups/${parsed.data.id}/notes`, groupOne, { method: "PUT", body: { about: parsed.data.about } });
   return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
 }
 

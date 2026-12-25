@@ -41,7 +41,7 @@ export function handoverBody(projectId: string, generation: ProjectGeneration, n
       ...(part.personMediaId ? { person_media_id: part.personMediaId } : {}),
       ...(part.personMediaId && part.personVoiceMediaId && part.spoken === true ? { person_voice_media_id: part.personVoiceMediaId } : {}),
       ...(part.personMediaId && part.placeMediaIds && part.placeMediaIds.length > 0 ? { place_media_ids: part.placeMediaIds } : {}),
-      ...(part.personMediaId && part.referenceMediaId ? { reference_media_id: part.referenceMediaId, ...(part.referenceStart ? { reference_start: part.referenceStart } : {}) } : {}),
+      ...(part.personMediaId && part.onScreen ? { on_screen: part.onScreen } : {}),
       ...(!failed && part.mediaId ? { media_id: part.mediaId } : {}),
       ...(!failed && part.voiceMediaId ? { voice_media_id: part.voiceMediaId } : {}),
       ...(part.inTake ? { in_take: true } : {}),

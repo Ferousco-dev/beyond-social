@@ -47,6 +47,8 @@ type fakes struct {
 
 func newHandler() http.Handler {
 	f := &fakes{tasks: map[string]string{}, calls: map[string]int{}}
+	// Task numbers carry on after a restart: the API refuses one it has seen.
+	f.next.Store(time.Now().UnixMilli())
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, map[string]any{"ok": true}) })
 	mux.HandleFunc("GET /calls", f.listCalls)

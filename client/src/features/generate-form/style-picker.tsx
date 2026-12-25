@@ -83,7 +83,7 @@ export function StylePicker({ value, onChange }: { value: string; onChange: (sty
           onChange={(event) => onChange(event.target.value)}
           placeholder="Pastel and dreamy"
           maxLength={200}
-          className="h-9 w-full rounded-lg border border-hairline bg-paper px-2.5 text-sm text-ink placeholder:text-ink-soft transition-[border-color,box-shadow] focus:border-ink/30 focus:outline-none focus:ring-4 focus:ring-ink/5"
+          className="h-9 w-full rounded-lg border border-hairline bg-paper px-2.5 text-sm text-ink placeholder:text-ink-soft transition-[border-color,box-shadow] focus:border-ink/30 focus:outline-none"
         />
       ) : null}
     </div>

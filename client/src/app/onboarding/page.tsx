@@ -1,0 +1,53 @@
+import { type Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { type ReactNode } from "react";
+
+import { Logo } from "@/components/brand/logo";
+import { FormStatus } from "@/features/auth/components/form-status";
+import { signOutToHomeAction } from "@/features/auth/actions";
+import { finishSetup, getSetup } from "@/features/onboarding/actions";
+import { SetupFlow } from "@/features/onboarding/components/setup-flow";
+import { getCurrentUser } from "@/lib/dashboard/current-user";
+
+import "@/features/auth/auth.css";
+
+export const metadata: Metadata = { title: "Set up", robots: { index: false, follow: false } };
+
+export default async function OnboardingPage(): Promise<ReactNode> {
+  const [user, result] = await Promise.all([getCurrentUser(), getSetup()]);
+  if (user.isAdmin) redirect("/dashboard");
+  if (result.ok && !result.setup.done && result.setup.missing.length === 0) {
+    const finished = await finishSetup();
+    if (finished.ok) redirect("/dashboard");
+  }
+
+  return (
+    <div className="bs-auth light-surface">
+      <header className="bs-auth-top">
+        <span className="inline-flex items-center text-[#0a1a38]">
+          <Logo />
+        </span>
+        <form action={signOutToHomeAction} className="!mt-0">
+          <button type="submit" className="btn btn-ghost btn-md bs-quiet">
+            Log out
+          </button>
+        </form>
+      </header>
+      <main id="main" className="bs-auth-main">
+        <div className="bs-auth-column bs-setup">
+          {result.ok ? (
+            <SetupFlow initial={result.setup} />
+          ) : (
+            <>
+              <FormStatus status="error" message={result.message} />
+              <Link href="/onboarding" className="bs-setup-next mt-5">
+                Try again
+              </Link>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { goApi } from "@/lib/go-api/client";
 import { editorProjectResponse } from "@/lib/go-api/schemas";
+import { handOverLongVideo } from "./assist-actions";
 import { projectGenerationSchema } from "./core/types.ts";
 
 export type StudioResult<T = undefined> =
@@ -64,6 +65,8 @@ export async function createEditorProject(input: z.input<typeof createSchema>): 
     body: { title: parsed.data.title, document: parsed.data.generation ? { generation: parsed.data.generation } : {} },
   });
   if (!result.ok) return { ok: false, message: result.message, conflict: false };
-  return { ok: true, value: result.data.data.id, version: result.data.data.version };
+  const { id, version } = result.data.data;
+  if (parsed.data.generation?.generator === "long") await handOverLongVideo(id, parsed.data.generation).catch(() => null);
+  return { ok: true, value: id, version };
 }
 

@@ -14,7 +14,7 @@ import (
 
 func (s *AssetLibraryStore) ListGroups(ctx context.Context, userID string) ([]assetlib.Group, error) {
 	rows, err := s.pool.Query(ctx, `
-		select id::text, name, created_at from public.library_groups
+		select id::text, name, kind, about, created_at from public.library_groups
 		where user_id = $1 order by lower(name), id`, userID)
 	if err != nil {
 		return nil, mapError(err)
@@ -23,7 +23,7 @@ func (s *AssetLibraryStore) ListGroups(ctx context.Context, userID string) ([]as
 	list := make([]assetlib.Group, 0)
 	for rows.Next() {
 		var g assetlib.Group
-		if err := rows.Scan(&g.ID, &g.Name, &g.CreatedAt); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.Kind, &g.About, &g.CreatedAt); err != nil {
 			return nil, err
 		}
 		list = append(list, g)
@@ -35,7 +35,7 @@ func (s *AssetLibraryStore) CreateGroup(ctx context.Context, userID, name string
 	var g assetlib.Group
 	err := s.pool.QueryRow(ctx, `
 		insert into public.library_groups (user_id, name) values ($1, $2)
-		returning id::text, name, created_at`, userID, name).Scan(&g.ID, &g.Name, &g.CreatedAt)
+		returning id::text, name, kind, about, created_at`, userID, name).Scan(&g.ID, &g.Name, &g.Kind, &g.About, &g.CreatedAt)
 	return g, groupErr(err)
 }
 
@@ -44,7 +44,16 @@ func (s *AssetLibraryStore) RenameGroup(ctx context.Context, userID, id, name st
 	err := s.pool.QueryRow(ctx, `
 		update public.library_groups set name = $3, updated_at = now()
 		where id = $1 and user_id = $2
-		returning id::text, name, created_at`, id, userID, name).Scan(&g.ID, &g.Name, &g.CreatedAt)
+		returning id::text, name, kind, about, created_at`, id, userID, name).Scan(&g.ID, &g.Name, &g.Kind, &g.About, &g.CreatedAt)
+	return g, groupErr(err)
+}
+
+func (s *AssetLibraryStore) NoteGroup(ctx context.Context, userID, id, about string) (assetlib.Group, error) {
+	var g assetlib.Group
+	err := s.pool.QueryRow(ctx, `
+		update public.library_groups set about = $3, updated_at = now()
+		where id = $1 and user_id = $2
+		returning id::text, name, kind, about, created_at`, id, userID, about).Scan(&g.ID, &g.Name, &g.Kind, &g.About, &g.CreatedAt)
 	return g, groupErr(err)
 }
 

@@ -22,8 +22,8 @@ func (s *Service) libraryFor(ctx context.Context, userID string) ([]assetlib.Ass
 	return assets, groups
 }
 
-// prompt lists the idea and the library. Only ids, kinds, labels and group
-// names are sent: never the files themselves.
+// prompt lists the idea and the library. Only ids, kinds, labels, group names
+// and the notes on them are sent: never the files themselves.
 func prompt(idea string, assets []assetlib.Asset, groups []assetlib.Group) string {
 	var b strings.Builder
 	b.WriteString("The person's idea:\n" + idea + "\n\nTheir saved library:\n")
@@ -43,7 +43,16 @@ func prompt(idea string, assets []assetlib.Asset, groups []assetlib.Group) strin
 		if a.Kind.NeedsConsent() && a.ConsentAt == nil {
 			usable = " (not usable yet: no consent)"
 		}
-		fmt.Fprintf(&b, "- id %s: %s %q, %s%s\n", a.ID, a.Kind, a.Label, group, usable)
+		kind := string(a.Kind)
+		if a.FileKind == "video" {
+			kind += " video"
+		}
+		fmt.Fprintf(&b, "- id %s: %s %q, %s%s\n", a.ID, kind, a.Label, group, usable)
+	}
+	for _, g := range groups {
+		if g.About != "" {
+			fmt.Fprintf(&b, "Notes on group %s: %q\n", g.Name, g.About)
+		}
 	}
 	b.WriteString("\nAllowed lengths in seconds: 5, 8, 10, 15, 30, 60, 90, 120, 180.\n")
 	b.WriteString("Common calls to action: Follow for more; Contact me; Shop now, link in bio; Book a call; Visit our website; Comment below; Send me a DM.\n")

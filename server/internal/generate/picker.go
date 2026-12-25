@@ -66,7 +66,7 @@ func (p GeminiPicker) Pick(ctx context.Context, req Request, allowed []string) (
 	if req.ImageMediaID != "" {
 		user.WriteString("It opens on a picture the person attached.\n")
 	}
-	if req.PersonMediaID != "" {
+	if req.ShowsPerson() {
 		user.WriteString("It follows a real photo of the person on camera.\n")
 	}
 	if n := len(req.PlaceMediaIDs); n > 0 {
@@ -113,7 +113,8 @@ func engineFromName(name string) string {
 
 // choose is the model this clip is made with. Only an allowed model is ever
 // used: an unknown answer, a failed pick or no picker falls back to the first
-// allowed model, Kling 3.0 when it is allowed.
+// Seedance model that is allowed, then Kling 3.0. A clip too short for
+// Seedance is made by Kling 3.0.
 func (s *Service) choose(ctx context.Context, r Request) string {
 	real := s.realModels(ctx, r)
 	if len(real) == 0 && r.Look != "" && s.Engine(ctx) == EngineAuto {
@@ -129,9 +130,10 @@ func (s *Service) choose(ctx context.Context, r Request) string {
 		return EngineKling3
 	}
 	fallback := allowed[0]
-	for _, e := range allowed {
-		if e == EngineKling3 {
+	for _, e := range append(slices.Clone(realFirst), EngineKling3) {
+		if slices.Contains(allowed, e) {
 			fallback = e
+			break
 		}
 	}
 	if len(real) > 0 {

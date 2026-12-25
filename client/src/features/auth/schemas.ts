@@ -23,36 +23,7 @@ export const loginSchema = z.object({
   rememberMe: z.boolean(),
 });
 
-export const signupSchema = z
-  .object({
-    fullName: z.string().min(1, "Name is required").max(80),
-    email,
-    // Optional: left empty it is stored as an empty string.
-    phone: z
-      .string()
-      .trim()
-      .max(20, "Enter a valid phone number")
-      .refine((value) => value === "" || (value.length >= 7 && /^[+\d][\d\s\-().]*$/.test(value)), "Enter a valid phone number"),
-    businessName: z.string().trim().max(120),
-    industry: z.string().min(1, "Choose an industry").refine(
-      (value) => (INDUSTRIES as readonly string[]).includes(value),
-      { message: "Choose an industry" },
-    ),
-    industryOther: z.string().trim().max(INDUSTRY_MAX, `Use at most ${INDUSTRY_MAX} characters`),
-    password,
-    confirmPassword: z.string().min(1, "Confirm your password"),
-    acceptedTerms: z.boolean().refine((value) => value, {
-      message: "You must agree to the Terms and Privacy Policy",
-    }),
-  })
-  .refine((values) => values.password === values.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  })
-  .refine((values) => values.industry !== OTHER_INDUSTRY || values.industryOther.length >= 2, {
-    message: "Tell us your industry",
-    path: ["industryOther"],
-  });
+export const signupSchema = z.object({ email, password });
 
 export const forgotPasswordSchema = z.object({ email });
 
@@ -78,11 +49,6 @@ export const INDUSTRIES = [
   "Technology & SaaS",
   OTHER_INDUSTRY,
 ] as const;
-
-/** The industry to store: what was typed when "Other" is chosen, else the choice. */
-export function resolveIndustry(industry: string, industryOther: string): string {
-  return industry === OTHER_INDUSTRY ? industryOther.trim() : industry;
-}
 
 export const otpSchema = z.object({
   code: z.string().length(6, "Enter the 6-digit code").regex(/^\d+$/, "Digits only"),

@@ -359,8 +359,14 @@ func TestTheBrowserCannotSendABadVideo(t *testing.T) {
 	s, _, _ := setup()
 	good := func() Video { return video(silent(1)...) }
 	cases := map[string]func(v *Video){
-		"no parts":         func(v *Video) { v.Parts = nil },
-		"too many parts":   func(v *Video) { v.Parts = silent(MaxParts + 1) },
+		"no parts":       func(v *Video) { v.Parts = nil },
+		"too many parts": func(v *Video) { v.Parts = silent(MaxParts + 1) },
+		"over three minutes": func(v *Video) {
+			v.Parts = silent(MaxSeconds/generate.MaxClipSeconds + 1)
+			for i := range v.Parts {
+				v.Parts[i].Seconds = generate.MaxClipSeconds
+			}
+		},
 		"a part too long":  func(v *Video) { v.Parts[0].Seconds = 16 },
 		"a part too short": func(v *Video) { v.Parts[0].Seconds = 2 },
 		"a bad project":    func(v *Video) { v.ProjectID = "x" },
@@ -925,40 +931,5 @@ func TestMorePhotosOfARoomGoWithItsPartAndOnlyWithAPickedPerson(t *testing.T) {
 	}
 	if _, _, err := s.Create(context.Background(), video(Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, PlaceMediaIDs: []string{"not-an-id"}}), "k-bad-room"); err == nil {
 		t.Fatal("a place photo that is not a media id was accepted")
-	}
-}
-
-func TestEachPartCopiesItsOwnStretchOfTheReferenceOnlyWithAPickedPerson(t *testing.T) {
-	s, store, w := setup()
-	ada, lady := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "5b7d9f1a-3c5e-4a7b-9d1f-3a5c7e9b1d43"
-	created, _, err := s.Create(context.Background(), video(
-		Part{Prompt: "Ada at the door", Seconds: 8, Says: "Come in.", Spoken: true, PersonMediaID: ada, ReferenceMediaID: lady},
-		Part{Prompt: "Ada in the kitchen", Seconds: 8, PersonMediaID: ada, ReferenceMediaID: lady, ReferenceStart: 8},
-		Part{Prompt: "A street", Seconds: 5, ReferenceMediaID: lady, ReferenceStart: 16},
-	), "k-ref")
-	if err != nil {
-		t.Fatal(err)
-	}
-	run(t, s, store, created.ID, w, finishAll(w))
-	starts := map[string]float64{}
-	for _, scene := range w.scenes {
-		prompt := scene.Scenes[0].Prompt
-		switch {
-		case strings.Contains(prompt, "street"):
-			if scene.ReferenceMediaID != "" || scene.ReferenceStart != 0 {
-				t.Fatalf("a part with nobody in it was sent the reference: %+v", scene)
-			}
-		case scene.ReferenceMediaID != lady:
-			t.Fatalf("a part with the picked person lost its reference: %+v", scene)
-		default:
-			starts[prompt] = scene.ReferenceStart
-		}
-	}
-	if len(starts) != 2 || starts["Ada in the kitchen"] != 8 {
-		t.Fatalf("each part copies its own stretch: %v", starts)
-	}
-	bad := video(Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, ReferenceMediaID: "not-an-id"})
-	if _, _, err := s.Create(context.Background(), bad, "k-bad-ref"); err == nil {
-		t.Fatal("a reference that is not a media id was accepted")
 	}
 }

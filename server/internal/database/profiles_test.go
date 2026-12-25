@@ -15,7 +15,10 @@ func TestListedEmailsBecomeAdminOnSignIn(t *testing.T) {
 	ownerEmail := owner[:8] + "@example.com"
 	store := NewProfileStore(pool).WithAdminEmails([]string{" " + ownerEmail + " "})
 
-	if p, err := store.Ensure(ctx, owner, ownerEmail, "Owner"); err != nil || p.Role != accounts.RoleAdmin {
+	if _, err := store.Ensure(ctx, owner, ownerEmail, "Owner"); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := store.MarkEmailVerified(ctx, owner); err != nil || p.Role != accounts.RoleAdmin {
 		t.Fatalf("listed address: role %q err %v", p.Role, err)
 	}
 	if p, err := store.Ensure(ctx, other, other[:8]+"@example.com", "Other"); err != nil || p.Role != accounts.RoleUser {

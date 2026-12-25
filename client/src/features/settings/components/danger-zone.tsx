@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { deleteAccount } from "../deletion-actions";
 
 const FIELD =
-  "mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus-visible:outline-none";
 
 export function DangerZone({ email, subscribed }: { email: string; subscribed: boolean }) {
   const router = useRouter();

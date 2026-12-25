@@ -1,6 +1,6 @@
-import { siFacebook, siInstagram, siTiktok, siWhatsapp, siYoutube, type SimpleIcon } from "simple-icons";
-
 import { cn } from "@/lib/utils";
+
+import { PLATFORM_MARKS } from "./platform-marks";
 
 /**
  * A platform's actual mark.
@@ -11,16 +11,8 @@ import { cn } from "@/lib/utils";
  * the alternative on offer was a coloured circle with a letter in it.
  *
  * Rendered as a bare `<svg>` from the path data rather than through a wrapper
- * component, so nothing ships but the four paths actually used.
+ * component, so nothing ships but the paths actually used.
  */
-
-const ICONS: Readonly<Record<string, SimpleIcon>> = {
-  tiktok: siTiktok,
-  instagram: siInstagram,
-  facebook: siFacebook,
-  youtube: siYoutube,
-  whatsapp: siWhatsapp,
-};
 
 export function PlatformLogo({
   platform,
@@ -36,7 +28,7 @@ export function PlatformLogo({
   className?: string;
   colour?: boolean;
 }) {
-  const icon = ICONS[platform];
+  const icon = PLATFORM_MARKS[platform];
   if (!icon) return null;
 
   return (

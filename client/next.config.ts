@@ -1,10 +1,8 @@
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { NextConfig } from "next";
 
-const require = createRequire(import.meta.url);
 const monorepoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -119,6 +117,11 @@ const nextConfig: NextConfig = {
   distDir: isDev ? ".next-dev" : ".next",
   experimental: {
     /**
+     * Load only the icons that are used. The pack is one index of thousands of
+     * files, and without this every page in development loads all of them.
+     */
+    optimizePackageImports: ["@hugeicons/core-free-icons"],
+    /**
      * Next 15 caches dynamic segments on the client for 0 seconds by default, so
      * going back to a page you were just on refetches the whole thing. Five
      * minutes makes back, forward, and repeat navigation instant. Mutations call
@@ -162,16 +165,6 @@ const nextConfig: NextConfig = {
       { source: "/dashboard/settings/brand", destination: "/dashboard/assets", permanent: true },
       { source: "/dashboard/settings/voice", destination: "/dashboard/assets", permanent: true },
     ];
-  },
-  /*
-   * @hookform/resolvers/zod imports "zod/v4/core" but declares no zod peer, and
-   * pnpm's strict layout does not hoist our direct zod dependency to it, so
-   * `next build` fails with "Can't resolve 'zod/v4/core'". Pointing that one
-   * specifier at the zod this app already depends on fixes it without a second copy.
-   */
-  webpack(config) {
-    config.resolve.alias = { ...config.resolve.alias, "zod/v4/core": require.resolve("zod/v4/core") };
-    return config;
   },
   // Pin file tracing to the monorepo root; otherwise Next can infer the wrong
   // root when other lockfiles exist elsewhere on the machine.

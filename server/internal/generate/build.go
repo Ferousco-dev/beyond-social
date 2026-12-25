@@ -44,9 +44,6 @@ type Builder struct {
 	// before a model copies it. Optional: without it, or when it fails, the
 	// recording is sent as it was saved.
 	Level func(ctx context.Context, sound []byte) ([]byte, error)
-	// Reference cuts a stretch of a reference video into the silent clip a
-	// video model copies the moves of. Without it a reference cannot be used.
-	Reference func(ctx context.Context, video []byte, start, seconds float64) ([]byte, error)
 	// avoid is what the check found wrong with this job's first clip, set
 	// while a remake is being built.
 	avoid []string
@@ -54,6 +51,8 @@ type Builder struct {
 	shared string
 	// light is the one light source every shot of this video is lit by.
 	light string
+	// onScreen is what a clip the person checked shows, or "".
+	onScreen string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -69,6 +68,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
 	b.shared, b.light = sharedLook(req), lightFor(req)
+	b.onScreen = req.OnScreen
 	switch req.Engine {
 	case EngineKling4:
 		return b.buildKling4(ctx, job, req)
@@ -211,6 +211,13 @@ func (r References) keepsPerson() bool {
 // the clip to be prepared again shortly; one that cannot be drawn leaves the
 // clip to be made from words alone.
 func (b Builder) references(ctx context.Context, job jobs.Job, req Request) (References, error) {
+	if req.OnScreen != "" {
+		url, err := b.picture(ctx, job.UserID, checkedPicture(req))
+		if err != nil {
+			return References{}, err
+		}
+		return References{FirstFrame: url}, nil
+	}
 	if req.PersonMediaID != "" {
 		refs, kept, err := b.picked(ctx, job, req)
 		if err != nil || kept {
@@ -337,7 +344,7 @@ func settingOf(req Request) string {
 // compared with it, or "" when the clip has no picked person.
 func (b Builder) PersonPhoto(ctx context.Context, job jobs.Job) string {
 	req, err := ParseArgs(job.Input)
-	if err != nil || req.PersonMediaID == "" {
+	if err != nil || !req.ShowsPerson() {
 		return ""
 	}
 	url, err := b.uploadPicture(ctx, job.UserID, req.PersonMediaID)

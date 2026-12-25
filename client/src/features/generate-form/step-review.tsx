@@ -20,13 +20,15 @@ import { attemptFor, type Attempt } from "./attempt";
 import { buildAvatarScript } from "./brief";
 import { CastPick } from "./cast-pick";
 import { clearDraft } from "./draft";
+import { askForEmailCode, needsEmailCode } from "@/features/auth/email-code";
+
 import { CreditShortfallDialog } from "./credit-shortfall-dialog";
 import { PacingNote } from "./length-picker";
 import { fits, isLong, spokenText } from "./pacing";
 import { planProblem, type DraftPart } from "./review-plan";
 import { ReviewSummary } from "./review-summary";
 import { ShotReview } from "./shot-review";
-import { usesReference, videoShots } from "./asset-use";
+import { videoShots } from "./asset-use";
 import { shotsKey } from "./scene-quotes";
 import { clipSound, draftLong, hasPlanToReview, longSetting, longStory, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind, type LongDraft } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
@@ -63,7 +65,7 @@ export function StepReview({
     kind === "conversation" ? !turnsReady(values.turns) : kind === "talking" && avatarScript.trim() === "";
   // Re-quote only when something that changes the price changes.
   // Spoken words switch sound on, which is priced higher, so they belong in the key.
-  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotsKey(videoShots(values))}:${usesReference(values)}` : prompt;
+  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotsKey(videoShots(values))}` : prompt;
 
   const online = useOnline();
 
@@ -137,6 +139,7 @@ export function StepReview({
       creditsChanged();
       if (!started.ok) {
         if (!started.unsure) attempt.current = null;
+        if (needsEmailCode(started.code) && askForEmailCode(true)) return;
         setError(started.message);
         return;
       }
@@ -209,6 +212,7 @@ export function StepReview({
               setError(kind === "conversation" ? "Give every turn a face, a voice and its words before generating." : "Add the words your voice recording says before generating.");
               return;
             }
+            if (askForEmailCode()) return;
             if (short) {
               setShortOpen(true);
               return;

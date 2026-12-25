@@ -184,10 +184,7 @@ func (f *fakeScenes) Submit(_ context.Context, _ string, r generate.Request, _ s
 	f.last = r
 	return jobs.Job{ID: postID, Type: generate.JobType}, true, f.err
 }
-func (f *fakeScenes) Quote(_ context.Context, seconds int, _, reference bool) (int, error) {
-	if reference {
-		return seconds * 8, nil
-	}
+func (f *fakeScenes) Quote(_ context.Context, seconds int, _ bool) (int, error) {
 	return seconds * 4, nil
 }
 

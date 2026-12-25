@@ -47,11 +47,11 @@ func (s *EditorStore) Get(ctx context.Context, userID, id string) (editor.Projec
 	return scanProject(s.pool.QueryRow(ctx, `select `+projectColumns+` from public.editor_projects where id = $1 and user_id = $2`, id, userID))
 }
 
+// List never reads the documents: every dashboard page asks for it, and opening
+// each project to look inside made it slower with every video made.
 func (s *EditorStore) List(ctx context.Context, userID string, limit int) ([]editor.Summary, error) {
 	rows, err := s.pool.Query(ctx, `
-		select id::text, title, updated_at,
-		       jsonb_path_exists(document, '$.tracks[*].items[*] ? (@.kind == "video")'),
-		       poster is not null
+		select id::text, title, updated_at, poster is not null
 		from public.editor_projects where user_id = $1 order by updated_at desc limit $2`, userID, limit)
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func (s *EditorStore) List(ctx context.Context, userID string, limit int) ([]edi
 	out := []editor.Summary{}
 	for rows.Next() {
 		var sm editor.Summary
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.UpdatedAt, &sm.HasVideo, &sm.HasPoster); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.UpdatedAt, &sm.HasPoster); err != nil {
 			return nil, err
 		}
 		out = append(out, sm)

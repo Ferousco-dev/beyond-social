@@ -1,10 +1,11 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 
 import { Moon, Sun } from "@/components/icons";
 import { useClientValue } from "@/lib/hooks/use-client-value";
 import { applyTheme, writeTheme } from "@/lib/theme-client";
+import { changeInWave } from "@/lib/theme-wave";
 
 const isDark = (): boolean => document.documentElement.classList.contains("dark");
 
@@ -23,8 +24,9 @@ export function ThemeSwitch(): ReactNode {
   const dark = useClientValue(isDark, false, watchTheme);
   const next = dark ? "light" : "dark";
 
-  function flip(): void {
-    applyTheme(next);
+  function flip(event: MouseEvent<HTMLButtonElement>): void {
+    const box = event.currentTarget.getBoundingClientRect();
+    changeInWave({ x: box.left + box.width / 2, y: box.top + box.height / 2 }, next === "light" ? "open" : "close", () => applyTheme(next));
     writeTheme(next);
   }
 

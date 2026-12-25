@@ -56,6 +56,26 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	key := r.Header.Get("Idempotency-Key")
+	if len(key) > maxBriefKey {
+		writeError(w, http.StatusBadRequest, "invalid_request", "that could not be read; reload the page and try again")
+		return
+	}
+	work := &briefWork{}
+	if key != "" {
+		claimed, first := a.briefs.claim(identity.UserID, key)
+		if !first {
+			brief, ok := claimed.wait(r.Context())
+			if !ok {
+				writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not fill it in right now; you were not charged")
+				return
+			}
+			writeData(w, http.StatusOK, brief)
+			return
+		}
+		work = claimed
+		defer a.briefs.finish(identity.UserID, key, work)
+	}
 	if allowed, wait := a.autofills.allow(identity.UserID); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have filled the form many times this hour; fill it in yourself or try again later")
@@ -85,6 +105,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
+		work.brief, work.ok = brief, true
 		writeData(w, http.StatusOK, brief)
 	}
 }

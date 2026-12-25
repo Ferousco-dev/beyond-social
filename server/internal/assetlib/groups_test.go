@@ -21,6 +21,9 @@ func (f *fakeGroups) CreateGroup(_ context.Context, _, name string) (Group, erro
 func (f *fakeGroups) RenameGroup(_ context.Context, _, id, name string) (Group, error) {
 	return Group{ID: id, Name: name}, nil
 }
+func (f *fakeGroups) NoteGroup(_ context.Context, _, id, about string) (Group, error) {
+	return Group{ID: id, About: about}, nil
+}
 func (f *fakeGroups) DeleteGroup(context.Context, string, string) error { return nil }
 func (f *fakeGroups) Assign(_ context.Context, _, assetID, groupID string) (Asset, error) {
 	if f.assigned == nil {

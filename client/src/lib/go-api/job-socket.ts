@@ -1,6 +1,3 @@
-import { env } from "@/lib/env";
-import { createClient } from "@/lib/supabase/client";
-
 import { toJobView, type JobView } from "./jobs";
 import { jobSchema } from "./schemas";
 
@@ -24,20 +21,30 @@ export interface JobSocketHandlers {
  * swapped on the object while it runs. Does nothing when no API is set.
  */
 export function watchJob(jobId: string, handlers: Readonly<JobSocketHandlers>): () => void {
-  const url = socketUrl();
-  if (url === "") return () => undefined;
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let delay = RECONNECT_MIN_MS;
   let disposed = false;
 
+  const retryLater = () => {
+    retry = setTimeout(() => void connect(), delay);
+    delay = Math.min(delay * 2, RECONNECT_MAX_MS);
+  };
+
   const connect = async () => {
-    const { data } = await createClient().auth.getSession();
-    if (disposed || !data.session) return;
+    let session;
+    try {
+      session = await (await import("./socket-session")).socketSession();
+    } catch {
+      if (!disposed) retryLater();
+      return;
+    }
+    if (disposed || !session) return;
+    const { url, token } = session;
 
     socket = new WebSocket(url);
     socket.onopen = () => {
-      socket?.send(JSON.stringify({ type: "auth", token: data.session?.access_token }));
+      socket?.send(JSON.stringify({ type: "auth", token }));
     };
     socket.onmessage = (message: MessageEvent<string>) => {
       const event = parseEvent(message.data);
@@ -53,8 +60,7 @@ export function watchJob(jobId: string, handlers: Readonly<JobSocketHandlers>): 
     socket.onclose = () => {
       handlers.onConnection(false);
       if (disposed) return;
-      retry = setTimeout(() => void connect(), delay);
-      delay = Math.min(delay * 2, RECONNECT_MAX_MS);
+      retryLater();
     };
   };
 
@@ -78,10 +84,4 @@ function parseEvent(raw: string): { type: string; resourceId: string; job: JobVi
   } catch {
     return null;
   }
-}
-
-/** The API's WebSocket endpoint, derived from its base URL. */
-function socketUrl(): string {
-  const base = env.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
-  return base === "" ? "" : `${base.replace(/^http/, "ws")}/ws`;
 }

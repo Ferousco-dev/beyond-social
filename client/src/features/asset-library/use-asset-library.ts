@@ -14,6 +14,7 @@ import {
   listLibraryAssets,
   deleteLibraryGroup,
   relabelLibraryAsset,
+  noteLibraryGroup,
   renameLibraryGroup,
 } from "./actions";
 import type { AssetKind, LibraryAsset, LibraryGroup } from "./types";
@@ -139,6 +140,18 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     setError(result.status === "error" ? result.message : "That did not save. Try again.");
   }, []);
 
+  const noteGroup = useCallback(async (group: LibraryGroup, about: string): Promise<void> => {
+    setError(null);
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, about } : g)));
+    const result = await noteLibraryGroup(group.id, about);
+    if (result.status === "ok") {
+      invalidateLibrary();
+      return;
+    }
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, about: group.about } : g)));
+    setError(result.status === "error" ? result.message : "That did not save. Try again.");
+  }, []);
+
   // The group goes at once and its assets show as ungrouped; Undo brings both back.
   const removeGroup = useCallback((group: LibraryGroup): void => {
     setError(null);
@@ -186,6 +199,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     move,
     createGroup,
     renameGroup,
+    noteGroup,
     removeGroup,
   };
 }

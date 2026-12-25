@@ -12,7 +12,10 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/storage"
 )
 
-type memStore struct{ items map[string]Item }
+type memStore struct {
+	items   map[string]Item
+	batches int
+}
 
 func (m *memStore) Create(_ context.Context, i Item) (Item, error) { m.items[i.ID] = i; return i, nil }
 func (m *memStore) Get(_ context.Context, userID, id string) (Item, error) {
@@ -21,6 +24,16 @@ func (m *memStore) Get(_ context.Context, userID, id string) (Item, error) {
 		return Item{}, ErrNotFound
 	}
 	return i, nil
+}
+func (m *memStore) GetMany(_ context.Context, userID string, ids []string) ([]Item, error) {
+	m.batches++
+	var out []Item
+	for _, id := range ids {
+		if i, ok := m.items[id]; ok && i.UserID == userID {
+			out = append(out, i)
+		}
+	}
+	return out, nil
 }
 func (m *memStore) FindByJob(_ context.Context, userID, jobID string) (Item, bool, error) {
 	for _, i := range m.items {
@@ -51,6 +64,14 @@ func (f fakeStorage) Stat(context.Context, string, string) (storage.Info, error)
 func (f fakeStorage) Upload(context.Context, string, string, string, []byte) error { return nil }
 func (f fakeStorage) SignedURL(_ context.Context, _, p string, _ time.Duration) (string, error) {
 	return "https://files.example/" + p, nil
+}
+
+func (f fakeStorage) SignedURLs(ctx context.Context, bucket string, paths []string, ttl time.Duration) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range paths {
+		out[p], _ = f.SignedURL(ctx, bucket, p, ttl)
+	}
+	return out, nil
 }
 
 type fakeFetcher struct{ data []byte }

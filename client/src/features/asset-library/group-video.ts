@@ -19,11 +19,16 @@ interface GroupAsset {
 
 /** A video shows the person once and then each place, and holds this many shots in all. */
 export const MAX_GROUP_PLACES = 11;
-export const MAX_WISH = 600;
+export const MAX_WISH = 1200;
 
 const isFace = (asset: GroupAsset): boolean => asset.kind === "face" && asset.file_kind === "image" && asset.consent_at !== null;
 const isVoice = (asset: GroupAsset): boolean => asset.kind === "voice" && asset.file_kind === "audio" && asset.consent_at !== null;
 const isPlace = (asset: GroupAsset): boolean => asset.kind === "environment" && (asset.file_kind === "image" || asset.file_kind === "video");
+
+/** The files of an asset a video can be made from: a face and a voice with consent, and pictures or videos of a place. */
+export function usable<T extends GroupAsset>(items: readonly T[]): T[] {
+  return items.filter((item) => isFace(item) || isVoice(item) || isPlace(item));
+}
 
 /**
  * What a person may leave out of a video of their group: the voice recordings

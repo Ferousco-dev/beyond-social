@@ -25,6 +25,9 @@ func (f *fakeLibraryGroups) CreateGroup(_ context.Context, _, name string) (asse
 func (f *fakeLibraryGroups) RenameGroup(_ context.Context, _, id, name string) (assetlib.Group, error) {
 	return assetlib.Group{ID: id, Name: name}, nil
 }
+func (f *fakeLibraryGroups) NoteGroup(_ context.Context, _, id, about string) (assetlib.Group, error) {
+	return assetlib.Group{ID: id, About: about}, nil
+}
 func (f *fakeLibraryGroups) DeleteGroup(context.Context, string, string) error {
 	return assetlib.ErrGroupNotFound
 }

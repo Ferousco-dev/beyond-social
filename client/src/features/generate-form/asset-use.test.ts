@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { footageNotes, isCopying, keptPerson, referenceFor, usesReference, withReference, keptVoice, personPhoto, personVoice, pickedShots, roomOf, roomPhotos, type AssetChoices, type UsableAsset, unusedAssetNotes, videoShots } from "./asset-use.ts";
+import { footageNotes, isCopying, keptPerson, keptVoice, personPhoto, personVoice, pickedShots, roomOf, roomPhotos, type AssetChoices, type UsableAsset, unusedAssetNotes, videoShots } from "./asset-use.ts";
 import { isTalking } from "./types.ts";
 
 const assets: UsableAsset[] = [
@@ -140,30 +140,6 @@ test("a part is sent its room's other pictures only when a person is picked to f
   assert.deepEqual(roomPhotos(shots, "m-k1", ""), {});
   assert.deepEqual(roomPhotos(shots, "m-bed", "m-ada"), {});
   assert.deepEqual(roomPhotos(shots, undefined, "m-ada"), {});
-});
-
-const reference = { personMediaId: "10000000-0000-4000-8000-000000000001", referenceMediaId: "30000000-0000-4000-8000-000000000001", referenceSeconds: 60 };
-
-test("a reference is only used with a picked person", () => {
-  assert.equal(usesReference(reference), true);
-  assert.equal(usesReference({ ...reference, personMediaId: "" }), false);
-  assert.deepEqual(referenceFor({ ...reference, personMediaId: "" }, 10, 30), {});
-});
-
-test("each part copies the stretch of the reference that matches where it sits", () => {
-  const parts = withReference(reference, [
-    { seconds: 10, state: "pending", personMediaId: reference.personMediaId },
-    { seconds: 5, state: "completed" },
-    { seconds: 15, state: "pending", personMediaId: reference.personMediaId },
-  ]);
-  assert.equal(parts[0]?.referenceMediaId, reference.referenceMediaId);
-  assert.equal(parts[0]?.referenceStart, undefined);
-  assert.equal(parts[1]?.referenceMediaId, undefined);
-  assert.equal(parts[2]?.referenceStart, 30);
-});
-
-test("a reference of unknown length is followed second for second", () => {
-  assert.deepEqual(referenceFor({ ...reference, referenceSeconds: 0 }, 8, 30), { referenceMediaId: reference.referenceMediaId, referenceStart: 8 });
 });
 
 test("a pasted video shows the short copy form while it is watched and once it can be copied", () => {

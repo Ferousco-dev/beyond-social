@@ -31,11 +31,14 @@ func (m *stubModel) GenerateJSONFromMedia(_ context.Context, system, user string
 	return []byte(m.reply), gemini.Usage{}, m.err
 }
 
-type stubLibrary struct{ assets []assetlib.Asset }
+type stubLibrary struct {
+	assets []assetlib.Asset
+	notes  string
+}
 
 func (l stubLibrary) List(context.Context, string) ([]assetlib.Asset, error) { return l.assets, nil }
 func (l stubLibrary) ListGroups(context.Context, string) ([]assetlib.Group, error) {
-	return []assetlib.Group{{ID: "g1", Name: "Ada"}}, nil
+	return []assetlib.Group{{ID: "g1", Name: "Ada", About: l.notes}}, nil
 }
 
 func library() []assetlib.Asset {
@@ -276,5 +279,15 @@ func TestTheWritersWriteForAPropertyAgentShowingAHome(t *testing.T) {
 	}
 	if !strings.Contains(system, "Show the home by shot 2") {
 		t.Error("the script writer must open the home by shot 2")
+	}
+}
+
+func TestTheScriptWriterReadsTheNotesOnAProperty(t *testing.T) {
+	m := &stubModel{reply: `{"title":"Viewing"}`}
+	if _, err := NewService(m, stubLibrary{notes: "High floor, 5 minutes to the MRT"}).Fill(context.Background(), "u1", "show this home", 0, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(m.prompt, "High floor, 5 minutes to the MRT") {
+		t.Fatalf("the notes never reached the writer: %q", m.prompt)
 	}
 }

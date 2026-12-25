@@ -17,6 +17,7 @@ import { createClient } from "./server";
  * identity between users the way a module-level variable would.
  */
 export interface AuthUser {
+  readonly id: string;
   readonly email: string | undefined;
   readonly user_metadata: Readonly<Record<string, unknown>>;
 }
@@ -33,5 +34,5 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims) return null;
-  return { email: typeof claims.email === "string" ? claims.email : undefined, user_metadata: claims.user_metadata ?? {} };
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined, user_metadata: claims.user_metadata ?? {} };
 });

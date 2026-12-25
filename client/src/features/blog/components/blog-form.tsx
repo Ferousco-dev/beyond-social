@@ -15,7 +15,7 @@ import { CoverPicker } from "./cover-picker";
 import { PostBodyEditor } from "./post-body-editor";
 
 const field =
-  "h-11 w-full rounded-xl border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
+  "h-11 w-full rounded-xl border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30";
 const label = "mb-1.5 block text-[13px] font-semibold text-ink";
 
 type Status = "draft" | "published";
@@ -191,7 +191,7 @@ export function BlogForm({ post, justSaved = null, siteUrl }: { readonly post?: 
         <aside className="flex flex-col gap-5 rounded-2xl border border-hairline bg-paper p-5 lg:sticky lg:top-6">
           <div>
             <label className={label} htmlFor="blog-slug">Web address</label>
-            <div className="flex h-11 items-center rounded-xl border border-hairline bg-paper pl-3 text-sm focus-within:border-ink/30 focus-within:ring-4 focus-within:ring-ink/5">
+            <div className="flex h-11 items-center rounded-xl border border-hairline bg-paper pl-3 text-sm focus-within:border-ink/30">
               <span className="shrink-0 text-ink-soft">/blog/</span>
               <input
                 id="blog-slug"
@@ -230,7 +230,7 @@ export function BlogForm({ post, justSaved = null, siteUrl }: { readonly post?: 
                 <label className="text-[13px] font-semibold text-ink" htmlFor="blog-seo-desc">Search description</label>
                 <Counter value={fields.seo_description} best={160} />
               </div>
-              <textarea id="blog-seo-desc" value={fields.seo_description} onChange={(event) => set("seo_description", event.target.value)} maxLength={500} rows={3} placeholder="Uses the summary" className="w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5" />
+              <textarea id="blog-seo-desc" value={fields.seo_description} onChange={(event) => set("seo_description", event.target.value)} maxLength={500} rows={3} placeholder="Uses the summary" className="w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30" />
             </div>
           </div>
 

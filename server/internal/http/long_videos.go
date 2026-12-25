@@ -102,8 +102,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 			PersonMediaID string   `json:"person_media_id"`
 			PersonVoiceID string   `json:"person_voice_media_id"`
 			PlaceMediaIDs []string `json:"place_media_ids"`
-			ReferenceID   string   `json:"reference_media_id"`
-			ReferenceAt   float64  `json:"reference_start"`
+			OnScreen      string   `json:"on_screen"`
 			MediaID       string   `json:"media_id"`
 			SourceSeconds float64  `json:"source_seconds"`
 			TrimIn        float64  `json:"trim_in"`
@@ -131,8 +130,8 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, p := range req.Parts {
 		v.Parts[i] = longvideo.Part{Key: p.Key, VoiceKey: p.VoiceKey, VoiceMediaID: p.VoiceMediaID, Prompt: p.Prompt, Seconds: p.Seconds, Says: p.Says, Talk: p.Talk, Spoken: p.Spoken, ImageMediaID: p.ImageMediaID, PersonMediaID: p.PersonMediaID, PersonVoiceMediaID: p.PersonVoiceID, PlaceMediaIDs: p.PlaceMediaIDs,
-			ReferenceMediaID: p.ReferenceID, ReferenceStart: p.ReferenceAt,
-			MediaID: p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+			OnScreen: p.OnScreen,
+			MediaID:  p.MediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 		if len(p.Shots) > scenes.MaxShots {
 			writeError(w, http.StatusBadRequest, "invalid_request", "a part has at most 5 shots")
 			return

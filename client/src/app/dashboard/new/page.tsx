@@ -1,45 +1,54 @@
 import { type Metadata } from "next";
-import { type ReactNode } from "react";
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 
-import { ContinueDraft } from "@/features/generate-form/continue-draft";
-import { NewVideoOptions } from "@/features/new-video/components/new-video-options";
-import { WeekPlanCard } from "@/features/new-video/components/week-plan";
+import { readLibrary } from "@/features/asset-library/actions";
+import { ProjectsGrid } from "@/features/dashboard/components/projects-grid";
+import { VideoBox } from "@/features/new-video/components/video-box";
+import { WEEKLY_IDEAS } from "@/features/new-video/week-plan";
 import { currentWeekPlan } from "@/features/new-video/week-plan-actions";
-import { NEW_VIDEO_OPTIONS, type NewVideoOptionId } from "@/features/new-video/options";
-import { panelsKey } from "@/features/new-video/panel-state";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
+import { getProjects } from "@/lib/dashboard/conversations";
 
 export const metadata: Metadata = { title: "New Video" };
 
-function isOption(value: string | undefined): value is NewVideoOptionId {
-  return NEW_VIDEO_OPTIONS.some((option) => option.id === value);
-}
+const RECENT = 3;
 
-/** New Video entry: four starting points, no chat. */
-export default async function NewVideoPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ option?: string; link?: string; job?: string; stage?: string }>;
-}): Promise<ReactNode> {
-  const [{ option, link, job, stage }, user, week] = await Promise.all([searchParams, getCurrentUser(), currentWeekPlan()]);
+/** New Video: one box, ideas for it, then the last few videos. */
+export default async function NewVideoPage({ searchParams }: { searchParams: Promise<{ asset?: string; link?: string }> }): Promise<ReactNode> {
+  const [{ asset, link }, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const saved = readLibrary();
+  const first = user.name.trim().split(/\s+/u)[0] ?? "";
+  const name = first.charAt(0).toUpperCase() + first.slice(1);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">New Video</h1>
-      <ContinueDraft variant="start" />
-      <WeekPlanCard initial={week} />
-      <div>
-        <NewVideoOptions
-          // A real navigation here (a sidebar draft, a shared link) starts the panel afresh.
-          key={panelsKey({ link, job, stage })}
-          initialOption={isOption(option) ? option : null}
-          signupIndustry={user.industry}
-          plan={user.plan}
-          initialUrl={link?.startsWith("https://") ? link : ""}
-          resumeJobId={job}
-          resumeStage={stage === "preview" || stage === "analysis" ? stage : undefined}
-        />
-      </div>
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-12 pt-[clamp(2.5rem,16vh,10rem)]">
+      <h1 className="mb-7 text-center text-3xl font-semibold tracking-[-0.035em] text-ink sm:text-4xl">{name ? `What are we making, ${name}?` : "What are we making?"}</h1>
+      <VideoBox key={`${asset ?? ""}|${link ?? ""}`} initialAsset={asset ?? null} initialLink={link?.startsWith("https://") ? link : ""} week={WEEKLY_IDEAS ? currentWeekPlan() : null} saved={saved} />
+      <Suspense fallback={null}>
+        <RecentVideos />
+      </Suspense>
     </div>
+  );
+}
+
+async function RecentVideos(): Promise<ReactNode> {
+  const result = await getProjects();
+  if (!result.ok || result.projects.length === 0) return null;
+  const recent = result.projects
+    .slice(0, RECENT)
+    .map((item) => ({ id: item.id, title: item.title || "Untitled project", updatedAt: item.updated_at, hasPoster: item.has_poster === true }));
+  return (
+    <section aria-labelledby="recent-heading" className="mt-14">
+      <div className="flex items-center justify-between gap-3 text-sm text-ink-soft">
+        <h2 id="recent-heading">Recent videos</h2>
+        <Link href="/dashboard/projects" className="hover:text-ink">
+          View all
+        </Link>
+      </div>
+      <div className="-mt-3">
+        <ProjectsGrid projects={recent} />
+      </div>
+    </section>
   );
 }

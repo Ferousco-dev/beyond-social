@@ -50,7 +50,7 @@ export function SeriesPick({
           placeholder="Series name"
           aria-label="Series name"
           autoFocus
-          className="w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft/70 focus:border-ink/30 focus:outline-none focus:ring-4 focus:ring-ink/5"
+          className="w-full rounded-xl border border-hairline bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-soft/70 focus:border-ink/30 focus:outline-none"
         />
       ) : null}
     </div>

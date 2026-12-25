@@ -82,6 +82,9 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **CODE-2** A real exception is marked on its line: `// guard-allow: <rule-id> (why)`.
 - **CODE-3** TypeScript stays strict. No `any`, no `@ts-ignore`. Go code passes gofmt, vet and govulncheck.
 - **CODE-4** No dead code, no placeholders, no fake implementations in merged code.
+- **CODE-5** A page loads only what it shows first. Supabase, the tour and the empty-screen drawings come in when they are needed, and forms use `standardSchemaResolver` (guard `no-heavy-first-load`).
+- **CODE-6** A list is read with one query and its file links are signed in one call, never one per row. Lists never open whole project documents (`internal/media/view_links_test.go`).
+- **CODE-7** A picture keeps the same link for ten minutes, so the browser shows its saved copy. Who may see it is checked on every request.
 
 ## DATA: Dependencies and data
 
@@ -129,12 +132,13 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-19** A real tour's framing is fixed: the shot writer is given it and never writes another, and the shot is not also called handheld. Held by `TestTheShotWriterNeverOverridesTheFramingOfARealTour`.
 - **VIDEO-20** The script and caption writers write for a property agent showing a home, never for a business selling a product. Held by `TestTheWritersWriteForAPropertyAgentShowingAHome`.
 - **VIDEO-21** Words said to camera are paced at 2 a second (2.5 for words heard over pictures), on the server and in the plan review. Held by `TestWordsSaidToCameraArePacedSlowerSoLipsKeepUp`, `TestAPartSaidToCameraHoldsFewerWordsThanOneHeardOverPictures`, `review-plan.test.ts` and `tour.test.ts`.
-- **VIDEO-22** A reference video is always sent to Seedance when a picked person's video is made from one: each part gets its own silent stretch (cut by ffmpeg to the size Seedance takes), and the prompt says to copy only the moves, never the person, voice, words or rooms. There is one option, no choice (client, 25 Dec 2026). Held by `TestSeedanceIsShownTheReferenceVideoToCopyOnlyItsMoves`, `TestAReferenceClipIsCutSilentAndSizedTheWaySeedanceTakesIt` and `TestEachPartCopiesItsOwnStretchOfTheReferenceOnlyWithAPickedPerson`.
-- **VIDEO-23** A clip shown a reference video costs double, and only then: Kling, or a clip with no picked person, is never sent it and never doubled. The shown price and the charge read the same rule. A reference that cannot be cut fails the clip, which refunds it, instead of making it without. Held by `TestAReferenceCostsDoubleOnlyWhenTheModelIsShownIt`, `TestAReferenceVideoDoublesThePriceShownOnlyForSeedance` and `TestAReferenceThatCannotBeCutFailsTheClipSoItIsRefunded`.
+- **VIDEO-22** A reference video is never sent to kie. Gemini watches it and writes each shot's camera move, and what the person does, into the words of the line it matches; the video model gets the person's own photos, voice and those words only (owner, 25 Dec 2026, replacing the client's choice of the same day to always send it). Held by `TestAReferenceVideoIsNeverSentOrPaidForEvenByAJobThatNamesOne`, `TestACheckedRoomMovesTheCameraTheWayItsLineSays` and `copy-reference.test.ts`.
+- **VIDEO-23** A video made from a reference costs the same as one without. The only extra is Gemini watching it once (`video_analysis`), shown on the button. Every clip is charged for its own seconds.
 - **VIDEO-24** Gemini watches a reference at 3 frames a second, without deep thinking (owner, 25 Dec 2026), and writes the framing, camera move, presenter's moves, words and cut of every shot. Held by `TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture`.
 - **VIDEO-25** The reply format sent to Gemini has no length or count limits: with them on every field Gemini refused it as "too many states" and every analysis failed. Our side trims the reply instead. Held by `TestTheReplyShapeIsSimpleEnoughForGeminiAndTheReplyIsTrimmedHere`.
 - **TOUR-1** A new person is taken to the tour's first page once, from the landing page only, and never pulled back. Held by `start-gate.test.ts`.
 - **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
+- **VIDEO-26** Seedance 2.0 makes every clip until an admin picks another model (owner, 25 Dec 2026). Only a clip under 4 seconds, which Seedance cannot make, falls back to Kling 3.0. The pricing page counts videos at the default model's price. Held by `TestSeedanceMakesEveryClipUntilAnAdminPicksAnotherModel`, `TestSeedanceIsTheModelUntilAnAdminPicksAnother` and `TestThePricingPageIsToldWhatASecondOfVideoCosts`.
 
 ## COST: Paid services
 

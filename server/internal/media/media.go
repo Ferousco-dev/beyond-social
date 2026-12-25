@@ -109,6 +109,8 @@ type Store interface {
 	Create(ctx context.Context, item Item) (Item, error)
 	// Get returns ErrNotFound for a file the user does not own.
 	Get(ctx context.Context, userID, id string) (Item, error)
+	// GetMany returns those of the files the user owns, in any order.
+	GetMany(ctx context.Context, userID string, ids []string) ([]Item, error)
 	MarkReady(ctx context.Context, id string, size int64) error
 	// FindByJob returns the stored copy of a job's video, and whether there is one.
 	FindByJob(ctx context.Context, userID, jobID string) (Item, bool, error)
@@ -118,6 +120,8 @@ type Storage interface {
 	SignedUploadToken(ctx context.Context, bucket, path string) (string, error)
 	Stat(ctx context.Context, bucket, path string) (storage.Info, error)
 	SignedURL(ctx context.Context, bucket, path string, ttl time.Duration) (string, error)
+	// SignedURLs signs many files in one call, by path; one it cannot sign is left out.
+	SignedURLs(ctx context.Context, bucket string, paths []string, ttl time.Duration) (map[string]string, error)
 	Upload(ctx context.Context, bucket, path, contentType string, data []byte) error
 }
 
@@ -133,6 +137,7 @@ type Service struct {
 	// adopting makes two requests for the same clip share one download and one
 	// upload, so a double click or a second tab does not send the video twice.
 	adopting singleflight.Group
+	kept     keptLinks
 }
 
 func NewService(store Store, st Storage, f Fetcher) *Service {

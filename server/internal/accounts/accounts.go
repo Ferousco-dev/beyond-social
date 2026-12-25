@@ -35,6 +35,10 @@ type Profile struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	SuspendedAt *time.Time `json:"-"`
 	DeletedAt   *time.Time `json:"-"`
+	// EmailVerifiedAt is when the person proved the address is theirs.
+	EmailVerifiedAt *time.Time `json:"-"`
+	// SetupDoneAt is when they finished adding themselves and a home.
+	SetupDoneAt *time.Time `json:"-"`
 	// GrantedAt is when the sign-up credits were applied.
 	GrantedAt *time.Time `json:"-"`
 }
@@ -43,6 +47,8 @@ type RegistrationDetails struct {
 	Phone        string
 	BusinessName string
 	Industry     string
+	// EmailProven says this sign-in used a code sent to the address.
+	EmailProven bool
 }
 
 // Store creates the profile on first sight, so no database trigger on the auth
@@ -51,6 +57,7 @@ type Store interface {
 	// Ensure returns the user's profile, creating it if it does not exist.
 	Ensure(ctx context.Context, id, email, displayName string) (Profile, error)
 	MarkGranted(ctx context.Context, id string) error
+	MarkEmailVerified(ctx context.Context, id string) (Profile, error)
 	SetDisplayName(ctx context.Context, id, name string) (Profile, error)
 	MarkDeleted(ctx context.Context, id string) error
 }
@@ -81,6 +88,10 @@ func (s *Service) WithGranter(g Granter) *Service {
 // Active returns the profile of a user allowed to use the product, creating it
 // on first use. Suspended and deleted accounts are refused.
 func (s *Service) Active(ctx context.Context, id, email, displayName string) (Profile, error) {
+	return s.active(ctx, id, email, displayName, false)
+}
+
+func (s *Service) active(ctx context.Context, id, email, displayName string, proven bool) (Profile, error) {
 	p, err := s.store.Ensure(ctx, id, email, displayName)
 	if err != nil {
 		return Profile{}, err
@@ -91,7 +102,13 @@ func (s *Service) Active(ctx context.Context, id, email, displayName string) (Pr
 	case p.SuspendedAt != nil:
 		return Profile{}, ErrSuspended
 	}
-	if s.granter != nil && p.GrantedAt == nil {
+	if proven && p.EmailVerifiedAt == nil {
+		if p, err = s.store.MarkEmailVerified(ctx, id); err != nil {
+			return Profile{}, err
+		}
+	}
+	// Free credits wait for a real address, so a made-up one earns nothing.
+	if s.granter != nil && p.GrantedAt == nil && p.EmailVerifiedAt != nil {
 		// Idempotent, so a failure here is retried by the next request.
 		if err := s.granter.SignupGrant(ctx, p.ID, cmp.Or(p.Email, email)); err != nil {
 			return Profile{}, err
@@ -110,11 +127,11 @@ func (s *Service) ActiveWithDetails(ctx context.Context, id, email, displayName 
 	if p, ok := s.recent.get(id, details); ok {
 		return p, nil
 	}
-	p, err := s.Active(ctx, id, email, displayName)
+	p, err := s.active(ctx, id, email, displayName, details.EmailProven)
 	if err != nil {
 		return Profile{}, err
 	}
-	if !details.Valid() || details == (RegistrationDetails{}) {
+	if !details.Valid() || details == (RegistrationDetails{EmailProven: details.EmailProven}) {
 		s.recent.put(p, details)
 		return p, nil
 	}

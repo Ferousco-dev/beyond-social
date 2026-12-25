@@ -21,7 +21,15 @@ func (f *fakeProfiles) Ensure(_ context.Context, id, email, name string) (accoun
 	if p, ok := f.rows[id]; ok {
 		return p, nil
 	}
-	p := accounts.Profile{ID: id, Email: email, DisplayName: name, Role: accounts.RoleUser, CreatedAt: time.Now()}
+	now := time.Now()
+	p := accounts.Profile{ID: id, Email: email, DisplayName: name, Role: accounts.RoleUser, CreatedAt: now, EmailVerifiedAt: &now, SetupDoneAt: &now}
+	f.rows[id] = p
+	return p, nil
+}
+
+func (f *fakeProfiles) MarkEmailVerified(_ context.Context, id string) (accounts.Profile, error) {
+	p, now := f.rows[id], time.Now()
+	p.EmailVerifiedAt = &now
 	f.rows[id] = p
 	return p, nil
 }

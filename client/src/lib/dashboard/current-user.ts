@@ -20,6 +20,7 @@ function toInitials(name: string): string {
 
 /** Placeholder identity until Supabase is configured. */
 const PLACEHOLDER: DashboardUser = {
+  id: "",
   name: "Alex Rivera",
   email: "alex@studio.com",
   initials: "AR",
@@ -28,6 +29,8 @@ const PLACEHOLDER: DashboardUser = {
   plan: "free",
   industry: "",
   isAdmin: false,
+  emailVerified: true,
+  setupDone: true,
 };
 
 /**
@@ -54,11 +57,12 @@ export const getCurrentUser = cache(async (): Promise<DashboardUser> => {
     // The API being unreachable should not log anybody out: show who the
     // session says they are, and let the actions that need the API say so.
     const name = fallbackName ?? authUser.email ?? "there";
-    return { ...PLACEHOLDER, name, email: authUser.email ?? "", initials: toInitials(name) };
+    return { ...PLACEHOLDER, id: authUser.id, name, email: authUser.email ?? "", initials: toInitials(name) };
   }
 
   const name = me.data.data.name || fallbackName || me.data.data.email || "there";
   return {
+    id: authUser.id,
     name,
     email: me.data.data.email,
     initials: toInitials(name),
@@ -68,5 +72,7 @@ export const getCurrentUser = cache(async (): Promise<DashboardUser> => {
     industry: me.data.data.industry ?? "",
     isAdmin: me.data.data.role === "admin",
     paymentFailing: me.data.data.payment_failing === true,
+    emailVerified: me.data.data.email_verified !== false,
+    setupDone: me.data.data.setup_done !== false,
   };
 });

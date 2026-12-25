@@ -24,9 +24,10 @@ async function serviceAnswers(): Promise<boolean> {
  * A red bar across the top while the service behind the app is not answering:
  * the server, its database or sign-in. It checks quietly in the background,
  * waits for two failures in a row before showing, and goes away by itself once
- * things answer again. Being offline is a different problem and has its own notice.
+ * things answer again. A calmer notice passed as children holds the same place
+ * until then. Being offline is a different problem and has its own notice.
  */
-export function ServiceBanner(): ReactNode {
+export function ServiceBanner({ children }: { readonly children?: ReactNode }): ReactNode {
   const [failures, setFailures] = useState(0);
 
   const [checks, setChecks] = useState(0);
@@ -46,7 +47,7 @@ export function ServiceBanner(): ReactNode {
   useDocumentEvent("visibilitychange", wake);
   useWindowEvent("online", wake);
 
-  if (!isDown(failures)) return null;
+  if (!isDown(failures)) return children ?? null;
   return (
     <div role="alert" className="sticky top-0 z-50 w-full bg-red-600 px-4 py-2.5 text-center text-sm font-medium text-white">
       We are experiencing an issue on our end. Please try again later.

@@ -116,12 +116,12 @@ func TestAJobChargedUnderTheRetiredProPlanStillRefundsItsPoints(t *testing.T) {
 
 func TestThePricingPageIsToldWhatASecondOfVideoCosts(t *testing.T) {
 	svc, m, _ := planService(PlanFree)
-	m.prices["video_generate_sound_second"] = Price{Credits: 6, Enabled: true}
+	m.prices[ActionSeedance2Second] = Price{Credits: 6, Enabled: true}
 	info, err := svc.Info(context.Background())
 	if err != nil || info.VideoSecondCredits != 6 {
 		t.Fatalf("a second of video with sound costs 6, got %d (%v)", info.VideoSecondCredits, err)
 	}
-	m.prices["video_generate_sound_second"] = Price{Credits: 6, Enabled: false}
+	m.prices[ActionSeedance2Second] = Price{Credits: 6, Enabled: false}
 	if info, _ := svc.Info(context.Background()); info.VideoSecondCredits != 0 {
 		t.Fatalf("a switched-off price is not shown, got %d", info.VideoSecondCredits)
 	}

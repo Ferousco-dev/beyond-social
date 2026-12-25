@@ -1,0 +1,217 @@
+"use client";
+
+import { type Route } from "next";
+import { useRouter } from "next/navigation";
+import { Suspense, useRef, useState, useTransition, type ReactNode } from "react";
+
+import { Spinner } from "@/components/ui/spinner";
+import { cardsOf } from "@/features/asset-library/cards";
+import { MAX_WISH, usable } from "@/features/asset-library/group-video";
+import { type SavedLibrary } from "@/features/asset-library/actions";
+import { type LibraryAsset } from "@/features/asset-library/types";
+import { invalidateLibrary, startLibrary, useLibrary } from "@/features/asset-library/use-library";
+import { clearDraft } from "@/features/generate-form/draft";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
+
+import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
+import { boxStart, DEFAULT_LENGTH, togglePick, wholeAsset } from "../start-video";
+import { type BoxIdea } from "../ideas";
+import { useImport } from "../use-import";
+import { useReference } from "../use-reference";
+import { type WeekPlan } from "../week-plan-actions";
+import { AddMenu } from "./add-menu";
+import { AssetPicker } from "./asset-picker";
+import { ImportSheet } from "./import-sheet";
+import { LengthDial } from "./length-dial";
+import { PickedStrip, PickedWaiting } from "./picked-strip";
+import { ReferenceSheet } from "./reference-sheet";
+import { ShapePick, type Shape } from "./shape-pick";
+import { WeekIdeas } from "./week-plan";
+
+const MAKE_VIDEO = "/dashboard/videos/new" as Route;
+
+/**
+ * The one place a video starts: say it, add the assets and any reference
+ * video, pick the shape and the length, send. Nothing is said back here. Sending opens the
+ * video itself.
+ */
+export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAsset: string | null; initialLink: string; week: Promise<WeekPlan | null> | null; saved: Promise<SavedLibrary> }): ReactNode {
+  const router = useRouter();
+  const words = useRef<HTMLTextAreaElement>(null);
+  useState(() => startLibrary(saved));
+  const library = useLibrary();
+  const [opening, startOpening] = useTransition();
+  const [wish, setWish] = useState("");
+  const [seconds, setSeconds] = useState<number>(DEFAULT_LENGTH);
+  const [shape, setShape] = useState<Shape>("9:16");
+  const [chosen, setChosen] = useState<LibraryAsset[] | null>(null);
+  const [sheet, setSheet] = useState<"assets" | "reference" | "import" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { reference, problem: referenceProblem, addLink, clear } = useReference();
+
+  useOnMount(() => {
+    router.prefetch(MAKE_VIDEO);
+    if (initialLink !== "") addLink(initialLink);
+  });
+
+  const cards = library.status === "ready" ? cardsOf(library.groups, [...library.assets].reverse()) : [];
+  const first = cards.find((card) => card.group.id === initialAsset) ?? (cards.length === 1 ? cards[0] : undefined);
+  const files = library.status === "ready" ? library.assets : [];
+  const picked = chosen ? chosen.flatMap((item) => files.find((file) => file.id === item.id) ?? []) : first ? wholeAsset(first.items) : [];
+  const names = cards.filter((card) => card.items.some((item) => item.kind === "environment" && picked.some((other) => other.id === item.id))).map((card) => card.group.name);
+  const shownItems = picked.some((item) => item.kind === "environment") ? picked : (first ?? cards[0])?.items ?? [];
+  const shownPlaces = usable(shownItems).filter((item) => item.kind === "environment");
+  const person = usable(cards[0]?.items ?? []).filter((item) => item.kind === "face" || item.kind === "voice");
+  const own = useImport(
+    { assets: files, groups: library.status === "ready" ? library.groups : [] },
+    (asset) => setChosen((current) => togglePick(current ?? [], asset)),
+    (id) => setChosen((current) => current?.filter((item) => item.id !== id) ?? null),
+  );
+  const uploading = own.sending || (reference !== null && reference.url === "" && reference.loading);
+  const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || reference !== null);
+  const shownProblem = problem ?? referenceProblem;
+
+  function pick(next: LibraryAsset[]): void {
+    setProblem(null);
+    setChosen(next);
+  }
+
+  /** A video of what is being imported: nothing picked by hand is lost, but the asset ticked for them makes way. */
+  function openImport(): void {
+    setProblem(null);
+    own.begin();
+    setChosen((current) => {
+      const kept = current ?? [];
+      return person.reduce<LibraryAsset[]>((all, item) => (all.some((other) => other.kind === item.kind) ? all : [...all, item]), [...kept]);
+    });
+    setSheet("import");
+  }
+
+  function fillIn(idea: BoxIdea): void {
+    setProblem(null);
+    if (picked.length === 0 && shownItems.length > 0) setChosen(wholeAsset(shownItems));
+    setWish(idea.wish.slice(0, MAX_WISH));
+    setSeconds(idea.seconds);
+    words.current?.focus();
+  }
+
+  function send(): void {
+    if (!ready) return;
+    if (picked.length === 0) {
+      setSheet("assets");
+      return;
+    }
+    const made = boxStart({ wish, picked, names, seconds, ratio: shape, reference });
+    if ("problem" in made) {
+      setProblem(made.problem);
+      return;
+    }
+    try {
+      clearDraft();
+      for (const key of ["bs:approved-script", OWN_IDEA_KEY, QUICK_KEY]) window.sessionStorage.removeItem(key);
+      window.sessionStorage.setItem(AVATAR_PACK_KEY, JSON.stringify(made.person));
+      window.sessionStorage.setItem(OWN_IDEA_KEY, JSON.stringify(made.idea));
+      window.sessionStorage.setItem(QUICK_KEY, "true");
+    } catch {
+      setProblem("This browser could not save your choice. Check its storage settings and try again.");
+      return;
+    }
+    startOpening(() => router.push(MAKE_VIDEO));
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+        className="rounded-3xl border border-hairline bg-cloud"
+      >
+        {picked.length > 0 || reference ? (
+          <PickedStrip
+            picked={picked}
+            title={names.join(", ") || "Your photos"}
+            reference={reference}
+            onOpen={() => setSheet("assets")}
+            onOpenReference={() => setSheet("reference")}
+            onRemove={(item) => pick(picked.filter((other) => other.id !== item.id))}
+            onRemoveReference={() => clear()}
+          />
+        ) : library.status === "loading" ? (
+          <PickedWaiting />
+        ) : null}
+        <textarea
+          ref={words}
+          value={wish}
+          onChange={(event) => {
+            setProblem(null);
+            setWish(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            send();
+          }}
+          autoFocus
+          rows={2}
+          maxLength={MAX_WISH}
+          aria-label="What is the video about?"
+          placeholder={`Show ${names[0] ?? "my property"} to young families`}
+          className="field-sizing-content block max-h-60 min-h-20 w-full resize-none bg-transparent px-5 pt-4 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none"
+        />
+        <div className="relative flex items-center gap-2 p-3">
+          <AddMenu places={shownPlaces} onAssets={() => setSheet("assets")} onReference={() => setSheet("reference")} onImport={openImport} />
+          <div className="ml-auto flex items-center">
+            <ShapePick value={shape} photo={shownPlaces.find((item) => item.file_kind === "image") ?? shownPlaces[0]} onChange={setShape} />
+            <LengthDial value={seconds} onChange={setSeconds} />
+          </div>
+          <button
+            type="submit"
+            disabled={!ready}
+            aria-busy={opening || uploading}
+            className="inline-flex h-10 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:bg-ink/10 disabled:text-ink-soft"
+          >
+            {opening || uploading ? <Spinner className="size-4" /> : null}
+            {opening ? "Opening" : uploading ? "Uploading" : "Make video"}
+          </button>
+        </div>
+      </form>
+      {shownProblem ? (
+        <p role="alert" className="px-5 text-sm text-destructive">
+          {shownProblem}
+        </p>
+      ) : null}
+
+      {library.status === "error" ? (
+        <p role="alert" className="px-5 text-sm text-destructive">
+          {library.message}{" "}
+          <button type="button" onClick={invalidateLibrary} className="cursor-pointer font-semibold underline underline-offset-2">
+            Try again
+          </button>
+        </p>
+      ) : null}
+
+      <Suspense fallback={null}>
+        <WeekIdeas plan={week} name={names[0] ?? (picked.length === 0 ? cards[0]?.group.name : undefined) ?? "my property"} places={shownPlaces} face={usable(shownItems).find((item) => item.kind === "face") ?? person.find((item) => item.kind === "face")} onUse={fillIn} />
+      </Suspense>
+
+      <AssetPicker
+        open={sheet === "assets"}
+        cards={cards}
+        loading={library.status === "loading"}
+        error={library.status === "error" ? library.message : null}
+        picked={picked}
+        onChange={pick}
+        onClose={() => setSheet(null)}
+      />
+      <ImportSheet open={sheet === "import"} work={own} onClose={() => setSheet(null)} />
+      <ReferenceSheet
+        open={sheet === "reference"}
+        reference={reference}
+        onLink={addLink}
+        onClose={() => setSheet(null)}
+      />
+    </div>
+  );
+}

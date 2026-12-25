@@ -1,0 +1,127 @@
+import { type LibraryAsset } from "@/features/asset-library/types";
+import { readyLibrary } from "@/features/asset-library/use-library";
+import { personPhoto, personVoice, pickedShots, videoShots } from "@/features/generate-form/asset-use";
+import { valuesFromBrief } from "@/features/generate-form/autofill";
+import { autofillVideo } from "@/features/generate-form/autofill-actions";
+import { knownLength, readLength } from "@/features/generate-form/footage-length";
+import { spokenText } from "@/features/generate-form/pacing";
+import { longSetting, longStory } from "@/features/generate-form/start-generation";
+import { tourOf } from "@/features/generate-form/tour";
+import { EMPTY_FORM, type GenerateFormValues } from "@/features/generate-form/types";
+import { planLong } from "@/features/studio/assist-actions";
+
+import { type AnalysisContent } from "@/features/new-video/actions";
+import { filmedLike, lengthOf, piecesOf, shapeOf, type Copied, type Piece } from "./copy-reference";
+import { eachPicture, evenLines, linesFrom, reslot, slotsOf, TALKING, totalSeconds, type CheckLine, type Slot } from "./lines";
+import { type CheckAsk } from "./saved";
+import { watchReference } from "./watch-reference";
+
+/** The most the script writer reads. */
+const MAX_IDEA = 2000;
+
+export type Written = { readonly ok: true; readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly copied: Copied | null } | { readonly ok: false; readonly message: string };
+
+/** What the planner is told each picture shows, from the names the person gave them. */
+export function namesOf(slots: readonly Slot[], assets: readonly LibraryAsset[]): string[] {
+  return slots.map((slot) => {
+    const asset = assets.find((item) => item.media_id === slot.mediaId);
+    if (!asset) return "";
+    return asset.kind === "face" ? `${asset.label}, ${TALKING}` : asset.label;
+  });
+}
+
+/** What the lines need from a watched video. Scenes without times cannot be placed, so they are left out. */
+function copiedFrom({ analysis, mediaId }: { readonly analysis: AnalysisContent; readonly mediaId?: string }): Copied {
+  const scenes = analysis.scenes.flatMap((scene) => (scene.start === undefined || scene.end === undefined ? [] : [{ start: scene.start, end: scene.end, moves: [scene.shot, scene.camera].map((part) => part.trim()).filter(Boolean).join(", "), presenter: scene.presenter.trim() }]));
+  return { ...(mediaId ? { mediaId } : {}), seconds: lengthOf(analysis.seconds, scenes), scenes };
+}
+
+/** Each line's picture, with how the reference films that moment, so what happens on screen follows it. */
+function notesOf(slots: readonly Slot[], assets: readonly LibraryAsset[], pieces: readonly Piece[] | null): string[] {
+  return namesOf(slots, assets).map((name, index) => filmedLike(name, pieces?.[index], name.endsWith(TALKING)));
+}
+
+function withPieces(slots: readonly Slot[], copied: Copied | null, pieces: readonly Piece[] | null): Slot[] {
+  return slots.map((slot, index) => {
+    const from = pieces?.[index]?.from;
+    return copied?.mediaId && from !== undefined ? { ...slot, copyFrom: from } : slot;
+  });
+}
+
+/**
+ * Writes the video from what was sent: the script first, then the words for
+ * each picture. Who is in it, their voice and the pictures are only ever the
+ * ones the person picked.
+ */
+export async function writeVideo(ask: CheckAsk, alive: () => boolean): Promise<Written> {
+  const library = await readyLibrary();
+  if (library.status !== "ready") return { ok: false, message: library.status === "error" ? library.message : "Your assets did not load. Try again." };
+  const assets = library.assets;
+  const has = (id: string | undefined): string => assets.find((asset) => asset.id === id)?.id ?? "";
+  const face = has(ask.pack.face);
+  const voice = has(ask.pack.voice);
+  const places = (ask.pack.places ?? []).map(has).filter((id) => id !== "");
+  const photo = personPhoto(face, assets);
+  if (photo === "" || places.length === 0) return { ok: false, message: "The photos you picked are not in your assets any more. Pick them again on New Video." };
+
+  const videos = assets.filter((asset) => places.includes(asset.id) && asset.file_kind === "video");
+  await Promise.all(videos.map((asset) => readLength(asset.media_id, asset.url)));
+  const assetShots = eachPicture(pickedShots([face, ...places], assets, knownLength));
+  const picked: Partial<GenerateFormValues> = {
+    speakerMode: "single",
+    aspectRatio: ask.pack.ratio ?? EMPTY_FORM.aspectRatio,
+    faceAssetId: face,
+    voiceAssetId: voice,
+    productAssetId: "",
+    environmentAssetId: places[0] ?? "",
+    firstFrameId: photo,
+    personMediaId: photo,
+    personVoiceMediaId: personVoice(photo, voice, assets),
+    assetShots,
+  };
+  const planSlots = slotsOf(ask.seconds, videoShots({ firstFrameId: photo, assetShots }));
+  if (planSlots.every((slot) => slot.mediaId === photo)) return { ok: false, message: "The videos you picked are too short or could not be opened. Pick another on New Video." };
+  const seconds = totalSeconds(planSlots);
+  const ownFootage = tourOf(assetShots) !== null;
+
+  const watched = ask.reference ? await watchReference(ask.reference, alive) : null;
+  if (watched && !watched.ok) return watched;
+  const copied = watched && !ownFootage ? copiedFrom(watched) : null;
+  const pieces = copied ? piecesOf(copied, planSlots.map((slot) => slot.seconds)) : null;
+  const slots = withPieces(planSlots, copied, pieces);
+  const idea = watched ? `${ask.idea}\n\n${shapeOf(watched.analysis)}`.slice(0, MAX_IDEA) : ask.idea;
+
+  const filled = await autofillVideo(idea, seconds, [], "", "", ask.key);
+  if (!filled.ok) return filled;
+  const start: GenerateFormValues = { ...EMPTY_FORM, idea: ask.idea };
+  const brief = { ...start, ...valuesFromBrief(start, filled.brief), ...picked, seconds };
+  const values = { ...brief, continuity: brief.continuity.trim() || "The same person, clothes and light in every part." };
+
+  const names = namesOf(slots, assets);
+  const planned = await planLong({ setting: longSetting(values), story: longStory(values), seconds: slots.map((slot) => slot.seconds), rooms: notesOf(slots, assets, pieces), tour: ownFootage }).catch(() => null);
+  return { ok: true, values, lines: planned ? linesFrom(slots, planned) : evenLines(slots, spokenText(values) || longStory(values), names), copied };
+}
+
+/** Changes the words the way the person asked, or for a new length. Null when it could not be done. */
+export async function rewrite(input: { readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly assets: readonly LibraryAsset[]; readonly change: string; readonly seconds: number; readonly copied: Copied | null }): Promise<readonly CheckLine[] | null> {
+  const { values, lines, assets, seconds, copied } = input;
+  const resized = seconds !== totalSeconds(lines);
+  const plain: readonly Slot[] = resized ? reslot(lines, seconds) : lines;
+  const pieces = copied ? piecesOf(copied, plain.map((slot) => slot.seconds)) : null;
+  const slots = pieces ? withPieces(plain, copied, pieces) : plain;
+  const said = lines.map((line) => line.says.trim()).filter(Boolean).join("\n");
+  const change = [input.change.trim(), resized ? "Fit the words to the new length of each part." : ""].filter(Boolean).join(" ");
+  const planned = await planLong({
+    setting: longSetting(values),
+    story: said || longStory(values),
+    seconds: slots.map((slot) => slot.seconds),
+    rooms: notesOf(slots, assets, pieces),
+    tour: tourOf(values.assetShots) !== null,
+    change,
+  }).catch(() => null);
+  if (!planned) return null;
+  return linesFrom(
+    slots.map(({ mediaId, seconds: length, trimIn, copyFrom }) => ({ mediaId, seconds: length, ...(trimIn === undefined ? {} : { trimIn }), ...(copyFrom === undefined ? {} : { copyFrom }) })),
+    planned,
+  );
+}
