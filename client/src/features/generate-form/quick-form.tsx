@@ -65,7 +65,7 @@ export function QuickForm({
     return (
       <div className="flex flex-col gap-6">
         <div data-tour="video-assets">
-          <StepAssets values={values} onChange={onChange} />
+          <StepAssets values={values} onChange={onChange} copying />
         </div>
         <div className="flex flex-col gap-2">
           <Section title="Length">

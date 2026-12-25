@@ -9,6 +9,8 @@ import { useLibrary } from "@/features/asset-library/use-library";
 
 import { footageNotes, personPhoto, personVoice, pickedShots, unusedAssetNotes, videoShots } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
+import { AddPlaceButton } from "./add-place-button";
+import { placeNewPlaces } from "./add-place";
 import { ConversationTurns } from "./conversation-turns";
 import { LibraryPicker } from "./library-picker";
 import { shortestForShots, type Shot } from "./long-video";
@@ -25,9 +27,12 @@ import { isTalking, type GenerateFormValues } from "./types";
 export function StepAssets({
   values,
   onChange,
+  copying = false,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
+  /** Made from a pasted video, where the new place matters most, so it can be added here even with none saved. */
+  copying?: boolean;
 }) {
   const library = useLibrary();
   const latestPick = useRef(0);
@@ -54,18 +59,19 @@ export function StepAssets({
 
   // The clip starts from the face when there is one and it is not talking,
   // otherwise from the product, then the environment.
-  function pick(patch: Partial<GenerateFormValues>): void {
+  function pick(patch: Partial<GenerateFormValues>, added: readonly LibraryAsset[] = []): void {
+    const all = [...assets, ...added];
     // A recording only means something with a face to speak it, so taking the face away takes it too.
     if (patch.faceAssetId === "") patch = { ...patch, voiceAssetId: "" };
     const next = { ...values, ...patch };
     const usable = [next.faceAssetId, next.productAssetId, next.environmentAssetId, ...next.moreShots.map((shot) => shot.assetId)]
-      .map((id) => assets.find((asset) => asset.id === id))
+      .map((id) => all.find((asset) => asset.id === id))
       .filter((asset): asset is LibraryAsset => asset !== undefined && (asset.file_kind === "image" || isPlaceVideo(asset)));
-    const shotsNow = (): Shot[] => pickedShots(usable.map((asset) => asset.id), assets, knownLength);
-    const photo = personPhoto(next.faceAssetId, assets);
+    const shotsNow = (): Shot[] => pickedShots(usable.map((asset) => asset.id), all, knownLength);
+    const photo = personPhoto(next.faceAssetId, all);
     const talking = isTalking({ ...next, personMediaId: photo });
     const firstFrameId = usable.find((asset) => asset.file_kind === "image")?.media_id ?? "";
-    onChange({ ...patch, firstFrameId, personMediaId: photo, personVoiceMediaId: personVoice(photo, next.voiceAssetId, assets), assetShots: talking ? [] : shotsNow() });
+    onChange({ ...patch, firstFrameId, personMediaId: photo, personVoiceMediaId: personVoice(photo, next.voiceAssetId, all), assetShots: talking ? [] : shotsNow() });
     const unread = usable.filter((asset) => isPlaceVideo(asset) && knownLength(asset.media_id) === undefined);
     if (talking || unread.length === 0) return;
     const ticket = latestPick.current + 1;
@@ -173,6 +179,9 @@ export function StepAssets({
           onChange={(moreShots) => pick({ moreShots })}
         />
       )}
+      {copying && values.speakerMode !== "conversation" ? (
+        <AddPlaceButton onAdded={(added) => pick(placeNewPlaces(values, added.map((asset) => asset.id)), added)} />
+      ) : null}
       {splitsIntoParts(values.seconds, shots) && shots.length > 0 && values.seconds < needed ? (
         <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
           Needs at least {needed}s.
