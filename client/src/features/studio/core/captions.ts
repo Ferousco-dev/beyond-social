@@ -1,4 +1,5 @@
 import { speedOf } from "./find.ts";
+import { pickKeyWords } from "./key-words.ts";
 import { MIN_DURATION, type CaptionStyle, type Item } from "./types.ts";
 
 export interface SpokenWord {
@@ -17,7 +18,8 @@ const SENTENCE_END = /[.!?]["')]?$/;
 /** A caption never flashes by faster than this. */
 const MIN_CAPTION = 0.4;
 
-export const DEFAULT_CAPTION_STYLE: CaptionStyle = { preset: "karaoke", color: "#ffffff", highlight: "#ffd400", size: 64, y: 0.8 };
+/** The property-tour look: a few big words at a time in the middle of the frame, key words in colour. */
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { preset: "pop", color: "#ffffff", highlight: "#ffd400", size: 112, y: 0.6 };
 
 /**
  * Turns the words spoken in a clip into caption items on the timeline.
@@ -50,6 +52,8 @@ export function captionsFromWords(words: readonly SpokenWord[], clip: Media, new
     else current!.push(word);
   }
 
+  const keywords = style.preset === "pop" && !style.keywords ? pickKeyWords(inside.map((w) => w.text)) : style.keywords;
+  const styled = keywords && Object.keys(keywords).length > 0 ? { ...style, keywords } : style;
   return phrases.flatMap((phrase, index) => {
     const start = phrase[0]!.start;
     const next = phrases[index + 1]?.[0]?.start;
@@ -65,7 +69,7 @@ export function captionsFromWords(words: readonly SpokenWord[], clip: Media, new
         duration,
         text: phrase.map((w) => w.text).join(" "),
         words: phrase.map((w) => ({ text: w.text, start: Math.min(w.start - start, duration), end: Math.min(w.end - start, duration) })),
-        style,
+        style: styled,
       },
     ];
   });

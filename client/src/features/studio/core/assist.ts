@@ -2,13 +2,14 @@ import { z } from "zod";
 
 import { addItem, deleteItem, moveItem, setSpeed, splitItem, trimItem, updateItem } from "./ops.ts";
 import { locate } from "./find.ts";
-import { type Project, type Result } from "./types.ts";
+import { colourWords } from "./key-words.ts";
+import { CAPTION_PRESETS, type CaptionPreset, type Project, type Result } from "./types.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** What the server sends back. Fields an operation does not use arrive as 0 or empty. */
 export const operationSchema = z.object({
-  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed", "remake_scene"]),
+  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed", "remake_scene", "set_caption_preset", "emphasize_words"]),
   item_id: z.string(),
   text: z.string(),
   at: z.number(),
@@ -82,6 +83,15 @@ function applyOne(project: Project, op: Operation, newId: () => string): Result<
       if (found.item.duration < MIN_SCENE_SECONDS) return { ok: false, error: "That clip is under 3 seconds, too short to make again." };
       return { request: { kind: "scene", prompt: op.text.trim(), seconds: Math.min(MAX_SCENE_SECONDS, Math.floor(found.item.duration)), replaces: op.item_id } };
     }
+    case "set_caption_preset": {
+      const preset = op.text.trim().toLowerCase();
+      if (!isPreset(preset)) return { ok: false, error: "That caption look does not exist." };
+      return restyleCaptions(project, op.item_id, (style) => ({ ...style, preset }));
+    }
+    case "emphasize_words": {
+      if (!hex.safeParse(op.color).success || !op.text.trim()) return { ok: false, error: "Colouring words needs the words and a colour." };
+      return restyleCaptions(project, "", (style) => ({ ...style, keywords: colourWords(style.keywords, op.text, op.color) }));
+    }
     case "set_caption_style": {
       const found = locate(project, op.item_id);
       if (!found || (found.item.kind !== "caption" && found.item.kind !== "text")) return { ok: false, error: "That is not text or a caption." };
@@ -119,4 +129,25 @@ export function applyOperations(start: Project, operations: readonly Operation[]
     } else failures.push(result.error);
   }
   return { project, seek, applied, requests, failures };
+}
+
+function isPreset(value: string): value is CaptionPreset {
+  return (CAPTION_PRESETS as readonly string[]).includes(value);
+}
+
+type CaptionStyleOf = Extract<Project["tracks"][number]["items"][number], { kind: "caption" }>["style"];
+
+/** Changes the style of one caption, or of every caption when no id is given. */
+function restyleCaptions(project: Project, itemId: string, change: (style: CaptionStyleOf) => CaptionStyleOf): Result<Project> {
+  const ids = project.tracks.flatMap((track) => track.items.filter((item) => item.kind === "caption" && (itemId === "" || item.id === itemId)).map((item) => item.id));
+  if (ids.length === 0) return { ok: false, error: itemId === "" ? "There are no captions yet." : "That is not a caption." };
+  let next = project;
+  for (const id of ids) {
+    const found = locate(next, id);
+    if (!found || found.item.kind !== "caption") continue;
+    const result = updateItem(next, id, { style: change(found.item.style) });
+    if (!result.ok) return result;
+    next = result.value;
+  }
+  return { ok: true, value: next };
 }

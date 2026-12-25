@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { ImageIcon } from "@/components/icons";
@@ -38,7 +38,7 @@ export function VideoSummary({
   values: GenerateFormValues;
   cost: number | null;
   balance: number | null;
-  /** The video being copied, played in place of the cover so the person sees what they will get. */
+  /** The video being copied. The cover shows the chosen person first; a pill switches to this original. */
   reference?: string | null;
   /** The pasted video in its own site's player, shown at once while our copy is not ready. */
   player?: string | null;
@@ -47,7 +47,11 @@ export function VideoSummary({
   const library = useLibrary();
   const assets = library.status === "ready" ? library.assets : [];
   const placeIds = [values.environmentAssetId, ...values.moreShots.filter((shot) => shot.kind === "environment").map((shot) => shot.assetId)].filter((id) => id !== "");
-  const cover = [...placeIds, values.faceAssetId].map((id) => assets.find((asset) => asset.id === id)).find((asset) => asset?.file_kind === "image" && asset.url);
+  const copying = reference !== null || player !== null;
+  const coverOrder = copying ? [values.faceAssetId, ...placeIds] : [...placeIds, values.faceAssetId];
+  const cover = coverOrder.map((id) => assets.find((asset) => asset.id === id)).find((asset) => asset?.file_kind === "image" && asset.url);
+  const [watching, setWatching] = useState<"yours" | "original">("yours");
+  const showOriginal = copying && (watching === "original" || !cover?.url);
   const logo = LOGO[values.platform];
   const title = values.title.trim() || values.objective.trim();
   const look = STYLE_CARDS.find((card) => card.value === values.visualStyle)?.label ?? (values.visualStyle.trim() === "" ? "AI picks" : "Your own");
@@ -60,9 +64,9 @@ export function VideoSummary({
         <span className="absolute inset-0 grid place-items-center text-ink-soft/50">
           <ImageIcon className="size-8" aria-hidden />
         </span>
-        {reference ? (
+        {showOriginal && reference ? (
           <video src={reference} controls loop playsInline preload="metadata" aria-label="The video being copied" className="absolute inset-0 z-10 size-full bg-black object-contain" />
-        ) : player ? (
+        ) : showOriginal && player ? (
           <iframe src={player} title="The video being copied" allow="autoplay; encrypted-media; picture-in-picture" className="absolute inset-0 size-full border-0" />
         ) : cover?.url ? (
           <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(cover.url)})` }} />
@@ -71,7 +75,22 @@ export function VideoSummary({
           {logo ? <PlatformLogo platform={logo} colour={false} className="size-3" /> : null}
           <span className="tabular-nums">{values.aspectRatio}</span>
         </span>
-        {title && !reference ? (
+        {copying && cover?.url ? (
+          <span className="absolute right-2.5 top-2.5 z-20 inline-flex rounded-full bg-black/60 p-0.5 text-xs font-medium text-white">
+            {(["yours", "original"] as const).map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={watching === choice}
+                onClick={() => setWatching(choice)}
+                className={watching === choice ? "h-6 cursor-pointer rounded-full bg-white px-2.5 text-ink" : "h-6 cursor-pointer rounded-full px-2.5 text-white/80 hover:text-white"}
+              >
+                {choice === "yours" ? "Yours" : "Original"}
+              </button>
+            ))}
+          </span>
+        ) : null}
+        {title && !showOriginal ? (
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-3 pt-10">
             <span className="line-clamp-2 text-sm font-medium leading-snug text-white">{title}</span>
           </span>

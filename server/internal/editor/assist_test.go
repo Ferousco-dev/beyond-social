@@ -28,16 +28,47 @@ func TestDecodeReply(t *testing.T) {
 	for name, bad := range map[string]string{
 		"unknown op":    `{"reply":"x","operations":[{"op":"format_disk"}]}`,
 		"unknown field": `{"reply":"x","operations":[],"extra":1}`,
-		"long text":     `{"reply":"x","operations":[{"op":"add_text","text":"` + strings.Repeat("a", 201) + `"}]}`,
 		"broken":        `{`,
 	} {
 		if _, err := DecodeReply([]byte(bad)); err == nil {
 			t.Errorf("%s accepted", name)
 		}
 	}
-	many := `{"reply":"x","operations":[` + strings.Repeat(`{"op":"seek"},`, MaxOperations) + `{"op":"seek"}]}`
-	if _, err := DecodeReply([]byte(many)); err == nil {
-		t.Error("too many operations accepted")
+	many := `{"reply":"x","operations":[` + strings.Repeat(`{"op":"seek"},`, MaxOperations) + `{"op":"add_text","text":"` + strings.Repeat("a", maxTextRunes+50) + `"}]}`
+	trimmed, err := DecodeReply([]byte(many))
+	if err != nil || len(trimmed.Operations) != MaxOperations {
+		t.Fatalf("too many operations must be trimmed, not refused: %d %v", len(trimmed.Operations), err)
+	}
+	long, err := DecodeReply([]byte(`{"reply":"x","operations":[{"op":"add_text","text":"` + strings.Repeat("a", maxTextRunes+50) + `"}]}`))
+	if err != nil || len([]rune(long.Operations[0].Text)) != maxTextRunes {
+		t.Fatalf("long text must be trimmed, not refused: %v", err)
+	}
+}
+
+func TestTheAssistantReplyShapeIsSimpleEnoughForGemini(t *testing.T) {
+	var walk func(*genai.Schema)
+	walk = func(s *genai.Schema) {
+		if s == nil {
+			return
+		}
+		if s.MaxLength != nil || s.MaxItems != nil {
+			t.Fatalf("a length or count limit makes Gemini refuse the schema as too complex: %+v", s)
+		}
+		for _, p := range s.Properties {
+			walk(p)
+		}
+		walk(s.Items)
+	}
+	walk(assistSchema())
+}
+
+func TestTheAssistantCanStyleCaptionsLikeAReference(t *testing.T) {
+	r, err := DecodeReply([]byte(`{"reply":"Done","operations":[{"op":"set_caption_preset","item_id":"","text":"pop","at":0,"start":0,"duration":0,"edge":"","volume":0,"color":"","size":0,"y":0,"speed":0},{"op":"emphasize_words","item_id":"","text":"West Side, pool","at":0,"start":0,"duration":0,"edge":"","volume":0,"color":"#3ddc84","size":0,"y":0,"speed":0}]}`))
+	if err != nil || len(r.Operations) != 2 {
+		t.Fatalf("caption styling refused: %v", err)
+	}
+	if !strings.Contains(assistSystem, "set_caption_preset") || !strings.Contains(assistSystem, "emphasize_words") || !strings.Contains(assistSystem, "without asking first") {
+		t.Fatal("the assistant is not told how to make captions pop on its own")
 	}
 }
 

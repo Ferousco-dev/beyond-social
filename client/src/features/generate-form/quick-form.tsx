@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Lightbulb } from "@/components/icons";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 
 import { LengthNotes, LengthSelect } from "./length-scroller";
@@ -57,10 +57,9 @@ export function QuickForm({
   onChange: (patch: Partial<GenerateFormValues>) => void;
   ideaError: string | null;
   extras: ExtrasState;
-  /** Made from a pasted video: who and where come first, the rest is folded away. */
+  /** Made from a pasted video: who and where come first, then length and the rest. */
   copying?: boolean;
 }) {
-  const [more, setMore] = useState(false);
   if (copying) {
     return (
       <div className="flex flex-col gap-6">
@@ -73,16 +72,7 @@ export function QuickForm({
           </Section>
           <LengthNotes value={values.seconds} onChange={(seconds) => onChange({ seconds })} spoken={spokenText(values)} />
         </div>
-        <button
-          type="button"
-          onClick={() => setMore((open) => !open)}
-          aria-expanded={more}
-          className="btn btn-secondary btn-sm self-start"
-        >
-          {more ? "Fewer options" : "More options"}
-        </button>
-        {more ? (
-          <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
             <Section title="Format">
               <FormatPicker platform={values.platform} ratio={values.aspectRatio} onChange={onChange} />
             </Section>
@@ -97,8 +87,7 @@ export function QuickForm({
                 className={areaClass}
               />
             </Section>
-          </div>
-        ) : null}
+        </div>
       </div>
     );
   }
