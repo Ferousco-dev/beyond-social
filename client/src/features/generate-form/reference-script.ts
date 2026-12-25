@@ -9,7 +9,9 @@ import { waitForJob } from "@/lib/go-api/wait-for-job";
 
 
 /** Where a chosen reference video waits for the form, which writes the script from it in the background. */
-export const REFERENCE_KEY = "bs:reference-video";
+import { COPY_KEY } from "./draft";
+
+export const REFERENCE_KEY = COPY_KEY;
 const MAX_WAIT_MS = 8 * 60 * 1000;
 
 export interface ReferenceRequest {
@@ -44,7 +46,7 @@ export type ReferenceState =
 function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void }): void {
   let request: ReferenceRequest | null = null;
   try {
-    const raw = window.sessionStorage.getItem(REFERENCE_KEY);
+    const raw = window.localStorage.getItem(REFERENCE_KEY);
     request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
   } catch {
     request = null;
@@ -64,7 +66,7 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
   const finish = (analysis: AnalysisContent): void => {
     if (cancelled()) return;
     try {
-      window.sessionStorage.removeItem(REFERENCE_KEY);
+      window.localStorage.removeItem(REFERENCE_KEY);
     } catch {
       // Nothing to clear.
     }
@@ -126,9 +128,9 @@ export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds:
 
   const retry = useCallback(() => {
     try {
-      const raw = window.sessionStorage.getItem(REFERENCE_KEY);
+      const raw = window.localStorage.getItem(REFERENCE_KEY);
       const request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
-      if (request) window.sessionStorage.setItem(REFERENCE_KEY, JSON.stringify({ ...request, key: crypto.randomUUID() }));
+      if (request) window.localStorage.setItem(REFERENCE_KEY, JSON.stringify({ ...request, key: crypto.randomUUID() }));
     } catch {
       // The same key is tried again.
     }
@@ -137,7 +139,7 @@ export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds:
 
   const dismiss = useCallback(() => {
     try {
-      window.sessionStorage.removeItem(REFERENCE_KEY);
+      window.localStorage.removeItem(REFERENCE_KEY);
     } catch {
       // Nothing to clear.
     }

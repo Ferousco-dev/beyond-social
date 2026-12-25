@@ -39,7 +39,7 @@ export function LinkPanel({
     try {
       clearDraft();
       for (const key of ["bs:generate-draft", "bs:approved-script", "bs:own-idea", "bs:quick-start"]) window.sessionStorage.removeItem(key);
-      window.sessionStorage.setItem(REFERENCE_KEY, JSON.stringify(request));
+      window.localStorage.setItem(REFERENCE_KEY, JSON.stringify(request));
     } catch {
       setError("This browser could not save your choice. Check its storage settings and try again.");
       return;

@@ -143,7 +143,7 @@ export function GenerateFormShell({
   }
 
   useOnMount(() => {
-    const pasted = readJSON<{ url?: unknown }>(REFERENCE_KEY);
+    const pasted = readDraft<{ url?: unknown }>(REFERENCE_KEY);
     if (typeof pasted?.url === "string") setPastedPlayer(pastedEmbedUrl(pasted.url));
     const chosenPack = readJSON<AvatarPack>(AVATAR_PACK_KEY);
     if (chosenPack) {

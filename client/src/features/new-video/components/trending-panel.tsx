@@ -219,7 +219,7 @@ export function TrendingPanel({
         "bs:quick-start",
       ])
         window.sessionStorage.removeItem(key);
-      window.sessionStorage.setItem(
+      window.localStorage.setItem(
         REFERENCE_KEY,
         JSON.stringify({ ...choice, key: crypto.randomUUID() }),
       );
