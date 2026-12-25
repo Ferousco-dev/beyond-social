@@ -37,6 +37,14 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Add a place from the copy form (25 Dec 2026)
+
+Branch `feat/add-place-in-copy-form`. The Place picker hid itself when no place was saved, so the copy form had no way to add the new house.
+
+- The copy form has an "Add photos of the place" button. Photos or videos upload, are saved to the library as places, and are picked at once: the first fills Place, the rest become extra place shots, up to the 12 a video takes.
+
+Quick checks only (TEST-6): typecheck, lint, guards, the form tests. Not checked in a browser.
+
 ### One short path to copy a video (25 Dec 2026)
 
 Branch `feat/copy-video-one-path`. Seetoh said copying a video was hard to follow.
