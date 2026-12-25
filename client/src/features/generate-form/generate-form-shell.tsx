@@ -37,6 +37,8 @@ import { clampLength, spokenText } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
 import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
 import { referenceVideoUrl } from "@/features/new-video/copy-actions";
+import { pastedEmbedUrl } from "@/features/new-video/pasted-embed";
+import { REFERENCE_KEY } from "./reference-script";
 
 import {
   extrasState,
@@ -63,6 +65,7 @@ export function GenerateFormShell({
 }) {
   const [reviewing, setReviewing] = useState(false);
   const [referenceUrl, setReferenceUrl] = useState<string | null>(null);
+  const [pastedPlayer, setPastedPlayer] = useState<string | null>(null);
   const [values, setValues] = useState<GenerateFormValues>(EMPTY_FORM);
   // Nothing is saved until the earlier draft, idea or script has been read, or the empty form would overwrite them.
   const [hydrated, setHydrated] = useState(false);
@@ -140,6 +143,8 @@ export function GenerateFormShell({
   }
 
   useOnMount(() => {
+    const pasted = readJSON<{ url?: unknown }>(REFERENCE_KEY);
+    if (typeof pasted?.url === "string") setPastedPlayer(pastedEmbedUrl(pasted.url));
     const chosenPack = readJSON<AvatarPack>(AVATAR_PACK_KEY);
     if (chosenPack) {
       setPack(chosenPack);
@@ -595,7 +600,7 @@ export function GenerateFormShell({
           extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")}
         />
         <div className="lg:sticky lg:top-6">
-          <VideoSummary values={values} cost={cost} balance={balance} reference={copying ? referenceUrl : null}>
+          <VideoSummary values={values} cost={cost} balance={balance} reference={copying ? referenceUrl : null} player={copying ? pastedPlayer : null}>
             <button
               type="button"
               onClick={() => void generate()}

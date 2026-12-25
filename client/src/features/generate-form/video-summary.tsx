@@ -32,6 +32,7 @@ export function VideoSummary({
   cost,
   balance,
   reference = null,
+  player = null,
   children,
 }: {
   values: GenerateFormValues;
@@ -39,6 +40,8 @@ export function VideoSummary({
   balance: number | null;
   /** The video being copied, played in place of the cover so the person sees what they will get. */
   reference?: string | null;
+  /** The pasted video in its own site's player, shown at once while our copy is not ready. */
+  player?: string | null;
   children: ReactNode;
 }): ReactNode {
   const library = useLibrary();
@@ -59,6 +62,8 @@ export function VideoSummary({
         </span>
         {reference ? (
           <video src={reference} autoPlay muted loop playsInline aria-label="The video being copied" className="absolute inset-0 size-full object-cover" />
+        ) : player ? (
+          <iframe src={player} title="The video being copied" allow="autoplay; encrypted-media; picture-in-picture" className="absolute inset-0 size-full border-0" />
         ) : cover?.url ? (
           <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(cover.url)})` }} />
         ) : null}
