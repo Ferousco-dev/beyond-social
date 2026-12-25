@@ -14,28 +14,42 @@ export function keyOf(word: string): string {
 
 /**
  * The words worth colouring in a script: numbers and prices, names in the middle of a sentence,
- * and the features people buy a home for. Each gets the next colour, so ideas stay apart. At most
- * one in every few words is picked, so colour still stands out.
+ * and the features people buy a home for. Each gets the next colour, so ideas stay apart. A name
+ * of several words, or a number with its unit, shares one colour. Picks are kept a few words apart,
+ * names and numbers a little closer than features, so colour still stands out.
  */
 export function pickKeyWords(words: readonly string[]): Record<string, string> {
   const picked: Record<string, string> = {};
   let colour = 0;
   let sinceLast = 3;
+  let joinsNext = false;
   words.forEach((word, index) => {
     sinceLast += 1;
     const key = keyOf(word);
-    if (key === "" || key in picked) return;
     const startsSentence = index === 0 || /[.!?]["')]?$/.test(words[index - 1] ?? "");
-    const isNumber = /\d/.test(key);
     const isName = !startsSentence && /^\p{Lu}/u.test(word.replace(/^[^\p{L}]+/u, "")) && key !== "i";
-    if ((isNumber || isName || PROPERTY_WORDS.has(key)) && sinceLast >= 3) {
+    const isNumber = /\d/.test(key);
+    const current = KEY_WORD_COLOURS[(colour - 1 + KEY_WORD_COLOURS.length) % KEY_WORD_COLOURS.length]!;
+    if (joinsNext && key !== "" && (isName || UNITS.has(key))) {
+      if (!(key in picked)) picked[key] = current;
+      joinsNext = isName && !/[,.!?;:]$/.test(word);
+      sinceLast = 0;
+      return;
+    }
+    joinsNext = false;
+    if (key === "" || key in picked) return;
+    if (((isNumber || isName) && sinceLast >= 2) || (PROPERTY_WORDS.has(key) && sinceLast >= 3)) {
       picked[key] = KEY_WORD_COLOURS[colour % KEY_WORD_COLOURS.length]!;
       colour += 1;
       sinceLast = 0;
+      joinsNext = (isName || isNumber) && !/[,.!?;:]$/.test(word);
     }
   });
   return picked;
 }
+
+/** Words that belong with the number before them, as in "5 minutes" or "3 bedrooms". */
+const UNITS = new Set(["minutes", "minute", "mins", "min", "km", "m", "sqft", "sq", "bedrooms", "bedroom", "rooms", "room", "storeys", "floors", "years", "k", "million"]);
 
 /** Colours the words or phrases named, keeping colours already set for other words. */
 export function colourWords(current: Record<string, string> | undefined, phrases: string, colour: string): Record<string, string> {

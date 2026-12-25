@@ -23,3 +23,12 @@ test("named words are coloured whatever their case or punctuation", () => {
   assert.equal(keyOf("“West,”"), "west");
   assert.deepEqual(colourWords({ pool: "#4fc3f7" }, "West Side, 5 minutes", "#3ddc84"), { pool: "#4fc3f7", west: "#3ddc84", side: "#3ddc84", "5": "#3ddc84", minutes: "#3ddc84" });
 });
+
+test("a name of several words and a number with its unit are coloured together, in one colour", () => {
+  const picked = pickKeyWords("This home is 5 minutes from Yew Tee MRT, honestly.".split(" "));
+  assert.equal(picked["minutes"], picked["5"]);
+  assert.equal(picked["tee"], picked["yew"]);
+  assert.equal(picked["mrt"], picked["yew"]);
+  assert.notEqual(picked["yew"], picked["5"]);
+  assert.equal("honestly" in picked, false);
+});

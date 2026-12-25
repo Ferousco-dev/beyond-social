@@ -19,7 +19,7 @@ const SENTENCE_END = /[.!?]["')]?$/;
 const MIN_CAPTION = 0.4;
 
 /** The property-tour look: a few big words at a time in the middle of the frame, key words in colour. */
-export const DEFAULT_CAPTION_STYLE: CaptionStyle = { preset: "pop", color: "#ffffff", highlight: "#ffd400", size: 76, y: 0.62 };
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { preset: "pop", color: "#ffffff", highlight: "#ffd400", size: 112, y: 0.6 };
 
 /**
  * Turns the words spoken in a clip into caption items on the timeline.
