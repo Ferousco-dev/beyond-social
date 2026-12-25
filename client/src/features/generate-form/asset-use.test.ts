@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { footageNotes, keptPerson, referenceFor, usesReference, withReference, keptVoice, personPhoto, personVoice, pickedShots, roomOf, roomPhotos, type AssetChoices, type UsableAsset, unusedAssetNotes, videoShots } from "./asset-use.ts";
+import { footageNotes, isCopying, keptPerson, referenceFor, usesReference, withReference, keptVoice, personPhoto, personVoice, pickedShots, roomOf, roomPhotos, type AssetChoices, type UsableAsset, unusedAssetNotes, videoShots } from "./asset-use.ts";
 import { isTalking } from "./types.ts";
 
 const assets: UsableAsset[] = [
@@ -164,4 +164,10 @@ test("each part copies the stretch of the reference that matches where it sits",
 
 test("a reference of unknown length is followed second for second", () => {
   assert.deepEqual(referenceFor({ ...reference, referenceSeconds: 0 }, 8, 30), { referenceMediaId: reference.referenceMediaId, referenceStart: 8 });
+});
+
+test("a pasted video shows the short copy form while it is watched and once it can be copied", () => {
+  assert.equal(isCopying(true, { referenceMediaId: "" }), true);
+  assert.equal(isCopying(false, { referenceMediaId: "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b" }), true);
+  assert.equal(isCopying(false, { referenceMediaId: "" }), false);
 });

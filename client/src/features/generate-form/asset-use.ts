@@ -194,3 +194,8 @@ export function withReference<Part extends { readonly seconds: number; readonly 
 export function keptVoice(values: { readonly personMediaId: string; readonly personVoiceMediaId: string }, spoken: boolean): { personVoiceMediaId?: string } {
   return spoken && values.personMediaId !== "" && values.personVoiceMediaId !== "" ? { personVoiceMediaId: values.personVoiceMediaId } : {};
 }
+
+/** A video made from a pasted link shows the short copy form: while the video is watched, and after, once it can be copied. */
+export function isCopying(watching: boolean, values: { readonly referenceMediaId: string }): boolean {
+  return watching || values.referenceMediaId !== "";
+}

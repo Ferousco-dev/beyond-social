@@ -28,7 +28,7 @@ import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { VideoSummary } from "./video-summary";
 import { QuickForm } from "./quick-form";
-import { personPhoto, personVoice, pickedShots, usesReference, videoShots } from "./asset-use";
+import { personPhoto, personVoice, pickedShots, usesReference, videoShots, isCopying } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
@@ -36,6 +36,7 @@ import { StepReview } from "./step-review";
 import { clampLength, spokenText } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
 import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
+import { referenceVideoUrl } from "@/features/new-video/copy-actions";
 
 import {
   extrasState,
@@ -61,6 +62,7 @@ export function GenerateFormShell({
   proPrice: string | null;
 }) {
   const [reviewing, setReviewing] = useState(false);
+  const [referenceUrl, setReferenceUrl] = useState<string | null>(null);
   const [values, setValues] = useState<GenerateFormValues>(EMPTY_FORM);
   // Nothing is saved until the earlier draft, idea or script has been read, or the empty form would overwrite them.
   const [hydrated, setHydrated] = useState(false);
@@ -456,6 +458,7 @@ export function GenerateFormShell({
       ...valuesFromAnalysis(current, analysis),
       ...asked,
     }));
+    if (next.referenceMediaId !== "") void referenceVideoUrl(next.referenceMediaId).then(setReferenceUrl);
     const wordsCameFromReference = values.dialogue.trim() === "";
     if (wordsCameFromReference && needsRewrite(next)) {
       filledFor.current = null;
@@ -463,6 +466,7 @@ export function GenerateFormShell({
     }
   });
   const writing = script.state.phase === "working";
+  const copying = isCopying(writing, values);
 
   return (
     <div className="flex flex-col gap-5">
@@ -477,8 +481,7 @@ export function GenerateFormShell({
             <>
               <span className="flex items-center gap-2">
                 <Spinner className="size-4 text-primary" />
-                Writing your script from the video. Carry on, it will appear
-                under Script.
+                Watching the video. Pick who is in it and the place while you wait.
               </span>
               <span
                 className="block h-1.5 w-full overflow-hidden rounded-full bg-cloud"
@@ -588,10 +591,11 @@ export function GenerateFormShell({
           values={values}
           onChange={patch}
           ideaError={ideaError}
+          copying={copying}
           extras={extrasState(values.extras, appliedPrompt.current?.extras ?? "")}
         />
         <div className="lg:sticky lg:top-6">
-          <VideoSummary values={values} cost={cost} balance={balance}>
+          <VideoSummary values={values} cost={cost} balance={balance} reference={copying ? referenceUrl : null}>
             <button
               type="button"
               onClick={() => void generate()}

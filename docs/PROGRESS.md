@@ -37,6 +37,16 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### One short path to copy a video (25 Dec 2026)
+
+Branch `feat/copy-video-one-path`. Seetoh said copying a video was hard to follow.
+
+- New Video's option is now "Copy a video".
+- A pasted link opens a short form: who is in it and the place first, then length. Format, script and extras sit under "More options". Look and camera are left out, since the video being copied sets them.
+- The picture on the right plays the video being copied once it has been watched.
+
+Quick checks only (TEST-6): typecheck, lint, guards, the form tests. Not checked in a browser.
+
 ### Copy a reference video (25 Dec 2026)
 
 Branch `feat/reference-video-match`. Seetoh asked for one option, with the reference always sent to kie.
