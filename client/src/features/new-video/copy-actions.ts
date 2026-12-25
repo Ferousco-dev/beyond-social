@@ -57,3 +57,10 @@ export async function readVideoCopy(jobId: string): Promise<CopyRead> {
   if (!view.ok) return isPassingReadFailure(view.status) ? { status: "unread" } : { status: "error", message: COULD_NOT_PLAY };
   return { status: "ready", mediaId: mediaId.data, url: view.data.data.url };
 }
+
+/** A playable link to the person's own stored copy of a reference video, or null when there is none. */
+export async function referenceVideoUrl(mediaId: string): Promise<string | null> {
+  if (!z.string().uuid().safeParse(mediaId).success || !isGoApiConfigured()) return null;
+  const view = await goApi(`/api/v1/media/${mediaId}/url`, viewResponse);
+  return view.ok ? view.data.data.url : null;
+}

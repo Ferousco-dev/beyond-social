@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Lightbulb } from "@/components/icons";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 
 import { LengthNotes, LengthSelect } from "./length-scroller";
@@ -51,12 +51,57 @@ export function QuickForm({
   onChange,
   ideaError,
   extras,
+  copying = false,
 }: {
   values: GenerateFormValues;
   onChange: (patch: Partial<GenerateFormValues>) => void;
   ideaError: string | null;
   extras: ExtrasState;
+  /** Made from a pasted video: who and where come first, the rest is folded away. */
+  copying?: boolean;
 }) {
+  const [more, setMore] = useState(false);
+  if (copying) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div data-tour="video-assets">
+          <StepAssets values={values} onChange={onChange} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Section title="Length">
+            <LengthSelect value={values.seconds} onChange={(seconds) => onChange({ seconds })} />
+          </Section>
+          <LengthNotes value={values.seconds} onChange={(seconds) => onChange({ seconds })} spoken={spokenText(values)} />
+        </div>
+        <button
+          type="button"
+          onClick={() => setMore((open) => !open)}
+          aria-expanded={more}
+          className="btn btn-secondary btn-sm self-start"
+        >
+          {more ? "Fewer options" : "More options"}
+        </button>
+        {more ? (
+          <div className="flex flex-col gap-6">
+            <Section title="Format">
+              <FormatPicker platform={values.platform} ratio={values.aspectRatio} onChange={onChange} />
+            </Section>
+            <ScriptEditor values={values} onChange={onChange} />
+            <Section title="Extras" hint="Optional">
+              <textarea
+                value={values.extras}
+                onChange={(event) => onChange({ extras: event.target.value })}
+                rows={2}
+                maxLength={1000}
+                placeholder="For example: end with my phone number"
+                className={areaClass}
+              />
+            </Section>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
       {ideaError ? (

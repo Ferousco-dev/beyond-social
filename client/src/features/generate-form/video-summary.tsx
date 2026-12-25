@@ -31,11 +31,14 @@ export function VideoSummary({
   values,
   cost,
   balance,
+  reference = null,
   children,
 }: {
   values: GenerateFormValues;
   cost: number | null;
   balance: number | null;
+  /** The video being copied, played in place of the cover so the person sees what they will get. */
+  reference?: string | null;
   children: ReactNode;
 }): ReactNode {
   const library = useLibrary();
@@ -54,7 +57,11 @@ export function VideoSummary({
         <span className="absolute inset-0 grid place-items-center text-ink-soft/50">
           <ImageIcon className="size-8" aria-hidden />
         </span>
-        {cover?.url ? <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(cover.url)})` }} /> : null}
+        {reference ? (
+          <video src={reference} autoPlay muted loop playsInline aria-label="The video being copied" className="absolute inset-0 size-full object-cover" />
+        ) : cover?.url ? (
+          <span aria-hidden className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(cover.url)})` }} />
+        ) : null}
         <span className="absolute left-2.5 top-2.5 inline-flex h-7 items-center gap-1.5 rounded-full bg-black/60 px-2.5 text-xs font-medium text-white">
           {logo ? <PlatformLogo platform={logo} colour={false} className="size-3" /> : null}
           <span className="tabular-nums">{values.aspectRatio}</span>
