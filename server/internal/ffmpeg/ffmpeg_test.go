@@ -149,3 +149,63 @@ func TestLevelingWithoutFfmpegSaysSo(t *testing.T) {
 		t.Fatalf("want ErrUnavailable, got %v", err)
 	}
 }
+
+func probeVideo(t *testing.T, r Runner, data []byte) (width, height int, fps string, seconds float64) {
+	t.Helper()
+	probe := filepath.Join(filepath.Dir(r.Path), "ffprobe")
+	if _, err := os.Stat(probe); err != nil {
+		t.Skip("ffprobe not installed")
+	}
+	f := filepath.Join(t.TempDir(), "p.mp4")
+	if err := os.WriteFile(f, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := exec.Command(probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "default=nw=1:nk=1", f).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := strings.Fields(string(b))
+	if len(fields) < 4 {
+		t.Fatalf("probe = %q", b)
+	}
+	fmt.Sscan(fields[0], &width)
+	fmt.Sscan(fields[1], &height)
+	fmt.Sscan(fields[3], &seconds)
+	return width, height, fields[2], seconds
+}
+
+func TestAReferenceClipIsCutSilentAndSizedTheWaySeedanceTakesIt(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	out := filepath.Join(t.TempDir(), "tall.mp4")
+	render := []string{"-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=1080x1920:rate=25:duration=6", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", out}
+	if b, err := exec.Command(r.Path, render...).CombinedOutput(); err != nil {
+		t.Skipf("cannot render a test clip: %v %s", err, b)
+	}
+	tall, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip, err := r.ReferenceClip(context.Background(), tall, 1, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := streams(t, r, clip); got != "video" {
+		t.Fatalf("the reference keeps more than its picture: %s", got)
+	}
+	w, h, fps, seconds := probeVideo(t, r, clip)
+	if pixels := w * h; pixels < 409600 || pixels > 927408 {
+		t.Fatalf("%dx%d is outside the size Seedance takes", w, h)
+	}
+	if ratio := float64(w) / float64(h); ratio < 0.5 || ratio > 0.62 {
+		t.Fatalf("the shape changed: %dx%d", w, h)
+	}
+	if fps != "30/1" {
+		t.Fatalf("frame rate = %s", fps)
+	}
+	if seconds < 2.8 || seconds > 3.2 {
+		t.Fatalf("cut to %.2f seconds, not 3", seconds)
+	}
+}

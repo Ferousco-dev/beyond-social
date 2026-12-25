@@ -44,6 +44,9 @@ type Builder struct {
 	// before a model copies it. Optional: without it, or when it fails, the
 	// recording is sent as it was saved.
 	Level func(ctx context.Context, sound []byte) ([]byte, error)
+	// Reference cuts a stretch of a reference video into the silent clip a
+	// video model copies the moves of. Without it a reference cannot be used.
+	Reference func(ctx context.Context, video []byte, start, seconds float64) ([]byte, error)
 	// avoid is what the check found wrong with this job's first clip, set
 	// while a remake is being built.
 	avoid []string

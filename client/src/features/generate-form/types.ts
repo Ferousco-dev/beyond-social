@@ -76,6 +76,10 @@ export interface GenerateFormValues {
   personMediaId: string;
   /** A recording of the picked person talking, so a part they speak in is in their voice. */
   personVoiceMediaId: string;
+  /** A video whose camera moves the picked person's video copies; empty when none was given. */
+  referenceMediaId: string;
+  /** How long that video runs, so each part copies its own stretch of it; 0 when unknown. */
+  referenceSeconds: number;
   faceAssetId: string;
   voiceAssetId: string;
   productAssetId: string;
@@ -126,6 +130,8 @@ export const EMPTY_FORM: GenerateFormValues = {
   firstFrameId: "",
   personMediaId: "",
   personVoiceMediaId: "",
+  referenceMediaId: "",
+  referenceSeconds: 0,
   faceAssetId: "",
   voiceAssetId: "",
   productAssetId: "",

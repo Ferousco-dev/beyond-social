@@ -14,6 +14,18 @@ export type AnalysisResult =
   /** The read itself failed (the API was slow or asleep); the job carries on and the wait tries again. */
   | { readonly status: "unread" };
 
+export interface AnalysedScene {
+  readonly visual: string;
+  readonly action: string;
+  readonly start?: number;
+  readonly end?: number;
+  readonly shot: string;
+  readonly camera: string;
+  readonly presenter: string;
+  readonly says: string;
+  readonly transition: string;
+}
+
 export interface AnalysisContent {
   readonly summary: string;
   readonly hook: string;
@@ -22,8 +34,18 @@ export interface AnalysisContent {
   readonly pacing: string;
   readonly voiceover: string;
   readonly whyItWorks: string;
-  /** `start` and `end` are seconds into the video; absent on analyses read before they were kept. */
-  readonly scenes: readonly { readonly visual: string; readonly action: string; readonly start?: number; readonly end?: number }[];
+  /**
+   * `start` and `end` are seconds into the video; absent on analyses read before they were kept.
+   * The camera details are empty on analyses made before they were asked for.
+   */
+  readonly scenes: readonly AnalysedScene[];
+  /** How the camera is handled and how the presenter carries themselves across the video. */
+  readonly cameraStyle: string;
+  readonly presenterStyle: string;
+  /** The length of the video in seconds, 0 when unknown. */
+  readonly seconds: number;
+  /** Our stored copy of the video, which the video model copies the moves of. Absent for YouTube and older analyses. */
+  readonly referenceMediaId?: string;
   /** People heard talking; 0 when nobody speaks or on older analyses. */
   readonly speakers: number;
   /** Absent on analyses made before the audience was suggested. */
@@ -41,11 +63,24 @@ const analysisContentSchema = z.object({
   scenes: z
     .array(
       z
-        .object({ visual: z.string().catch(""), action: z.string().catch(""), start_seconds: z.number().min(0).optional().catch(undefined), end_seconds: z.number().min(0).optional().catch(undefined) })
-        .catch({ visual: "", action: "" }),
+        .object({
+          visual: z.string().catch(""),
+          action: z.string().catch(""),
+          start_seconds: z.number().min(0).optional().catch(undefined),
+          end_seconds: z.number().min(0).optional().catch(undefined),
+          shot: z.string().catch("").default(""),
+          camera: z.string().catch("").default(""),
+          presenter: z.string().catch("").default(""),
+          says: z.string().catch("").default(""),
+          transition: z.string().catch("").default(""),
+        })
+        .catch({ visual: "", action: "", shot: "", camera: "", presenter: "", says: "", transition: "" }),
     )
     .catch([]),
   speakers: z.number().int().min(0).catch(0).default(0),
+  camera_style: z.string().catch("").default(""),
+  presenter_style: z.string().catch("").default(""),
+  duration_seconds: z.number().min(0).catch(0).default(0),
   audience: z
     .object({
       gender: z.enum(["any", "female", "male"]).catch("any"),
@@ -58,7 +93,7 @@ const analysisContentSchema = z.object({
     .catch(null),
 });
 
-function toContent(raw: z.infer<typeof analysisContentSchema>): AnalysisContent {
+function toContent(raw: z.infer<typeof analysisContentSchema>, referenceMediaId: string | undefined): AnalysisContent {
   return {
     summary: raw.summary,
     hook: raw.hook,
@@ -70,9 +105,18 @@ function toContent(raw: z.infer<typeof analysisContentSchema>): AnalysisContent 
     scenes: raw.scenes.map((scene) => ({
       visual: scene.visual,
       action: scene.action,
+      shot: scene.shot,
+      camera: scene.camera,
+      presenter: scene.presenter,
+      says: scene.says,
+      transition: scene.transition,
       ...(scene.start_seconds !== undefined && scene.end_seconds !== undefined ? { start: scene.start_seconds, end: scene.end_seconds } : {}),
     })),
     speakers: raw.speakers,
+    cameraStyle: raw.camera_style,
+    presenterStyle: raw.presenter_style,
+    seconds: raw.duration_seconds,
+    ...(referenceMediaId ? { referenceMediaId } : {}),
     audience: raw.audience
       ? { gender: raw.audience.gender, ageMin: raw.audience.age_min, ageMax: raw.audience.age_max, interests: raw.audience.interests }
       : null,
@@ -122,7 +166,8 @@ export async function readAnalysis(jobId: string): Promise<AnalysisResult> {
 function analysisResult(job: z.infer<typeof jobResponse>["data"]): AnalysisResult {
   const raw = (job.result ?? {})["analysis"];
   const parsed = raw === undefined ? null : analysisContentSchema.safeParse(raw);
-  const content = parsed && parsed.success ? toContent(parsed.data) : null;
+  const source = z.object({ media_id: z.string().uuid() }).safeParse((job.result ?? {})["source"]);
+  const content = parsed && parsed.success ? toContent(parsed.data, source.success ? source.data.media_id : undefined) : null;
   return {
     status: "ok",
     job: {

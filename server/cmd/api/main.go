@@ -196,6 +196,7 @@ func run() error {
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
 	if mixer.Available() {
 		clipBuilder.Level = mixer.Leveled
+		clipBuilder.Reference = mixer.ReferenceClip
 	} else {
 		slog.Warn("ffmpeg not found; voice samples are sent at the loudness they were recorded")
 	}

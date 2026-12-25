@@ -28,7 +28,7 @@ import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { VideoSummary } from "./video-summary";
 import { QuickForm } from "./quick-form";
-import { personPhoto, personVoice, pickedShots, videoShots } from "./asset-use";
+import { personPhoto, personVoice, pickedShots, usesReference, videoShots } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
@@ -381,7 +381,7 @@ export function GenerateFormShell({
     setValues((current) => ({ ...current, ...next }));
   }
 
-  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", videoShots(values));
+  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", videoShots(values), usesReference(values));
 
   /**
    * Generate: when the idea changed or extras were added, the AI folds them in

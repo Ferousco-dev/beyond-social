@@ -107,6 +107,7 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	var media gemini.Media
 	var err error
 	if mediaID := str(job.Input, "media_id"); mediaID != "" {
+		source["media_id"] = mediaID
 		media, err = p.loadUpload(ctx, job.UserID, mediaID)
 	} else {
 		link, ok := ParseLink(str(job.Input, "url"))
@@ -116,16 +117,20 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 		}
 		source = map[string]any{"kind": string(link.Kind), "url": link.URL}
 		media, err = p.load(ctx, link)
+		if err == nil {
+			p.keep(ctx, job, media, source)
+		}
 	}
 	if err != nil {
 		p.failed(ctx, job, err)
 		return
 	}
 	media.Start, media.End = clipOf(job.Input)
+	media.FPS = watchFPS
 	p.advance(ctx, job, jobs.Update{Stage: ptr(stageWatching), Progress: ptr(40)})
 
 	watchStart := p.now()
-	data, _, err := p.Watcher.GenerateJSONFromMedia(gemini.TagJob(ctx, "video_analysis", job.UserID, job.ID), system, prompt(job), []gemini.Media{media}, schema())
+	data, _, err := p.Watcher.GenerateJSONFromMedia(gemini.WithDeepThinking(gemini.TagJob(ctx, "video_analysis", job.UserID, job.ID)), system, prompt(job), []gemini.Media{media}, schema())
 	slog.Info("analysis watched", "job_id", job.ID, "watch_ms", p.now().Sub(watchStart).Milliseconds())
 	if err != nil {
 		p.watchFailed(ctx, job, err, media.URI != "")
@@ -142,6 +147,25 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 		Result: map[string]any{"analysis": toMap(result), "source": source},
 	})
 }
+
+// keep saves a downloaded reference video in the person's storage, so the
+// video model can be shown the same camera moves later. A video that cannot be
+// kept is still watched: only the copying of its moves is lost.
+func (p *Processor) keep(ctx context.Context, job jobs.Job, media gemini.Media, source map[string]any) {
+	if p.Stored == nil || len(media.Data) == 0 {
+		return
+	}
+	item, err := p.Stored.StoreVideo(ctx, job.UserID, job.ID, "Reference video", media.Data)
+	if err != nil {
+		slog.Warn("reference video not kept", "job_id", job.ID, "error", err)
+		return
+	}
+	source["media_id"] = item.ID
+}
+
+// watchFPS is how many frames a second Gemini looks at. The default of one
+// misses camera moves, turns and gestures that the remake has to copy.
+const watchFPS = 3
 
 // load returns something Gemini can watch. YouTube is handed over by link;
 // TikTok and Instagram are fetched through Apify first.

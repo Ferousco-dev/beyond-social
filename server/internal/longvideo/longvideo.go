@@ -87,10 +87,14 @@ type Part struct {
 	// PlaceMediaIDs are more of the person's own photos of the place this part
 	// shows, such as other sides of the same room.
 	PlaceMediaIDs []string `json:"place_media_ids,omitempty"`
-	JobID         string   `json:"job_id,omitempty"`
-	VoiceJobID    string   `json:"voice_job_id,omitempty"`
-	MediaID       string   `json:"media_id,omitempty"`
-	VoiceMediaID  string   `json:"voice_media_id,omitempty"`
+	// ReferenceMediaID is a video whose camera moves this part copies, and
+	// ReferenceStart is where in it this part's stretch begins.
+	ReferenceMediaID string  `json:"reference_media_id,omitempty"`
+	ReferenceStart   float64 `json:"reference_start,omitempty"`
+	JobID            string  `json:"job_id,omitempty"`
+	VoiceJobID       string  `json:"voice_job_id,omitempty"`
+	MediaID          string  `json:"media_id,omitempty"`
+	VoiceMediaID     string  `json:"voice_media_id,omitempty"`
 	// InTake marks a part whose words are in the voice take of an earlier
 	// part, so one take runs across the cuts and it records none of its own.
 	InTake        bool    `json:"in_take,omitempty"`

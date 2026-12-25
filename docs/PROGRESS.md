@@ -37,6 +37,21 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Log
 
+### Copy a reference video (25 Dec 2026)
+
+Branch `feat/reference-video-match`. Seetoh asked for one option, with the reference always sent to kie.
+
+- Gemini watches a reference video closer: 3 frames a second instead of 1, long thinking, and for every shot it writes the framing, the camera move, what the presenter does, the words and the cut. The form's scenes now carry those details.
+- A linked TikTok or Instagram reference is kept in the person's storage when Gemini watches it. YouTube links are not downloaded, so they cannot be copied this way.
+- When a picked person's video is made from a reference, every Seedance part is sent its own stretch of it: a part a third of the way in copies from a third of the way into the reference. ffmpeg cuts it silent, at 30 frames a second and about 900,000 pixels. Seedance is told to copy only the moves.
+- Those clips cost double, on the form, on the review and in the charge. Kling and clips without a picked person are never sent it and never doubled. kie bills a reference at a lower rate a second for the reference plus the clip, so double still leaves a margin.
+- A reference that cannot be read or cut fails the part, which refunds it.
+- No database change: the reference rides on each part's saved JSON.
+
+Not checked: any real clip (nothing was generated), the form in a browser, a real TikTok download, and Seedance actually following the moves. Property tours made over the agent's own footage do not use Seedance, so they do not use the reference.
+
+The hero video is blurry because it is 1280 by 800 at about 200 kbps. Re-encoding it cannot bring detail back: it needs the original recordings, or a new one.
+
 ### Lips, framing and agent wording (25 Dec 2026)
 
 Branch `fix/seedance-lips-and-framing`. Read through how a video is made, then fixed what pushed it toward looking fake or off-product. Nothing generated.
@@ -84,7 +99,6 @@ Not checked:
 - Whether the AI keeps to 15 seconds every time: it is an instruction, with a test that it is sent.
 
 Left out on purpose:
-- A reference video for Seedance to copy. With a real video of the home played as it is, nothing in the product sends a video to Seedance, and KIE bills the reference by its seconds. It needs the owner's word on where it would be used.
 
 Next:
 - One 30-second test with a clean voice recording (owner's word first), then decide whether Kling is switched off for people.

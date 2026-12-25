@@ -26,7 +26,7 @@ import { fits, isLong, spokenText } from "./pacing";
 import { planProblem, type DraftPart } from "./review-plan";
 import { ReviewSummary } from "./review-summary";
 import { ShotReview } from "./shot-review";
-import { videoShots } from "./asset-use";
+import { usesReference, videoShots } from "./asset-use";
 import { shotsKey } from "./scene-quotes";
 import { clipSound, draftLong, hasPlanToReview, longSetting, longStory, mayTalk, quoteGeneration, scriptOf, startGeneration, videoKind, type LongDraft } from "./start-generation";
 import { turnsReady, type GenerateFormValues } from "./types";
@@ -63,7 +63,7 @@ export function StepReview({
     kind === "conversation" ? !turnsReady(values.turns) : kind === "talking" && avatarScript.trim() === "";
   // Re-quote only when something that changes the price changes.
   // Spoken words switch sound on, which is priced higher, so they belong in the key.
-  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotsKey(videoShots(values))}` : prompt;
+  const quoteKey = kind === "clip" ? `clip:${values.seconds}:${clipSound(values)}:${shotsKey(videoShots(values))}:${usesReference(values)}` : prompt;
 
   const online = useOnline();
 

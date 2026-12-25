@@ -129,6 +129,9 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-19** A real tour's framing is fixed: the shot writer is given it and never writes another, and the shot is not also called handheld. Held by `TestTheShotWriterNeverOverridesTheFramingOfARealTour`.
 - **VIDEO-20** The script and caption writers write for a property agent showing a home, never for a business selling a product. Held by `TestTheWritersWriteForAPropertyAgentShowingAHome`.
 - **VIDEO-21** Words said to camera are paced at 2 a second (2.5 for words heard over pictures), on the server and in the plan review. Held by `TestWordsSaidToCameraArePacedSlowerSoLipsKeepUp`, `TestAPartSaidToCameraHoldsFewerWordsThanOneHeardOverPictures`, `review-plan.test.ts` and `tour.test.ts`.
+- **VIDEO-22** A reference video is always sent to Seedance when a picked person's video is made from one: each part gets its own silent stretch (cut by ffmpeg to the size Seedance takes), and the prompt says to copy only the moves, never the person, voice, words or rooms. There is one option, no choice (client, 25 Dec 2026). Held by `TestSeedanceIsShownTheReferenceVideoToCopyOnlyItsMoves`, `TestAReferenceClipIsCutSilentAndSizedTheWaySeedanceTakesIt` and `TestEachPartCopiesItsOwnStretchOfTheReferenceOnlyWithAPickedPerson`.
+- **VIDEO-23** A clip shown a reference video costs double, and only then: Kling, or a clip with no picked person, is never sent it and never doubled. The shown price and the charge read the same rule. A reference that cannot be cut fails the clip, which refunds it, instead of making it without. Held by `TestAReferenceCostsDoubleOnlyWhenTheModelIsShownIt`, `TestAReferenceVideoDoublesThePriceShownOnlyForSeedance` and `TestAReferenceThatCannotBeCutFailsTheClipSoItIsRefunded`.
+- **VIDEO-24** Gemini watches a reference at 3 frames a second, thinks at length, and writes the framing, camera move, presenter's moves, words and cut of every shot. Held by `TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture`.
 - **TOUR-1** A new person is taken to the tour's first page once, from the landing page only, and never pulled back. Held by `start-gate.test.ts`.
 - **VIDEO-3** When picked assets will be combined, or left out, the form says so in one plain sentence before anything is made. Held by `tour.test.ts` and `asset-use.test.ts`.
 
@@ -183,6 +186,7 @@ Every video is going onto one path: Cast, Script, Shots, Clips, Edit. The plan a
 - **TEST-3** Check UI changes in a real browser at phone and desktop width. Say what you could not check.
 - **TEST-4** End to end runs on the local stack only (`e2e/stack.sh up`, fake providers, local Supabase). Nothing real is generated or paid for.
 - **TEST-5** The checks and end to end run on every pull request. A merge to main deploys the API and the web app without waiting for them, so a release takes minutes (owner, 24 Dec 2026). Only the malware scan and the database copy still hold a deploy. Tick "full" on a hand-run to run everything first; the owner says when (`scripts/guards/deploy-workflow.test.mjs`).
+- **TEST-6** Fast deploy is the default. Before shipping, run only quick checks: typecheck, lint, guards and the tests beside the changed files. Run the full suites, end to end and browser click-throughs only when the owner asks for a full test (owner, 25 Dec 2026). TEST-3 browser checks follow the same rule. Every report says which checks ran and which were skipped.
 
 ## DOC: Docs
 

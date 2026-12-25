@@ -13,11 +13,14 @@ const analysis = {
   voiceover: "Step one, cleanse. Step two, serum. Step three, moisturise.",
   whyItWorks: "",
   scenes: [
-    { visual: "Face wash at the sink", action: "" },
-    { visual: "Serum drop on the cheek", action: "" },
+    { visual: "Face wash at the sink", action: "", shot: "", camera: "", presenter: "", says: "", transition: "" },
+    { visual: "Serum drop on the cheek", action: "", shot: "", camera: "", presenter: "", says: "", transition: "" },
   ],
   speakers: 1,
   audience: null,
+  cameraStyle: "",
+  presenterStyle: "",
+  seconds: 20,
 } as const;
 
 test("a script that lands fills the empty form from the reference", () => {
@@ -69,4 +72,23 @@ test("a short reference keeps its words and needs no rewrite", () => {
 test("an idea the person typed is kept", () => {
   const patch = valuesFromAnalysis({ ...EMPTY_FORM, idea: "My own serum idea" }, analysis);
   assert.equal(patch.idea, "My own serum idea");
+});
+
+test("each scene keeps how the reference films it, so the video model can copy the moves", () => {
+  const tour = {
+    ...analysis,
+    cameraStyle: "steady handheld, close",
+    scenes: [{ visual: "Living room", action: "", shot: "medium shot, waist up", camera: "walking backwards ahead of her", presenter: "points at the window.", says: "", transition: "" }],
+    referenceMediaId: "30000000-0000-4000-8000-000000000001",
+  };
+  const patch = valuesFromAnalysis(EMPTY_FORM, tour);
+  assert.equal(patch.scenes, "Scene 1: Living room Shot: medium shot, waist up. Camera: walking backwards ahead of her. Presenter: points at the window.");
+  assert.match(patch.visualStyle ?? "", /steady handheld, close/);
+  assert.equal(patch.referenceMediaId, tour.referenceMediaId);
+  assert.equal(patch.referenceSeconds, 20);
+});
+
+test("a reference that was not kept leaves the video without one", () => {
+  const patch = valuesFromAnalysis(EMPTY_FORM, analysis);
+  assert.equal(patch.referenceMediaId, undefined);
 });

@@ -149,6 +149,9 @@ type Media struct {
 	URI  string
 	// Start and End limit a video to one part of it. Both zero means all of it.
 	Start, End time.Duration
+	// FPS is how many frames a second the model looks at. Zero is the API's
+	// default of one, which misses most camera moves and gestures.
+	FPS float64
 }
 
 // part turns one piece of media into what the API reads, limited to its part.
@@ -157,8 +160,16 @@ func (m Media) part() *genai.Part {
 	if m.URI != "" {
 		part = genai.NewPartFromURI(m.URI, m.MIME)
 	}
-	if m.End > m.Start {
-		part.VideoMetadata = &genai.VideoMetadata{StartOffset: m.Start, EndOffset: m.End}
+	if m.End > m.Start || m.FPS > 0 {
+		meta := &genai.VideoMetadata{}
+		if m.End > m.Start {
+			meta.StartOffset, meta.EndOffset = m.Start, m.End
+		}
+		if m.FPS > 0 {
+			fps := m.FPS
+			meta.FPS = &fps
+		}
+		part.VideoMetadata = meta
 	}
 	return part
 }
@@ -201,6 +212,9 @@ func (c *Client) generate(ctx context.Context, system, user string, media []Medi
 		Temperature:       &temperature,
 		MaxOutputTokens:   maxOut,
 		ThinkingConfig:    &genai.ThinkingConfig{ThinkingLevel: thinkingLevel},
+	}
+	if DeepThinking(ctx) {
+		config.ThinkingConfig.ThinkingLevel = genai.ThinkingLevelHigh
 	}
 	media, cleanup, err := c.uploadLarge(ctx, media)
 	if err != nil {

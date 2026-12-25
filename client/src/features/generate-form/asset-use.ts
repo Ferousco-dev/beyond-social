@@ -152,6 +152,44 @@ export function keptPerson(values: { readonly personMediaId: string }): { person
   return values.personMediaId !== "" ? { personMediaId: values.personMediaId } : {};
 }
 
+/** Whether the video copies a reference video's moves: only a picked person's video does, and it costs double. */
+export function usesReference(values: { readonly personMediaId: string; readonly referenceMediaId: string }): boolean {
+  return values.personMediaId !== "" && values.referenceMediaId !== "";
+}
+
+/** The latest point in a reference a part may copy from, as the server allows. */
+const LATEST_REFERENCE_START = 600;
+
+/**
+ * The stretch of the reference a part copies: a part that starts a third of
+ * the way into the video copies from a third of the way into the reference.
+ */
+export function referenceFor(
+  values: { readonly personMediaId: string; readonly referenceMediaId: string; readonly referenceSeconds: number },
+  startsAt: number,
+  totalSeconds: number,
+): { referenceMediaId?: string; referenceStart?: number } {
+  if (!usesReference(values)) return {};
+  const scaled = values.referenceSeconds > 0 && totalSeconds > 0 ? (startsAt * values.referenceSeconds) / totalSeconds : startsAt;
+  const start = Math.min(LATEST_REFERENCE_START, Math.max(0, Math.round(scaled * 10) / 10));
+  return start > 0 ? { referenceMediaId: values.referenceMediaId, referenceStart: start } : { referenceMediaId: values.referenceMediaId };
+}
+
+/** Gives each AI part of a picked person the stretch of the reference that matches where it sits in the video. */
+export function withReference<Part extends { readonly seconds: number; readonly state: string; readonly personMediaId?: string }>(
+  values: { readonly personMediaId: string; readonly referenceMediaId: string; readonly referenceSeconds: number },
+  parts: readonly Part[],
+): (Part & { referenceMediaId?: string; referenceStart?: number })[] {
+  if (!usesReference(values)) return [...parts];
+  const total = parts.reduce((sum, part) => sum + part.seconds, 0);
+  let startsAt = 0;
+  return parts.map((part) => {
+    const at = startsAt;
+    startsAt += part.seconds;
+    return part.state === "pending" && part.personMediaId ? { ...part, ...referenceFor(values, at, total) } : part;
+  });
+}
+
 /** The picked person's recording, sent with the parts they speak in. It means nothing without the person. */
 export function keptVoice(values: { readonly personMediaId: string; readonly personVoiceMediaId: string }, spoken: boolean): { personVoiceMediaId?: string } {
   return spoken && values.personMediaId !== "" && values.personVoiceMediaId !== "" ? { personVoiceMediaId: values.personVoiceMediaId } : {};
