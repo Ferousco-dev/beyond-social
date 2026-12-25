@@ -386,8 +386,8 @@ func TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture(t *testing.T) {
 	if len(r.w.got) != 1 || r.w.got[0].FPS < 2 {
 		t.Fatalf("the video was watched at the default frame rate: %+v", r.w.got)
 	}
-	if !r.w.deep {
-		t.Fatal("watching a video to remake it must think at length")
+	if r.w.deep {
+		t.Fatal("deep thinking made the watch run past its time limit, so the video is watched without it")
 	}
 	for _, want := range []string{"camera:", "shot:", "presenter:", "transition:", "every cut"} {
 		if !strings.Contains(r.w.sys, want) {
