@@ -143,7 +143,7 @@ export function GenerateFormShell({
   }
 
   useOnMount(() => {
-    const pasted = readJSON<{ url?: unknown }>(REFERENCE_KEY);
+    const pasted = readDraft<{ url?: unknown }>(REFERENCE_KEY);
     if (typeof pasted?.url === "string") setPastedPlayer(pastedEmbedUrl(pasted.url));
     const chosenPack = readJSON<AvatarPack>(AVATAR_PACK_KEY);
     if (chosenPack) {
@@ -454,6 +454,15 @@ export function GenerateFormShell({
     setReviewing(true);
   }
 
+  const keptCopy = useRef("");
+  function playKeptCopy(mediaId: string): void {
+    if (keptCopy.current === mediaId) return;
+    keptCopy.current = mediaId;
+    void referenceVideoUrl(mediaId).then((url) => {
+      if (url) setReferenceUrl(url);
+    });
+  }
+
   // A reference video chosen on New Video: its script is written here in the background, and lands in the form.
   const script = useReferenceScript((analysis, seconds) => {
     const asked = seconds === null ? {} : { seconds: clampLength(seconds) };
@@ -463,13 +472,13 @@ export function GenerateFormShell({
       ...valuesFromAnalysis(current, analysis),
       ...asked,
     }));
-    if (next.referenceMediaId !== "") void referenceVideoUrl(next.referenceMediaId).then(setReferenceUrl);
+    if (next.referenceMediaId !== "") playKeptCopy(next.referenceMediaId);
     const wordsCameFromReference = values.dialogue.trim() === "";
     if (wordsCameFromReference && needsRewrite(next)) {
       filledFor.current = null;
       setRefitFor(next.seconds);
     }
-  });
+  }, playKeptCopy);
   const writing = script.state.phase === "working";
   const copying = isCopying(writing, values);
 

@@ -9,7 +9,9 @@ import { waitForJob } from "@/lib/go-api/wait-for-job";
 
 
 /** Where a chosen reference video waits for the form, which writes the script from it in the background. */
-export const REFERENCE_KEY = "bs:reference-video";
+import { COPY_KEY } from "./draft";
+
+export const REFERENCE_KEY = COPY_KEY;
 const MAX_WAIT_MS = 8 * 60 * 1000;
 
 export interface ReferenceRequest {
@@ -41,10 +43,15 @@ export type ReferenceState =
  * `setState`. `cancelled` turns true once the form closes or a retry starts a
  * newer run, and from then on nothing is reported.
  */
-function analyse(cancelled: () => boolean, setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void, ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void }): void {
+function analyse(
+  cancelled: () => boolean,
+  setState: (update: ReferenceState | ((current: ReferenceState) => ReferenceState)) => void,
+  ready: { readonly current: (analysis: AnalysisContent, seconds: number | null) => void },
+  kept: { readonly current: (mediaId: string) => void },
+): void {
   let request: ReferenceRequest | null = null;
   try {
-    const raw = window.sessionStorage.getItem(REFERENCE_KEY);
+    const raw = window.localStorage.getItem(REFERENCE_KEY);
     request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
   } catch {
     request = null;
@@ -64,7 +71,7 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
   const finish = (analysis: AnalysisContent): void => {
     if (cancelled()) return;
     try {
-      window.sessionStorage.removeItem(REFERENCE_KEY);
+      window.localStorage.removeItem(REFERENCE_KEY);
     } catch {
       // Nothing to clear.
     }
@@ -86,6 +93,7 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
         check: async () => {
           const result = await readAnalysis(waitFor);
           if (result.status === "ok") setState((current) => (current.phase === "working" ? { phase: "working", progress: result.job.progress } : current));
+          if (result.status === "ok" && result.job.sourceMediaId && !cancelled()) kept.current(result.job.sourceMediaId);
           return result;
         },
         isDone: (result) => result.status !== "unread" && (result.status !== "ok" || result.job.analysis !== null || result.job.state === "failed"),
@@ -106,16 +114,21 @@ function analyse(cancelled: () => boolean, setState: (update: ReferenceState | (
  * the form, so nobody waits on a loading screen. The request is kept in storage
  * until it finishes, so a reload carries on instead of losing it.
  */
-export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds: number | null) => void): { state: ReferenceState; retry: () => void; dismiss: () => void } {
+export function useReferenceScript(
+  onReady: (analysis: AnalysisContent, seconds: number | null) => void,
+  onKept: (mediaId: string) => void = () => undefined,
+): { state: ReferenceState; retry: () => void; dismiss: () => void } {
   const [state, setState] = useState<ReferenceState>({ phase: "idle" });
   const ready = useRef(onReady);
   ready.current = onReady;
+  const kept = useRef(onKept);
+  kept.current = onKept;
 
   const runs = useRef(0);
   const begin = useCallback(() => {
     runs.current += 1;
     const run = runs.current;
-    analyse(() => runs.current !== run, setState, ready);
+    analyse(() => runs.current !== run, setState, ready, kept);
   }, []);
   useOnMount(() => {
     begin();
@@ -126,9 +139,9 @@ export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds:
 
   const retry = useCallback(() => {
     try {
-      const raw = window.sessionStorage.getItem(REFERENCE_KEY);
+      const raw = window.localStorage.getItem(REFERENCE_KEY);
       const request = raw ? (JSON.parse(raw) as ReferenceRequest) : null;
-      if (request) window.sessionStorage.setItem(REFERENCE_KEY, JSON.stringify({ ...request, key: crypto.randomUUID() }));
+      if (request) window.localStorage.setItem(REFERENCE_KEY, JSON.stringify({ ...request, key: crypto.randomUUID() }));
     } catch {
       // The same key is tried again.
     }
@@ -137,7 +150,7 @@ export function useReferenceScript(onReady: (analysis: AnalysisContent, seconds:
 
   const dismiss = useCallback(() => {
     try {
-      window.sessionStorage.removeItem(REFERENCE_KEY);
+      window.localStorage.removeItem(REFERENCE_KEY);
     } catch {
       // Nothing to clear.
     }
