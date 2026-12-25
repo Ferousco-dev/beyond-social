@@ -3,7 +3,9 @@
 import { videoLinkProblem } from "../video-link";
 import { useRouter } from "next/navigation";
 import { type Route } from "next";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
+
+import { Spinner } from "@/components/ui/spinner";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { clearDraft } from "@/features/generate-form/draft";
@@ -31,6 +33,7 @@ export function LinkPanel({
   const [url, setUrl] = useState(initialUrl);
   const [error, setError] = useState<string | null>(null);
   const resumed = useRef(false);
+  const [opening, startOpening] = useTransition();
 
   function open(request: { url: string; key: string } | { jobId: string }): void {
     try {
@@ -41,7 +44,7 @@ export function LinkPanel({
       setError("This browser could not save your choice. Check its storage settings and try again.");
       return;
     }
-    router.push("/dashboard/videos/new" as Route);
+    startOpening(() => router.push("/dashboard/videos/new" as Route));
   }
 
   useOnMount(() => {
@@ -79,10 +82,12 @@ export function LinkPanel({
           />
           <button
             type="submit"
-            disabled={url.trim() === ""}
+            disabled={url.trim() === "" || opening}
+            aria-busy={opening}
             className="btn btn-primary btn-md shrink-0"
           >
-            Use this video
+            {opening ? <Spinner className="size-4" /> : null}
+            {opening ? "Opening…" : "Use this video"}
           </button>
         </span>
       </label>
