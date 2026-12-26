@@ -30,11 +30,14 @@ const TITLE = "text-sm font-semibold text-ink";
 const ROW = "flex h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/20 text-sm font-medium text-ink transition-colors hover:bg-cloud focus-visible:border-primary focus-visible:outline-none";
 
 /** A new asset, asked for the same things setup asks of a property, and the voice that speaks over it. Each file saves as soon as it is added. */
-export function ImportSheet({ open, work, voice, name, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; onClose: () => void }): ReactNode {
+export function ImportSheet({ open, work, voice, face, name, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; /** The photo of the person already in the video. */ face: LibraryAsset | null; onClose: () => void }): ReactNode {
   const [voicing, setVoicing] = useState(false);
   const [unticked, setUnticked] = useState(false);
   const heard = work.voice ?? voice;
   const waiting = work.voice !== null && work.voice.consent_at === null;
+  const seen = work.face ?? face;
+  const unagreed = work.face !== null && work.face.consent_at === null;
+  const picture = work.facePreview ?? seen?.url ?? "";
 
   function close(): void {
     setVoicing(false);
@@ -62,7 +65,7 @@ export function ImportSheet({ open, work, voice, name, onClose }: { open: boolea
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (waiting) {
+          if (waiting || unagreed) {
             setUnticked(true);
             return;
           }
@@ -76,6 +79,31 @@ export function ImportSheet({ open, work, voice, name, onClose }: { open: boolea
         </label>
         <Files kind="photo" work={work} />
         <Files kind="video" work={work} />
+        <fieldset className="min-w-0">
+          <legend className={cn(TITLE, "mb-2")}>Your photo</legend>
+          {seen ? (
+            <div className="flex h-16 items-center gap-3 rounded-2xl bg-cloud pl-2 pr-2">
+              {picture ? <img src={picture} alt="" className="size-12 shrink-0 rounded-full object-cover" /> : <span className="size-12 shrink-0 rounded-full bg-hairline" />}
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{seen.label}</span>
+              {unagreed ? <ConsentCheck checked={false} label="I have permission to use this" onChange={() => void work.agreeFace()} className="shrink-0 self-center" /> : null}
+              <label className="btn btn-ghost btn-sm cursor-pointer focus-within:bg-cloud">
+                Change
+                <FaceInput label="Change your photo" onFile={(file) => void work.addFace(file)} />
+              </label>
+            </div>
+          ) : (
+            <label className={ROW}>
+              <Plus className="size-5" aria-hidden />
+              Add your photo
+              <FaceInput label="Add your photo" onFile={(file) => void work.addFace(file)} />
+            </label>
+          )}
+          {seen && unagreed && unticked ? (
+            <p role="alert" className="text-sm text-destructive">
+              Tick the box to use this photo.
+            </p>
+          ) : null}
+        </fieldset>
         <fieldset className="min-w-0">
           <legend className={cn(TITLE, "mb-2")}>Voice</legend>
           {heard ? (
@@ -123,6 +151,23 @@ export function ImportSheet({ open, work, voice, name, onClose }: { open: boolea
         </div>
       </form>
     </OptionSheet>
+  );
+}
+
+/** Picks one picture of the person: a JPG or PNG, the same as setup takes. */
+function FaceInput({ label, onFile }: { label: string; onFile: (file: File) => void }): ReactNode {
+  return (
+    <input
+      type="file"
+      aria-label={label}
+      accept="image/jpeg,image/png"
+      className="sr-only"
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file) onFile(file);
+        event.target.value = "";
+      }}
+    />
   );
 }
 

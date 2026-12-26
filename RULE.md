@@ -172,6 +172,9 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-51** A voice is never guessed between people: with several people and several voices saved, the box ticks only the places. Check: `start-video.test.ts`. (26 Dec 2026)
 - **VIDEO-52** A message never says credits came back when something made for the part was charged. Check: `TestAClipThatCanNeverBeSavedStopsTheVideoAndNeverSaysItWasFree`. (26 Dec 2026)
 - **VIDEO-53** When the AI does not answer the first ask for a script, the page asks once more before showing an error; a refusal a second ask cannot fix is shown at once. Check: `second-try.test.ts`. (26 Dec 2026)
+- **VIDEO-54** Import your own asks for the person's photo as well as their voice. The photo is saved with the person, and goes in the video only after the permission tick. Check: `import-asks-for-face.test.ts`. (26 Dec 2026)
+- **VIDEO-55** The Reference video pop-up on New Video shows "Use this video" once a video is there, so nobody has to press the X. Check: `reference-sheet.test.ts`. (26 Dec 2026)
+- **VIDEO-56** Add your property and Add yourself open as a pop-up like Import your own and follow the light or dark theme; only sign-in and first setup stay light. Check: `setup-follows-theme.test.ts`. (26 Dec 2026)
 - **SEC-FACE-1** Deleting a face or voice erases its stored file too, the file before the record. Check: `TestDeletingAFaceOrVoiceErasesItsFileAndNothingElseDoes`, `TestAFileThatCannotBeErasedKeepsItsAssetAndAStrangerErasesNothing`. (owner, 26 Dec 2026)
 
 ## COST: Paid services
