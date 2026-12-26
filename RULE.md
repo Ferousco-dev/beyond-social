@@ -171,6 +171,7 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **VIDEO-50** The server refuses a video that uses a face or voice nobody ticked permission for; the browser box is not trusted. Check: `TestALongVideoCannotUseAFaceNobodyGavePermissionFor`. (26 Dec 2026)
 - **VIDEO-51** A voice is never guessed between people: with several people and several voices saved, the box ticks only the places. Check: `start-video.test.ts`. (26 Dec 2026)
 - **VIDEO-52** A message never says credits came back when something made for the part was charged. Check: `TestAClipThatCanNeverBeSavedStopsTheVideoAndNeverSaysItWasFree`. (26 Dec 2026)
+- **VIDEO-53** When the AI does not answer the first ask for a script, the page asks once more before showing an error; a refusal a second ask cannot fix is shown at once. Check: `second-try.test.ts`. (26 Dec 2026)
 - **SEC-FACE-1** Deleting a face or voice erases its stored file too, the file before the record. Check: `TestDeletingAFaceOrVoiceErasesItsFileAndNothingElseDoes`, `TestAFileThatCannotBeErasedKeepsItsAssetAndAStrangerErasesNothing`. (owner, 26 Dec 2026)
 
 ## COST: Paid services

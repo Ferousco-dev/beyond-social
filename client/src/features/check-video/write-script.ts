@@ -14,6 +14,7 @@ import { type AnalysisContent } from "@/features/new-video/actions";
 import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, vibeOf, type Copied, type Piece } from "./copy-reference";
 import { eachPicture, evenLines, linesFrom, reslot, slotsOf, TALKING, totalSeconds, type CheckLine, type HandEdit, type Slot } from "./lines";
 import { autoLength } from "./cuts";
+import { secondTry } from "./second-try";
 import { type CheckAsk } from "./saved";
 import { movesOf } from "@/features/moves/moves-of";
 import { watchReference } from "./watch-reference";
@@ -110,7 +111,7 @@ export async function writeVideo(ask: CheckAsk, alive: () => boolean): Promise<W
   const idea = watched ? `${ask.idea}\n\n${shapeOf(watched.analysis)}`.slice(0, MAX_IDEA) : ask.idea;
   const fixed = ownFootage ? totalSeconds(slotsOf(0, shots)) : (ask.seconds ?? (copied && copied.seconds > 0 ? autoLength(copied.seconds, pictures.length - 1) : 0));
 
-  const filled = await autofillVideo(idea, fixed, [], "", "", ask.key, [face, voice, ...places].filter((id) => id !== ""));
+  const filled = await secondTry(() => autofillVideo(idea, fixed, [], "", "", ask.key, [face, voice, ...places].filter((id) => id !== "")));
   if (!filled.ok) return filled;
   const length = fixed > 0 ? fixed : autoLength(filled.brief.seconds, pictures.length);
   const filmed = ownFootage ? slotsOf(length, shots) : filmedAs(pictures, length, copied, photo);
