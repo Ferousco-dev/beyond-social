@@ -2,16 +2,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { givenName, groupsOf, needsSetupFirst, propertyProblem, screenFor } from "./setup.ts";
+import { givenName, groupsOf, needsAccount, needsSetupFirst, propertyProblem, videoNeeds } from "./setup.ts";
 
 const source = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("coming back opens the first screen with something missing", () => {
-  assert.equal(screenFor({ done: false, missing: ["name", "phone", "face", "photos", "about"] }), "you");
-  assert.equal(screenFor({ done: false, missing: ["face"] }), "you");
-  assert.equal(screenFor({ done: false, missing: ["voice"] }), "you");
-  assert.equal(screenFor({ done: false, missing: ["photos", "about"] }), "property");
-  assert.equal(screenFor({ done: true, missing: [] }), "ready");
+test("an account waits only for a name and a phone, never a face or a property", () => {
+  assert.equal(needsAccount(["name", "face"]), true);
+  assert.equal(needsAccount(["phone"]), true);
+  assert.equal(needsAccount(["face", "voice", "photos", "about"]), false);
+  assert.doesNotMatch(source("./components/setup-flow.tsx"), /StepYou|StepProperty/u);
+});
+
+test("a video asks for the person, then the property, and only for what is missing", () => {
+  const file = { id: "1", label: "a", url: "" };
+  const nothing = { face: null, voice: null, photos: [], videos: [] };
+  assert.deepEqual(videoNeeds(nothing, false), ["you", "property"]);
+  assert.deepEqual(videoNeeds(nothing, true), ["you"]);
+  assert.deepEqual(videoNeeds({ ...nothing, face: file, voice: file }, false), ["property"]);
+  assert.deepEqual(videoNeeds({ ...nothing, face: file, voice: file, photos: [file] }, false), []);
+  assert.match(source("../new-video/components/video-box.tsx"), /<VideoSetup /u);
 });
 
 test("a property needs a name, three photos and a line for buyers", () => {

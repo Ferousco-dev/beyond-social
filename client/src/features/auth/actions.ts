@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { finishSetup, savePerson } from "@/features/onboarding/actions";
 import { isSupabaseConfigured } from "@/lib/env";
 import { goApi } from "@/lib/go-api/client";
 import { resetAcceptedResponse } from "@/lib/go-api/schemas";
@@ -105,8 +106,9 @@ export async function signUpAction(input: SignupInput): Promise<AuthResult> {
     return { status: "error", message: "We could not make that account. If you already have one, sign in instead." };
   }
   if (!data.session) return { status: "success", redirectTo: "/verify" };
-  await emailCode(parsed.data.email);
-  return { status: "success", redirectTo: "/onboarding" };
+  const [saved] = await Promise.all([savePerson({ name: parsed.data.name, phone: parsed.data.phone }), emailCode(parsed.data.email)]);
+  const finished = saved.ok ? await finishSetup() : saved;
+  return { status: "success", redirectTo: finished.ok ? "/dashboard/new" : "/onboarding" };
 }
 
 /** Emails a code to someone who already has an account. Typing it is what proves the address to our server. */

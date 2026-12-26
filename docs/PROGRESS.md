@@ -13,6 +13,21 @@ Chat-first creation is retired; structured forms are the interface.
 - Next: one paid test of a room clip and a talking clip, asked for first.
 - Still to do before a pull request: `client/e2e` presses the old buttons and the old sign-up.
 
+## Failure alerts, an MCP for Muse, and the video that did not start, 26 Dec 2026 (local only)
+
+- After the property page, a video someone had asked for now carries on by itself. Before, they landed back on New Video and had to press Make video again.
+- Every failed job now messages the alert webhook and alert email at once. Before, only low provider credit, broken keys and crashes did.
+- `/mcp` on the API answers an assistant such as Meta's Muse with two read-only tools: what failed or got stuck, and what is being made. It is off until an Assistant key is saved under Admin, Provider keys. No new dependency and no database change.
+- Checked on this machine: a real connection with the right and a wrong key, and sign-up to property to video at phone width. Not checked: Muse itself, a real webhook or alert email, the live site.
+
+## Simple sign-up, property asked for with the video, 26 Dec 2026 (local only)
+
+- Creating an account asks for a name, email, phone and password, then opens New Video. Seetoh asked for this.
+- "Add your property" is now part of making a video. New Video's first button says it until they have one, then "Use assets".
+- Make video asks for the face and voice first, then the property, and only what is missing. Their words stay in the box. The property can be skipped.
+- Accounts with no name or phone get one short page for those. No database change.
+- Checked on this machine: sign-up, face, voice and property, then back to the box with everything picked. Tests, guards and types pass. Not checked: the live site, real phones, and `client/e2e` (its sign-up steps were updated but not run).
+
 ## New Video start, plan my week, stick figure, safe deploys, 26 Dec 2026 (local only)
 
 - New Video shows "Use assets", "Reference video" and "Import your own" as three clear buttons under the box. The ready-made ideas are gone. Shapes are Portrait, Landscape and Square.

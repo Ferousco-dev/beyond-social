@@ -23,7 +23,12 @@ export const loginSchema = z.object({
   rememberMe: z.boolean(),
 });
 
-export const signupSchema = z.object({ email, password });
+const name = z.string().trim().min(1, "Type your name").max(40, "Use at most 40 characters");
+
+/** The same shape the server accepts (server/internal/onboarding). */
+const phone = z.string().trim().regex(/^\+?[0-9][0-9 ().-]{6,19}$/, "Enter a valid phone number");
+
+export const signupSchema = z.object({ name, email, phone, password });
 
 export const forgotPasswordSchema = z.object({ email });
 

@@ -111,3 +111,8 @@ export function boxStart(input: {
   const { key, url, mediaId } = input.reference;
   return { person, idea: { ...idea, reference: { key, url, ...(mediaId ? { mediaId } : {}) } } };
 }
+
+/** Whether the video carries on by itself once the setup pages are saved: only for someone who had pressed Make video, and only with a property to show. */
+export function goesOnAfterSetup(openedBy: string | null, items: readonly { readonly kind: AssetKind }[]): boolean {
+  return openedBy === "setup" && items.some((item) => item.kind === "environment");
+}

@@ -33,6 +33,14 @@ func alertLetter(providerKey, kind string, count int) letter {
 	switch kind {
 	case "server_error", "page_error":
 		return crashLetter(kind, count)
+	case "job_failed":
+		l.subject = "A job failed"
+		l.heading = "A " + strings.ReplaceAll(providerKey, "_", " ") + " job failed"
+		l.body = []string{"Something a member started could not be made. A failed clip is tried again by itself, up to three times."}
+		if count > 1 {
+			l.body = append(l.body, fmt.Sprintf("%d of these failed since the last message.", count))
+		}
+		return l
 	case "ledger_mismatch":
 		l.subject = "A credit balance does not match its history"
 		l.heading = "A credit balance does not match its history"

@@ -15,6 +15,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/library"
+	"github.com/Ferousco-dev/beyond-social/server/internal/monitor"
 	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
@@ -109,9 +110,12 @@ type Deps struct {
 	BlogImages BlogImages
 	// BlogWebhookSecret is the key an AI writing tool uses to publish posts.
 	BlogWebhookSecret func(ctx context.Context) string
-	Insights          InsightsService
-	AssetGroups       AssetGroups
-	AssetLibrary      AssetLibrary
+	// Monitor and MonitorKey answer the owner's assistant at /mcp. No key set means no such address.
+	Monitor      monitor.Store
+	MonitorKey   func(ctx context.Context) string
+	Insights     InsightsService
+	AssetGroups  AssetGroups
+	AssetLibrary AssetLibrary
 	// Onboarding is the setup before the first video. Nil hides its routes.
 	Onboarding Onboarding
 	// Cast is the people and places videos were drawn with. Nil turns it off.
@@ -144,6 +148,8 @@ type App struct {
 	briefs *briefReplays
 	// blogDeliveries caps calls to the blog webhook, right key or wrong, so its key cannot be guessed.
 	blogDeliveries *rewriteGate
+	// mcpCalls caps the assistant, which reads the whole jobs table.
+	mcpCalls *rewriteGate
 	// longPlans caps free long video plans.
 	longPlans *rewriteGate
 	// lineAdjusts caps free adjusting of hand edits.
@@ -154,7 +160,7 @@ type App struct {
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour), lineAdjusts: newHourlyGate(lineAdjustsPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), mcpCalls: newHourlyGate(mcpCallsAHour), longPlans: newHourlyGate(longPlansPerHour), lineAdjusts: newHourlyGate(lineAdjustsPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -181,6 +187,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/blog", shared(http.HandlerFunc(a.listBlogPosts)))
 	mux.Handle("GET /api/v1/blog/{slug}", shared(http.HandlerFunc(a.getPost)))
 	mux.HandleFunc("POST /api/v1/callbacks/blog", a.receiveArticle)
+	mux.HandleFunc("/mcp", a.serveMCP)
 	if a.deps.BlogImages != nil {
 		mux.Handle("GET /api/v1/blog/images/{name}", shared(http.HandlerFunc(a.blogImage)))
 		mux.Handle("GET /api/v1/covers/{platform}/{id}", shared(http.HandlerFunc(a.cover)))

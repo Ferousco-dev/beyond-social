@@ -36,12 +36,15 @@ const (
 	// NameBlogWebhook is the key an AI writing tool such as BabyLoveGrowth
 	// sends to publish posts on the blog.
 	NameBlogWebhook = "blog_webhook_secret"
+
+	// NameMonitorKey lets the owner's own assistant ask what is failing.
+	NameMonitorKey = "monitor_key"
 )
 
 // Names lists every credential the product can use, in display order.
 var Names = []string{
 	NameApify, NameKIE, NameKIEWebhook, NameGemini, NameStripeKey, NameStripeWebhook, NameResend, NameAlertWebhook,
-	NameYouTubeClientID, NameYouTubeClientSecret, NameTikTokClientKey, NameTikTokClientSecret, NameMetaAppID, NameMetaAppSecret, NameBlogWebhook,
+	NameYouTubeClientID, NameYouTubeClientSecret, NameTikTokClientKey, NameTikTokClientSecret, NameMetaAppID, NameMetaAppSecret, NameBlogWebhook, NameMonitorKey,
 }
 
 const cacheTTL = 60 * time.Second

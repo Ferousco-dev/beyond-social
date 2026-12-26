@@ -1,6 +1,6 @@
-// Package onboarding is the setup a person finishes before their first video:
-// who they are, and a home to show. Making a video needs both, so setup counts
-// as finished only when the files are really saved, never on the browser's word.
+// Package onboarding is what a person tells us about themselves. An account
+// needs only a name and a phone. Their face, voice and home are added when they
+// make a video, and each one is kept only when the file is really saved.
 package onboarding
 
 import (
@@ -57,7 +57,7 @@ type Store interface {
 	Load(ctx context.Context, userID string) (Record, error)
 	SavePerson(ctx context.Context, userID, name, phone string) (groupID string, err error)
 	SaveHome(ctx context.Context, userID, name, about string) (groupID string, err error)
-	// Finish marks setup done in one statement that checks every part itself.
+	// Finish marks setup done in one statement that checks the name and phone itself.
 	Finish(ctx context.Context, userID string) (bool, error)
 }
 
@@ -259,7 +259,7 @@ func numbered(label string, n int) string {
 	return fmt.Sprintf("%s %d", label, n)
 }
 
-// Finish closes setup, or returns ErrUnfinished when something is missing.
+// Finish closes setup, or returns ErrUnfinished when the name or phone is missing.
 func (s *Service) Finish(ctx context.Context, userID string) error {
 	ok, err := s.store.Finish(ctx, userID)
 	if err != nil {

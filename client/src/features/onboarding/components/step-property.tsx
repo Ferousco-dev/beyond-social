@@ -9,11 +9,11 @@ import { AuthHeader } from "@/features/auth/components/auth-header";
 import { TextField } from "@/features/auth/components/text-field";
 import { ReferenceField } from "@/features/new-video/components/reference-field";
 
-import { addHomeFiles, finishSetup, getSetup, nameFile, saveHome } from "../actions";
+import { addHomeFiles, getSetup, nameFile, saveHome } from "../actions";
 import { FILES_AT_ONCE, givenName, groupsOf, MAX_FILES, propertyProblem, type HomeFile, type HomeKind, type Setup } from "../setup";
 import { useSetupReference } from "../use-setup-reference";
 import { HomeFiles, type Waiting } from "./home-files";
-import { FieldError, SetupProgress } from "./setup-parts";
+import { FieldError } from "./setup-parts";
 
 const UNREACHABLE = "We could not save that. Check your connection and try again.";
 const FIRST_NAME = "My property";
@@ -21,12 +21,12 @@ const FIRST_NAME = "My property";
 export function StepProperty({
   setup,
   onSaved,
-  onBack,
+  onSkip,
   onNext,
 }: {
   readonly setup: Setup;
   readonly onSaved: (setup: Setup) => void;
-  readonly onBack: () => void;
+  readonly onSkip: () => void;
   readonly onNext: () => void;
 }): ReactNode {
   const [name, setName] = useState(setup.home_name);
@@ -136,9 +136,7 @@ export function StepProperty({
       }
       const home = await saveHome({ name, about });
       if (!home.ok) return setProblem({ field: "form", message: home.message });
-      const finished = await finishSetup();
-      if (!finished.ok) return setProblem({ field: "form", message: finished.message });
-      onSaved(finished.setup);
+      onSaved(home.setup);
       onNext();
     } catch {
       setProblem({ field: "form", message: UNREACHABLE });
@@ -149,7 +147,6 @@ export function StepProperty({
 
   return (
     <>
-      <SetupProgress at={3} />
       <AuthHeader title="Add your property" subtitle="Your videos show these rooms, exactly as they are." />
       <form
         noValidate
@@ -192,10 +189,10 @@ export function StepProperty({
         <FieldError>{says("form")}</FieldError>
         <button type="submit" disabled={saving || busy} aria-busy={saving || busy} className="bs-setup-next">
           {saving || busy ? <Spinner className="size-4" /> : null}
-          {saving ? "Saving" : busy ? "Adding your files" : "Finish"}
+          {saving ? "Saving" : busy ? "Adding your files" : "Save property"}
         </button>
-        <button type="button" className="bs-onb-back" disabled={saving} onClick={onBack}>
-          Back
+        <button type="button" className="bs-setup-skip" disabled={saving || busy} onClick={onSkip}>
+          Skip
         </button>
       </form>
     </>

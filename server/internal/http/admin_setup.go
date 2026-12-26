@@ -38,6 +38,7 @@ var credentialChecks = []struct {
 	{secrets.NameMetaAppID, "Meta app ID", "Publishing", false, "Instagram, via a Meta app"},
 	{secrets.NameMetaAppSecret, "Meta app secret", "Publishing", false, "Instagram, via a Meta app"},
 	{secrets.NameBlogWebhook, "Blog publishing key", "Blog", false, "Lets BabyLoveGrowth publish posts. In its Webhook setup use PUBLIC_BASE_URL/api/v1/callbacks/blog and paste the key it gives you here"},
+	{secrets.NameMonitorKey, "Assistant key", "Alerts", false, "Lets your assistant ask what is failing. Connect it to PUBLIC_BASE_URL/mcp with this key as a bearer token"},
 }
 
 // setup reports what is configured and what still needs doing, so an admin can

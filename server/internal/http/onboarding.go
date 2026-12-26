@@ -24,9 +24,8 @@ type Onboarding interface {
 	Finish(ctx context.Context, userID string) error
 }
 
-// setupDone says whether the account may make videos. It is the same for
-// everyone, admins too: without a face, a voice and a property there is
-// nothing real to make a video from.
+// setupDone says whether the account has a name and a phone, which everyone
+// needs before making videos, admins too.
 func setupDone(p accounts.Profile) bool {
 	return p.SetupDoneAt != nil
 }
