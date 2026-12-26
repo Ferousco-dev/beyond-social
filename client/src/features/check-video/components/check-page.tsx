@@ -19,6 +19,7 @@ import { LengthDial } from "@/features/new-video/components/length-dial";
 import { PickedMedia } from "@/features/new-video/components/picked-media";
 import { PlayVoice } from "@/features/new-video/components/play-voice";
 import { ShapePick } from "@/features/new-video/components/shape-pick";
+import { movesOf, movesWithin } from "@/features/moves/moves-of";
 import { useOnline } from "@/hooks/use-online";
 import { useLoad } from "@/lib/hooks/use-load";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
@@ -36,6 +37,8 @@ import { PictureSheet } from "./picture-sheet";
 import { ReferenceStep } from "./reference-step";
 
 const MAX_CHANGE = 200;
+/** How long Make video waits for a movement still being read before it goes on with the words. */
+const MOVES_WAIT_MS = 45_000;
 
 /**
  * The video before it is made: each line with its picture, the length and the
@@ -63,8 +66,10 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const [changing, setChanging] = useState(false);
   const [adjusting, setAdjusting] = useState<number | null>(null);
   const [changeProblem, setChangeProblem] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [shortOpen, setShortOpen] = useState(false);
-  const { starting, problem, start } = useStartVideo();
+  const { starting: sending, problem, start } = useStartVideo();
+  const starting = sending || reading;
 
   const saved = useMemo(() => (ask ? { ...values, check: { ask, lines, copied } } : null), [ask, values, lines, copied]);
   useSavedValue(DRAFT_KEY, saved, saved !== null && !starting);
@@ -128,7 +133,8 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const seconds = totalSeconds(shown);
   const tour = tourOf(values.assetShots) !== null;
   const sound = clipSound(values);
-  const sent = tour ? [] : checkedScenes(values, shown, sound);
+  useLoad(() => movesOf(copied?.mediaId ?? ""), copied?.mediaId ?? null);
+  const sent = tour ? [] : checkedScenes({ ...values, referenceMediaId: "" }, shown, sound);
   const priceKey = lines ? `${tour}:${sound}:${shown.map((line) => `${line.seconds}${line.says.trim() === "" ? "" : "s"}`).join(",")}` : null;
   const quote = useLoad(() => linesQuote(shown, sound, tour), priceKey);
   const referenceUrl = useLoad(() => referenceVideoUrl(copied?.mediaId ?? ""), copied?.mediaId ?? null);
@@ -198,13 +204,16 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     if (hand) void fit(shown, hand);
   }
 
-  function make(): void {
+  async function make(): Promise<void> {
     if (!ready || askForEmailCode()) return;
     if (balance !== null && price !== null && price > balance) {
       setShortOpen(true);
       return;
     }
-    void start(values, shown);
+    setReading(true);
+    const referenceMediaId = copied?.mediaId ? ((await movesWithin(copied.mediaId, MOVES_WAIT_MS)) ?? "") : "";
+    setReading(false);
+    await start({ ...values, referenceMediaId }, shown);
   }
 
   if (choosing) return <ReferenceStep onUse={chooseReference} onSkip={() => chooseReference(null)} />;
@@ -345,7 +354,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
             "Working out the price"
           )}
         </p>
-        <button type="button" onClick={make} disabled={!ready} aria-busy={starting} data-tour="video-generate" className="btn btn-primary btn-lg min-w-36">
+        <button type="button" onClick={() => void make()} disabled={!ready} aria-busy={starting} data-tour="video-generate" className="btn btn-primary btn-lg min-w-36">
           {starting ? <Spinner className="size-4" /> : null}
           {starting ? "Starting" : "Make video"}
         </button>

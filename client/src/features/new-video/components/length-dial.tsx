@@ -71,7 +71,7 @@ export function LengthDial({
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-label={`Video length: ${text}`}
-        className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-primary", open && "bg-paper")}
+        className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm max-sm:px-2 font-medium text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-primary", open && "bg-paper")}
       >
         <Clock className="size-4 text-ink-soft" aria-hidden />
         {text}

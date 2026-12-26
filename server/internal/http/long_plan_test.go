@@ -55,9 +55,12 @@ func TestALongVideoIsPlannedWithItsTalkingParts(t *testing.T) {
 	h.deps.LongPlans = planner
 	h.rebuild()
 	token := h.token(t, alice)
-	res := h.post("/api/v1/editor/long-plan", token, `{"setting":"A bakery","story":"Hi, I'm Ada.","seconds":[10,10]}`)
+	res := h.post("/api/v1/editor/long-plan", token, `{"setting":"A bakery","story":"Hi, I'm Ada.","seconds":[10,10],"person":"p1","pictures":["a","b"]}`)
 	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"talk":true`) || !strings.Contains(res.Body.String(), "Bread in the oven") {
 		t.Fatalf("plan: %d %s", res.Code, res.Body)
+	}
+	if planner.got.UserID != alice || planner.got.Person != "p1" || len(planner.got.Pictures) != 2 {
+		t.Fatalf("photos must be opened as the person signed in: %+v", planner.got)
 	}
 	if planner.got.Setting != "A bakery" || len(planner.got.Seconds) != 2 {
 		t.Fatalf("the planner got %+v", planner.got)

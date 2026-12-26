@@ -1,20 +1,11 @@
 /*
  * What the week's ideas card shows, worked out apart from the card so it can
- * be tested: the date each idea falls on, which ideas are still ahead, and
- * the line that says what the ideas were based on.
+ * be tested: the date each idea falls on and which ideas are still ahead.
  */
-
-/** Off by the owner, 25 Dec 2026: New Video shows only the ready ideas. Turn it on to bring "Plan my week" back. */
-export const WEEKLY_IDEAS: boolean = false;
 
 export const WEEK_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-export interface Basis {
-  readonly videos: number;
-  readonly posts: number;
-}
 
 export interface DatedIdea<T> {
   readonly idea: T;
@@ -71,35 +62,16 @@ export function orderIdeas<T extends { readonly day: string }>(ideas: readonly T
   return dated.sort((a, b) => rank[a.when] - rank[b.when] || a.dayIndex - b.dayIndex);
 }
 
-/** What the plan learned from, said plainly, or how it will get better for someone new. */
-export function basisLine(basis: Basis): string {
-  const videos = basis.videos === 1 ? "1 video you made" : `${basis.videos} videos you made`;
-  const posts = basis.posts === 1 ? "how your post did" : "how your posts did";
-  if (basis.videos > 0 && basis.posts > 0) return `Based on your business, ${videos} and ${posts}.`;
-  if (basis.videos > 0) return `Based on your business and ${videos}. Post your videos and the ideas will follow what people watch.`;
-  if (basis.posts > 0) return `Based on your business and ${posts}.`;
-  return "Based on what you told us about your business. The more you make and post, the better these ideas get.";
-}
-
 export function lengthLabel(seconds: number | undefined): string | null {
   if (!seconds || seconds <= 0) return null;
   return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 30) / 2} min`;
 }
 
-const PLATFORM_NAMES: Readonly<Record<string, string>> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube Shorts" };
-
-export function platformName(platform: string | undefined): string | null {
-  return platform ? (PLATFORM_NAMES[platform] ?? null) : null;
-}
-
-/** The words handed to "Start with my own idea": the idea, plus its length and platform when known. */
-export function ideaBrief(idea: { readonly idea: string; readonly seconds?: number; readonly platform?: string }): string {
-  const extras = [idea.seconds ? `About ${idea.seconds} seconds` : null, platformName(idea.platform) ? `for ${platformName(idea.platform)}` : null].filter(Boolean);
-  return extras.length > 0 ? `${idea.idea} ${extras.join(", ")}.` : idea.idea;
-}
-
-/** What a person still locked out of weekly ideas is told: how far they are, and what unlocks it. */
-export function lockedLine(basis: { readonly videos: number; readonly unlock: number }): string {
-  const left = Math.max(basis.unlock - basis.videos, 1);
-  return `Make ${left} more ${left === 1 ? "video" : "videos"} and we'll plan your week for you, from what you make and what gets watched.`;
+/** The seven dates of a week from its Monday, or of the week `now` is in. */
+export function weekDates(week: string | undefined, now: Date): readonly { readonly name: string; readonly date: number; readonly today: boolean }[] {
+  const monday = (week ? weekMonday(week) : null) ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - weekdayIndex(now)));
+  return WEEK_DAYS.map((name, index) => {
+    const date = new Date(monday.getTime() + index * 86_400_000);
+    return { name, date: date.getUTCDate(), today: date.toISOString().slice(0, 10) === now.toISOString().slice(0, 10) };
+  });
 }

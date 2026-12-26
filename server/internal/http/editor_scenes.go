@@ -37,6 +37,9 @@ type sceneBody struct {
 	PlaceMediaIDs []string `json:"place_media_ids"`
 	// OnScreen is what a clip the person checked shows: "person" or "place".
 	OnScreen string `json:"on_screen"`
+	// ReferenceMediaID is the video whose movement the clip follows, from ReferenceStart seconds in.
+	ReferenceMediaID string  `json:"reference_media_id"`
+	ReferenceStart   float64 `json:"reference_start"`
 	// Shots, when given, are the planned cuts of the clip, each with its own
 	// description and length; they replace prompt and seconds.
 	Shots []struct {
@@ -64,12 +67,15 @@ func (b sceneBody) request() generate.Request {
 		Look:          strings.TrimSpace(b.Look),
 		PlaceMediaIDs: b.PlaceMediaIDs,
 		OnScreen:      b.OnScreen,
+
+		ReferenceMediaID: b.ReferenceMediaID,
+		ReferenceStart:   b.ReferenceStart,
 	}
 }
 
 func (b sceneBody) files() []string {
 	var ids []string
-	for _, id := range append([]string{b.ImageMediaID, b.PersonMediaID, b.VoiceMediaID}, b.PlaceMediaIDs...) {
+	for _, id := range append([]string{b.ImageMediaID, b.PersonMediaID, b.VoiceMediaID, b.ReferenceMediaID}, b.PlaceMediaIDs...) {
 		if id != "" {
 			ids = append(ids, id)
 		}

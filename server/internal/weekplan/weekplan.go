@@ -23,12 +23,8 @@ const Ideas = 5
 // Days ideas are suggested for, Monday to Sunday.
 var Days = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
 
-var (
-	// ErrUnavailable means the model could not write the plan; nothing was saved.
-	ErrUnavailable = errors.New("week plan unavailable")
-	// ErrLocked means the person has not made enough videos for ideas that fit them.
-	ErrLocked = errors.New("week plan locked")
-)
+// ErrUnavailable means the model could not write the plan; nothing was saved.
+var ErrUnavailable = errors.New("week plan unavailable")
 
 // Idea is one video to make this week. Idea is written as the person would
 // type it into "Start with my own idea".
@@ -66,18 +62,17 @@ type History interface {
 	Recent(ctx context.Context, userID string) (made []string, posted []Posted, err error)
 }
 
-// Basis says what a plan could learn from, so a new person can be told the
-// ideas get better as they make and post more.
-type Basis struct {
-	Videos int  `json:"videos"`
-	Posts  int  `json:"posts"`
-	Unlock int  `json:"unlock"`
-	Locked bool `json:"locked"`
+// Assets is what the person can show in a video today: each place or product
+// they saved, in words. It is what a person with no videos yet is planned from.
+type Assets interface {
+	Saved(ctx context.Context, userID string) ([]string, error)
 }
 
-// UnlockAfter is how many finished videos a person needs before the week is
-// planned for them: with fewer there is too little to learn what suits them.
-const UnlockAfter = 3
+// Basis says what a plan could learn from.
+type Basis struct {
+	Videos int `json:"videos"`
+	Posts  int `json:"posts"`
+}
 
 // Plan is one person's ideas for one week.
 type Plan struct {
@@ -106,6 +101,7 @@ type Service struct {
 	store   Store
 	memory  func(ctx context.Context, userID string) string
 	history History
+	assets  Assets
 	now     func() time.Time
 }
 
@@ -115,17 +111,23 @@ func (s *Service) WithHistory(h History) *Service {
 	return s
 }
 
+// WithAssets lets plans use what the person has to show.
+func (s *Service) WithAssets(a Assets) *Service {
+	s.assets = a
+	return s
+}
+
 // recent is the person's history, or nothing when it cannot be read: a plan
 // without it is still a good plan.
 func (s *Service) recent(ctx context.Context, userID string) ([]string, []Posted, Basis) {
 	if s.history == nil {
-		return nil, nil, Basis{Unlock: UnlockAfter}
+		return nil, nil, Basis{}
 	}
 	made, posted, err := s.history.Recent(ctx, userID)
 	if err != nil {
-		return nil, nil, Basis{Unlock: UnlockAfter}
+		return nil, nil, Basis{}
 	}
-	return made, posted, Basis{Videos: len(made), Posts: len(posted), Unlock: UnlockAfter, Locked: len(made) < UnlockAfter}
+	return made, posted, Basis{Videos: len(made), Posts: len(posted)}
 }
 
 // NewService takes what the person saved about themselves from memory, which
@@ -165,9 +167,6 @@ func (s *Service) Make(ctx context.Context, userID, industry string) (plan Plan,
 		existing.Basis = basis
 		return existing, false, err
 	}
-	if basis.Locked {
-		return Plan{}, false, ErrLocked
-	}
 	raw, _, err := s.model.GenerateJSON(gemini.Tag(ctx, "week_plan"), system, s.brief(ctx, userID, industry, prompts, posted), schema())
 	if err != nil {
 		return Plan{}, true, fmt.Errorf("%w: %v", ErrUnavailable, err)
@@ -182,15 +181,15 @@ func (s *Service) Make(ctx context.Context, userID, industry string) (plan Plan,
 }
 
 const system = `You plan a week of short social videos for a small business owner.
-Write five ideas they could film or have made this week, each different: for example a quick tip, a behind the scenes moment, a customer question answered, a product shown in use, an offer or a timely moment of the week.
-- "idea": one or two plain sentences written as the owner would type them, saying what the video shows and what it should make people do. No hashtags, no emojis.
-- "title": 2 to 5 words.
+We make each video for them from their saved photos: a person talks to the camera and the places or products are shown. They film nothing. Write five ideas, each different: for example a quick tip, a customer question answered, one room or product looked at closely, an offer they told us about or a timely moment of the week. Never an idea that needs new filming, cooking, cleaning, guests or anything the photos cannot show.
+- "idea": one plain sentence of at most 22 words that says what people will see and hear, starting with a verb such as "Show", "Answer" or "Explain". Never "I will". No hashtags, no emojis.
+- "title": 2 to 5 everyday words that someone who has never made a video understands at once.
 - "why": one short sentence on why it suits this week or this business.
 - "day": the best day to post it, from today to the end of the week, spread out. Never a day that has passed.
 - "format": the kind of video, one of the allowed values. Use at least four different formats.
 - "seconds": how long it should run.
 - "platform": where it should go out first. Spread them across the platforms.
-Use what they saved about their business. When they list videos they made, do not repeat them; build on their subjects. When they list their best posts, make more like the most viewed ones and say so in "why".
+Use what they saved about their business. When they list what they can show, every idea shows one of those by its name and only rooms or things on the list. When they list videos they made, do not repeat them; build on their subjects. When they list their best posts, make more like the most viewed ones and say so in "why".
 ` + truth.Rule
 
 func (s *Service) brief(ctx context.Context, userID, industry string, made []string, posted []Posted) string {
@@ -203,6 +202,14 @@ func (s *Service) brief(ctx context.Context, userID, industry string, made []str
 	if s.memory != nil {
 		if saved := s.memory(ctx, userID); saved != "" {
 			b.WriteString(saved + "\n")
+		}
+	}
+	if s.assets != nil {
+		if saved, err := s.assets.Saved(ctx, userID); err == nil && len(saved) > 0 {
+			b.WriteString("What they can show:\n")
+			for _, asset := range saved {
+				fmt.Fprintf(&b, "- %s\n", clip(asset, 300))
+			}
 		}
 	}
 	if len(made) > 0 {

@@ -16,7 +16,7 @@ const TYPING_MS = 350;
 
 type Sent = NonNullable<Awaited<ReturnType<typeof previewScene>>>;
 
-/** Everything one clip sends to the video model, read from the server that sends it: the files in order, then the whole prompt. */
+/** Everything one clip sends to the video model, read from the server that sends it: the files in order, then the whole prompt. The movement copied from a reference is left out: it is ours to handle, not theirs to read. */
 export function SentPanel({ id, scene, assets, own, number }: { id: string; scene: SentScene; assets: readonly LibraryAsset[]; own: readonly string[]; number: number }): ReactNode {
   const key = JSON.stringify(scene);
   const [asked, setAsked] = useState({ key, scene });

@@ -78,7 +78,7 @@ export function SceneCard({ scene, onConfirm, onDismiss }: { scene: SceneProposa
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
             Generating…
           </p>
-          <GenerationProgress reported={0} running label="Scene generation" />
+          <GenerationProgress reported={0} running clips={1} label="Scene generation" />
         </div>
       ) : null}
       {scene.state === "done" ? <p className="text-xs text-success">{scene.replaces ? "Swapped on the timeline." : "Added to the timeline."}</p> : null}

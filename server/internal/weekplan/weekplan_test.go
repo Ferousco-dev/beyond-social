@@ -125,7 +125,7 @@ func TestIdeasBuildOnWhatThePersonMadeAndWhatWasWatched(t *testing.T) {
 	if !strings.Contains(m.user, "Sourdough scored by hand") || !strings.Contains(m.user, `"Crumb shot" on tiktok: 12000 views, 800 likes`) {
 		t.Fatalf("the model is told what they made and what was watched: %q", m.user)
 	}
-	if plan.Basis != (Basis{Videos: 3, Posts: 1, Unlock: UnlockAfter}) {
+	if plan.Basis != (Basis{Videos: 3, Posts: 1}) {
 		t.Fatalf("the plan says what it learned from: %+v", plan.Basis)
 	}
 	again, _, _ := s.Make(context.Background(), "u1", "Bakery")
@@ -139,7 +139,7 @@ func TestANewPersonStillGetsAPlanWhenTheirHistoryCannotBeRead(t *testing.T) {
 	m := &model{}
 	s := newService(m).WithHistory(pastWork{err: errors.New("db down")})
 	plan, made, err := s.Make(context.Background(), "u1", "Bakery")
-	if err != nil || !made || plan.Basis != (Basis{Unlock: UnlockAfter}) {
+	if err != nil || !made || plan.Basis != (Basis{}) {
 		t.Fatalf("plan %+v made %v err %v", plan, made, err)
 	}
 	if strings.Contains(m.user, "Videos they made") || strings.Contains(m.user, "best posts") {
@@ -147,20 +147,37 @@ func TestANewPersonStillGetsAPlanWhenTheirHistoryCannotBeRead(t *testing.T) {
 	}
 }
 
-func TestTheWeekStaysLockedUntilThreeVideosAreMade(t *testing.T) {
+type shelf struct {
+	saved []string
+	err   error
+}
+
+func (s shelf) Saved(context.Context, string) ([]string, error) { return s.saved, s.err }
+
+func TestANewPersonIsPlannedFromWhatTheySaved(t *testing.T) {
 	m := &model{}
-	s := newService(m).WithHistory(pastWork{made: []string{"Rye loaf", "Crumb shot"}})
-	_, made, err := s.Make(context.Background(), "u1", "Bakery")
-	if !errors.Is(err, ErrLocked) || made || m.user != "" {
-		t.Fatalf("two videos is not enough, and the model is never asked: made %v err %v asked %q", made, err, m.user)
+	s := newService(m).WithHistory(pastWork{}).WithAssets(shelf{saved: []string{"Sunny Apartment: Lounge, Kitchen"}})
+	if _, made, err := s.Make(context.Background(), "u1", "Property"); err != nil || !made {
+		t.Fatalf("nobody has to make videos first: made %v err %v", made, err)
 	}
-	current, found, err := s.Current(context.Background(), "u1")
-	if err != nil || found || !current.Basis.Locked || current.Basis.Videos != 2 || current.Basis.Unlock != 3 || current.Ideas == nil {
-		t.Fatalf("the person is told how far they are: %+v found %v err %v", current, found, err)
+	if !strings.Contains(m.user, "What they can show:\n- Sunny Apartment: Lounge, Kitchen\n") {
+		t.Fatalf("the model is told what they have to show: %q", m.user)
 	}
-	s.WithHistory(pastWork{made: []string{"Rye loaf", "Crumb shot", "Sourdough"}})
-	if _, _, err := s.Make(context.Background(), "u1", "Bakery"); err != nil {
-		t.Fatalf("the third video unlocks it: %v", err)
+}
+
+func TestIdeasAreOnesWeCanMakeFromPhotos(t *testing.T) {
+	for _, must := range []string{"They film nothing", "anything the photos cannot show", `Never "I will"`, "understands at once"} {
+		if !strings.Contains(system, must) {
+			t.Errorf("the plan must say %q", must)
+		}
+	}
+}
+
+func TestAPlanIsStillWrittenWhenAssetsCannotBeRead(t *testing.T) {
+	m := &model{}
+	s := newService(m).WithAssets(shelf{err: errors.New("db down")})
+	if _, _, err := s.Make(context.Background(), "u1", "Property"); err != nil || strings.Contains(m.user, "What they can show") {
+		t.Fatalf("err %v asked %q", err, m.user)
 	}
 }
 

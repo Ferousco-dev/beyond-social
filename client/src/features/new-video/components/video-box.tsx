@@ -22,13 +22,13 @@ import { useImport } from "../use-import";
 import { referenceVideoUrl } from "../copy-actions";
 import { savedReference, useReference } from "../use-reference";
 import { type WeekPlan } from "../week-plan-actions";
-import { AddMenu } from "./add-menu";
 import { AssetPicker } from "./asset-picker";
 import { ImportSheet } from "./import-sheet";
 import { LengthDial } from "./length-dial";
 import { PickedStrip, PickedWaiting } from "./picked-strip";
 import { ReferenceSheet } from "./reference-sheet";
 import { ShapePick, type Shape } from "./shape-pick";
+import { StartButtons } from "./start-buttons";
 import { WeekIdeas } from "./week-plan";
 
 const MAKE_VIDEO = "/dashboard/videos/new" as Route;
@@ -38,7 +38,7 @@ const MAKE_VIDEO = "/dashboard/videos/new" as Route;
  * video, pick the shape and the length, send. Nothing is said back here. Sending opens the
  * video itself.
  */
-export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAsset: string | null; initialLink: string; week: Promise<WeekPlan | null> | null; saved: Promise<SavedLibrary> }): ReactNode {
+export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAsset: string | null; initialLink: string; week: Promise<WeekPlan | null>; saved: Promise<SavedLibrary> }): ReactNode {
   const router = useRouter();
   const words = useRef<HTMLTextAreaElement>(null);
   useState(() => startLibrary(saved));
@@ -178,8 +178,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
           className={cn("field-sizing-content block max-h-60 min-h-20 w-full resize-none bg-transparent px-5 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none", hasPicks || library.status === "loading" ? "pt-4" : "pt-10")}
         />
         <div className="relative flex items-center gap-2 p-3">
-          <AddMenu places={shownPlaces} onAssets={() => setSheet("assets")} onReference={() => setSheet("reference")} onImport={openImport} />
-          <div className="ml-auto flex items-center">
+          <div className="flex items-center">
             <ShapePick value={shape} photo={shownPlaces.find((item) => item.file_kind === "image") ?? shownPlaces[0]} onChange={setShape} />
             <LengthDial value={seconds} onChange={setSeconds} onAuto={() => setSeconds(null)} />
           </div>
@@ -187,7 +186,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
             type="submit"
             disabled={!ready}
             aria-busy={opening || uploading}
-            className="inline-flex h-10 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:bg-ink/10 disabled:text-ink-soft"
+            className="ml-auto inline-flex h-10 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:bg-ink/10 disabled:text-ink-soft"
           >
             {opening || uploading ? <Spinner className="size-4" /> : null}
             {opening ? "Opening" : uploading ? "Uploading" : "Make video"}
@@ -209,8 +208,10 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
         </p>
       ) : null}
 
+      <StartButtons places={shownPlaces} onAssets={() => setSheet("assets")} onReference={() => setSheet("reference")} onImport={openImport} />
+
       <Suspense fallback={null}>
-        <WeekIdeas plan={week} name={names[0] ?? (picked.length === 0 ? cards[0]?.group.name : undefined) ?? "my property"} places={shownPlaces} face={usable(shownItems).find((item) => item.kind === "face") ?? person.find((item) => item.kind === "face")} onUse={fillIn} />
+        <WeekIdeas plan={week} onUse={fillIn} />
       </Suspense>
 
       <AssetPicker

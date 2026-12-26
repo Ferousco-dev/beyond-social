@@ -11,6 +11,19 @@ import (
 
 type fakeMedia struct{}
 
+func (fakeMedia) Moves(context.Context, string, string) (media.Descriptor, error) {
+	return media.Descriptor{}, media.ErrNotFound
+}
+func (fakeMedia) OwnVideo(_ context.Context, user, _ string) error {
+	if user != alice {
+		return media.ErrNotFound
+	}
+	return nil
+}
+func (fakeMedia) KeepMoves(_ context.Context, _, id string, video []byte) (media.Descriptor, error) {
+	return media.Descriptor{ID: id, Kind: media.KindVideo, Name: "Movement", Size: int64(len(video))}, nil
+}
+
 func (fakeMedia) RequestUpload(_ context.Context, user, name, mime string, size int64) (media.Slot, error) {
 	if mime != "image/png" {
 		return media.Slot{}, media.ErrUnsupported

@@ -216,7 +216,7 @@ export function LongVideoJob() {
             }}
           />
         ) : null}
-        {complete || failed ? null : <GenerationProgress reported={progress} running={!paused} label="Long video generation" startedAt={generation.startedAt} emailed={generation.notifyEmail ?? true} />}
+        {complete || failed ? null : <GenerationProgress reported={progress} running={!paused} label="Long video generation" clips={parts.length} startedAt={generation.startedAt} emailed={generation.notifyEmail ?? true} />}
       </div>
     </section>
   );

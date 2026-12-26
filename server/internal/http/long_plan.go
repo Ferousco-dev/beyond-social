@@ -43,6 +43,9 @@ func (a *App) planLongVideo(w http.ResponseWriter, r *http.Request) {
 		Tour   bool     `json:"tour"`
 		Rooms  []string `json:"rooms"`
 		Change string   `json:"change"`
+		// Person and Pictures are the owner's own photos, opened only if they are theirs.
+		Person   string   `json:"person"`
+		Pictures []string `json:"pictures"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -52,7 +55,7 @@ func (a *App) planLongVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have planned many long videos this hour; try again later")
 		return
 	}
-	parts, err := a.deps.LongPlans.Plan(r.Context(), longplan.Input{Setting: req.Setting, Story: req.Story, Seconds: req.Seconds, Tour: req.Tour, Rooms: req.Rooms, Change: req.Change})
+	parts, err := a.deps.LongPlans.Plan(r.Context(), longplan.Input{Setting: req.Setting, Story: req.Story, Seconds: req.Seconds, Tour: req.Tour, Rooms: req.Rooms, Change: req.Change, UserID: identity.UserID, Person: req.Person, Pictures: req.Pictures})
 	switch {
 	case errors.Is(err, longplan.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", "this video could not be split into parts; check the script and length, then try again")

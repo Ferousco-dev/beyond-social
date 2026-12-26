@@ -13,7 +13,7 @@ export interface DraftPart {
   readonly cuts?: readonly DraftCut[];
   /** The picture this part starts from, once the person has seen the plan with its pictures. */
   readonly mediaId?: string;
-  /** Where in the reference video this part's camera move was seen, in seconds, to show beside its photo. The video itself is never sent. */
+  /** Where in the reference video this part's camera move was seen, in seconds. A short stick figure piece from here is sent for the movement when a person is seen. */
   readonly copyFrom?: number;
   /** The person is filmed inside the place in this part's picture. */
   readonly inRoom?: boolean;

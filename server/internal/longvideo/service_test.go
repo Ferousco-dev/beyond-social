@@ -969,3 +969,47 @@ func TestAClipBeingMadeAgainSaysSo(t *testing.T) {
 		t.Fatalf("a part being made again: %q", got)
 	}
 }
+
+func TestAPartFollowsItsPieceOfTheReferenceAndTheNextTryGoesWithoutIt(t *testing.T) {
+	ada, lady := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "5b7d9f1a-3c5e-4a7b-9d1f-3a5c7e9b1d43"
+	room := "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c21"
+	for _, reason := range []string{"", jobs.RefusedSettings, jobs.RefusedPhoto} {
+		s, store, w := setup()
+		created, _, err := s.Create(context.Background(), video(
+			Part{Prompt: "Ada walks", Seconds: 8, Says: "Come in.", Spoken: true, PersonMediaID: ada, OnScreen: generate.OnScreenPerson, ReferenceMediaID: lady, ReferenceStart: 4},
+			Part{Prompt: "The room", Seconds: 5, PersonMediaID: ada, ImageMediaID: room, OnScreen: generate.OnScreenPlace, ReferenceMediaID: lady, ReferenceStart: 9},
+		), "k1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first := w.scenes[0]; first.ReferenceMediaID != lady || first.ReferenceStart != 4 {
+			t.Fatalf("the person's part lost its piece: %+v", first)
+		}
+		if p := created.Parts[1]; p.ReferenceMediaID != "" || p.ReferenceStart != 0 {
+			t.Fatalf("a part with nobody in it kept a piece: %+v", p)
+		}
+		failed := w.jobs[created.Parts[0].JobID]
+		failed.Status, failed.Error = jobs.StatusFailed, reason
+		w.jobs[failed.ID] = failed
+		for range 3 {
+			s.Handle(context.Background(), store.videos[created.ID])
+		}
+		var again []generate.Request
+		for _, scene := range w.scenes[1:] {
+			if strings.Contains(scene.Scenes[0].Prompt, "Ada walks") {
+				again = append(again, scene)
+			}
+		}
+		if len(again) != 1 || again[0].ReferenceMediaID != "" {
+			t.Fatalf("%q: made again as %+v", reason, again)
+		}
+	}
+}
+
+func TestAPartsReferenceMustBeAMediaFile(t *testing.T) {
+	s, _, _ := setup()
+	bad := Part{Prompt: "x", Seconds: 5, PersonMediaID: "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", OnScreen: generate.OnScreenPerson, ReferenceMediaID: "https://evil.example/v.mp4"}
+	if _, _, err := s.Create(context.Background(), video(bad), "k"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("accepted: %v", err)
+	}
+}

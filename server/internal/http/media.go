@@ -16,6 +16,9 @@ type MediaService interface {
 	Confirm(ctx context.Context, userID, id string) (media.Descriptor, error)
 	ViewURL(ctx context.Context, userID, id string) (string, error)
 	ViewLinks(ctx context.Context, userID string, ids []string) map[string]media.Link
+	Moves(ctx context.Context, userID, referenceID string) (media.Descriptor, error)
+	OwnVideo(ctx context.Context, userID, id string) error
+	KeepMoves(ctx context.Context, userID, referenceID string, video []byte) (media.Descriptor, error)
 	AdoptVideo(ctx context.Context, userID, jobID, sourceURL, name string) (media.Descriptor, error)
 	AdoptAudio(ctx context.Context, userID, jobID, sourceURL, name string) (media.Descriptor, error)
 }

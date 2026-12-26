@@ -3,6 +3,7 @@ import "server-only";
 import { readBalance } from "@/features/billing/balance-actions";
 import { readPrices } from "@/features/billing/price-actions";
 import { createLibraryAsset } from "@/features/asset-library/actions";
+import { findMoves, keepMoves } from "@/features/moves/actions";
 import { saveProject, saveProjectPoster } from "@/features/studio/actions";
 import {
   adoptMusicTrack,
@@ -45,6 +46,8 @@ export const PARALLEL_CALLS = {
   transcribeVideo,
   previewScene,
   quoteScene,
+  findMoves,
+  keepMoves,
   createLibraryAsset,
 } as const;
 

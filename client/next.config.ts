@@ -39,9 +39,10 @@ const devStorage = isDev ? " http://127.0.0.1:54321" : localSupabase ? ` ${local
 // Scoped Content-Security-Policy. Scripts still allow 'unsafe-inline' because
 // the App Router injects inline bootstrap scripts without a nonce; tightening
 // this to a nonce-based policy is tracked in docs/production-readiness.md.
+// 'wasm-unsafe-eval' lets our own body reader run; it does not allow text to run as script.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   /*
    * The local stack serves storage over plain http on another port, so a signed

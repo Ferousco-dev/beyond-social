@@ -8,6 +8,7 @@
     "@hookform/resolvers",
     "@hugeicons/core-free-icons",
     "@hugeicons/react",
+    "@mediapipe/tasks-vision",
     "@playwright/test",
     "@radix-ui/react-dialog",
     "@radix-ui/react-dropdown-menu",

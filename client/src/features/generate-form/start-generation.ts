@@ -97,6 +97,8 @@ type FirstPart = {
   readonly personVoiceMediaId?: string;
   readonly placeMediaIds?: readonly string[];
   readonly onScreen?: "person" | "place";
+  readonly referenceMediaId?: string;
+  readonly referenceStart?: number;
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 

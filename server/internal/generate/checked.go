@@ -8,7 +8,7 @@ import "strings"
 // and the face are the ones in their photo.
 
 const (
-	checkedPersonTail = "Phone footage, natural movement, in the light of the picture."
+	checkedPersonTail = "They really move as described while they talk, relaxed and alive, and never stand frozen. While they speak they are close enough to see their lips clearly and their face stays towards the camera. Their lips shape every word as it is heard, and their mouth rests closed before the first word and after the last. Phone footage in the light of the picture."
 	checkedPlaceTail  = "The camera moves as described, smoothly, in the light of the picture, and stays inside what the picture already shows. Nothing new comes into view and nothing in the room changes or moves. No person comes into view."
 	// checkedPersonFraming replaces the fixed distance: the photo says who the
 	// person is, and the shot, which follows the reference video, says how they

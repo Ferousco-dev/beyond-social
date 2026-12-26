@@ -57,7 +57,8 @@ export function evenLines(slots: readonly Slot[], script: string, names: readonl
   const shares = shareOut(script, slots.length);
   return slots.map((slot, index) => {
     const share = shares[index]?.trim() ?? "";
-    return { ...slot, shows: showing(names[index] ?? ""), says: share === "" ? "" : fitWords(share, slot.seconds), talk: share !== "" };
+    const says = share === "" ? "" : fitWords(share, slot.seconds);
+    return { ...slot, shows: showing(names[index] ?? ""), says, talk: says !== "" };
   });
 }
 

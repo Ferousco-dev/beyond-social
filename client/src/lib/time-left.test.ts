@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { easedPercent, elapsedSeconds, timeLeft } from "./time-left.ts";
+import { easedPercent, elapsedSeconds, timeLeft, usualClipSeconds } from "./time-left.ts";
 
 test("early on, the wait is the usual time for this kind of job", () => {
   assert.equal(timeLeft({ elapsedSeconds: 0, typicalSeconds: 150, reported: 0 }), "About 3 min left");
@@ -40,4 +40,12 @@ test("a wait over ten minutes is never put in numbers, and says how the person w
   assert.equal(timeLeft({ elapsedSeconds: 0, typicalSeconds: 1_800, reported: 0 }), "This one takes a while. You can leave this page.");
   assert.equal(timeLeft({ elapsedSeconds: 0, typicalSeconds: 600, reported: 0 }), "About 10 min left");
   assert.equal(timeLeft({ elapsedSeconds: 900, typicalSeconds: 600, reported: 0, emailed: true }), "Taking a little longer than usual. We'll email you when it's ready.");
+});
+
+test("a clip's wait is told by the clock, since its percent stands at 40 until it is done", () => {
+  const clip = { typicalSeconds: usualClipSeconds(1), reported: 40, timed: true };
+  assert.equal(timeLeft({ ...clip, elapsedSeconds: 0 }), "About 5 min left");
+  assert.equal(timeLeft({ ...clip, elapsedSeconds: 60 }), "About 4 min left");
+  assert.equal(usualClipSeconds(3), usualClipSeconds(1));
+  assert.equal(usualClipSeconds(4), 2 * usualClipSeconds(1));
 });

@@ -20,7 +20,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const FRAMES: Readonly<Record<Shape, string>> = { "9:16": "h-24 w-[54px]", "16:9": "h-[54px] w-24", "1:1": "size-[72px]" };
 /** A phone-shaped piece, as tall as the photo beside it. */
 const PIECES: Readonly<Record<Shape, string>> = { "9:16": "h-24 w-[54px]", "16:9": "h-[54px] w-[30px]", "1:1": "h-[72px] w-10" };
-const MAX_SHOT = 240;
+const MAX_SHOT = 400;
 const FIELD = "block w-full resize-none bg-transparent field-sizing-content placeholder:text-ink-soft focus:outline-none focus-visible:outline-none";
 
 /** One line of the video: its picture in the video's shape, the words said, and what happens on screen. */

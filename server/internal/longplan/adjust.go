@@ -56,7 +56,7 @@ Return every line, in the same order, as "shows", "says", "on_camera" and "cuts"
 - The edit is what they want. Never undo it, never replace its meaning, and keep every name, number and fact in it exactly. Fix only its spelling and grammar, and shorten it when it cannot be said in time.
 - Copy every other line exactly as it is, unless the edit makes it wrong, repeats it or breaks the flow into it. Then change as few words as you can.
 - Add no fact, price, room, thing or person that is not already in the lines or the pictures.
-- "shows" is one short plain sentence of up to 25 words, about that line's own picture only.
+- "shows" is one or two plain sentences of up to 50 words, about that line's own picture only. When a person is seen it says what they do while they talk and how the camera moves with them.
 - "says" is at most 2 words for every second of the line, in whole phrases. A line with no words stays with no words.
 - "on_camera" is true when the picture note says the person is talking to the camera and the line has words, otherwise false.
 - "cuts" is one cut with the same "shows" and the line's seconds.
@@ -101,7 +101,7 @@ func (p *Planner) Adjust(ctx context.Context, in Adjustment) ([]Part, error) {
 	if err != nil {
 		return nil, err
 	}
-	parts, err := decode(raw, seconds, in.Tour)
+	parts, err := decode(raw, seconds, in.Tour, true)
 	if err != nil {
 		return nil, err
 	}

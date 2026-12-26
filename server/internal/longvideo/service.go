@@ -285,6 +285,9 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
+
+		ReferenceMediaID: p.ReferenceMediaID,
+		ReferenceStart:   p.ReferenceStart,
 	}, p.Key)
 	if err != nil {
 		return err
@@ -314,6 +317,9 @@ func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
 		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
+
+		ReferenceMediaID: p.ReferenceMediaID,
+		ReferenceStart:   p.ReferenceStart,
 	}, p.Key)
 	if err != nil {
 		return err
@@ -423,7 +429,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case job.Status == jobs.StatusFailed:
 			slog.Warn("long video: clip failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
 			p.Why = job.Error
-			if jobs.Refused(job.Error) {
+			if jobs.Refused(job.Error) && (p.ReferenceMediaID == "" || jobs.FaultOf(job.Error) == jobs.FaultVoice) {
 				p.Attempts++
 				giveUp(p)
 				return
@@ -468,6 +474,9 @@ func retryClip(p *Part, newKey func() string) {
 		return
 	}
 	p.Key, p.JobID, p.MediaID = newKey(), "", ""
+	// The reference is an extra the words can stand in for, so the next try
+	// goes without it in case it is what the video model would not take.
+	p.ReferenceMediaID, p.ReferenceStart = "", 0
 }
 
 // retryVoice makes a failed voice again with a fresh key and keeps the clip.
@@ -698,6 +707,15 @@ func validate(v *Video) error {
 			p.PlaceMediaIDs = nil
 			p.OnScreen = ""
 		}
+		if p.OnScreen != generate.OnScreenPerson {
+			p.ReferenceMediaID = ""
+		}
+		if p.ReferenceMediaID == "" {
+			p.ReferenceStart = 0
+		}
+		if !(p.ReferenceStart >= 0 && p.ReferenceStart <= generate.MaxReferenceStart) {
+			return fmt.Errorf("%w: a part's reference starts at 0 to %d seconds", ErrInvalid, generate.MaxReferenceStart)
+		}
 		switch p.OnScreen {
 		case "", generate.OnScreenPerson:
 		case generate.OnScreenPlace:
@@ -710,7 +728,7 @@ func validate(v *Video) error {
 		if len(p.PlaceMediaIDs) > generate.MaxPlacePhotos {
 			return fmt.Errorf("%w: a part follows up to %d photos of its place", ErrInvalid, generate.MaxPlacePhotos)
 		}
-		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID}, p.PlaceMediaIDs...) {
+		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID, p.ReferenceMediaID}, p.PlaceMediaIDs...) {
 			if id == "" {
 				continue
 			}

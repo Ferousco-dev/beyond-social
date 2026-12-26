@@ -9,12 +9,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 )
 
 // ErrUnavailable means ffmpeg is not installed where the server runs.
@@ -120,13 +124,140 @@ func (r Runner) Leveled(ctx context.Context, sound []byte, longest float64) ([]b
 	return os.ReadFile(out)
 }
 
+// cutting lets one piece be cut at a time. The server has 512 MB for everything,
+// and one long video starts several clips at once.
+var cutting = make(chan struct{}, 1)
+
+// ErrStill is a piece in which nobody is seen for most of it.
+var ErrStill = errors.New("ffmpeg: nobody moves in this piece")
+
+func (r Runner) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case cutting <- struct{}{}:
+		return func() { <-cutting }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// MovesVideo draws a person's movement as a silent stick figure on black.
+func (r Runner) MovesVideo(ctx context.Context, track moves.Track) ([]byte, error) {
+	if !r.Available() {
+		return nil, ErrUnavailable
+	}
+	done, err := r.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	dir, err := os.MkdirTemp("", "bs-moves-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+
+	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	frames, drawn := io.Pipe()
+	go func() { drawn.CloseWithError(track.Draw(ctx, drawn)) }()
+	defer frames.Close()
+
+	width, height := track.Size()
+	out := filepath.Join(dir, "moves.mp4")
+	err = r.runFrom(ctx, frames,
+		"-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", fmt.Sprintf("%dx%d", width, height), "-r", strconv.Itoa(moves.FPS), "-i", "pipe:0",
+		"-an",
+		"-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-crf", "20", "-g", strconv.Itoa(moves.FPS), "-movflags", "+faststart",
+		out,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(out)
+}
+
+// ReferencePiece cuts seconds of a stick figure from start, silent, as an MP4 a
+// video model can follow the movement of. A piece with nobody in it for most of
+// its length is ErrStill: it would teach the model nothing but black.
+func (r Runner) ReferencePiece(ctx context.Context, video []byte, start, seconds float64) ([]byte, error) {
+	if !r.Available() {
+		return nil, ErrUnavailable
+	}
+	if start < 0 || seconds <= 0 {
+		return nil, errors.New("ffmpeg: a piece needs a start and a length")
+	}
+	done, err := r.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	dir, err := os.MkdirTemp("", "bs-ref-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+
+	in, out, glance := filepath.Join(dir, "ref.in"), filepath.Join(dir, "ref.mp4"), filepath.Join(dir, "glance")
+	if err := os.WriteFile(in, video, 0o600); err != nil {
+		return nil, err
+	}
+	err = r.run(ctx,
+		"-threads", "1", "-filter_threads", "1",
+		"-ss", strconv.FormatFloat(start, 'f', 2, 64), "-i", in,
+		"-t", strconv.FormatFloat(seconds, 'f', 2, 64),
+		"-an", "-sn", "-dn", "-map_metadata", "-1",
+		"-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+		out,
+	)
+	if err != nil {
+		return nil, err
+	}
+	err = r.run(ctx, "-threads", "1", "-i", out, "-vf", fmt.Sprintf("fps=4,scale=%d:%d:flags=area", glanceSide, glanceSide), "-pix_fmt", "gray", "-f", "rawvideo", glance)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := os.ReadFile(glance)
+	if err != nil {
+		return nil, err
+	}
+	if !mostlyDrawn(seen) {
+		return nil, ErrStill
+	}
+	return os.ReadFile(out)
+}
+
+const (
+	glanceSide = 24
+	// lit is brighter than video black, which is stored as 0 to a few.
+	lit = 24
+)
+
+// mostlyDrawn says whether a figure is on at least six frames in ten.
+func mostlyDrawn(glance []byte) bool {
+	const size = glanceSide * glanceSide
+	total, drawn := 0, 0
+	for ; len(glance) >= size; glance = glance[size:] {
+		total++
+		if slices.Max(glance[:size]) > lit {
+			drawn++
+		}
+	}
+	return total > 0 && drawn*10 >= total*6
+}
+
 // run calls ffmpeg with fixed safe options in front: no prompts, no network
 // protocols, a small thread budget for a small server.
 func (r Runner) run(ctx context.Context, args ...string) error {
+	return r.runFrom(ctx, nil, args...)
+}
+
+// runFrom is run with something for ffmpeg to read on its pipe.
+func (r Runner) runFrom(ctx context.Context, input io.Reader, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	base := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "2", "-protocol_whitelist", "file,pipe"}
 	cmd := exec.CommandContext(ctx, r.Path, append(base, args...)...)
+	cmd.Stdin = input
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

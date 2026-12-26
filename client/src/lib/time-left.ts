@@ -19,8 +19,19 @@ export function elapsedSeconds(job: { readonly startedAt?: number | undefined; r
   return Math.max(0, (job.now - from) / 1_000);
 }
 
-function secondsLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number }): number {
-  if (job.reported >= 10 && job.elapsedSeconds >= 5) return (job.elapsedSeconds * (100 - job.reported)) / job.reported;
+/** One round of clips, from the first real ones: 285 and 333 seconds, 26 Dec 2026. */
+const CLIP_ROUND_SECONDS = 300;
+
+/** How many clips of one video the server makes at once. */
+const CLIPS_AT_ONCE = 3;
+
+/** How long a video of this many clips usually takes to make. */
+export function usualClipSeconds(clips: number): number {
+  return CLIP_ROUND_SECONDS * Math.max(1, Math.ceil(clips / CLIPS_AT_ONCE));
+}
+
+function secondsLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number; readonly timed?: boolean | undefined }): number {
+  if (!job.timed && job.reported >= 10 && job.elapsedSeconds >= 5) return (job.elapsedSeconds * (100 - job.reported)) / job.reported;
   return job.typicalSeconds - job.elapsedSeconds;
 }
 
@@ -30,9 +41,10 @@ export const LONGEST_SHOWN_SECONDS = 600;
 /**
  * "About 2 min left", "About 30 seconds left" or "Almost done". A wait over
  * ten minutes, or one that has run past its usual time, is never given a
- * number: it says the job is still going and how the person will hear.
+ * number: it says the job is still going and how the person will hear. `timed`
+ * is for a clip, whose percent names a stage and stands still for minutes.
  */
-export function timeLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number; readonly emailed?: boolean | undefined }): string {
+export function timeLeft(job: { readonly elapsedSeconds: number; readonly typicalSeconds: number; readonly reported: number; readonly emailed?: boolean | undefined; readonly timed?: boolean | undefined }): string {
   const left = secondsLeft(job);
   const hear = job.emailed ? "We'll email you when it's ready." : "You can leave this page.";
   if (left < -job.typicalSeconds * 0.25) return `Taking a little longer than usual. ${hear}`;

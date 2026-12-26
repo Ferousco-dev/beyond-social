@@ -17,15 +17,17 @@ export interface SentScene {
   readonly voiceMediaId?: string;
   readonly placeMediaIds?: string[];
   readonly onScreen?: "person" | "place";
+  readonly referenceMediaId?: string;
+  readonly referenceStart?: number;
 }
 
-export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen"> & {
+export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen" | "referenceMediaId" | "referenceStart"> & {
   readonly placeMediaIds?: readonly string[];
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
 type SceneValues = Pick<GenerateFormValues, "aspectRatio" | "firstFrameId">;
-type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity">;
+type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity"> & Partial<Pick<GenerateFormValues, "referenceMediaId">>;
 
 /** What is on camera and where, the same for every part. */
 export function lookOf(values: Pick<GenerateFormValues, "continuity">): { look?: string } {
@@ -50,7 +52,14 @@ export function sceneFor(part: ScenePart, values: SceneValues, sound: boolean, s
     ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
     ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
     ...(part.personMediaId && part.onScreen ? { onScreen: part.onScreen } : {}),
+    ...(part.referenceMediaId ? { referenceMediaId: part.referenceMediaId, referenceStart: part.referenceStart ?? 0 } : {}),
   };
+}
+
+/** The short piece of the reference a line follows: only where a person is seen moving. */
+function movesLike(values: CheckedValues, line: DraftPart): Pick<LongPart, "referenceMediaId" | "referenceStart"> {
+  if (!values.referenceMediaId || line.copyFrom === undefined || onScreenOf(line, values.personMediaId) !== "person") return {};
+  return { referenceMediaId: values.referenceMediaId, referenceStart: line.copyFrom };
 }
 
 /** The parts of a checked video: each line's own shot, words and pictures, with nothing added. */
@@ -65,6 +74,7 @@ export function checkedLongParts(values: CheckedValues, lines: readonly DraftPar
     ...keptPerson(values),
     ...keptVoice(values, line.says.trim() !== ""),
     onScreen: onScreenOf(line, values.personMediaId),
+    ...movesLike(values, line),
     ...(line.mediaId === undefined ? {} : { imageMediaId: line.mediaId }),
     ...roomPhotos(shots, line.mediaId, values.personMediaId),
   }));

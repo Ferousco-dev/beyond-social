@@ -113,7 +113,7 @@ test("a photo added with + is read by our AI and opens the video", async ({ page
   await expect(page.getByRole("dialog").getByText("Your photo opens the video")).toBeVisible({ timeout: 60_000 });
 });
 
-test("Plan my week writes ideas, and Make this opens one in the form", async ({ page }) => {
+test("Plan my week writes ideas, and Make this puts one in the box", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/dashboard/new");
   const week = page.getByRole("region", { name: "Your week" });
@@ -123,9 +123,6 @@ test("Plan my week writes ideas, and Make this opens one in the form", async ({ 
   await expect(makeButtons.first()).toBeVisible({ timeout: 60_000 });
   expect(await makeButtons.count()).toBeGreaterThanOrEqual(3);
 
-  const label = (await makeButtons.first().getAttribute("aria-label")) ?? "";
   await makeButtons.first().click();
-  await page.waitForURL(/\/dashboard\/videos\/new/u);
-  await expectNoErrorScreen(page);
-  await expect(page.getByText(label.replace(/^Make this: /u, ""), { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("textbox", { name: "What is the video about?" })).toHaveValue(/Opening, first 3 seconds/u);
 });

@@ -2,24 +2,26 @@
 
 import { use, useState, type ReactNode } from "react";
 
+import { PaidButton } from "@/components/billing/paid-button";
+import { PlatformLogo } from "@/components/brand/platform-logo";
 import { Spinner } from "@/components/ui/spinner";
-import { type LibraryAsset } from "@/features/asset-library/types";
 import { creditsChanged } from "@/features/billing/live-balance";
+import { cn } from "@/lib/utils";
 
-import { starterIdeas, weekIdeas, type BoxIdea } from "../ideas";
-import { lengthLabel } from "../week-plan";
+import { boxIdea, type BoxIdea } from "../ideas";
+import { lengthLabel, orderIdeas, weekDates, weekMonday, weekRange } from "../week-plan";
 import { planWeek, type WeekPlan } from "../week-plan-actions";
-import { IdeaScene } from "./idea-scene";
 
-/** Three ideas under the box: this week's when they are written, or ones for the picked asset. */
-export function WeekIdeas({ plan: reading, name, places, face, onUse }: { plan: Promise<WeekPlan | null> | null; name: string; places: readonly LibraryAsset[]; face: LibraryAsset | undefined; onUse: (idea: BoxIdea) => void }): ReactNode {
-  const initial = reading === null ? null : use(reading);
+/** The person's week: seven days to plan, then what to make on each of them. */
+export function WeekIdeas({ plan: reading, onUse }: { plan: Promise<WeekPlan | null>; onUse: (idea: BoxIdea) => void }): ReactNode {
+  const initial = use(reading);
   const [written, setWritten] = useState<WeekPlan | null>(null);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [now] = useState(() => new Date());
   const plan = written ?? initial;
   const planned = plan !== null && plan.ideas.length > 0;
-  const ideas = planned ? weekIdeas(plan, new Date()) : starterIdeas(name, places.map((place) => place.label));
+  const monday = plan ? weekMonday(plan.week) : null;
 
   async function write(): Promise<void> {
     setWorking(true);
@@ -37,42 +39,63 @@ export function WeekIdeas({ plan: reading, name, places, face, onUse }: { plan: 
   }
 
   return (
-    <section aria-labelledby="ideas-heading" className="mt-8">
-      <div className="flex min-h-6 items-center justify-between gap-3 text-sm text-ink-soft">
-        <h2 id="ideas-heading">{planned ? "Ideas for this week" : "Ideas"}</h2>
-        {reading !== null && !planned && plan?.basis.locked !== true ? (
-          <button type="button" onClick={() => void write()} disabled={working} className="inline-flex cursor-pointer items-center gap-1.5 hover:text-ink disabled:cursor-default">
-            {working ? <Spinner className="size-3.5" /> : null}
-            {working ? "Planning" : "Plan my week"}
-          </button>
-        ) : null}
+    <section aria-labelledby="week-heading" className="mt-9">
+      <div className="flex min-h-10 items-center justify-between gap-3">
+        <h2 id="week-heading" className="text-base font-semibold text-ink">
+          Your week
+        </h2>
+        {planned ? (
+          <span className="text-sm text-ink-soft">{monday ? weekRange(monday) : null}</span>
+        ) : (
+          <PaidButton action="week_plan" label="Plan my week" busy={working} busyLabel="Planning" icon={working ? <Spinner className="size-4" /> : null} onClick={() => void write()} className="btn btn-primary btn-md" />
+        )}
       </div>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-        {ideas.map((idea) => (
-          <li key={idea.title}>
-            <button
-              type="button"
-              onClick={() => onUse(idea)}
-              aria-label={`${idea.title}, ${lengthLabel(idea.seconds)}`}
-              className="flex size-full cursor-pointer flex-col rounded-2xl border border-hairline text-left transition-colors hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <IdeaScene scene={idea.scene} places={places} face={face} />
-              <span className="flex w-full items-baseline justify-between gap-3 px-4 py-3.5">
-                <span className="text-sm font-semibold text-ink">{idea.title}</span>
-                <span className="shrink-0 text-xs text-ink-soft">
-                  {idea.today ? <span className="font-semibold text-primary">Today · </span> : null}
-                  {lengthLabel(idea.seconds)}
+      {planned ? (
+        <ul className="mt-2 divide-y divide-hairline">
+          {orderIdeas(plan.ideas, plan.week, now).map(({ idea, dayIndex, date, when }, index, all) => (
+            <li key={`${idea.day}-${idea.title}`}>
+              <button
+                type="button"
+                onClick={() => onUse(boxIdea(idea))}
+                aria-label={`Make this: ${idea.title}`}
+                className={cn("-mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center gap-4 rounded-2xl px-3 py-4 text-left transition-colors hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary", when === "earlier" && "opacity-55")}
+              >
+                {all[index - 1]?.dayIndex === dayIndex ? <span className="w-10 shrink-0" /> : <DayMark name={idea.day} date={date.getUTCDate()} today={when === "today"} />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-ink">{idea.title}</span>
+                  <span className="mt-0.5 line-clamp-2 text-sm leading-5 text-ink-soft">{idea.idea}</span>
                 </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+                <span className="flex shrink-0 items-center gap-2.5 text-sm tabular-nums text-ink-soft">
+                  {lengthLabel(idea.seconds)}
+                  {idea.platform ? <PlatformLogo platform={idea.platform} className="size-4" /> : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ol aria-hidden className={cn("mt-3 grid grid-cols-7", working && "animate-pulse motion-reduce:animate-none")}>
+          {weekDates(plan?.week, now).map((day) => (
+            <li key={day.name} className="grid place-items-center">
+              <DayMark name={day.name} date={day.date} today={day.today} />
+            </li>
+          ))}
+        </ol>
+      )}
       {problem ? (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {problem}
         </p>
       ) : null}
     </section>
+  );
+}
+
+function DayMark({ name, date, today }: { name: string; date: number; today: boolean }): ReactNode {
+  return (
+    <span className="grid w-10 shrink-0 justify-items-center gap-1">
+      <span className="text-xs text-ink-soft">{name.slice(0, 3)}</span>
+      <span className={cn("grid size-9 place-items-center rounded-full text-[15px] font-semibold tabular-nums text-ink", today && "bg-primary text-primary-foreground")}>{date}</span>
+    </span>
   );
 }

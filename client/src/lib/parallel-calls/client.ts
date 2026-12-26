@@ -1,5 +1,12 @@
 import type { ParallelCallName, ParallelCalls } from "./registry";
 
+/**
+ * Sends the call to the version of the site this page came from, so an update
+ * never changes the server under someone who is working. The host reads it when
+ * it keeps old versions running.
+ */
+const VERSION: Record<string, string> = process.env.NEXT_DEPLOYMENT_ID ? { "x-deployment-id": process.env.NEXT_DEPLOYMENT_ID } : {};
+
 type Call<N extends ParallelCallName> = (...args: Parameters<ParallelCalls[N]>) => ReturnType<ParallelCalls[N]>;
 
 /**
@@ -11,7 +18,7 @@ export function parallel<N extends ParallelCallName>(name: N): Call<N> {
   const run = async (...args: unknown[]): Promise<unknown> => {
     const response = await fetch("/api/calls", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...VERSION },
       body: JSON.stringify({ name, args }),
       cache: "no-store",
       credentials: "same-origin",

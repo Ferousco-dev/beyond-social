@@ -180,6 +180,9 @@ export const longPartSchema = z.object({
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
   /** What this part shows, once the person has checked it: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
+  /** The video whose movement this part follows, and where its short piece begins, in seconds. */
+  referenceMediaId: z.string().uuid().optional(),
+  referenceStart: z.number().min(0).max(600).optional(),
   /** The person's own footage: its whole length, so the clip can be stretched in the editor. Nothing is made for it. */
   sourceSeconds: z.number().positive().max(3600).optional(),
   /** Where in that footage this part starts, when a long video is cut into several parts. */

@@ -44,6 +44,11 @@ type Builder struct {
 	// before a model copies it. Optional: without it, or when it fails, the
 	// recording is sent as it was saved.
 	Level func(ctx context.Context, sound []byte, longest float64) ([]byte, error)
+	// Moves reads the stick figure drawn from a reference, and nothing else.
+	Moves func(ctx context.Context, userID, id string, max int64) ([]byte, string, error)
+	// Reference cuts a short, silent piece out of that figure. Optional: without
+	// it a clip follows words.
+	Reference func(ctx context.Context, video []byte, start, seconds float64) ([]byte, error)
 	// shared is the look and light every shot of this video carries.
 	shared string
 	// light is the one light source every shot of this video is lit by.

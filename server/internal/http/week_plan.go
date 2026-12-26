@@ -53,8 +53,6 @@ func (a *App) makeWeekPlan(w http.ResponseWriter, r *http.Request) {
 	plan, made, err := a.deps.WeekPlans.Make(r.Context(), identity.UserID, profile.Industry)
 	a.settleFor(r, identity.UserID, a.deps.WeekPlanBiller, charge, made && err == nil)
 	switch {
-	case errors.Is(err, weekplan.ErrLocked):
-		writeError(w, http.StatusConflict, "week_plan_locked", "make a few videos first and we will plan your week for you")
 	case errors.Is(err, weekplan.ErrUnavailable):
 		writeUnavailable(w, r, err, "we could not plan your week right now; you were not charged")
 	case err != nil:

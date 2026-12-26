@@ -40,6 +40,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/mailer"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
 	"github.com/Ferousco-dev/beyond-social/server/internal/memory"
+	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 	"github.com/Ferousco-dev/beyond-social/server/internal/onboarding"
 	"github.com/Ferousco-dev/beyond-social/server/internal/productpage"
 	"github.com/Ferousco-dev/beyond-social/server/internal/providers"
@@ -197,11 +198,15 @@ func run() error {
 		return err == nil && price > 0
 	}), generate.GeminiPicker{Client: geminiClient})
 	mixer := ffmpeg.Find()
+	var drawMoves func(context.Context, moves.Track) ([]byte, error)
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
 	if mixer.Available() {
 		clipBuilder.Level = mixer.Leveled
+		drawMoves = mixer.MovesVideo
+		clipBuilder.Moves = mediaService.LoadMoves
+		clipBuilder.Reference = mixer.ReferencePiece
 	} else {
-		slog.Warn("ffmpeg not found; voice samples are sent at the loudness they were recorded")
+		slog.Warn("ffmpeg not found; voice samples are sent at the loudness they were recorded and references are followed in words only")
 	}
 	mediaBuilders[generate.JobType] = clipBuilder.Build
 	clipChecker := quality.Checker{Model: geminiClient, Fetcher: fetcher, Face: func(ctx context.Context, job jobs.Job) string {
@@ -321,6 +326,7 @@ func run() error {
 	app := httpserver.NewApp(httpserver.Deps{
 		SoundMixer:             mixer.Available(),
 		Media:                  mediaService,
+		DrawMoves:              drawMoves,
 		Social:                 socialService,
 		Posts:                  postService,
 		AppURL:                 cfg.AppURL(),
@@ -375,12 +381,12 @@ func run() error {
 		Watcher:                editor.NewModelWatcher(geminiClient, transformProcessor.Fetcher),
 		WatchBiller:            credits.NewActionBiller(creditService, credits.ActionEditorWatch),
 		AutofillBiller:         credits.NewActionBiller(creditService, credits.ActionAutofill),
-		WeekPlans:              weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)),
+		WeekPlans:              weekplan.NewService(geminiClient, database.NewWeekPlanStore(pool), memoryService.Block).WithHistory(database.NewWeekPlanHistory(pool)).WithAssets(database.NewWeekPlanAssets(pool)),
 		WeekPlanBiller:         credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:     credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:           credits.NewActionBiller(creditService, credits.ActionScriptWrite),
 		Scenes:                 editorScenes{generate: generateService, credits: creditService, builder: clipBuilder},
-		LongPlans:              longplan.New(geminiClient),
+		LongPlans:              longplan.New(geminiClient).WithPictures(geminiClient, mediaService),
 		TalkingScenes:          kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		LongVideos:             longVideos,
 		Audit:                  database.NewAuditStore(pool),
@@ -539,12 +545,16 @@ func run() error {
 	// Hijacked WebSocket connections are invisible to srv.Shutdown, so the hub
 	// closes them itself.
 	hub.Close(shutdownCtx)
+	// Requests get the whole deadline too. Waiting for the workers first would
+	// leave a person's half-answered request none.
+	served := make(chan error, 1)
+	go func() { served <- srv.Shutdown(shutdownCtx) }()
 	select {
 	case <-workers:
 	case <-shutdownCtx.Done():
 		slog.Warn("background work did not finish before the shutdown deadline; leases will expire and it will resume")
 	}
-	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := <-served; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	slog.Info("server stopped cleanly")
