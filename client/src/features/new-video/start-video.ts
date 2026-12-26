@@ -72,18 +72,80 @@ export function peopleIn<T extends BoxFile>(files: readonly T[]): T[] {
   return usable(files).filter((item) => item.kind === "face");
 }
 
-/** Puts a person in the video. They bring the voice saved with them unless the video has one. */
-export function withPerson<T extends BoxFile & { readonly group_id?: string | null }>(picked: readonly T[], person: T, files: readonly T[]): T[] {
-  const others = picked.filter((item) => item.kind !== "face");
-  const voice = others.some((item) => item.kind === "voice") || !person.group_id ? undefined : usable(files).find((item) => item.kind === "voice" && item.group_id === person.group_id);
+type Filed = BoxFile & { readonly group_id?: string | null };
+
+/** Two or more people with two or more voices: nothing saved says whose voice is whose. */
+function unsure<T extends Filed>(files: readonly T[]): boolean {
+  const ready = usable(files);
+  return ready.filter((item) => item.kind === "face").length > 1 && ready.filter((item) => item.kind === "voice").length > 1;
+}
+
+/** The voice saved with a person: the one filed with them, else the only one there is. Never a guess between people. */
+function voiceOf<T extends Filed>(person: T, files: readonly T[]): T | undefined {
+  if (unsure(files)) return undefined;
+  const voices = usable(files).filter((item) => item.kind === "voice");
+  return voices.find((item) => (item.group_id ?? null) === (person.group_id ?? null)) ?? (voices.length === 1 ? voices[0] : undefined);
+}
+
+/**
+ * Puts a person in the video. They bring the voice saved with them unless the
+ * video has one. When they take another person's place and it is not known
+ * whose voice is whose, the voice leaves with the person it came with.
+ */
+export function withPerson<T extends Filed>(picked: readonly T[], person: T, files: readonly T[]): T[] {
+  const before = picked.find((item) => item.kind === "face");
+  const swapped = before !== undefined && before.id !== person.id && unsure(files);
+  const others = picked.filter((item) => item.kind !== "face" && !(swapped && item.kind === "voice"));
+  const voice = others.some((item) => item.kind === "voice") ? undefined : voiceOf(person, files);
   return [...others, person, ...(voice ? [voice] : [])];
 }
 
+/** The person already in a video gets the voice saved with them, when it has none. */
+export function withSavedVoice<T extends Filed>(picked: readonly T[], files: readonly T[]): T[] {
+  const person = picked.find((item) => item.kind === "face");
+  const voice = person && !picked.some((item) => item.kind === "voice") ? voiceOf(person, files) : undefined;
+  return voice ? [...picked, voice] : [...picked];
+}
+
+export const UNSORTED_ID = "unsorted";
+
+interface Offered<G, T> {
+  readonly group: G;
+  readonly items: readonly T[];
+}
+
+/**
+ * What a video can be made from: every asset with a photo or video to show,
+ * and one more for the photos no asset holds. An empty asset is left out, so
+ * nothing is offered that cannot be ticked, and nothing saved is out of reach.
+ */
+export function offered<G extends { readonly id: string }, T extends Filed>(cards: readonly Offered<G, T>[], files: readonly T[], unsorted: G): Offered<G, T>[] {
+  const shows = (items: readonly T[]): boolean => usable(items).some((item) => item.kind === "environment");
+  const held = new Set(cards.flatMap((card) => card.items.map((item) => item.id)));
+  const loose = files.filter((file) => file.kind === "environment" && !held.has(file.id));
+  return [...cards.filter((card) => shows(card.items)), ...(shows(loose) ? [{ group: unsorted, items: loose }] : [])];
+}
+
+/** The asset a video starts with: the one asked for, else the only one there is. */
+export function startCard<G extends { readonly id: string }, T>(cards: readonly Offered<G, T>[], asked: string | null): Offered<G, T> | undefined {
+  const named = cards.filter((card) => card.group.id !== UNSORTED_ID);
+  return cards.find((card) => card.group.id === asked) ?? (named.length === 1 ? named[0] : named.length === 0 && cards.length === 1 ? cards[0] : undefined);
+}
+
 /** An asset with nobody in it is shown by the only person saved. With more than one, they are asked who. */
-export function withOnlyPerson<T extends BoxFile & { readonly group_id?: string | null }>(picked: readonly T[], files: readonly T[]): T[] {
+export function withOnlyPerson<T extends Filed>(picked: readonly T[], files: readonly T[]): T[] {
   const [person, ...rest] = peopleIn(files);
   if (!person || rest.length > 0 || picked.some((item) => item.kind === "face")) return [...picked];
   return withPerson(picked, person, files);
+}
+
+/**
+ * What the box ticks by itself from an asset. With several people and several
+ * voices saved it ticks only the places, and the person is asked who.
+ */
+export function filledFrom<T extends Filed>(items: readonly T[], files: readonly T[]): T[] {
+  const whole = wholeAsset(items);
+  return withSavedVoice(withOnlyPerson(unsure(files) ? whole.filter((item) => item.kind === "environment") : whole, files), files);
 }
 
 /**

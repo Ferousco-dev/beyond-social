@@ -15,8 +15,8 @@ export interface Waiting {
 }
 
 const WORDS = {
-  photo: { legend: "Photos, 3 or more", add: "Add photos", example: "Living room", accept: PHOTO_TYPES },
-  video: { legend: "Videos, if you have any", add: "Add videos", example: "Walk-through", accept: VIDEO_TYPES },
+  photo: { legend: "Photos, 3 or more", add: "Add photos", accept: PHOTO_TYPES },
+  video: { legend: "Videos, if you have any", add: "Add videos", accept: VIDEO_TYPES },
 } as const;
 
 function Picture({ kind, url, name }: { readonly kind: HomeKind; readonly url: string; readonly name: string }): ReactNode {
@@ -69,7 +69,7 @@ export function HomeFiles({
                     className="bs-photo-name"
                     aria-label={`Name of ${kind} ${index + 1}`}
                     aria-invalid={error && name.trim() === "" ? true : undefined}
-                    placeholder={words.example}
+                    placeholder="Name it"
                     maxLength={40}
                     value={name}
                     onChange={(event) => onType(file.id, event.target.value)}

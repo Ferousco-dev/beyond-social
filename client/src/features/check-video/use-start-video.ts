@@ -15,12 +15,13 @@ import { createEditorProject } from "@/features/studio/actions";
 import { fitGeneration } from "@/features/studio/core/fit-generation.ts";
 import { type ProjectGeneration } from "@/features/studio/core/types";
 
+import { ATTEMPT_KEY, UNSAVED_KEY, keep, kept } from "./kept-start";
 import { totalSeconds, type CheckLine } from "./lines";
 
 /**
  * Makes the video exactly as it was checked, then opens the editor on it.
- * Pressing again after a slow or lost answer is the same purchase, so nobody
- * pays twice for one video.
+ * Pressing again after a slow or lost answer is the same purchase, and so is
+ * pressing again after a reload, so nobody pays twice for one video.
  */
 export function useStartVideo(): { readonly starting: boolean; readonly problem: string | null; readonly start: (values: GenerateFormValues, lines: readonly CheckLine[]) => Promise<void> } {
   const router = useRouter();
@@ -32,12 +33,15 @@ export function useStartVideo(): { readonly starting: boolean; readonly problem:
   /** Whether the editor is opening on the paid video. */
   async function open(generation: ProjectGeneration, title: string): Promise<boolean> {
     unsaved.current = generation;
+    keep(UNSAVED_KEY, generation);
     const project = await createEditorProject({ title, generation });
     if (!project.ok) {
       setProblem(`Your video has started and is paid for, but its project did not save. ${project.message}`);
       return false;
     }
     unsaved.current = null;
+    keep(UNSAVED_KEY, null);
+    keep(ATTEMPT_KEY, null);
     clearDraft();
     router.push(`/editor/${project.value}?job=${generation.jobId}&script=${encodeURIComponent(generation.script)}` as Route);
     return true;
@@ -50,16 +54,21 @@ export function useStartVideo(): { readonly starting: boolean; readonly problem:
     setStarting(true);
     let opening = false;
     try {
-      if (unsaved.current) {
-        opening = await open(unsaved.current, title);
+      const paid = unsaved.current ?? kept<ProjectGeneration>(UNSAVED_KEY);
+      if (paid) {
+        opening = await open(paid, title);
         return;
       }
       const video = { ...values, seconds: totalSeconds(lines), notifyEmail: emailWhenReady() };
-      attempt.current = attemptFor(attempt.current, { video, lines }, () => crypto.randomUUID());
+      attempt.current = attemptFor(attempt.current ?? kept<Attempt>(ATTEMPT_KEY), { video, lines }, () => crypto.randomUUID());
+      keep(ATTEMPT_KEY, attempt.current);
       const started = await startGeneration(video, attempt.current.key, { seconds: lines.map((line) => line.seconds), parts: lines });
       creditsChanged();
       if (!started.ok) {
-        if (!started.unsure) attempt.current = null;
+        if (!started.unsure) {
+          attempt.current = null;
+          keep(ATTEMPT_KEY, null);
+        }
         if (needsEmailCode(started.code) && askForEmailCode(true)) return;
         setProblem(started.message);
         return;

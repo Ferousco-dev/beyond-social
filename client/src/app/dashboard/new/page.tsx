@@ -8,6 +8,7 @@ import { VideoBox } from "@/features/new-video/components/video-box";
 import { currentWeekPlan } from "@/features/new-video/week-plan-actions";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { getProjects } from "@/lib/dashboard/conversations";
+import { firstName } from "@/lib/first-name";
 
 export const metadata: Metadata = { title: "New Video" };
 
@@ -17,13 +18,12 @@ const RECENT = 3;
 export default async function NewVideoPage({ searchParams }: { searchParams: Promise<{ asset?: string; link?: string }> }): Promise<ReactNode> {
   const [{ asset, link }, user] = await Promise.all([searchParams, getCurrentUser()]);
   const saved = readLibrary();
-  const first = user.name.trim().split(/\s+/u)[0] ?? "";
-  const name = first.charAt(0).toUpperCase() + first.slice(1);
+  const name = firstName(user.name);
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-12 pt-[clamp(2.5rem,16vh,10rem)]">
       <h1 className="mb-7 text-center text-3xl font-semibold tracking-[-0.035em] text-ink sm:text-4xl">{name ? `What are we making, ${name}?` : "What are we making?"}</h1>
-      <VideoBox key={`${asset ?? ""}|${link ?? ""}`} initialAsset={asset ?? null} initialLink={link?.startsWith("https://") ? link : ""} week={currentWeekPlan()} saved={saved} />
+      <VideoBox name={name} key={`${asset ?? ""}|${link ?? ""}`} initialAsset={asset ?? null} initialLink={link?.startsWith("https://") ? link : ""} week={currentWeekPlan()} saved={saved} />
       <Suspense fallback={null}>
         <RecentVideos />
       </Suspense>

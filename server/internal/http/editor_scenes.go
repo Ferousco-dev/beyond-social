@@ -120,6 +120,9 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	if !a.consented(w, r, identity.UserID, req.files()) {
+		return
+	}
 	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, req.request(), r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):

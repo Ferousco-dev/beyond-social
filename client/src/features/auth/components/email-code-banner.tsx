@@ -77,7 +77,7 @@ export function EmailCodeBanner({ email, verified, overHeader = false }: { reado
             overHeader ? "top-[calc(env(safe-area-inset-top)+3.5rem)] sm:top-[calc(env(safe-area-inset-top)+0.375rem)] lg:left-[calc(50%+var(--sidebar-w,276px)/2)]" : "top-[calc(env(safe-area-inset-top)+4rem)]",
           )}
         >
-          Check your inbox for your code
+          Confirm your email
           <button type="button" onClick={() => setOpen(true)} className="btn btn-primary btn-sm">
             Enter code
           </button>

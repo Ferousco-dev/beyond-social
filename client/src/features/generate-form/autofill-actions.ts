@@ -48,7 +48,7 @@ const briefSchema = z.object({
 });
 export type Brief = z.infer<typeof briefSchema>;
 
-export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { readonly ok: false; readonly message: string };
+export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { readonly ok: false; readonly message: string; readonly code?: string };
 
 /**
  * Asks the AI to fill the whole form from a sentence or two, capped per hour by
@@ -69,5 +69,5 @@ export async function autofillVideo(idea: string, seconds = 0, attachments: read
     timeoutMs: attachments.length > 0 ? 120_000 : 60_000,
   });
   if (result.ok) return { ok: true, brief: result.data.data };
-  return { ok: false, message: result.status === 404 ? "This is not available right now. Fill it in yourself." : result.message };
+  return { ok: false, message: result.status === 404 ? "This is not available right now. Fill it in yourself." : result.message, code: result.code };
 }

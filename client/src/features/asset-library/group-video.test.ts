@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { groupChoices, groupNeeds, groupVideoStart, MAX_GROUP_PLACES } from "./group-video.ts";
+import { groupChoices, groupNeeds, groupVideoStart, MAX_GROUP_PLACES, startsVideo } from "./group-video.ts";
 
 const asset = (id: string, kind: "face" | "voice" | "environment" | "product", file_kind: string, consented = true, label = id) => ({
   id,
@@ -82,4 +82,11 @@ test("a person may leave out voices and places, never the face, and only what is
   const kept = all.filter((item) => item.id !== "say" && item.id !== "garden");
   const made = groupVideoStart("Home", kept, "A tour");
   assert.deepEqual(made?.start, { face: "ada", places: ["kitchen"], name: "Home" });
+});
+
+test("photos alone can start a video, with or without a person saved beside them", () => {
+  assert.equal(startsVideo([asset("room", "environment", "image")]), true);
+  assert.equal(startsVideo([asset("me", "face", "image"), asset("room", "environment", "video")]), true);
+  assert.equal(startsVideo([asset("me", "face", "image"), asset("say", "voice", "audio")]), false);
+  assert.equal(startsVideo([]), false);
 });

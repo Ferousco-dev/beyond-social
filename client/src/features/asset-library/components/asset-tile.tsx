@@ -2,23 +2,22 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useRef, useState } from "react";
-import { AudioLines, Check, FolderInput, Mic, MoreHorizontal, Pause, Play, ShieldCheck, Trash2, X } from "@/components/icons";
+import { AudioLines, Check, FolderInput, Mic, MoreHorizontal, Pause, Play, Trash2, X } from "@/components/icons";
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 import { givenName } from "../labels";
-import { KIND_META, needsConsent, type LibraryGroup } from "../types";
+import { KIND_META, type LibraryGroup } from "../types";
 import type { ShownAsset } from "../use-asset-library";
 
-/** One asset: its preview, an editable label, consent for people, and a menu to file or delete it. */
+/** One asset: its preview, an editable label, and a menu to file or delete it. */
 export function AssetTile({
   asset,
   groups,
   refused = false,
   everywhere = false,
   onRelabel,
-  onConsent,
   onMove,
   onRemove,
   onTakeOff,
@@ -31,7 +30,6 @@ export function AssetTile({
   /** It is in every asset, so deleting it takes it out of all of them. */
   everywhere?: boolean;
   onRelabel: (label: string) => void;
-  onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
   /** Takes a voice off the asset it is shown in, and only that one. */
@@ -48,7 +46,7 @@ export function AssetTile({
   }
 
   if (asset.file_kind === "audio") {
-    return <AudioTile asset={asset} refused={refused} groups={groups} everywhere={everywhere} onConsent={onConsent} onMove={onMove} onRemove={onRemove} onTakeOff={onTakeOff} onAnother={onAnother} />;
+    return <AudioTile asset={asset} refused={refused} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} onTakeOff={onTakeOff} onAnother={onAnother} />;
   }
 
   return (
@@ -78,7 +76,6 @@ export function AssetTile({
         />
         {asset.pending ? null : <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} />}
       </div>
-      <ConsentBadge asset={asset} onConsent={onConsent} />
     </li>
   );
 }
@@ -89,7 +86,6 @@ function AudioTile({
   refused,
   groups,
   everywhere,
-  onConsent,
   onMove,
   onRemove,
   onTakeOff,
@@ -99,7 +95,6 @@ function AudioTile({
   refused: boolean;
   groups: readonly LibraryGroup[];
   everywhere: boolean;
-  onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
   onTakeOff?: () => void;
@@ -130,8 +125,7 @@ function AudioTile({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{asset.label}</p>
         <p className="text-xs text-ink-soft">{KIND_META[asset.kind].plural.replace(/s$/u, "")}</p>
-        <ConsentBadge asset={asset} onConsent={onConsent} />
-      </div>
+        </div>
       {asset.pending ? null : (
         <div className="flex shrink-0 items-center">
           <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} onAnother={onAnother} />
@@ -149,21 +143,6 @@ function AudioTile({
         </div>
       )}
     </li>
-  );
-}
-
-/** The consent step for a face or voice, shown until it is given. Every tile has it. */
-function ConsentBadge({ asset, onConsent }: { asset: ShownAsset; onConsent: () => void }) {
-  if (!needsConsent(asset.kind) || asset.pending || asset.consent_at !== null) return null;
-  return (
-    <button
-      type="button"
-      onClick={onConsent}
-      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-    >
-      <ShieldCheck className="size-3.5" aria-hidden />
-      Confirm consent
-    </button>
   );
 }
 
@@ -238,14 +217,6 @@ function TileMenu({
                       {group.id === current ? <Check className="size-4" aria-hidden /> : null}
                     </DropdownMenu.Item>
                   ))}
-                  {current ? (
-                    <>
-                      <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-                      <DropdownMenu.Item onSelect={() => onMove(null)} className={itemClass}>
-                        Other files
-                      </DropdownMenu.Item>
-                    </>
-                  ) : null}
                 </DropdownMenu.SubContent>
               </DropdownMenu.Portal>
             </DropdownMenu.Sub>

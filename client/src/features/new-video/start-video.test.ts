@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, peopleIn, wholeAsset, withOnlyPerson, withPerson, type BoxFile } from "./start-video.ts";
+import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSavedVoice, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -100,4 +100,46 @@ test("an asset with nobody in it never loses the person, and can always be given
   assert.deepEqual(ids(peopleIn([face, bola, flat, file("No", "face", "image", false)])), ["Ada", "Bola"]);
   const saved = [{ ...face, group_id: "a" }, { ...voice, group_id: "a" }, { ...flat, group_id: "b" }];
   assert.deepEqual(ids(withPerson([saved[2]!], saved[0]!, saved)), ["Ada", "Ada voice", "Flat"]);
+});
+
+test("everything saved can go in a video, and an empty asset is never offered", () => {
+  const filed = (item: BoxFile, group_id: string | null) => ({ ...item, group_id });
+  const alvin = filed(file("alvin", "face"), null);
+  const yx = filed(file("yx", "face"), null);
+  const spoken = filed(file("voice", "voice", "audio"), null);
+  const living = filed(file("Living room", "environment"), "sengkang");
+  const loose = filed(file("Kitchen 2", "environment"), null);
+  const plant = filed(file("plant", "face", "image", false), null);
+  const files = [alvin, yx, plant, spoken, living, loose];
+  const cards = [
+    { group: { id: "avatar001" }, items: [] },
+    { group: { id: "sengkang" }, items: [living] },
+  ];
+  const shown = offered(cards, files, { id: UNSORTED_ID });
+  assert.deepEqual(shown.map((card) => [card.group.id, ...card.items.map((item) => item.id)]), [["sengkang", "Living room"], [UNSORTED_ID, "Kitchen 2"]]);
+  assert.equal(startCard(shown, null)?.group.id, "sengkang");
+  assert.equal(startCard(shown, UNSORTED_ID)?.group.id, UNSORTED_ID);
+  assert.equal(startCard(offered([], [loose], { id: UNSORTED_ID }), null)?.group.id, UNSORTED_ID);
+  assert.equal(startCard([...shown, { group: { id: "second" }, items: [loose] }], null), undefined);
+  const ids = (picked: readonly BoxFile[]) => picked.map((item) => item.id).sort();
+  assert.deepEqual(ids(withPerson([living], alvin, files)), ["Living room", "alvin", "voice"]);
+  assert.deepEqual(ids(withSavedVoice([living, alvin], files)), ["Living room", "alvin", "voice"]);
+  assert.deepEqual(ids(withSavedVoice([living], files)), ["Living room"]);
+  const two = [...files, filed(file("second voice", "voice", "audio"), "elsewhere")];
+  assert.deepEqual(ids(withPerson([living], filed(file("Bola", "face"), "b"), two)), ["Bola", "Living room"]);
+});
+
+test("with two people and two voices saved, nobody is given another person's voice", () => {
+  const bola = file("Bola", "face");
+  const bolaVoice = file("Bola voice", "voice", "audio");
+  const everyone = [face, voice, bola, bolaVoice, room];
+  assert.deepEqual(filledFrom(everyone, everyone).map((item) => item.id), ["Kitchen"]);
+  assert.deepEqual(withPerson([room], bola, everyone).map((item) => item.id), ["Kitchen", "Bola"]);
+  assert.deepEqual(withPerson([room, face, voice], bola, everyone).map((item) => item.id), ["Kitchen", "Bola"]);
+  assert.deepEqual(withPerson([room, face, voice], face, everyone).map((item) => item.id), ["Kitchen", "Ada voice", "Ada"]);
+});
+
+test("one person with one voice still fills the box by itself", () => {
+  const saved = [face, voice, room];
+  assert.deepEqual(filledFrom(saved, saved).map((item) => item.id).sort(), ["Ada", "Ada voice", "Kitchen"]);
 });

@@ -20,9 +20,13 @@ import (
 
 // Messages the person may see. Plain, and never a provider's own words.
 const (
-	msgOutOfCredits  = "You ran out of credits. It carries on by itself once you top up."
-	msgLimit         = "You reached your plan's limit for now. It carries on by itself when it refills."
-	msgPartGaveUp    = "One part could not be made after a few tries. Its credits were returned."
+	msgOutOfCredits = "You ran out of credits. It carries on by itself once you top up."
+	msgLimit        = "You reached your plan's limit for now. It carries on by itself when it refills."
+	msgPartGaveUp   = "One part could not be made after a few tries. Its credits were returned."
+	msgPartKept     = "One part could not be finished. What was already made for it was charged, so tell us and we will return those credits."
+	msgUnsaved      = "This part was made but could not be saved. Tell us and we will return its credits."
+	// MaxCopyTries is how often saving a finished clip is tried, once a tick, before the part stops.
+	MaxCopyTries     = 30
 	msgDone          = "Every part is on your timeline, in order."
 	msgWaitedTooLong = "This video waited too long for credits, so it stopped. The parts already made are on your timeline."
 )
@@ -150,8 +154,10 @@ func (s *Service) step(ctx context.Context, v Video) (Video, time.Duration, erro
 		case refusalBusy:
 		case refusalCredits:
 			v.State, v.Message = StatePaused, msgOutOfCredits
+			s.unpaid(p)
 		case refusalLimit:
 			v.State, v.Message = StatePaused, msgLimit
+			s.unpaid(p)
 		case refusalPermanent:
 			p.Attempts = MaxAttempts
 			giveUp(p)
@@ -242,6 +248,18 @@ func kind(err error) refusal {
 		return refusalPermanent
 	}
 	return refusalOther
+}
+
+// unpaid gives a part that could not be paid for new keys. The refused start
+// is kept under the old key as a failed job, and asking again with that key
+// would hand it back as if the clip had been tried and had failed.
+func (s *Service) unpaid(p *Part) {
+	if p.JobID == "" && p.Key != "" {
+		p.Key = s.newKey()
+	}
+	if p.VoiceJobID == "" && p.VoiceKey != "" {
+		p.VoiceKey = s.newKey()
+	}
 }
 
 // start begins a pending part: its voice first when said to the camera, its
@@ -416,6 +434,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 			copied, err := s.Media.AdoptAudio(ctx, v.UserID, job.ID, source, fmt.Sprintf("Part %d voice", p.Position+1))
 			if err != nil {
 				slog.Warn("long video: copy voice", "id", v.ID, "part", p.Position, "error", err)
+				s.unsaved(v, p)
 				return
 			}
 			p.VoiceMediaID = copied.ID
@@ -441,6 +460,7 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 			copied, err := s.Media.AdoptVideo(ctx, v.UserID, job.ID, source, clipName(p))
 			if err != nil {
 				slog.Warn("long video: copy clip", "id", v.ID, "part", p.Position, "error", err)
+				s.unsaved(v, p)
 				return
 			}
 			p.MediaID = copied.ID
@@ -563,9 +583,25 @@ func markTakes(parts []Part) {
 
 func giveUp(p *Part) {
 	p.State, p.Message = PartFailed, msgPartGaveUp
+	if p.KeptCharge() {
+		p.Message = msgPartKept
+		return
+	}
 	if why := firstSentence(p.Why); why != "" {
 		p.Message = why + " Its credits were returned."
 	}
+}
+
+// unsaved counts a finished clip or voice that could not be saved. It is paid
+// for, so it is tried again each tick, but not for ever: a video that can never
+// save its clip stops and says so, and somebody is told.
+func (s *Service) unsaved(v Video, p *Part) {
+	p.CopyTries++
+	if p.CopyTries < MaxCopyTries {
+		return
+	}
+	slog.Error("long video: a paid clip could not be saved", "id", v.ID, "user_id", v.UserID, "part", p.Position, "job_id", p.JobID, "voice_job_id", p.VoiceJobID)
+	p.State, p.Message, p.Unsaved = PartFailed, msgUnsaved, true
 }
 
 // Trouble is what to tell the person while the video is still being made: which
@@ -630,6 +666,13 @@ func failedMessage(v Video) string {
 			made++
 		}
 	}
+	kept := false
+	for _, p := range v.Parts {
+		kept = kept || p.KeptCharge()
+	}
+	if kept && (made == 0 || len(missing) == 0) {
+		return "The video could not be made. Something already made for it was charged, so tell us and we will return those credits."
+	}
 	if made == 0 || len(missing) == 0 {
 		if sameWhy && why != "" {
 			return "The video could not be made. " + why + " You were not charged."
@@ -644,6 +687,9 @@ func failedMessage(v Video) string {
 	message := names + " could not be made."
 	if sameWhy && why != "" {
 		message += " " + why
+	}
+	if kept {
+		return message + " The rest is on your timeline. Something already made for the missing " + noun + " was charged, so tell us and we will return those credits."
 	}
 	return message + " The rest is on your timeline, and you were not charged for the missing " + noun + "."
 }

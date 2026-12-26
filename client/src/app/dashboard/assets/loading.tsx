@@ -20,7 +20,7 @@ export default function AssetsLoading(): ReactNode {
           <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">Assets</h1>
           <span aria-hidden className="btn btn-md animate-pulse bg-cloud text-transparent motion-reduce:animate-none">
             <Plus />
-            Add asset
+            Add property
           </span>
         </div>
         <div className="grid items-start gap-4 lg:grid-cols-2">

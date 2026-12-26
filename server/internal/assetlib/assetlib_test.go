@@ -206,3 +206,51 @@ func TestListSignsEveryFileInBatches(t *testing.T) {
 		}
 	}
 }
+
+type fakeFiles struct {
+	gone []string
+	err  error
+}
+
+func (f *fakeFiles) Remove(_ context.Context, _, mediaID string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.gone = append(f.gone, mediaID)
+	return nil
+}
+
+func TestDeletingAFaceOrVoiceErasesItsFileAndNothingElseDoes(t *testing.T) {
+	ctx := context.Background()
+	files := &fakeFiles{}
+	repo := &fakeRepo{assets: map[string]Asset{}}
+	svc := NewService(repo, fakeMedia{"img": media.KindImage, "mp3": media.KindAudio, "room": media.KindImage}).WithFiles(files)
+	face, _ := svc.Create(ctx, "u1", KindFace, "Ada", "img")
+	voice, _ := svc.Create(ctx, "u1", KindVoice, "Ada voice", "mp3")
+	room, _ := svc.Create(ctx, "u1", KindEnvironment, "Kitchen", "room")
+	for _, id := range []string{face.ID, voice.ID, room.ID} {
+		if err := svc.Delete(ctx, "u1", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(files.gone) != 2 || files.gone[0] != "img" || files.gone[1] != "mp3" {
+		t.Fatalf("erased %v, want the face and the voice only", files.gone)
+	}
+}
+
+func TestAFileThatCannotBeErasedKeepsItsAssetAndAStrangerErasesNothing(t *testing.T) {
+	ctx := context.Background()
+	files := &fakeFiles{err: errors.New("storage is down")}
+	svc := NewService(&fakeRepo{assets: map[string]Asset{}}, fakeMedia{"img": media.KindImage}).WithFiles(files)
+	face, _ := svc.Create(ctx, "u1", KindFace, "Ada", "img")
+	if err := svc.Delete(ctx, "u1", face.ID); err == nil {
+		t.Fatal("the asset went while its file stayed")
+	}
+	files.err = nil
+	if err := svc.Delete(ctx, "u2", face.ID); !errors.Is(err, ErrNotFound) || len(files.gone) != 0 {
+		t.Fatalf("a stranger's delete: %v, erased %v", err, files.gone)
+	}
+	if err := svc.Delete(ctx, "u1", face.ID); err != nil || len(files.gone) != 1 {
+		t.Fatalf("the owner's second try: %v, erased %v", err, files.gone)
+	}
+}

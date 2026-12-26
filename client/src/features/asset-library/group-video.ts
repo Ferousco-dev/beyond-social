@@ -38,6 +38,11 @@ export function groupChoices<T extends GroupAsset>(items: readonly T[]): T[] {
   return items.filter((item) => isVoice(item) || isPlace(item));
 }
 
+/** Photos can start a video on their own. Whoever has no person saved is asked for one where the video is made. */
+export function startsVideo(items: readonly GroupAsset[]): boolean {
+  return items.some(isPlace);
+}
+
 /** What a group still needs before a video can be made from it: a face first, then a place, then nothing. */
 export function groupNeeds(items: readonly GroupAsset[]): "face" | "environment" | null {
   if (!items.some(isFace)) return "face";

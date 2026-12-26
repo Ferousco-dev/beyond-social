@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"errors"
+	"github.com/Ferousco-dev/beyond-social/server/internal/assetlib"
 	"net/http"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
@@ -158,6 +159,9 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "a picture or video in this request is not one of your files")
 		return
 	}
+	if !a.consented(w, r, identity.UserID, files) {
+		return
+	}
 	created, isNew, err := a.deps.LongVideos.Create(r.Context(), v, r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, longvideo.ErrInvalid):
@@ -175,6 +179,24 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 }
 
 // ownsAll reports whether every file is the person's own: only their own files get links.
+// consented refuses a video that uses a face or voice nobody has ticked
+// permission for, and writes the reply when it does.
+func (a *App) consented(w http.ResponseWriter, r *http.Request, userID string, files []string) bool {
+	if len(files) == 0 || a.deps.AssetLibrary == nil {
+		return true
+	}
+	saved, err := a.deps.AssetLibrary.List(r.Context(), userID)
+	if err != nil {
+		writeInternal(w, r, err)
+		return false
+	}
+	if _, waiting := assetlib.Unconsented(saved, files); waiting {
+		writeError(w, http.StatusBadRequest, "consent_needed", "tick the permission box in Assets for this face or voice first")
+		return false
+	}
+	return true
+}
+
 func (a *App) ownsAll(ctx context.Context, userID string, ids []string) bool {
 	if len(ids) == 0 {
 		return true

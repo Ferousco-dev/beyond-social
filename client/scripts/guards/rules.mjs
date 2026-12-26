@@ -293,6 +293,20 @@ export const RULES = [
     scope: /(app\/dashboard\/admin|features\/admin)/u,
     line: (text) => literals(text).some((value) => tokens(value).some((part) => /^(min-)?h-1[0-9]$/u.test(part))),
   },
+  {
+    id: "empty-name-says-name-it",
+    fix: "26 Dec 2026: every new photo showed a grey Living room in its name box, so it looked named already and Save then refused with Name each photo.",
+    message: "The name box of an uploaded file shows Name it while empty, never an example name.",
+    files: /src\/features\/(onboarding|new-video|asset-library)\/.*\.tsx$/u,
+    line: (text) => /example: "|placeholder=\{words\.example\}|placeholder="(Living room|Walk-through)"/u.test(text),
+  },
+  {
+    id: "consent-is-one-tick",
+    fix: "26 Dec 2026: the owner saw people leave a face or voice unusable, because approving it was a small Confirm consent link under each file. A big button on each file was refused too.",
+    message: "Approving faces and voices is one small ConsentCheck box above them, from features/asset-library/components/consent-check.",
+    files: /src\/.*\.tsx$/u,
+    line: (text) => /Confirm consent|Approve to use|ConsentButton/u.test(text),
+  },
 ];
 
 /** Literal app paths in a line, such as "/dashboard/admin/docs". Templates with ${…} are skipped. */

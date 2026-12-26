@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Undo2 } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
-import { readyLibrary, useLibrary } from "@/features/asset-library/use-library";
+import { useLibrary } from "@/features/asset-library/use-library";
 import { askForEmailCode } from "@/features/auth/email-code";
 import { creditsChanged } from "@/features/billing/live-balance";
 import { CreditShortfallDialog } from "@/features/generate-form/credit-shortfall-dialog";
@@ -27,6 +28,7 @@ import { useSavedValue } from "@/lib/hooks/use-saved-value";
 import { cn } from "@/lib/utils";
 
 import { type Copied } from "../copy-reference";
+import { outOfCredits } from "../out-of-credits";
 import { removeLine, swapPicture, tooLong, totalSeconds, typedEdit, type CheckLine, type HandEdit } from "../lines";
 import { takeCheck, type AskReference, type CheckAsk } from "../saved";
 import { useStartVideo } from "../use-start-video";
@@ -35,6 +37,7 @@ import { CheckShapes } from "./check-shapes";
 import { LineRow } from "./line-row";
 import { PictureSheet } from "./picture-sheet";
 import { ReferenceStep } from "./reference-step";
+import { straightOn } from "../straight-on";
 
 const MAX_CHANGE = 200;
 /** How long Make video waits for a movement still being read before it goes on with the words. */
@@ -60,6 +63,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const [choosing, setChoosing] = useState(false);
   const [copied, setCopied] = useState<Copied | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [short, setShort] = useState(false);
   const [swapping, setSwapping] = useState<number | null>(null);
   const [change, setChange] = useState("");
   const [wanted, setWanted] = useState<number | null>(null);
@@ -92,17 +96,11 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     return leave;
   });
 
-  /** Asks for a video to copy first, unless that is answered or the person's own videos play as they were filmed. */
+  /** Straight to the script. A video to copy comes from the box, never from a question here. */
   async function begin(from: CheckAsk): Promise<void> {
-    if (from.reference === undefined) {
-      const saved = await readyLibrary();
-      const own = saved.status === "ready" && saved.assets.some((asset) => asset.file_kind === "video" && from.pack.places?.includes(asset.id));
-      if (!own) {
-        setChoosing(true);
-        return;
-      }
-    }
-    await write(from);
+    const next = straightOn(from);
+    setAsk(next);
+    await write(next);
   }
 
   function chooseReference(reference: AskReference | null): void {
@@ -120,6 +118,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     setWriting(false);
     creditsChanged();
     if (!written?.ok) {
+      setShort(outOfCredits(written));
       setFailed(written?.message ?? "Your script could not be written. Try again.");
       return;
     }
@@ -224,9 +223,15 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         <p className="text-base text-ink">{failed}</p>
         {ask ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void write(ask)} className="btn btn-primary btn-md">
-              Try again
-            </button>
+            {short ? (
+              <Link href="/dashboard/settings/billing" className="btn btn-primary btn-md">
+                Get credits
+              </Link>
+            ) : (
+              <button type="button" onClick={() => void write(ask)} className="btn btn-primary btn-md">
+                Try again
+              </button>
+            )}
             {ask.reference ? (
               <button
                 type="button"

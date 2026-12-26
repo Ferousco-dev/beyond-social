@@ -52,7 +52,7 @@ export function PickedStrip({
   title: string;
   reference: ShownReference | null;
   onOpen: () => void;
-  /** Opens the choice of who is in it, shown while nobody is. */
+  /** Opens the choice of who is in it. */
   onPerson: () => void;
   onOpenReference: () => void;
   onRemove: (item: LibraryAsset) => void;
@@ -69,7 +69,7 @@ export function PickedStrip({
       <div className="flex h-16 items-center rounded-full bg-paper p-1.5">
         {face ? (
           <span className="group/face relative">
-            <button type="button" onClick={onOpen} aria-label={face.label} title={face.label} className={cn("relative block size-[52px] cursor-pointer overflow-hidden rounded-full", FOCUS)}>
+            <button type="button" onClick={onPerson} aria-label={face.label} title={face.label} className={cn("relative block size-[52px] cursor-pointer overflow-hidden rounded-full", FOCUS)}>
               <PickedMedia asset={face} />
             </button>
             <button type="button" onClick={() => onRemove(face)} aria-label={`Remove ${face.label}`} className={cn(REMOVE, "-left-1 -top-1 group-hover/face:opacity-100")}>

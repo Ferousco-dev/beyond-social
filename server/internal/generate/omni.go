@@ -108,9 +108,9 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 		prompt.WriteString("Image 1 is who the person on camera is. Keep their face, hair and build exactly as in that image in every shot.\n")
 	}
 	if last := len(pictures); last == first {
-		fmt.Fprintf(&prompt, "Image %d is real and is what the clip shows. Keep it exactly as it is: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first)
+		fmt.Fprintf(&prompt, placeLookOne+"\n", first)
 	} else if last > first {
-		fmt.Fprintf(&prompt, "Images %d to %d are real and are what the clip shows. Keep them exactly as they are: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first, last)
+		fmt.Fprintf(&prompt, placeLookMany+"\n", first, last)
 	}
 	framing := sameFraming
 	switch req.OnScreen {
@@ -119,10 +119,11 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 		if len(pictures) == 1 {
 			prompt.WriteString("They stay in the place and the light of that image.\n")
 		} else {
-			prompt.WriteString("The person is really there, filmed inside the place in Image 2: at their true size beside its furniture, feet on its floor, lit by its light. Only the person comes from Image 1, never its background.\n")
+			prompt.WriteString(personInPlace + "\n")
 		}
 	case OnScreenPlace:
 		framing = ""
+		prompt.WriteString(placeOpening + "\n")
 	}
 	if framing != "" {
 		prompt.WriteString(framing + "\n")

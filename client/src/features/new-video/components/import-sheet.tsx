@@ -6,40 +6,69 @@ import { Plus, X } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_GROUP_NAME, MAX_GROUP_NOTES } from "@/features/asset-library/types";
+import { MAX_GROUP_NAME, MAX_GROUP_NOTES, type LibraryAsset } from "@/features/asset-library/types";
 import { PHOTO_TYPES, VIDEO_TYPES } from "@/features/onboarding/components/setup-parts";
 import { MAX_FILES, type HomeKind } from "@/features/onboarding/setup";
 import { cn } from "@/lib/utils";
 
 import { type useImport } from "../use-import";
 import { OptionSheet } from "./option-sheet";
+import { PlayVoice } from "./play-voice";
 import { ReferenceField } from "./reference-field";
+import { VoiceStep } from "./voice-step";
+import { ConsentCheck } from "@/features/asset-library/components/consent-check";
 
 type Work = ReturnType<typeof useImport>;
 
 const WORDS = {
-  photo: { title: "Photos, 3 or more", add: "Add photos", example: "Living room", accept: PHOTO_TYPES },
-  video: { title: "Videos, if you have any", add: "Add videos", example: "Walk-through", accept: VIDEO_TYPES },
+  photo: { title: "Photos, 3 or more", add: "Add photos", accept: PHOTO_TYPES },
+  video: { title: "Videos, if you have any", add: "Add videos", accept: VIDEO_TYPES },
 } as const;
 
 const TITLE = "text-sm font-semibold text-ink";
 
-/** A new asset, asked for the same things setup asks of a property. Each file saves as soon as it is added. */
-export function ImportSheet({ open, work, onClose }: { open: boolean; work: Work; onClose: () => void }): ReactNode {
+const ROW = "flex h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/20 text-sm font-medium text-ink transition-colors hover:bg-cloud focus-visible:border-primary focus-visible:outline-none";
+
+/** A new asset, asked for the same things setup asks of a property, and the voice that speaks over it. Each file saves as soon as it is added. */
+export function ImportSheet({ open, work, voice, name, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; onClose: () => void }): ReactNode {
+  const [voicing, setVoicing] = useState(false);
+  const [unticked, setUnticked] = useState(false);
+  const heard = work.voice ?? voice;
+  const waiting = work.voice !== null && work.voice.consent_at === null;
+
   function close(): void {
+    setVoicing(false);
     void work.keep();
     onClose();
   }
 
   return (
-    <OptionSheet open={open} title="Import your own" onClose={close}>
+    <OptionSheet open={open} title={voicing ? "Your voice" : "Import your own"} onClose={close}>
+      {voicing ? (
+        <VoiceStep
+          name={name}
+          onBack={() => setVoicing(false)}
+          onPhoneSaved={() => {
+            setVoicing(false);
+            void work.takePhoneVoice();
+          }}
+          onVoice={(label, file) => {
+            setVoicing(false);
+            void work.addVoice(label, file);
+          }}
+        />
+      ) : null}
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          if (waiting) {
+            setUnticked(true);
+            return;
+          }
           if (work.complete()) close();
         }}
-        className="flex flex-col gap-5"
+        className={voicing ? "hidden" : "flex flex-col gap-5"}
       >
         <label className="flex flex-col gap-2">
           <span className={TITLE}>Name</span>
@@ -47,6 +76,32 @@ export function ImportSheet({ open, work, onClose }: { open: boolean; work: Work
         </label>
         <Files kind="photo" work={work} />
         <Files kind="video" work={work} />
+        <fieldset className="min-w-0">
+          <legend className={cn(TITLE, "mb-2")}>Voice</legend>
+          {heard ? (
+            <div className="flex h-16 items-center gap-2 rounded-2xl bg-cloud pl-1.5 pr-2">
+              <PlayVoice asset={heard} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{heard.label}</span>
+              {waiting ? (
+                <ConsentCheck checked={false} label="I have permission to use this" onChange={() => void work.agreeVoice()} className="shrink-0 self-center" />
+              ) : null}
+              <button type="button" onClick={() => setVoicing(true)} className="btn btn-ghost btn-sm">
+                Change
+              </button>
+            </div>
+          ) : null}
+          {heard && waiting && unticked ? (
+            <p role="alert" className="text-sm text-destructive">
+              Tick the box to use this voice.
+            </p>
+          ) : null}
+          {heard ? null : (
+            <button type="button" onClick={() => setVoicing(true)} className={ROW}>
+              <Plus className="size-5" aria-hidden />
+              Add a voice
+            </button>
+          )}
+        </fieldset>
         <fieldset className="min-w-0">
           <legend className={cn(TITLE, "mb-2")}>Reference video</legend>
           <ReferenceField reference={work.reference} problem={work.referenceProblem} {...(work.shared ? { placeholder: "Yours is on. Paste a link to use another" } : {})} onLink={work.addReference} onRemove={work.removeReference} />
@@ -110,7 +165,7 @@ function Files({ kind, work }: { kind: HomeKind; work: Work }): ReactNode {
               </span>
               <input
                 aria-label={`Name of ${called}`}
-                placeholder={words.example}
+                placeholder="Name it"
                 maxLength={40}
                 value={file.name}
                 onChange={(event) => work.type(file.key, event.target.value)}

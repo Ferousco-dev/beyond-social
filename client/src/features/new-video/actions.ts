@@ -10,7 +10,7 @@ import { jobResponse } from "@/lib/go-api/schemas";
 export type AnalysisResult =
   | { readonly status: "ok"; readonly job: { readonly id: string; readonly state: string; readonly stage: string | null; readonly progress: number; readonly analysis: AnalysisContent | null; readonly error: string | null; readonly sourceMediaId?: string } }
   | { readonly status: "unconfigured" }
-  | { readonly status: "error"; readonly message: string }
+  | { readonly status: "error"; readonly message: string; readonly code?: string }
   /** The read itself failed (the API was slow or asleep); the job carries on and the wait tries again. */
   | { readonly status: "unread" };
 
@@ -151,7 +151,7 @@ export async function startAnalysis(input: z.input<typeof startSchema>): Promise
     body: mediaId ? { media_id: mediaId, url, notes, ...clip } : { url, notes, ...clip },
     headers: { "Idempotency-Key": idempotencyKey },
   });
-  if (!created.ok) return { status: "error", message: created.message };
+  if (!created.ok) return { status: "error", message: created.message, code: created.code };
   return analysisResult(created.data.data);
 }
 

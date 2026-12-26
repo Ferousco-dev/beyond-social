@@ -11,7 +11,7 @@ export function FixBar({ fix, replacement }: { fix: Fix; replacement: ShownAsset
   const name = FIX_NAME[fix.fix];
   return (
     <div role="status" className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-paper px-4 py-3 text-sm font-medium text-ink shadow-card">
-      {ready ? `Your new ${name} is in.` : waiting ? `Confirm consent for the new ${name}.` : `The ${name} was not accepted. Add another one.`}
+      {ready ? `Your new ${name} is in.` : waiting ? `Tick the box in People to use the new ${name}.` : `The ${name} was not accepted. Add another one.`}
       <Link href={`/editor/${fix.project}`} className={ready ? "btn btn-primary btn-md" : "btn btn-secondary btn-md"}>
         Back to your video
       </Link>

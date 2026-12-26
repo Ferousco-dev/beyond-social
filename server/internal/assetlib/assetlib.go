@@ -99,10 +99,22 @@ type Repository interface {
 	Delete(ctx context.Context, userID, id string) error
 }
 
+// FileRemover erases a stored file for good.
+type FileRemover interface {
+	Remove(ctx context.Context, userID, mediaID string) error
+}
+
 type Service struct {
 	repo   Repository
 	media  MediaLookup
 	groups GroupStore
+	files  FileRemover
+}
+
+// WithFiles lets a deleted face or voice take its stored file with it.
+func (s *Service) WithFiles(f FileRemover) *Service {
+	s.files = f
+	return s
 }
 
 func NewService(repo Repository, media MediaLookup) *Service {
@@ -189,7 +201,32 @@ func (s *Service) Consent(ctx context.Context, userID, id string) (Asset, error)
 	return s.repo.Consent(ctx, userID, id)
 }
 
+// Delete removes an asset. A face or voice is a real person, so its stored
+// file is erased too, unless another saved asset still shows the same file.
+// The file goes first: if it cannot be erased the asset stays, to try again.
 func (s *Service) Delete(ctx context.Context, userID, id string) error {
+	if s.files == nil {
+		return s.repo.Delete(ctx, userID, id)
+	}
+	asset, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if !asset.Kind.NeedsConsent() {
+		return s.repo.Delete(ctx, userID, id)
+	}
+	saved, err := s.repo.List(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, other := range saved {
+		if other.ID != asset.ID && other.MediaID == asset.MediaID {
+			return s.repo.Delete(ctx, userID, id)
+		}
+	}
+	if err := s.files.Remove(ctx, userID, asset.MediaID); err != nil {
+		return err
+	}
 	return s.repo.Delete(ctx, userID, id)
 }
 
@@ -207,6 +244,21 @@ func (s *Service) Usable(ctx context.Context, userID, id string, kind Kind) (Ass
 		return Asset{}, fmt.Errorf("%w: confirm consent for %q first", ErrInvalid, asset.Label)
 	}
 	return asset, nil
+}
+
+// Unconsented finds a face or voice among the files that nobody has said they
+// may use. The browser asks for that tick, and the browser is not trusted.
+func Unconsented(assets []Asset, mediaIDs []string) (Asset, bool) {
+	wanted := make(map[string]bool, len(mediaIDs))
+	for _, id := range mediaIDs {
+		wanted[id] = true
+	}
+	for _, asset := range assets {
+		if asset.Kind.NeedsConsent() && asset.ConsentAt == nil && wanted[asset.MediaID] {
+			return asset, true
+		}
+	}
+	return Asset{}, false
 }
 
 func cleanLabel(label string) (string, error) {

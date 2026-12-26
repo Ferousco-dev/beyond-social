@@ -55,6 +55,7 @@ type world struct {
 	jobs     map[string]jobs.Job
 	keys     map[string]string
 	refuse   error
+	noSave   bool
 	scenes   []generate.Request
 	voices   int
 	talks    int
@@ -69,11 +70,15 @@ type world struct {
 func newWorld() *world { return &world{jobs: map[string]jobs.Job{}, keys: map[string]string{}} }
 
 func (w *world) submit(key, jobType string) (jobs.Job, bool, error) {
-	if w.refuse != nil {
-		return jobs.Job{}, false, w.refuse
-	}
 	if id, ok := w.keys[key]; ok {
 		return w.jobs[id], false, nil
+	}
+	if w.refuse != nil {
+		if errors.Is(w.refuse, credits.ErrInsufficient) {
+			unpaid := jobs.Job{ID: uuid.NewString(), Type: jobType, Status: jobs.StatusFailed}
+			w.jobs[unpaid.ID], w.keys[key] = unpaid, unpaid.ID
+		}
+		return jobs.Job{}, false, w.refuse
 	}
 	w.keysUsed = append(w.keysUsed, key)
 	job := jobs.Job{ID: uuid.NewString(), Type: jobType, Status: jobs.StatusRunning}
@@ -124,6 +129,9 @@ func (f fakeJobs) Get(_ context.Context, _, id string) (jobs.Job, error) {
 type fakeMedia struct{ w *world }
 
 func (f fakeMedia) AdoptVideo(_ context.Context, _, jobID, _, name string) (media.Descriptor, error) {
+	if f.w.noSave {
+		return media.Descriptor{}, errors.New("storage refused the file")
+	}
 	f.w.adopted++
 	return media.Descriptor{ID: "media-" + jobID, Name: name}, nil
 }
@@ -316,6 +324,13 @@ func TestOutOfCreditsPausesThenCarriesOnAfterATopUp(t *testing.T) {
 	}
 	if paused.Parts[3].State != PartPending || paused.Parts[3].Attempts != 0 {
 		t.Fatalf("a part waiting on credits was counted as a failure: %+v", paused.Parts[3])
+	}
+	for range 12 {
+		s.Handle(context.Background(), store.videos[created.ID])
+	}
+	waiting := store.videos[created.ID]
+	if waiting.State != StatePaused || waiting.Parts[3].State != PartPending || waiting.Parts[3].Attempts != 0 {
+		t.Fatalf("waiting for a top up wore the video out: %s, part %+v", waiting.State, waiting.Parts[3])
 	}
 	w.refuse = nil
 	done := run(t, s, store, created.ID, w, finishAll(w))
@@ -1011,5 +1026,29 @@ func TestAPartsReferenceMustBeAMediaFile(t *testing.T) {
 	bad := Part{Prompt: "x", Seconds: 5, PersonMediaID: "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", OnScreen: generate.OnScreenPerson, ReferenceMediaID: "https://evil.example/v.mp4"}
 	if _, _, err := s.Create(context.Background(), video(bad), "k"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("accepted: %v", err)
+	}
+}
+
+func TestAClipThatCanNeverBeSavedStopsTheVideoAndNeverSaysItWasFree(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(1)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.noSave = true
+	finishAll(w)()
+	for range MaxCopyTries - 1 {
+		s.Handle(context.Background(), store.videos[created.ID])
+	}
+	if still := store.videos[created.ID]; still.State != StateRunning {
+		t.Fatalf("gave up on saving too soon: %s", still.State)
+	}
+	s.Handle(context.Background(), store.videos[created.ID])
+	done := store.videos[created.ID]
+	if done.State == StateRunning || done.Parts[0].State != PartFailed || done.Parts[0].Message != msgUnsaved {
+		t.Fatalf("a video that cannot save its clip ran on: %s, part %s %q", done.State, done.Parts[0].State, done.Parts[0].Message)
+	}
+	if strings.Contains(done.Message, "not charged") {
+		t.Fatalf("a paid clip was called free: %q", done.Message)
 	}
 }

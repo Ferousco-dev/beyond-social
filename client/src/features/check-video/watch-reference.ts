@@ -6,14 +6,14 @@ import { type AskReference } from "./saved";
 
 const MAX_WAIT_MS = 8 * 60 * 1000;
 
-export type Watched = { readonly ok: true; readonly analysis: AnalysisContent; readonly mediaId?: string } | { readonly ok: false; readonly message: string };
+export type Watched = { readonly ok: true; readonly analysis: AnalysisContent; readonly mediaId?: string } | { readonly ok: false; readonly message: string; readonly code?: string };
 
-const failed = (message: string): Watched => ({ ok: false, message });
+const failed = (message: string, code?: string): Watched => ({ ok: false, message, ...(code ? { code } : {}) });
 
 /** Has the reference video watched, once per key: opening the page again picks the same watch back up and pays nothing more. */
 export async function watchReference(reference: AskReference, alive: () => boolean): Promise<Watched> {
   const started = await startPastFailures(reference.key, (idempotencyKey) => startAnalysis({ url: reference.url, ...(reference.mediaId ? { mediaId: reference.mediaId } : {}), idempotencyKey }));
-  if (started.status === "error") return failed(started.message);
+  if (started.status === "error") return failed(started.message, started.code);
   if (started.status !== "ok") return failed("The reference video could not be watched right now. Try again.");
   const done = started.job.analysis
     ? started

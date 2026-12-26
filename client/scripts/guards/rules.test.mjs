@@ -262,3 +262,19 @@ test("moves-stay-hidden catches the stick figure being shown to people", () => {
   assert.equal(hidden.line("  const movesUrl = useLoad(() => referenceVideoUrl(movesId), movesId || null);"), true);
   assert.equal(hidden.line('  const referenceUrl = useLoad(() => referenceVideoUrl(copied?.mediaId ?? ""), copied?.mediaId ?? null);'), false);
 });
+
+test("consent-is-one-tick catches approval asked for under each file", () => {
+  const consent = rule("consent-is-one-tick");
+  assert.equal(consent.line("      Confirm consent"), true);
+  assert.equal(consent.line('  return <ConsentButton onConsent={onConsent} className="mt-1.5" />;'), true);
+  assert.equal(consent.line('          <ConsentCheck checked={agreed} label="I have permission to use these"'), false);
+  assert.equal(consent.files.test("src/features/asset-library/components/asset-tile.tsx"), true);
+});
+
+test("empty-name-says-name-it catches an example shown as if it were the file's name", () => {
+  const named = rule("empty-name-says-name-it");
+  assert.equal(named.line('  photo: { legend: "Photos, 3 or more", add: "Add photos", example: "Living room", accept: PHOTO_TYPES },'), true);
+  assert.equal(named.line("                    placeholder={words.example}"), true);
+  assert.equal(named.line('                    placeholder="Name it"'), false);
+  assert.equal(named.files.test("src/features/onboarding/components/home-files.tsx"), true);
+});

@@ -1,10 +1,8 @@
 "use client";
 
-import { type Route } from "next";
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { Check, ChevronLeft, Play } from "@/components/icons";
+import { Check, ChevronLeft, Play, Plus } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { usable } from "@/features/asset-library/group-video";
 import { type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
@@ -28,6 +26,7 @@ export function AssetPicker({
   error,
   picked,
   onChange,
+  onAdd,
   onClose,
 }: {
   open: boolean;
@@ -36,6 +35,8 @@ export function AssetPicker({
   error: string | null;
   picked: readonly LibraryAsset[];
   onChange: (picked: LibraryAsset[]) => void;
+  /** New photos or videos, added without leaving the video. */
+  onAdd: () => void;
   onClose: () => void;
 }): ReactNode {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -45,6 +46,11 @@ export function AssetPicker({
   function close(): void {
     setOpenId(null);
     onClose();
+  }
+
+  function add(): void {
+    setOpenId(null);
+    onAdd();
   }
 
   return (
@@ -58,9 +64,10 @@ export function AssetPicker({
           {error}
         </p>
       ) : cards.length === 0 ? (
-        <Link href={"/dashboard/assets" as Route} className="btn btn-primary btn-md">
-          Add an asset
-        </Link>
+        <button type="button" onClick={add} className="btn btn-primary btn-md">
+          <Plus aria-hidden />
+          Add photos
+        </button>
       ) : shown ? (
         <OpenAsset
           card={shown}
@@ -73,6 +80,7 @@ export function AssetPicker({
             onChange(on ? wholeAsset([...others, ...inside]) : others);
           }}
           onBack={cards.length > 1 ? () => setOpenId(null) : null}
+          onAdd={add}
           onDone={close}
         />
       ) : (
@@ -97,6 +105,9 @@ export function AssetPicker({
               </li>
             );
           })}
+          <li>
+            <AddTile onAdd={add} className="aspect-square" />
+          </li>
         </ul>
       )}
     </OptionSheet>
@@ -109,6 +120,7 @@ function OpenAsset({
   onToggle,
   onAll,
   onBack,
+  onAdd,
   onDone,
 }: {
   card: AssetCard;
@@ -116,6 +128,7 @@ function OpenAsset({
   onToggle: (item: LibraryAsset) => void;
   onAll: (on: boolean) => void;
   onBack: (() => void) | null;
+  onAdd: () => void;
   onDone: () => void;
 }): ReactNode {
   const items = usable(card.items);
@@ -196,6 +209,9 @@ function OpenAsset({
             </li>
           );
         })}
+        <li>
+          <AddTile onAdd={onAdd} className="aspect-[4/5]" />
+        </li>
       </ul>
       <div className="flex items-center gap-2">
         {onBack ? (
@@ -214,6 +230,20 @@ function OpenAsset({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Brings in photos or videos that are not saved yet. */
+function AddTile({ onAdd, className }: { onAdd: () => void; className: string }): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      className={cn("flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-primary/10 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", className)}
+    >
+      <Plus className="size-5" aria-hidden />
+      Add new
+    </button>
   );
 }
 
