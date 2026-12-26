@@ -1,8 +1,8 @@
 /**
  * The guided tours, as data.
  *
- * "first-video" takes a new person to Assets to add their face, then, on the
- * video page, to the button that makes it; "editor" points out the editor's four areas. Each step
+ * "first-video" shows a new person People and Properties in Assets, then, on the
+ * video page, the button that makes it; "editor" points out the editor's four areas. Each step
  * spotlights the element carrying `data-tour="<target>"`.
  */
 
@@ -26,29 +26,22 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
       target: "assets-new-group",
       page: "/dashboard/assets",
       title: "Your assets",
-      body: "Each one holds a face, a voice, photos, videos and notes for a video.",
+      body: "People holds your face and voice. Properties holds the photos of each home.",
       side: "bottom",
     },
     {
       target: "assets-add",
       page: "/dashboard/assets",
-      title: "Add another asset",
-      body: "One for each property. Your face and voice are already in it.",
+      title: "Add a property",
+      body: "One for each home you sell.",
       side: "bottom",
       clickToContinue: true,
-    },
-    {
-      target: "video-basics",
-      page: "/dashboard/videos/new",
-      title: "Length",
-      body: "Pick how long the video runs.",
-      side: "bottom",
     },
     {
       target: "video-assets",
       page: "/dashboard/videos/new",
       title: "Who is in it",
-      body: "The face and voice come from your asset.",
+      body: "Your face and voice come from People.",
       side: "bottom",
     },
     {
@@ -56,6 +49,13 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
       page: "/dashboard/videos/new",
       title: "Your script",
       body: "Change any line you like. It costs nothing.",
+      side: "top",
+    },
+    {
+      target: "video-basics",
+      page: "/dashboard/videos/new",
+      title: "Change the script",
+      body: "Say what to change and it is written again.",
       side: "top",
     },
     {

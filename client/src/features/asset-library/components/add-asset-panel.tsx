@@ -32,6 +32,7 @@ export function AddAssetPanel({
   kinds = ASSET_KINDS,
   groups = [],
   initialGroupId = null,
+  name = "",
   onAdd,
   onPhoneSaved,
   onClose,
@@ -44,6 +45,8 @@ export function AddAssetPanel({
   groups?: readonly LibraryGroup[];
   /** Opened from a group, so the asset goes into it unless changed. */
   initialGroupId?: string | null;
+  /** The person's first name, said in the words a voice reads. */
+  name?: string;
   onAdd: (
     kind: AssetKind,
     label: string,
@@ -145,7 +148,7 @@ export function AddAssetPanel({
         </div>
       )}
 
-      {kind === "voice" ? <VoiceScript /> : null}
+      {kind === "voice" ? <VoiceScript name={name} /> : null}
 
       {kind === "voice" ? (
         <div

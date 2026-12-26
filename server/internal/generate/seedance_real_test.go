@@ -136,6 +136,31 @@ func TestADrawnCastStillPicksItsOwnFraming(t *testing.T) {
 	}
 }
 
+func TestAPhotoSaysHowThePlaceLooksAndIsNeverTheOpeningFrame(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	for _, shown := range []string{OnScreenPerson, OnScreenPlace} {
+		input := buildWhenReady(t, b, checkedJob(EngineSeedance2, shown, livingRoom, "The camera moves past the sofa.")).Input
+		prompt, _ := input["prompt"].(string)
+		if _, opens := input["first_frame_url"]; opens {
+			t.Fatalf("%s: a saved photo is sent as the opening picture", shown)
+		}
+		if !strings.Contains(prompt, "never the first frame of the clip") || strings.Contains(prompt, "is what the clip shows") {
+			t.Fatalf("%s: the photo is still the frame the clip starts on: %q", shown, prompt)
+		}
+		if !strings.Contains(prompt, "with nothing added or removed") {
+			t.Fatalf("%s: the place may be changed: %q", shown, prompt)
+		}
+	}
+	person, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")).Input["prompt"].(string)
+	if !strings.Contains(person, "never on the exact view of an image") {
+		t.Fatalf("a person is filmed from where the photo was taken: %q", person)
+	}
+	room, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPlace, livingRoom, "A slow push in.")).Input["prompt"].(string)
+	if !strings.Contains(room, "never on the whole photo as it was taken") || !strings.Contains(room, "stays inside what the picture already shows") {
+		t.Fatalf("a room with nobody in it opens on its photo, or leaves what the photo shows: %q", room)
+	}
+}
+
 func TestAPersonInARoomIsSentAsTheirFaceAndThatRoom(t *testing.T) {
 	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
 	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")

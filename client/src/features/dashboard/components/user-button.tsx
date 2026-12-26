@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 
 import { useConfirm } from "@/components/ui/use-confirm";
 import { signOutAction } from "@/features/auth/actions";
+import { useBalance } from "@/features/billing/live-balance";
 import { replayTour } from "@/features/tour/tour-runner";
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { WHATSAPP_URL } from "@/components/landing/whatsapp-button";
@@ -44,6 +45,8 @@ export function UserButton({ user, compact = false, bare = false }: { user: Dash
   const [pending, startTransition] = useTransition();
   const [menuOpen, setMenuOpen] = useState(false);
   const { confirm, dialog } = useConfirm();
+  const live = useBalance();
+  const credits = user.credits === null ? null : (live ?? user.credits);
 
   // Signing out costs nothing but a sign in, so the wording stays light and the
   // confirm button is an ordinary one. The dialog exists because the control
@@ -86,7 +89,7 @@ export function UserButton({ user, compact = false, bare = false }: { user: Dash
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-ink">{user.name}</span>
                 <span className="block truncate text-xs text-ink-soft">
-                  {user.credits === null ? "Credits unavailable" : `${user.credits} credits`}
+                  {credits === null ? "Credits unavailable" : `${credits} credits`}
                 </span>
               </span>
               <ChevronsUpDown className="size-4 shrink-0 text-ink-soft" aria-hidden />
@@ -127,7 +130,7 @@ export function UserButton({ user, compact = false, bare = false }: { user: Dash
               <DropdownMenu.Item asChild>
                 <Link href={"/dashboard/settings/billing" as Route} className={ROW}>
                   Credits
-                  <span className="text-xs text-ink-soft">{user.credits ?? "-"}</span>
+                  <span className="text-xs text-ink-soft">{credits ?? "-"}</span>
                 </Link>
               </DropdownMenu.Item>
               {/* Admin's own login and separate app went away with this: the

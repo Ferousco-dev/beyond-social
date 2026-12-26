@@ -174,7 +174,7 @@ func run() error {
 	assetStore := database.NewAssetStore(pool)
 	assetService := assets.NewService(assetStore, mediaService)
 	libraryStore := database.NewAssetLibraryStore(pool)
-	assetLibrary := assetlib.NewService(libraryStore, mediaService).WithGroups(libraryStore)
+	assetLibrary := assetlib.NewService(libraryStore, mediaService).WithGroups(libraryStore).WithFiles(mediaService)
 	liveAvatarService := kietools.NewLiveAvatarService(jobService, assetService, assetLibrary, mediaService)
 	mediaBuilders[kietools.JobLiveAvatar] = kietools.LiveAvatarBuilder{Builder: kietools.Builder{Files: mediaService, Fetcher: transformProcessor.Fetcher, Uploader: kieUploads, LipSync: lipSync}}.BuildLiveAvatar
 

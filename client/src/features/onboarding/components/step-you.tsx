@@ -12,7 +12,7 @@ import { AuthHeader } from "@/features/auth/components/auth-header";
 
 import { addFile, type SetupResult } from "../actions";
 import { type Setup } from "../setup";
-import { FieldError, PHOTO_TYPES } from "./setup-parts";
+import { FieldError } from "./setup-parts";
 
 interface Problems {
   readonly face?: string;
@@ -129,7 +129,7 @@ export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; rea
             )}
             <input
               type="file"
-              accept={PHOTO_TYPES}
+              accept="image/jpeg,image/png"
               className="sr-only"
               aria-label="Face photo"
               onChange={(event) => {

@@ -106,7 +106,11 @@ type Part struct {
 	SourceSeconds float64 `json:"source_seconds,omitempty"`
 	TrimIn        float64 `json:"trim_in,omitempty"`
 	Attempts      int     `json:"attempts"`
-	Message       string  `json:"message,omitempty"`
+	// CopyTries counts how often a finished clip or voice could not be saved.
+	CopyTries int    `json:"copy_tries,omitempty"`
+	Message   string `json:"message,omitempty"`
+	// Unsaved marks a part whose finished, paid clip or voice could not be saved.
+	Unsaved bool `json:"unsaved,omitempty"`
 	// Why is the last reason this part's job gave for failing, in our own
 	// plain words, kept across tries so a part that gives up can say it.
 	Why string `json:"why,omitempty"`
@@ -187,6 +191,12 @@ type Notifier interface {
 // Done reports whether every part is in: its clip, and its voice when that is laid under it.
 func (p Part) Done() bool {
 	return p.MediaID != "" && (!p.voicedOver() || p.InTake || p.VoiceMediaID != "")
+}
+
+// KeptCharge reports whether something made for a failed part was paid for:
+// a clip or a voice that finished before the other half gave up.
+func (p Part) KeptCharge() bool {
+	return p.State == PartFailed && (p.MediaID != "" || p.VoiceMediaID != "" || p.Unsaved || (p.Talk && p.JobID != ""))
 }
 
 // voicedOver is a part whose words are heard over the pictures, not said to the camera.

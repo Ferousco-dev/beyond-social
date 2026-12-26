@@ -25,10 +25,29 @@ const TIPS = [
   "Save it as MP3, M4A or WAV. It takes about a minute.",
 ];
 
-/** The script and how to record it, shown when someone adds a voice. */
-export function VoiceScript(): ReactNode {
+/** The script with the person's own name in it, once it is known. */
+export function voiceScriptFor(name: string): readonly { readonly tone: string; readonly text: string }[] {
+  const called = name.trim();
+  return called === "" ? VOICE_SCRIPT_PARTS : VOICE_SCRIPT_PARTS.map((part) => ({ ...part, text: part.text.replace("[your name]", called) }));
+}
+
+/** The script and how to record it, shown when someone adds a voice. `bare` is the words alone, for a small sheet. */
+export function VoiceScript({ name = "", bare = false }: { name?: string; bare?: boolean }): ReactNode {
   const [copied, setCopied] = useState(false);
-  const all = VOICE_SCRIPT_PARTS.map((part) => part.text).join("\n\n");
+  const parts = voiceScriptFor(name);
+  const all = parts.map((part) => part.text).join("\n\n");
+
+  if (bare) {
+    return (
+      <section aria-label="Read this out loud" className="max-h-[42vh] overflow-y-auto rounded-2xl bg-cloud px-5 py-4">
+        <div className="flex flex-col gap-3 text-[15px] leading-7 text-ink">
+          {parts.map((part) => (
+            <p key={part.tone}>{part.text}</p>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="voice-script-heading" className="mt-4 rounded-xl border border-hairline bg-cloud/40 p-4">
@@ -55,7 +74,7 @@ export function VoiceScript(): ReactNode {
       </div>
 
       <ol className="mt-3 flex flex-col gap-3">
-        {VOICE_SCRIPT_PARTS.map((part) => (
+        {parts.map((part) => (
           <li key={part.tone}>
             <p className="text-[11px] font-medium uppercase tracking-wide text-ink-soft">{part.tone}</p>
             <p className="mt-0.5 text-sm leading-relaxed text-ink">{part.text}</p>

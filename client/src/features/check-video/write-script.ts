@@ -18,7 +18,7 @@ import { type CheckAsk } from "./saved";
 import { movesOf } from "@/features/moves/moves-of";
 import { watchReference } from "./watch-reference";
 
-export type Written = { readonly ok: true; readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly copied: Copied | null } | { readonly ok: false; readonly message: string };
+export type Written = { readonly ok: true; readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly copied: Copied | null } | { readonly ok: false; readonly message: string; readonly code?: string };
 
 /** What the planner is told each picture shows, from the names the person gave them. */
 export function namesOf(slots: readonly Slot[], assets: readonly LibraryAsset[]): string[] {

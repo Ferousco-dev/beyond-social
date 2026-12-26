@@ -2,9 +2,11 @@ package httpserver
 
 import (
 	"context"
+	"github.com/Ferousco-dev/beyond-social/server/internal/assetlib"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
 	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
@@ -107,5 +109,25 @@ func TestALongVideoWithoutCreditsSaysSoPlainly(t *testing.T) {
 	res := h.post("/api/v1/editor/long-videos", h.token(t, alice), longVideoBody)
 	if res.Code != http.StatusPaymentRequired {
 		t.Fatalf("got %d %s", res.Code, res.Body)
+	}
+}
+
+func TestALongVideoCannotUseAFaceNobodyGavePermissionFor(t *testing.T) {
+	const face = "40000000-0000-4000-8000-000000000004"
+	const body = `{"project_id":"30000000-0000-4000-8000-000000000003","parts":[{"prompt":"Kitchen","seconds":5,"person_media_id":"` + face + `"}]}`
+	h, fake := longVideoHarness(t, nil)
+	saved := &fakeAssetLibrary{assets: map[string]assetlib.Asset{"a": {ID: "a", UserID: alice, Kind: assetlib.KindFace, MediaID: face}}}
+	h.deps.AssetLibrary = saved
+	h.rebuild()
+	token := h.token(t, alice)
+	if res := h.post("/api/v1/editor/long-videos", token, body); res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "consent_needed") || fake.got.UserID != "" {
+		t.Fatalf("a face with no permission went into a video: %d %s", res.Code, res.Body)
+	}
+	now := time.Now()
+	asset := saved.assets["a"]
+	asset.ConsentAt = &now
+	saved.assets["a"] = asset
+	if res := h.post("/api/v1/editor/long-videos", token, body); res.Code != http.StatusAccepted {
+		t.Fatalf("a face with permission was refused: %d %s", res.Code, res.Body)
 	}
 }

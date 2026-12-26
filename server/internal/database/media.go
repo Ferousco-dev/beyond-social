@@ -37,6 +37,12 @@ func (s *MediaStore) Create(ctx context.Context, i media.Item) (media.Item, erro
 		returning `+mediaColumns, i.ID, i.UserID, string(i.Kind), i.Name, i.MIME, i.Size, i.Path, i.SourceJobID))
 }
 
+// Delete forgets one of the user's own files. Somebody else's is left alone.
+func (s *MediaStore) Delete(ctx context.Context, userID, id string) error {
+	_, err := s.pool.Exec(ctx, `delete from public.media where id = $1 and user_id = $2`, id, userID)
+	return err
+}
+
 func (s *MediaStore) Get(ctx context.Context, userID, id string) (media.Item, error) {
 	return scanMedia(s.pool.QueryRow(ctx, `select `+mediaColumns+` from public.media where id = $1 and user_id = $2`, id, userID))
 }

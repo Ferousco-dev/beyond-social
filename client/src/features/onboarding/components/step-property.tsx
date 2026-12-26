@@ -166,7 +166,10 @@ export function StepProperty({
             waiting={waiting.filter((item) => item.kind === kind)}
             names={names}
             error={says(kind)}
-            onType={(id, typed) => setNames((current) => ({ ...current, [id]: typed }))}
+            onType={(id, typed) => {
+              if (problem?.field === kind) setProblem(null);
+              setNames((current) => ({ ...current, [id]: typed }));
+            }}
             onNamed={(file) => queueName(file)}
             onAdd={(files) => chooseFiles(kind, files)}
             onRemove={(file) => void removeFile(kind, file.id)}

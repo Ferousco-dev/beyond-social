@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
-import { createLibraryAsset, createLibraryGroup, deleteLibraryAsset, noteLibraryGroup, relabelLibraryAsset, renameLibraryGroup, saveLibraryReference } from "@/features/asset-library/actions";
+import { consentLibraryAsset, createLibraryAsset, createLibraryGroup, deleteLibraryAsset, noteLibraryGroup, relabelLibraryAsset, renameLibraryGroup, saveLibraryReference } from "@/features/asset-library/actions";
 import { freeLabel } from "@/features/asset-library/labels";
 import { fileProblem, type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
-import { invalidateLibrary } from "@/features/asset-library/use-library";
+import { invalidateLibrary, readyLibrary } from "@/features/asset-library/use-library";
 import { MAX_FILES, propertyProblem, type HomeKind } from "@/features/onboarding/setup";
 import { inTurns } from "@/lib/in-turns";
 
@@ -36,6 +36,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
   const [files, setFiles] = useState<readonly ImportedFile[]>([]);
   const [sending, setSending] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
+  const [voice, setVoice] = useState<LibraryAsset | null>(null);
   const group = useRef<Promise<LibraryGroup | null> | null>(null);
   const labels = useRef<string[]>([]);
   const typed = useRef(new Map<string, string>());
@@ -59,9 +60,52 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     typed.current.clear();
     labels.current = taken.assets.filter((asset) => asset.kind === "environment").map((asset) => asset.label);
     const homes = taken.groups.filter((other) => other.kind !== "person").length;
-    setName(freeLabel(`Asset ${homes + 1}`, taken.groups.map((other) => other.name)));
+    setName(freeLabel(`Property ${homes + 1}`, taken.groups.map((other) => other.name)));
     setAbout("");
     setFiles([]);
+    setVoice(null);
+  }
+
+  /** A voice added here is the person's, so it is saved with them and not in the new asset. */
+  async function addVoice(label: string, file: File): Promise<void> {
+    setProblem(null);
+    setSending((count) => count + 1);
+    try {
+      const uploaded = await uploadGroupFile(file);
+      if (uploaded.status !== "ok") return setProblem(uploaded.message);
+      const mine = taken.groups.find((other) => other.kind === "person");
+      const called = freeLabel(label.trim() || "Voice", taken.assets.filter((asset) => asset.kind === "voice").map((asset) => asset.label));
+      const made = await createLibraryAsset({ kind: "voice", label: called, mediaId: uploaded.mediaId, ...(mine ? { groupId: mine.id } : {}) });
+      if (made.status !== "ok") return setProblem(messageOf(made));
+      setVoice(made.asset);
+      invalidateLibrary();
+    } catch {
+      setProblem("The upload did not finish. Check your connection and try again.");
+    } finally {
+      setSending((count) => count - 1);
+    }
+  }
+
+  /** A voice recorded on a phone is saved there, so the newest one is looked up. */
+  async function takePhoneVoice(): Promise<void> {
+    invalidateLibrary();
+    const now = await readyLibrary();
+    if (now.status !== "ready") return;
+    const fresh = now.assets.filter((asset) => asset.kind === "voice" && !taken.assets.some((known) => known.id === asset.id)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!fresh) return;
+    setVoice(fresh);
+    if (fresh.consent_at !== null) onSaved(fresh);
+  }
+
+  /** The voice goes in the video only once its owner has agreed to it. */
+  async function agreeVoice(): Promise<void> {
+    if (!voice) return;
+    setProblem(null);
+    const agreed = await consentLibraryAsset(voice.id);
+    if (agreed.status !== "ok") return setProblem(messageOf(agreed));
+    setVoice(agreed.asset);
+    invalidateLibrary();
+    onSaved(agreed.asset);
   }
 
   async function makeGroup(): Promise<LibraryGroup | null> {
@@ -208,5 +252,5 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     invalidateLibrary();
   }
 
-  return { name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
+  return { voice, addVoice, takePhoneVoice, agreeVoice, name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
 }

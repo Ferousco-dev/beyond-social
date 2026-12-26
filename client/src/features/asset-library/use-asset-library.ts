@@ -21,7 +21,7 @@ import {
   shareLibraryReference,
   shareLibraryVoice,
 } from "./actions";
-import type { AssetKind, LibraryAsset, LibraryGroup, SavedReference } from "./types";
+import { needsConsent, type AssetKind, type LibraryAsset, type LibraryGroup, type SavedReference } from "./types";
 import { invalidateLibrary } from "./use-library";
 
 /** An asset on screen: saved, or still uploading with a local preview. */
@@ -42,7 +42,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
   }, []);
 
   const add = useCallback(
-    async (kind: AssetKind, label: string, file: File, groupId: string | null = null): Promise<string | null> => {
+    async (kind: AssetKind, label: string, file: File, groupId: string | null = null, agreed = false): Promise<string | null> => {
       setError(null);
       const tempId = `pending-${crypto.randomUUID()}`;
       const preview = URL.createObjectURL(file);
@@ -60,8 +60,11 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
         setError(created.status === "unconfigured" ? "The service is not available right now. Try again in a few minutes." : created.message);
         return null;
       }
-      if (created.asset.url) URL.revokeObjectURL(preview);
-      replace(tempId, created.asset.url ? created.asset : { ...created.asset, file_kind: created.asset.file_kind || fileKind, url: preview });
+      const approved = agreed && needsConsent(kind) ? await consentLibraryAsset(created.asset.id) : null;
+      const saved = approved?.status === "ok" ? approved.asset : created.asset;
+      if (approved && approved.status !== "ok") setError("It was saved, but not approved. Tick the box in People to use it.");
+      if (saved.url) URL.revokeObjectURL(preview);
+      replace(tempId, saved.url ? saved : { ...saved, file_kind: saved.file_kind || fileKind, url: preview });
       invalidateLibrary();
       return created.asset.media_id;
     },
@@ -212,7 +215,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
       setAssets((current) => current.map((a) => (members.includes(a.id) ? { ...a, group_id: group.id } : a)));
     };
     deferWithUndo({
-      message: `Group “${group.name}” deleted. Its assets are kept.`,
+      message: `“${group.name}” deleted. Its photos are kept.`,
       onUndo: restore,
       commit: async () => {
         const result = await deleteLibraryGroup(group.id);
@@ -226,9 +229,9 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     });
   }, []);
 
-  /** Shows a voice the phone just saved, filed in the asset it was recorded for. */
+  /** Shows a voice the phone just saved, filed with the person it was recorded for. */
   const takePhoneVoice = useCallback(
-    async (groupId: string): Promise<string | null> => {
+    async (groupId: string | null, agreed = false): Promise<string | null> => {
       const fresh = await listLibraryAssets();
       invalidateLibrary();
       if (fresh.status !== "ok") {
@@ -237,10 +240,11 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
       }
       setAssets(fresh.assets);
       const saved = fresh.assets.find((asset) => asset.kind === "voice" && !asset.group_id && !assets.some((known) => known.id === asset.id));
-      if (saved) await move(saved, groupId);
+      if (saved && groupId) await move(saved, groupId);
+      if (saved && agreed && saved.consent_at === null) await consent(groupId ? { ...saved, group_id: groupId } : saved);
       return saved?.media_id ?? null;
     },
-    [assets, move],
+    [assets, move, consent],
   );
 
   return {

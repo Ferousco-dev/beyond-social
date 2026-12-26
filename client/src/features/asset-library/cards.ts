@@ -55,3 +55,22 @@ export function cardsOf<G extends Group, F extends Filed>(groups: readonly G[], 
       return { group, items: [...used, ...own] };
     });
 }
+
+/**
+ * Everything saved, with nothing left outside: the people, each property with
+ * what shows it, and the photos no property holds. A face or a voice is a
+ * person wherever it was filed.
+ */
+export function shelvesOf<G extends Group, F extends Filed>(
+  groups: readonly G[],
+  files: readonly F[],
+): { readonly people: readonly F[]; readonly properties: readonly { readonly group: G; readonly items: readonly F[] }[]; readonly unsorted: readonly F[] } {
+  const homes = groups.filter((group) => group.kind !== "person");
+  const held = new Set(homes.map((group) => group.id));
+  const shown = files.filter((file) => !isPerson(file));
+  return {
+    people: files.filter(isPerson),
+    properties: homes.map((group) => ({ group, items: shown.filter((file) => file.group_id === group.id) })),
+    unsorted: shown.filter((file) => !file.group_id || !held.has(file.group_id)),
+  };
+}
