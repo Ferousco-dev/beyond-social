@@ -39,13 +39,15 @@ type omniModel struct {
 	taskField string
 	// maxVoice is the longest voice recording the model takes, 0 for none.
 	maxVoice float64
+	// reference is whether a short piece of video can be followed for little more.
+	reference bool
 }
 
 var omniModels = map[string]omniModel{
 	EngineSeedance:      {model: ModelSeedance, resolution: seedanceResolution, soundField: "generate_audio", taskField: "omni_reference_task_type", maxVoice: seedance5MaxVoice},
-	EngineSeedance2:     {model: ModelSeedance2, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
-	EngineSeedance2Fast: {model: ModelSeedance2Fast, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
-	EngineSeedance2Mini: {model: ModelSeedance2Mini, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice},
+	EngineSeedance2:     {model: ModelSeedance2, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice, reference: true},
+	EngineSeedance2Fast: {model: ModelSeedance2Fast, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice, reference: true},
+	EngineSeedance2Mini: {model: ModelSeedance2Mini, resolution: seedanceResolution, soundField: "generate_audio", maxVoice: seedance2MaxVoice, reference: true},
 	EngineHappyWan:      {model: ModelHappyWan, resolution: "1080P", soundField: "audio", taskField: "reference_task_type"},
 }
 
@@ -58,6 +60,10 @@ func fits(engine string, req Request) bool {
 // Parts are made apart, and without it one comes back as a close selfie and
 // the next from across the room, which jumps at the join.
 const sameFraming = "Framing: the person is seen from the waist up, at eye level, from about two metres away. Hold this same distance for the whole clip."
+
+// voiceOfAudio asks for the sound of the person's voice and not the words they
+// happened to say in the recording.
+const voiceOfAudio = "Refer to the timbre in Audio 1 for the voice: the same person speaking, with the same pitch, accent, warmth and pace. Say only the words in this prompt, never the words heard in Audio 1, and keep the voice close and clear with no echo and no music."
 
 // buildReal makes a Seedance clip from the real things a person saved: their
 // own photo, their photos of the place, and a recording of their voice. No
@@ -123,7 +129,11 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	}
 	if voice := b.voiceSample(ctx, job, req, seedanceMinVoice, m.maxVoice); voice != "" {
 		input["reference_audio_urls"] = []string{voice}
-		prompt.WriteString("Audio 1 is the speaker's own voice. Every word is said in that voice.\n")
+		prompt.WriteString(voiceOfAudio + "\n")
+	}
+	if piece := b.referencePiece(ctx, job, req); piece != "" {
+		input["reference_video_urls"] = []string{piece}
+		prompt.WriteString(referenceMoves + "\n")
 	}
 	if len(req.Scenes) == 1 {
 		prompt.WriteString(b.castShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, MaxSingleRunes, framing))

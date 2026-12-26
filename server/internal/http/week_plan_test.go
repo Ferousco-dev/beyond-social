@@ -57,20 +57,6 @@ func TestPlanningTheWeekIsChargedOnceAWeek(t *testing.T) {
 	}
 }
 
-func TestALockedWeekIsRefundedAndSaysWhy(t *testing.T) {
-	h := newHarness(t, &fakeRepo{}, fakePinger{})
-	week, biller := &fakeWeek{err: weekplan.ErrLocked}, &fakeBiller{}
-	h.deps.WeekPlans, h.deps.WeekPlanBiller = week, biller
-	h.rebuild()
-	res := h.post("/api/v1/week-plan", h.token(t, alice), `{}`)
-	if res.Code != http.StatusConflict || !strings.Contains(res.Body.String(), "week_plan_locked") {
-		t.Fatalf("locked: %d %s", res.Code, res.Body)
-	}
-	if len(biller.closed) != 1 || biller.closed[0] {
-		t.Fatalf("a locked week is never charged: %v", biller.closed)
-	}
-}
-
 func TestAWeekThatCannotBePlannedIsRefunded(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
 	biller := &fakeBiller{}

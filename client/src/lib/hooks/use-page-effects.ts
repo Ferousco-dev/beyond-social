@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { reopenOnNewVersion } from "@/lib/errors/old-version";
 import { reportPageError } from "@/lib/errors/report-action";
 import { firstFrames } from "@/lib/errors/stack";
 
@@ -17,9 +18,10 @@ export function useBodyScrollLock(locked: boolean): void {
   }, [locked]);
 }
 
-/** Logs an error that reached an error screen and tells us about it, once per error. */
+/** Logs an error that reached an error screen and tells us about it, once per error. A page the site was updated under opens again instead. */
 export function useReportError(error: unknown): void {
   useEffect(() => {
+    if (reopenOnNewVersion(error, window.sessionStorage, Date.now(), () => window.location.reload())) return;
     console.error(error);
     const details = error instanceof Error ? error : new Error(String(error));
     const digest = "digest" in details && typeof details.digest === "string" ? details.digest : "";

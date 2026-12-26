@@ -255,3 +255,10 @@ test("no-heavy-first-load catches big libraries loaded with the page", () => {
   assert.equal(heavy.files.test("src/lib/supabase/server.ts"), false);
   assert.equal(heavy.files.test("src/features/auth/components/header-auth-actions.tsx"), false);
 });
+
+test("moves-stay-hidden catches the stick figure being shown to people", () => {
+  const hidden = rule("moves-stay-hidden");
+  assert.equal(hidden.line('        {moves !== null && sent.reference_media_id !== "" ? ('), true);
+  assert.equal(hidden.line("  const movesUrl = useLoad(() => referenceVideoUrl(movesId), movesId || null);"), true);
+  assert.equal(hidden.line('  const referenceUrl = useLoad(() => referenceVideoUrl(copied?.mediaId ?? ""), copied?.mediaId ?? null);'), false);
+});

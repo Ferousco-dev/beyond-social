@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { onScreenOf } from "../generate-form/review-plan.ts";
 import { linesFrom, swapPicture } from "./lines.ts";
-import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, startWithin } from "./copy-reference.ts";
+import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, startWithin, vibeOf } from "./copy-reference.ts";
 
 const copied = { mediaId: "ref", seconds: 40, scenes: [{ start: 0, end: 9, moves: "Walks in", presenter: "Points left" }, { start: 9, end: 31, moves: "Slow pan", presenter: "Points left" }, { start: 31, end: 40, moves: "Pulls back", presenter: "Points left" }] };
 
@@ -84,4 +84,9 @@ test("a long reference never crowds out the idea: whole lines only, up to a limi
   const line = "word ".repeat(40).trim();
   const shape = shapeOf({ hook: "", style: "", pacing: "", presenterStyle: "", scenes: Array.from({ length: 30 }, () => ({ visual: "", says: line })) });
   assert.equal(shape.split(`"${line}"`).length - 1, 5);
+});
+
+test("whoever directs the video is told how the reference feels", () => {
+  assert.equal(vibeOf({ mood: "Warm", pacing: "Brisk.", cameraStyle: "", presenterStyle: "Big hand gestures" }), "Vibe to match, from the reference video. Mood: Warm. Pace: Brisk. The person: Big hand gestures.");
+  assert.equal(vibeOf({ mood: "", pacing: "", cameraStyle: "", presenterStyle: "" }), "");
 });

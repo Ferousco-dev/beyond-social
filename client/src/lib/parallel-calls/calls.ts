@@ -18,4 +18,6 @@ export const watchClip = parallel("watchClip");
 export const transcribeVideo = parallel("transcribeVideo");
 export const previewScene = parallel("previewScene");
 export const quoteScene = parallel("quoteScene");
+export const findMoves = parallel("findMoves");
+export const keepMoves = parallel("keepMoves");
 export const createLibraryAsset = parallel("createLibraryAsset");

@@ -40,6 +40,22 @@ test("a line asks for its own shot, words and pictures", () => {
   assert.equal(yard?.imageMediaId, YARD);
 });
 
+test("only a line where a person is seen moving follows the reference, and the server is handed the same piece", () => {
+  const REFERENCE = "00000000-0000-4000-8000-000000000005";
+  const following = { ...values, referenceMediaId: REFERENCE };
+  const placed = lines.map((line, index) => ({ ...line, copyFrom: index * 4 + 1.5 }));
+  const [person, place] = checkedScenes(following, placed, false);
+  assert.equal(person?.referenceMediaId, REFERENCE);
+  assert.equal(person?.referenceStart, 1.5);
+  assert.equal(place?.referenceMediaId, undefined);
+  assert.equal(checkedScenes(values, placed, false)[0]?.referenceMediaId, undefined);
+  const parts = checkedLongParts(following, placed, String);
+  const body = handoverBody("p", { jobId: "j", script: "x", state: "running", generator: "long", parts }, () => "new");
+  assert.equal(body.parts[0]?.reference_media_id, REFERENCE);
+  assert.equal(body.parts[0]?.reference_start, 1.5);
+  assert.equal(body.parts[1]?.reference_media_id, undefined);
+});
+
 test("the clips the server starts later carry the same things the page showed", () => {
   const shown = checkedScenes(values, lines, false);
   const parts = checkedLongParts(values, lines, (index) => `key-${index}`);

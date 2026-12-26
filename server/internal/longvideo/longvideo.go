@@ -90,7 +90,12 @@ type Part struct {
 	// shows, such as other sides of the same room.
 	PlaceMediaIDs []string `json:"place_media_ids,omitempty"`
 	// OnScreen is what a part the person checked shows: the person or a place.
-	OnScreen     string `json:"on_screen,omitempty"`
+	OnScreen string `json:"on_screen,omitempty"`
+	// ReferenceMediaID is the video whose movement this part follows, and
+	// ReferenceStart is where in it the part's short piece begins.
+	ReferenceMediaID string  `json:"reference_media_id,omitempty"`
+	ReferenceStart   float64 `json:"reference_start,omitempty"`
+
 	JobID        string `json:"job_id,omitempty"`
 	VoiceJobID   string `json:"voice_job_id,omitempty"`
 	MediaID      string `json:"media_id,omitempty"`

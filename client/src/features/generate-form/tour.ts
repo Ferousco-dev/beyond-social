@@ -88,8 +88,22 @@ export function roomsFor(scenes: readonly WatchedScene[], parts: readonly { read
 /** How many words a presenter says in a second at a pace the lips can follow. */
 const WORDS_A_SECOND = 2;
 
-/** The words that can be said in the time, cut at a whole word. */
+function lastWhere(words: readonly string[], ending: RegExp): number {
+  return words.reduce((last, word, index) => (ending.test(word) ? index : last), -1);
+}
+
+/**
+ * The words that can be said in the time, ending where a sentence ends, or a
+ * phrase when no sentence fits. Nobody is left stopping halfway through a
+ * thought: when not even a phrase fits, nothing is said.
+ */
 export function fitWords(text: string, seconds: number): string {
   const words = text.trim().split(/\s+/u).filter((word) => word !== "");
-  return words.slice(0, Math.max(1, Math.floor(seconds * WORDS_A_SECOND))).join(" ");
+  const most = Math.max(1, Math.floor(seconds * WORDS_A_SECOND));
+  if (words.length <= most) return words.join(" ");
+  const heard = words.slice(0, most);
+  const sentence = lastWhere(heard, /[.!?]["')\]]*$/u);
+  if (sentence >= 0) return heard.slice(0, sentence + 1).join(" ");
+  const phrase = lastWhere(heard, /[,;:]$/u);
+  return phrase < 1 ? "" : `${heard.slice(0, phrase + 1).join(" ").replace(/[,;:]$/u, "")}.`;
 }

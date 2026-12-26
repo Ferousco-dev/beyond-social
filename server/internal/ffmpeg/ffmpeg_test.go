@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 )
 
 // makeClip renders a short test clip with ffmpeg itself.
@@ -176,4 +179,98 @@ func probeVideo(t *testing.T, r Runner, data []byte) (width, height int, fps str
 	fmt.Sscan(fields[1], &height)
 	fmt.Sscan(fields[3], &seconds)
 	return width, height, fields[2], seconds
+}
+
+// waving is a figure on the left with one arm going up and down. Nobody is
+// seen in the last two of its four seconds.
+func waving() moves.Track {
+	track := moves.Track{Width: 1080, Height: 1920, FPS: 12}
+	for i := range 48 {
+		if i >= 24 {
+			track.Frames = append(track.Frames, nil)
+			continue
+		}
+		frame := make([]int, 2*moves.Points)
+		for p := range frame {
+			frame[p] = -1
+		}
+		for p, at := range map[int][2]int{0: {300, 200}, 3: {250, 300}, 4: {350, 300}, 5: {220, 420}, 7: {200, 520 - 10*(i%12)}, 9: {260, 600}, 10: {340, 600}} {
+			frame[2*p], frame[2*p+1] = at[0], at[1]
+		}
+		track.Frames = append(track.Frames, frame)
+	}
+	return track
+}
+
+func TestAReferencePieceIsAShortSilentStickFigureOnBlack(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	figure, err := r.MovesVideo(t.Context(), waving())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, seconds := probeVideo(t, r, figure); seconds < 3.9 || seconds > 4.1 {
+		t.Fatalf("the figure moves for %.2fs, the person did for 4", seconds)
+	}
+	out, err := r.ReferencePiece(t.Context(), figure, 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := streams(t, r, out); got != "video" {
+		t.Fatalf("a movement reference has no sound: %s", got)
+	}
+	width, height, fps, seconds := probeVideo(t, r, out)
+	if area := width * height; area < 409600 || area > 927408 || width%16 != 0 || height%16 != 0 || fps != "24/1" || seconds < 1.9 || seconds > 2.1 {
+		t.Fatalf("%dx%d at %s for %.2fs is not what the video model takes", width, height, fps, seconds)
+	}
+	f := filepath.Join(t.TempDir(), "piece.mp4")
+	if err := os.WriteFile(f, out, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pixels, err := exec.Command(r.Path, "-nostdin", "-loglevel", "error", "-i", f, "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn := 0
+	for i, p := range pixels {
+		if p > 40 {
+			drawn++
+			if i%width > width/2 {
+				t.Fatal("something is drawn where nobody stood")
+			}
+		}
+	}
+	if share := float64(drawn) / float64(len(pixels)); share < 0.005 || share > 0.1 {
+		t.Fatalf("%.1f%% of the picture is drawn", share*100)
+	}
+}
+
+func TestAPieceWithNobodyInItIsNeverSent(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	figure, err := r.MovesVideo(t.Context(), waving())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ReferencePiece(t.Context(), figure, 1.8, 2); !errors.Is(err, ErrStill) {
+		t.Fatalf("a black piece was cut: %v", err)
+	}
+}
+
+func TestOnePieceIsCutAtATimeAndAStoppedJobDoesNotWaitItsTurn(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	cutting <- struct{}{}
+	defer func() { <-cutting }()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := r.ReferencePiece(ctx, []byte("video"), 0, 2); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a second piece did not wait for the first: %v", err)
+	}
 }

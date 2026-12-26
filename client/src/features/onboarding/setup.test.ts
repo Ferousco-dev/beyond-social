@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { givenName, groupsOf, propertyProblem, screenFor } from "./setup.ts";
+import { givenName, groupsOf, needsSetupFirst, propertyProblem, screenFor } from "./setup.ts";
 
 const source = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -35,10 +35,16 @@ test("photos are sent in groups and none is dropped", () => {
 });
 
 test("the dashboard and the editor both send someone with unfinished setup back to it", () => {
-  for (const layout of ["../../app/dashboard/layout.tsx", "../../app/editor/layout.tsx"]) {
-    assert.match(source(layout), /if \(!user\.setupDone\) redirect\("\/onboarding"\)/u, layout);
-  }
+  assert.match(source("../../app/editor/layout.tsx"), /if \(!user\.setupDone\) redirect\("\/onboarding"\)/u);
+  assert.match(source("../../app/dashboard/layout.tsx"), /if \(!user\.setupDone && !user\.isAdmin\) redirect\("\/onboarding"\)/u);
   assert.match(source("../../lib/supabase/middleware.ts"), /PROTECTED_PREFIXES = \[[^\]]*"\/onboarding"/u);
+});
+
+test("an admin sets up first too, and only the admin pages open before it", () => {
+  for (const path of ["/dashboard", "/dashboard/videos/new", "/dashboard/assets", "/dashboard/administrator"]) assert.equal(needsSetupFirst(path), true, path);
+  for (const path of ["/dashboard/admin", "/dashboard/admin/users"]) assert.equal(needsSetupFirst(path), false, path);
+  assert.match(source("../../app/dashboard/layout.tsx"), /user\.setupDone \? null : <SetupGate \/>/u);
+  assert.doesNotMatch(source("../../app/onboarding/page.tsx"), /isAdmin\) redirect/u);
 });
 
 test("Generate asks for the emailed code before it talks about credits, which only arrive after it", () => {

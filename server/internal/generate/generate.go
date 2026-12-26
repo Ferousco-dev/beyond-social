@@ -75,6 +75,10 @@ type Request struct {
 	// saved pictures and the words they read, with nothing drawn or rewritten.
 	// Empty leaves both to the server.
 	OnScreen string
+	// ReferenceMediaID is the stick figure whose movement a checked clip follows, and
+	// ReferenceStart is where in it, in seconds, this clip's short piece begins.
+	ReferenceMediaID string
+	ReferenceStart   float64
 }
 
 const (
@@ -212,6 +216,9 @@ func (r Request) Validate() error {
 			return fmt.Errorf("%w: unknown picture", ErrInvalid)
 		}
 	}
+	if err := r.checkReference(); err != nil {
+		return err
+	}
 	if r.VoiceMediaID != "" && r.PersonMediaID == "" {
 		return fmt.Errorf("%w: a voice goes with a picked person", ErrInvalid)
 	}
@@ -257,6 +264,8 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
 	r.OnScreen, _ = args["on_screen"].(string)
+	r.ReferenceMediaID, _ = args["reference_media_id"].(string)
+	r.ReferenceStart, _ = args["reference_start"].(float64)
 	if places, given := args["place_media_ids"]; given {
 		list, ok := places.([]any)
 		if !ok {
@@ -325,6 +334,9 @@ func (r Request) Args() map[string]any {
 	}
 	if r.OnScreen != "" {
 		args["on_screen"] = r.OnScreen
+	}
+	if r.ReferenceMediaID != "" {
+		args["reference_media_id"], args["reference_start"] = r.ReferenceMediaID, r.ReferenceStart
 	}
 	return args
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 )
 
@@ -51,6 +52,11 @@ func (r *SpendRecorder) JobFinished(ctx context.Context, job jobs.Job) {
 	}
 	if !ok {
 		return
+	}
+	if job.Type == jobGenerate {
+		if req, err := generate.ParseArgs(job.Input); err == nil {
+			unitCost *= req.CostFactor()
+		}
 	}
 	spend := Spend{JobID: job.ID, UserID: job.UserID, Provider: provider, JobType: job.Type, Action: action,
 		Units: units, CostUSD: unitCost * float64(units)}

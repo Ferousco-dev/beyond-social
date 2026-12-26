@@ -96,25 +96,68 @@ func Fetch(ctx context.Context, client *http.Client, rawURL string, maxBytes int
 	return download(ctx, client, u.String(), maxBytes)
 }
 
-// download fetches an address that has already been checked, refusing anything over maxBytes.
+// maxResumes is how many times a download that ran out of time carries on from
+// where it stopped, so a slow connection still brings a paid clip in.
+const maxResumes = 4
+
+// download fetches an address that has already been checked, refusing anything
+// over maxBytes. A slow or broken download is carried on, never begun again,
+// as long as each try brought something and the host can serve the rest.
 func download(ctx context.Context, client *http.Client, target string, maxBytes int64) ([]byte, error) {
+	var got []byte
+	version := ""
+	for resumed := 0; ; resumed++ {
+		part, seen, err := downloadFrom(ctx, client, target, int64(len(got)), version, maxBytes)
+		got = append(got, part...)
+		if err == nil {
+			return got, nil
+		}
+		if version == "" {
+			version = seen
+		}
+		if len(part) == 0 || version == "" || resumed == maxResumes || ctx.Err() != nil || errors.Is(err, ErrTooLarge) {
+			return nil, err
+		}
+	}
+}
+
+// downloadFrom reads a file from one byte on. On an error it still returns what
+// arrived, and the version of the file, so the rest can be asked for.
+func downloadFrom(ctx context.Context, client *http.Client, target string, from int64, version string, maxBytes int64) ([]byte, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; BeyondSocial/1.0)")
+	want := http.StatusOK
+	if from > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
+		req.Header.Set("If-Range", version)
+		want = http.StatusPartialContent
+	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, withoutLink(err)
+		return nil, "", withoutLink(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch media: status %d", resp.StatusCode)
+	if resp.StatusCode != want {
+		return nil, "", fmt.Errorf("fetch media: status %d", resp.StatusCode)
 	}
-	if resp.ContentLength > maxBytes {
-		return nil, ErrTooLarge
+	if from > 0 && !strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", from)) {
+		return nil, "", errors.New("fetch media: the host sent a different part of the file")
 	}
-	return readCapped(resp.Body, maxBytes)
+	if resp.ContentLength > maxBytes-from {
+		return nil, "", ErrTooLarge
+	}
+	seen := resp.Header.Get("ETag")
+	if strings.HasPrefix(seen, "W/") {
+		seen = ""
+	}
+	if seen == "" {
+		seen = resp.Header.Get("Last-Modified")
+	}
+	part, err := readCapped(resp.Body, maxBytes-from)
+	return part, seen, err
 }
 
 // TestMediaHost is the made-up address the end-to-end test stack's fake

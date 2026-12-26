@@ -21,6 +21,10 @@ type Preview struct {
 	ImageMediaIDs []string `json:"image_media_ids"`
 	// VoiceMediaID is the recording sent, or "" when the model picks a voice.
 	VoiceMediaID string `json:"voice_media_id"`
+	// ReferenceMediaID is the video a short piece is sent from, or "".
+	ReferenceMediaID string  `json:"reference_media_id"`
+	ReferenceStart   float64 `json:"reference_start"`
+	ReferenceSeconds int     `json:"reference_seconds"`
 }
 
 // Preview builds the clip with the same Builder that makes it, from the same
@@ -38,6 +42,10 @@ func (s *Service) Preview(ctx context.Context, b Builder, userID string, r Reque
 	b.Pictures, b.Uploader = previewFiles{from: b.Pictures, voice: r.VoiceMediaID}, namedOnly{}
 	if b.Level != nil {
 		b.Level = func(_ context.Context, sound []byte, _ float64) ([]byte, error) { return sound, nil }
+	}
+	if b.Reference != nil {
+		b.Moves = b.Pictures.Load
+		b.Reference = func(context.Context, []byte, float64, float64) ([]byte, error) { return nil, nil }
 	}
 	made, err := b.Build(ctx, jobs.Job{ID: "preview", UserID: userID, Input: r.Args()})
 	if err != nil {
@@ -59,6 +67,10 @@ func (s *Service) Preview(ctx context.Context, b Builder, userID string, r Reque
 	}
 	if voices, _ := made.Input["reference_audio_urls"].([]string); len(voices) > 0 {
 		out.VoiceMediaID = mediaIDOf(voices[0])
+	}
+	if pieces, _ := made.Input["reference_video_urls"].([]string); len(pieces) > 0 {
+		out.ReferenceMediaID, out.ReferenceStart = mediaIDOf(pieces[0]), r.ReferenceStart
+		out.ReferenceSeconds = ReferenceSeconds(r.TotalSeconds())
 	}
 	return out, nil
 }

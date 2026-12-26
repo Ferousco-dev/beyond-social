@@ -8,7 +8,7 @@ import (
 func readCapped(r io.Reader, max int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, max+1))
 	if err != nil {
-		return nil, err
+		return data, err
 	}
 	if int64(len(data)) > max {
 		return nil, ErrTooLarge

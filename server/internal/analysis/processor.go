@@ -11,6 +11,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/media"
+	"github.com/Ferousco-dev/beyond-social/server/internal/mediatime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/provider"
 	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
 	"github.com/Ferousco-dev/beyond-social/server/internal/video"
@@ -142,6 +143,8 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 		p.retry(ctx, job)
 		return
 	}
+	length, _ := mediatime.Seconds(media.Data, media.MIME)
+	result = result.onClock(length)
 	p.advance(ctx, job, jobs.Update{
 		Status: jobs.StatusCompleted, Progress: ptr(100),
 		Result: map[string]any{"analysis": toMap(result), "source": source},

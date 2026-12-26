@@ -15,6 +15,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/library"
+	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 )
@@ -49,20 +50,22 @@ type Deps struct {
 	Credits             CreditReader
 	Prices              CreditQuoter
 	Media               MediaService
-	Social              SocialService
-	Posts               PostService
-	Library             library.Store
-	Editor              editor.Store
-	EditorPosters       editor.Posters
-	Assistant           editor.Assistant
-	Memory              MemoryService
-	AssistBiller        ResourceBiller
-	Transcriber         editor.Transcriber
-	CaptionBiller       ResourceBiller
-	Watcher             editor.Watcher
-	Voiceover           VoiceoverSubmitter
-	Billing             BillingService
-	Usage               UsageService
+	// DrawMoves draws a body's movement as a stick figure. Nil without ffmpeg.
+	DrawMoves     func(ctx context.Context, track moves.Track) ([]byte, error)
+	Social        SocialService
+	Posts         PostService
+	Library       library.Store
+	Editor        editor.Store
+	EditorPosters editor.Posters
+	Assistant     editor.Assistant
+	Memory        MemoryService
+	AssistBiller  ResourceBiller
+	Transcriber   editor.Transcriber
+	CaptionBiller ResourceBiller
+	Watcher       editor.Watcher
+	Voiceover     VoiceoverSubmitter
+	Billing       BillingService
+	Usage         UsageService
 	// PaymentFailing says whether a member's renewal payment failed. Optional: nil reads as never.
 	PaymentFailing func(ctx context.Context, userID string) (bool, error)
 	BillingAdmin   billing.AdminReader
@@ -306,6 +309,8 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/media", protected(http.HandlerFunc(a.requestMediaUpload)))
 	mux.Handle("POST /api/v1/media/{id}/confirm", protected(http.HandlerFunc(a.confirmMedia)))
 	mux.Handle("GET /api/v1/media/{id}/url", protected(http.HandlerFunc(a.mediaViewURL)))
+	mux.Handle("GET /api/v1/media/{id}/moves", protected(http.HandlerFunc(a.readMoves)))
+	mux.Handle("POST /api/v1/media/{id}/moves", protected(http.HandlerFunc(a.keepMoves)))
 	mux.Handle("POST /api/v1/media/urls", protected(http.HandlerFunc(a.mediaViewURLs)))
 	mux.Handle("GET /api/v1/credits", protected(revalidated(http.HandlerFunc(a.myCredits))))
 	mux.Handle("GET /api/v1/credits/prices", protected(http.HandlerFunc(a.listMyPrices)))

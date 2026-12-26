@@ -16,10 +16,8 @@ const ideaSchema = z.object({
 const basisSchema = z.object({
   videos: z.number().int().nonnegative(),
   posts: z.number().int().nonnegative(),
-  unlock: z.number().int().positive().default(3),
-  locked: z.boolean().default(false),
 });
-const planSchema = z.object({ week: z.string(), ideas: z.array(ideaSchema), basis: basisSchema.default({ videos: 0, posts: 0, unlock: 3, locked: false }) });
+const planSchema = z.object({ week: z.string(), ideas: z.array(ideaSchema), basis: basisSchema.default({ videos: 0, posts: 0 }) });
 export type WeekPlan = z.infer<typeof planSchema>;
 
 const planResponse = z.object({ data: planSchema.nullable() });

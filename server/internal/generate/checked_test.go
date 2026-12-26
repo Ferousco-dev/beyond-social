@@ -82,17 +82,6 @@ func TestWhatIsOnScreenMustMatchThePictures(t *testing.T) {
 	}
 }
 
-func TestAReferenceVideoIsNeverSentOrPaidForEvenByAJobThatNamesOne(t *testing.T) {
-	for _, engine := range Engines {
-		job := checkedJob(engine, OnScreenPlace, livingRoom, "A slow walk in from the door.")
-		job.Input["reference_media_id"], job.Input["reference_start"] = "5b7d9f1a-3c5e-4a7b-9d1f-3a5c7e9b1d43", 4.0
-		got := buildWhenReady(t, Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}, job)
-		if _, sent := got.Input["reference_video_urls"]; sent {
-			t.Fatalf("%s was sent the reference video: %v", engine, got.Input)
-		}
-	}
-}
-
 func TestACheckedRoomMovesTheCameraTheWayItsLineSays(t *testing.T) {
 	got := buildWhenReady(t, Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}, checkedJob(EngineSeedance2, OnScreenPlace, livingRoom, "A quick walk in from the door."))
 	prompt, _ := got.Input["prompt"].(string)

@@ -16,7 +16,6 @@ export const metadata: Metadata = { title: "Set up", robots: { index: false, fol
 
 export default async function OnboardingPage(): Promise<ReactNode> {
   const [user, result] = await Promise.all([getCurrentUser(), getSetup()]);
-  if (user.isAdmin) redirect("/dashboard");
   if (result.ok && !result.setup.done && result.setup.missing.length === 0) {
     const finished = await finishSetup();
     if (finished.ok) redirect("/dashboard");
@@ -28,11 +27,18 @@ export default async function OnboardingPage(): Promise<ReactNode> {
         <span className="inline-flex items-center text-[#0a1a38]">
           <Logo />
         </span>
-        <form action={signOutToHomeAction} className="!mt-0">
-          <button type="submit" className="btn btn-ghost btn-md bs-quiet">
-            Log out
-          </button>
-        </form>
+        <div className="flex items-center gap-1">
+          {user.isAdmin ? (
+            <Link href="/dashboard/admin" className="btn btn-ghost btn-md bs-quiet">
+              Admin
+            </Link>
+          ) : null}
+          <form action={signOutToHomeAction} className="!mt-0">
+            <button type="submit" className="btn btn-ghost btn-md bs-quiet">
+              Log out
+            </button>
+          </form>
+        </div>
       </header>
       <main id="main" className="bs-auth-main">
         <div className="bs-auth-column bs-setup">

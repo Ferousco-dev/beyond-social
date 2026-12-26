@@ -59,7 +59,7 @@ export function VoiceRecorder({ onRecorded, action }: { readonly onRecorded: (fi
     onRecorded(null);
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: true, channelCount: 1 } });
     } catch {
       setStep({ kind: "failed", message: MIC_REFUSED });
       return;

@@ -241,6 +241,13 @@ export const RULES = [
     line: (text) => /\bkeep (a|the|your) cop(y|ies) for\b/iu.test(text),
   },
   {
+    id: "moves-stay-hidden",
+    fix: "26 Dec 2026: the confirm page showed the stick figure as Video 1; the owner said users should not see it.",
+    files: /^src\/.*\.tsx$/u,
+    line: (line) => /\breference_media_id\b|\breferenceVideoUrl\(\s*moves/u.test(line),
+    message: "The stick figure drawn from a reference is for the video model only. People never see it (VIDEO-22).",
+  },
+  {
     id: "progress-keeps-its-start",
     fix: "23 Dec 2026: the owner closed the editor during a long video, came back, and the bar and time left started again from zero.",
     message: "Pass startedAt={generation.startedAt} to GenerationProgress in a job banner, so the wait carries on after a reload.",

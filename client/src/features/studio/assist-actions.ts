@@ -92,6 +92,9 @@ const sceneSchema = z.object({
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
   /** What a clip the person checked shows: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
+  /** The video whose movement the clip follows, and where its short piece begins, in seconds. */
+  referenceMediaId: z.string().uuid().optional(),
+  referenceStart: z.number().min(0).max(600).optional(),
   /** Who is on camera and where, the same for every part of a long video. */
   look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
@@ -104,7 +107,7 @@ const sceneSchema = z.object({
 
 const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true });
 
-function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
+function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
   return {
     ...body,
     aspect_ratio: aspectRatio,
@@ -114,6 +117,7 @@ function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMedia
     ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
     ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
     ...(personMediaId && onScreen ? { on_screen: onScreen } : {}),
+    ...(referenceMediaId ? { reference_media_id: referenceMediaId, reference_start: referenceStart ?? 0 } : {}),
   };
 }
 
@@ -127,6 +131,9 @@ const sentResponse = z.object({
     sound: z.boolean(),
     image_media_ids: z.array(z.string()),
     voice_media_id: z.string(),
+    reference_media_id: z.string().default(""),
+    reference_start: z.number().default(0),
+    reference_seconds: z.number().default(0),
   }),
 });
 
@@ -247,11 +254,13 @@ const longPlanResponse = z.object({
 export type PlannedPart = z.infer<typeof longPlanResponse>["data"][number];
 
 /** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
-export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[]; change?: string }): Promise<readonly PlannedPart[] | null> {
+export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[]; change?: string; person?: string; pictures?: readonly string[] }): Promise<readonly PlannedPart[] | null> {
   const tour = {
     ...(input.tour === true ? { tour: true } : {}),
     ...(input.rooms && input.rooms.length > 0 ? { rooms: input.rooms.map((room) => room.slice(0, 400)) } : {}),
     ...(input.change ? { change: input.change.slice(0, 300) } : {}),
+    ...(input.person ? { person: input.person } : {}),
+    ...(input.pictures ? { pictures: input.pictures } : {}),
   };
   const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds, ...tour }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;

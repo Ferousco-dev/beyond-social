@@ -61,12 +61,14 @@ test("each stretch of the tour is told what the home video shows in it", () => {
   assert.deepEqual(roomsFor([], [{ overAt: 0, seconds: 15 }]), [""]);
 });
 
-test("words that cannot be said in the time are cut at a whole word", () => {
-  assert.equal(fitWords("one two three four five six seven eight nine ten", 3), "one two three four five six");
+test("words that cannot be said in the time never stop in the middle of a thought", () => {
   assert.equal(fitWords("Short line.", 10), "Short line.");
+  assert.equal(fitWords("Welcome inside Sunny Apartment! First up, this lounge gets incredible light from the tall windows.", 7), "Welcome inside Sunny Apartment!");
+  assert.equal(fitWords("I usually prefer city lofts, but this place is making a strong case today.", 5), "I usually prefer city lofts.");
+  assert.equal(fitWords("And right over here you get a full kitchen with great counter space.", 5), "");
 });
 
 test("a tour is said to camera, so its words are paced at two a second", () => {
-  const words = Array.from({ length: 40 }, (_, i) => `w${i}`).join(" ");
-  assert.equal(fitWords(words, 15).split(" ").length, 30);
+  const text = Array.from({ length: 40 }, (_, i) => `w${i}.`).join(" ");
+  assert.equal(fitWords(text, 15).split(" ").length, 30);
 });

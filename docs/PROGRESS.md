@@ -13,7 +13,40 @@ Chat-first creation is retired; structured forms are the interface.
 - Next: one paid test of a room clip and a talking clip, asked for first.
 - Still to do before a pull request: `client/e2e` presses the old buttons and the old sign-up.
 
-### Scripts that sound human, 26 Dec 2026 (local only)
+## New Video start, plan my week, stick figure, safe deploys, 26 Dec 2026 (local only)
+
+- New Video shows "Use assets", "Reference video" and "Import your own" as three clear buttons under the box. The ready-made ideas are gone. Shapes are Portrait, Landscape and Square.
+- "Plan my week" is back and redesigned: seven days with today marked, then one idea per row. It opens for everyone from day one (it needed three finished videos before) and is written from the places and products they saved, using only what the photos can show. 2 credits a week.
+- The movement piece sent from a reference is now a stick figure on black instead of a blurred picture. It is read in the browser, drawn on our server and kept. People never see it. On the local confirm page one 77 second TikTok took about 27 seconds to read and 1.4 to draw.
+- Script lines no longer stop halfway through a sentence when the planner gives no answer. The planner is asked again first.
+- Deploys: a migration may only add, a page left open on an old version reopens itself, and requests get the whole shutdown time. Vercel Skew Protection (needs Vercel Pro) still has to be switched on for old tabs to keep working fully.
+- The costs PDF says Stripe keys are set in the admin dashboard, and no longer says "agent".
+- Checked: tests, guards, types, a production build, and the pages on desktop and phone width. Not checked: phones and Safari for the movement reader, its speed on Render, the live site.
+- One paid 4 second clip was made with the stick figure (owner's word): 175 kie credits ($0.88), 5 minutes 21 seconds. The face and room held, every word was said, and no part of the figure showed. There is a half second pause after "place", and the voice was called slightly mechanical by the automatic listener.
+- That clip did not copy the reference's movement: the presenter there stands and gestures, ours walks. The shot planner is told never to copy standing still and to make people walk, so the words fought the figure. A seated or still video has the same problem. Waiting for the owner's word before changing it.
+- The finished clip got stuck outside the editor on a slow connection: each copy had 45 seconds and started again from zero. A download now carries on from where it stopped, with the same size limit and address checks. The stuck clip then arrived by itself, at no cost.
+
+## Setup first, a piece of the reference, clearer voice, 26 Dec 2026 (local only)
+
+- Setup is forced for every account. Admins used to skip it, which is how a new admin account reached New Video with no face, voice or property. Admin pages still open before it.
+- A clip where a person moves now gets a short piece of the reference video (3 seconds for a 4 second clip, 5 at most), cut where its line follows it, silent, blurred and grey. The confirm page shows it as Video 1.
+- Cost, from the published prices and minimum charges: a 4 second clip goes from 164 to 175 credits, an 8 second clip from 328 to 350. Never over 10%. People are charged the same as before; the extra is recorded in our spend.
+- If the piece is refused or cannot be cut, the clip is made from the written moves instead.
+- Scene times past one minute were wrong (1:05 read as 105), so later lines followed the wrong moment. Fixed.
+- Voice: the video model is asked for the timbre of the recording and told not to repeat its words. New recordings no longer pass through the browser's echo filter, which thins a voice. Talking shots stay close with a steady head, for the lips.
+- The piece is cut one at a time in about 45 MB of memory instead of 300, so it fits the 512 MB server we are staying on.
+- The time left on a clip counts from real clips (about 5 minutes for each three), not from a percent that stands still.
+- Hosting stays on Supabase and Render without its Pro workspace, plus Vercel Pro for the website (owner, 26 Dec 2026).
+- Not checked: any real clip made this way. How well the model follows a blurred piece, and how much the voice and lips improve, needs a paid test.
+
+### Gemini directs the movement, 26 Dec 2026 (local only)
+
+- Gemini now sees the person's photo and every room photo, and writes what the body and the camera do with the words. Photos are made small first, so a plan takes 7 to 10 seconds.
+- How the reference feels (mood, pace, camera, how the person moves) goes to it too.
+- A plan it gets wrong is asked for again once. Before, one bad answer gave a chopped script ("you get a kitchen with") and no movement.
+- Checked: tests, and real Gemini on the real photos and reference. Not checked: a new real clip.
+
+### Scripts that sound human, 26 Dec 2026
 
 - The first real 8-second video was made: two clips of 4 seconds, 328 kie credits ($1.64), about 5 minutes, both made at the same time. The WAV voice was accepted.
 - The words heard in the reference now reach the script writer, which follows how that person talks. Before, they were heard and thrown away.

@@ -91,6 +91,17 @@ func TestALongVideoCannotUseSomeoneElsesFiles(t *testing.T) {
 	}
 }
 
+func TestNobodyCanFollowSomeoneElsesReferenceVideo(t *testing.T) {
+	const part = `"prompt":"Hall","seconds":5,"on_screen":"person","reference_start":2,"reference_media_id":"40000000-0000-4000-8000-000000000004"`
+	h, fake := longVideoHarness(t, nil)
+	if res := h.post("/api/v1/editor/long-videos", h.token(t, bob), `{"project_id":"30000000-0000-4000-8000-000000000003","parts":[{`+part+`}]}`); res.Code != http.StatusBadRequest || fake.got.UserID != "" {
+		t.Fatalf("a stranger's video was taken: %d %s", res.Code, res.Body)
+	}
+	if res := h.post("/api/v1/editor/long-videos", h.token(t, alice), `{"project_id":"30000000-0000-4000-8000-000000000003","parts":[{`+part+`}]}`); res.Code != http.StatusAccepted || fake.got.Parts[0].ReferenceStart != 2 {
+		t.Fatalf("their own video was refused: %d %s", res.Code, res.Body)
+	}
+}
+
 func TestALongVideoWithoutCreditsSaysSoPlainly(t *testing.T) {
 	h, _ := longVideoHarness(t, credits.ErrInsufficient)
 	res := h.post("/api/v1/editor/long-videos", h.token(t, alice), longVideoBody)

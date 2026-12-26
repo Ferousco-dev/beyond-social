@@ -55,3 +55,10 @@ export function propertyProblem(input: { readonly name: string; readonly photos:
   if (input.about.trim() === "") return { field: "about", message: "Write at least one note about it." };
   return null;
 }
+
+const ADMIN_PAGES = "/dashboard/admin";
+
+/** Whether this page waits for setup. Only the admin pages open without it. */
+export function needsSetupFirst(path: string): boolean {
+  return path !== ADMIN_PAGES && !path.startsWith(`${ADMIN_PAGES}/`);
+}

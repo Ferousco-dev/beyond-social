@@ -24,10 +24,11 @@ type Onboarding interface {
 	Finish(ctx context.Context, userID string) error
 }
 
-// setupDone says whether the account may use the product. Admins look after
-// it and may never make a video, so setup does not hold them back.
+// setupDone says whether the account may make videos. It is the same for
+// everyone, admins too: without a face, a voice and a property there is
+// nothing real to make a video from.
 func setupDone(p accounts.Profile) bool {
-	return p.SetupDoneAt != nil || p.Role == accounts.RoleAdmin
+	return p.SetupDoneAt != nil
 }
 
 // readyToMake guards everything that spends money on a generation: setup must
