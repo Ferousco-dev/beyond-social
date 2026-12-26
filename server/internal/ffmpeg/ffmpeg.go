@@ -88,9 +88,10 @@ func (r Runner) WithSound(ctx context.Context, video, source []byte) ([]byte, er
 const VoiceLevel = "-18"
 
 // Leveled returns a voice recording at one steady speech loudness, with the
-// low rumble under a voice removed, as an AAC file. Quiet recordings come up
-// and loud ones come down; the words and their length are untouched.
-func (r Runner) Leveled(ctx context.Context, sound []byte) ([]byte, error) {
+// low rumble under a voice removed, as a WAV file. Quiet recordings come up
+// and loud ones come down. A recording is cut after longest seconds; 0 keeps
+// all of it.
+func (r Runner) Leveled(ctx context.Context, sound []byte, longest float64) ([]byte, error) {
 	if !r.Available() {
 		return nil, ErrUnavailable
 	}
@@ -100,55 +101,19 @@ func (r Runner) Leveled(ctx context.Context, sound []byte) ([]byte, error) {
 	}
 	defer os.RemoveAll(dir)
 
-	in, out := filepath.Join(dir, "voice.in"), filepath.Join(dir, "voice.m4a")
+	in, out := filepath.Join(dir, "voice.in"), filepath.Join(dir, "voice.wav")
 	if err := os.WriteFile(in, sound, 0o600); err != nil {
 		return nil, err
 	}
-	err = r.run(ctx,
-		"-i", in, "-vn",
+	args := []string{"-i", in, "-vn"}
+	if longest > 0 {
+		args = append(args, "-t", strconv.FormatFloat(longest, 'f', 2, 64))
+	}
+	err = r.run(ctx, append(args,
 		"-af", "highpass=f=70,loudnorm=I="+VoiceLevel+":TP=-2:LRA=11",
-		"-ac", "1", "-ar", "44100", "-c:a", "aac", "-b:a", "160k",
+		"-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
 		out,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return os.ReadFile(out)
-}
-
-// ReferencePixels is about how many pixels a reference clip has. Seedance takes
-// 409,600 to 927,408, whatever the shape, so the clip is sized by its area.
-const ReferencePixels = 900000
-
-// ReferenceClip cuts seconds of video from start, silent, at 30 frames a
-// second and about ReferencePixels in size, as an H.264 MP4: the form Seedance
-// takes a reference video in. The sound is dropped so nothing of the other
-// person's voice or words can be copied.
-func (r Runner) ReferenceClip(ctx context.Context, video []byte, start, seconds float64) ([]byte, error) {
-	if !r.Available() {
-		return nil, ErrUnavailable
-	}
-	if start < 0 || seconds <= 0 {
-		return nil, errors.New("ffmpeg: a reference clip needs a start and a length")
-	}
-	dir, err := os.MkdirTemp("", "bs-ref-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-
-	in, out := filepath.Join(dir, "ref.in"), filepath.Join(dir, "ref.mp4")
-	if err := os.WriteFile(in, video, 0o600); err != nil {
-		return nil, err
-	}
-	err = r.run(ctx,
-		"-ss", strconv.FormatFloat(start, 'f', 2, 64), "-i", in,
-		"-t", strconv.FormatFloat(seconds, 'f', 2, 64),
-		"-an", "-sn", "-dn",
-		"-vf", fmt.Sprintf("scale=trunc(sqrt(%d*iw/ih)/2)*2:-2,fps=30,format=yuv420p", ReferencePixels),
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart",
-		out,
-	)
+	)...)
 	if err != nil {
 		return nil, err
 	}

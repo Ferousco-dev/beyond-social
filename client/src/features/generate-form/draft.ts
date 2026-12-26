@@ -13,31 +13,6 @@ export function readDraft<T>(key: string): T | null {
   }
 }
 
-/** The saved form exactly as stored, so a discard can be undone. */
-export interface DraftSnapshot {
-  readonly draft: string | null;
-  readonly step: string | null;
-  readonly copy?: string | null;
-}
-
-export function snapshotDraft(): DraftSnapshot {
-  try {
-    return { draft: window.localStorage.getItem(DRAFT_KEY), step: window.localStorage.getItem(STEP_KEY), copy: window.localStorage.getItem(COPY_KEY) };
-  } catch {
-    return { draft: null, step: null, copy: null };
-  }
-}
-
-export function restoreDraft(snapshot: DraftSnapshot): void {
-  try {
-    if (snapshot.draft !== null) window.localStorage.setItem(DRAFT_KEY, snapshot.draft);
-    if (snapshot.step !== null) window.localStorage.setItem(STEP_KEY, snapshot.step);
-    if (snapshot.copy) window.localStorage.setItem(COPY_KEY, snapshot.copy);
-  } catch {
-    // Storage is unavailable; there was nothing saved to bring back.
-  }
-}
-
 /** Forgets the saved form once its video has started, so the next one opens empty. */
 export function clearDraft(): void {
   try {

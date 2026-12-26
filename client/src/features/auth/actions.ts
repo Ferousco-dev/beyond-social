@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 import { isSupabaseConfigured } from "@/lib/env";
 import { goApi } from "@/lib/go-api/client";
@@ -8,13 +9,13 @@ import { resetAcceptedResponse } from "@/lib/go-api/schemas";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/session";
 
 import {
   forgotPasswordSchema,
   loginSchema,
   otpSchema,
   resetPasswordSchema,
-  resolveIndustry,
   signupSchema,
   type ForgotPasswordInput,
   type LoginInput,
@@ -95,26 +96,56 @@ export async function signUpAction(input: SignupInput): Promise<AuthResult> {
   if (!isSupabaseConfigured) return NOT_CONFIGURED;
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.fullName,
-        phone: parsed.data.phone,
-        business_name: parsed.data.businessName,
-        industry: resolveIndustry(parsed.data.industry, parsed.data.industryOther),
-      },
-    },
-  });
+  const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password });
 
   if (error) {
     // The reason stays in the log; the person sees only the generic message so
     // responses never reveal whether an account exists.
     logger.warn("sign up failed", { code: error.code, status: error.status, message: error.message });
-    return { status: "error", message: GENERIC_ERROR };
+    return { status: "error", message: "We could not make that account. If you already have one, sign in instead." };
   }
-  return { status: "success", redirectTo: "/dashboard" };
+  if (!data.session) return { status: "success", redirectTo: "/verify" };
+  await emailCode(parsed.data.email);
+  return { status: "success", redirectTo: "/onboarding" };
+}
+
+/** Emails a code to someone who already has an account. Typing it is what proves the address to our server. */
+async function emailCode(email: string): Promise<AuthResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  if (!error) return { status: "success" };
+  logger.warn("email code not sent", { code: error.code, status: error.status });
+  return {
+    status: "error",
+    message: error.code === "over_email_send_rate_limit" ? "Wait a minute, then ask for another code." : "We could not send the code just now. Try again in a minute.",
+  };
+}
+
+async function signedInEmail(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  return (await getAuthUser())?.email ?? null;
+}
+
+const SIGN_IN_AGAIN: AuthResult = { status: "error", message: "Sign in again, then enter your code." };
+
+/** Sends the code again, always to the signed-in person's own address. */
+export async function sendEmailCodeAction(): Promise<AuthResult> {
+  const email = await signedInEmail();
+  if (!email) return SIGN_IN_AGAIN;
+  return (await throttle(`email-code:${email.toLowerCase()}`, 3)) ?? emailCode(email);
+}
+
+/** Checks the code against the signed-in person's own address, never one the browser names. */
+export async function confirmEmailAction(input: OtpInput): Promise<AuthResult> {
+  const parsed = otpSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "Enter the 6-digit code." };
+  const email = await signedInEmail();
+  if (!email) return SIGN_IN_AGAIN;
+  const limited = await throttle(`otp:${email.toLowerCase()}`, 8);
+  if (limited) return limited;
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token: parsed.data.code, type: "email" });
+  return error ? { status: "error", message: "That code is wrong or too old." } : { status: "success" };
 }
 
 export async function requestPasswordResetAction(input: ForgotPasswordInput): Promise<AuthResult> {
@@ -210,4 +241,9 @@ export async function signOutAction(): Promise<void> {
   if (!isSupabaseConfigured) return;
   const supabase = await createClient();
   await supabase.auth.signOut();
+}
+
+export async function signOutToHomeAction(): Promise<void> {
+  await signOutAction();
+  redirect("/login");
 }

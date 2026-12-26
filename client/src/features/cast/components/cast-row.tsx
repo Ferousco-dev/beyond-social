@@ -110,7 +110,7 @@ function CastTile({ member, onRename, onRemove }: { member: CastMember; onRename
             maxLength={MAX_CAST_NAME}
             aria-label="Name"
             autoFocus
-            className="-mx-1 h-7 w-full rounded-md border border-hairline bg-paper px-1 text-sm font-medium text-ink focus:border-ink/30 focus:outline-none focus:ring-4 focus:ring-ink/5"
+            className="-mx-1 h-7 w-full rounded-md border border-hairline bg-paper px-1 text-sm font-medium text-ink focus:border-ink/30 focus:outline-none"
           />
         ) : (
           <button

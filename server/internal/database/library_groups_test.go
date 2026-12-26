@@ -54,6 +54,22 @@ func TestLibraryGroupsFileAssetsOnlyForTheirOwner(t *testing.T) {
 	if renamed, err := store.RenameGroup(ctx, user, ada.ID, "Ada Lovelace"); err != nil || renamed.Name != "Ada Lovelace" {
 		t.Fatalf("rename: %+v %v", renamed, err)
 	}
+	if !ada.SharedVoice {
+		t.Fatal("a new asset speaks in the person's own voice")
+	}
+	if _, err := store.ShareVoice(ctx, other, ada.ID, false); !errors.Is(err, assetlib.ErrGroupNotFound) {
+		t.Fatalf("someone else must not take the voice off my asset: %v", err)
+	}
+	if _, err := store.CreateGroup(ctx, user, "Second home"); err != nil {
+		t.Fatal(err)
+	}
+	if off, err := store.ShareVoice(ctx, user, ada.ID, false); err != nil || off.SharedVoice {
+		t.Fatalf("take the voice off one asset: %+v %v", off, err)
+	}
+	mine, err := store.ListGroups(ctx, user)
+	if err != nil || len(mine) != 2 || mine[0].SharedVoice || !mine[1].SharedVoice {
+		t.Fatalf("only that asset lost the voice: %+v %v", mine, err)
+	}
 	if err := store.DeleteGroup(ctx, other, ada.ID); !errors.Is(err, assetlib.ErrGroupNotFound) {
 		t.Fatalf("someone else must not delete my group: %v", err)
 	}

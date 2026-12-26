@@ -6,7 +6,6 @@ import { z } from "zod";
 import { goApi } from "@/lib/go-api/client";
 import { jobResponse, wordsResponse } from "@/lib/go-api/schemas";
 
-import { qualityNote } from "./lib/quality-note";
 
 import { operationSchema, type Operation } from "./core/assist.ts";
 import { type SpokenWord } from "./core/captions.ts";
@@ -72,9 +71,8 @@ export async function watchClip(url: string): Promise<WatchResult> {
 const quoteResponse = z.object({ data: z.object({ credits: z.number() }) });
 
 /** The credits a clip costs. A clip with sound is priced higher, so say when it has one. */
-/** A clip that copies a reference video's moves is quoted with `reference`: the video model bills it twice. */
-export async function quoteScene(seconds: number, sound = false, reference = false): Promise<number | null> {
-  const result = await goApi(`/api/v1/editor/scenes/quote?seconds=${Math.round(seconds)}${sound ? "&sound=1" : ""}${reference ? "&reference=1" : ""}`, quoteResponse);
+export async function quoteScene(seconds: number, sound = false): Promise<number | null> {
+  const result = await goApi(`/api/v1/editor/scenes/quote?seconds=${Math.round(seconds)}${sound ? "&sound=1" : ""}`, quoteResponse);
   return result.ok ? result.data.data.credits : null;
 }
 
@@ -92,9 +90,8 @@ const sceneSchema = z.object({
   voiceMediaId: z.string().uuid().optional(),
   /** More of the person's own pictures of the place this clip shows. */
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
-  /** A video whose camera moves the clip copies, from `referenceStart` seconds in. It costs double. */
-  referenceMediaId: z.string().uuid().optional(),
-  referenceStart: z.number().min(0).max(600).optional(),
+  /** What a clip the person checked shows: them talking, or a saved picture with their voice over it. */
+  onScreen: z.enum(["person", "place"]).optional(),
   /** Who is on camera and where, the same for every part of a long video. */
   look: z.string().trim().max(300).optional(),
   /** The planned cuts of the clip, each with its own description and length; sent instead of one prompt. */
@@ -105,34 +102,62 @@ const sceneSchema = z.object({
     .optional(),
 });
 
+const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true });
+
+function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
+  return {
+    ...body,
+    aspect_ratio: aspectRatio,
+    sound,
+    ...(imageMediaId ? { image_media_id: imageMediaId } : {}),
+    ...(personMediaId ? { person_media_id: personMediaId } : {}),
+    ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
+    ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
+    ...(personMediaId && onScreen ? { on_screen: onScreen } : {}),
+  };
+}
+
+const sentResponse = z.object({
+  data: z.object({
+    model: z.string(),
+    prompt: z.string(),
+    seconds: z.number(),
+    aspect_ratio: z.string(),
+    resolution: z.string(),
+    sound: z.boolean(),
+    image_media_ids: z.array(z.string()),
+    voice_media_id: z.string(),
+  }),
+});
+
+export type SentClip = z.infer<typeof sentResponse>["data"];
+
+/** What a checked clip will send to the video model, word for word. Nothing is made or paid for. */
+export async function previewScene(input: z.input<typeof shownSceneSchema>): Promise<SentClip | null> {
+  const parsed = shownSceneSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const result = await goApi("/api/v1/editor/scenes/preview", sentResponse, { method: "POST", body: sceneBody(parsed.data) });
+  return result.ok ? result.data.data : null;
+}
+
 export type SceneStart = { readonly ok: true; readonly jobId: string } | { readonly ok: false; readonly message: string; readonly code?: string };
 
 /** Starts making a new scene. This spends the user's credits, so it only runs after they confirm. */
 export async function startScene(input: z.input<typeof sceneSchema>): Promise<SceneStart> {
   const parsed = sceneSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Describe the scene in a sentence or two." };
-  const { key, aspectRatio, sound, notifyEmail, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, referenceMediaId, referenceStart, ...body } = parsed.data;
+  const { key, notifyEmail, ...scene } = parsed.data;
   const result = await goApi("/api/v1/editor/scenes", jobResponse, {
     method: "POST",
     headers: { "Idempotency-Key": key },
-    body: {
-      ...body,
-      aspect_ratio: aspectRatio,
-      sound,
-      notify_email: notifyEmail,
-      ...(imageMediaId ? { image_media_id: imageMediaId } : {}),
-      ...(personMediaId ? { person_media_id: personMediaId } : {}),
-      ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
-      ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
-      ...(personMediaId && referenceMediaId ? { reference_media_id: referenceMediaId, ...(referenceStart ? { reference_start: referenceStart } : {}) } : {}),
-    },
+    body: { ...sceneBody(scene), notify_email: notifyEmail },
   });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 
 export type SceneStatus =
   | { readonly state: "working" }
-  | { readonly state: "done"; readonly url: string; readonly seconds: number | null; readonly note: string | null }
+  | { readonly state: "done"; readonly url: string; readonly seconds: number | null }
   | { readonly state: "failed"; readonly message: string }
   | { readonly state: "error"; readonly message: string };
 
@@ -145,7 +170,7 @@ export async function sceneStatus(jobId: string): Promise<SceneStatus> {
   const url = job.result?.["video_url"];
   const seconds = job.result?.["duration_seconds"];
   return job.status === "completed" && typeof url === "string"
-    ? { state: "done", url, seconds: typeof seconds === "number" && seconds > 0 ? seconds : null, note: qualityNote(job.result) }
+    ? { state: "done", url, seconds: typeof seconds === "number" && seconds > 0 ? seconds : null }
     : { state: "working" };
 }
 
@@ -222,11 +247,22 @@ const longPlanResponse = z.object({
 export type PlannedPart = z.infer<typeof longPlanResponse>["data"][number];
 
 /** Asks for each part's pictures, words and whether it is said to the camera. Null means cut the script evenly instead. */
-export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[] }): Promise<readonly PlannedPart[] | null> {
-  const tour = input.tour === true ? { tour: true, rooms: (input.rooms ?? []).map((room) => room.slice(0, 400)) } : {};
+export async function planLong(input: { setting: string; story: string; seconds: readonly number[]; tour?: boolean; rooms?: readonly string[]; change?: string }): Promise<readonly PlannedPart[] | null> {
+  const tour = {
+    ...(input.tour === true ? { tour: true } : {}),
+    ...(input.rooms && input.rooms.length > 0 ? { rooms: input.rooms.map((room) => room.slice(0, 400)) } : {}),
+    ...(input.change ? { change: input.change.slice(0, 300) } : {}),
+  };
   const result = await goApi("/api/v1/editor/long-plan", longPlanResponse, { method: "POST", body: { setting: input.setting, story: input.story, seconds: input.seconds, ...tour }, timeoutMs: 60_000 });
   if (!result.ok || result.data.data.length !== input.seconds.length) return null;
   return result.data.data;
+}
+
+/** Has the rest of a video fitted to one edit made by hand. Null when it could not be done, and the edit stays as it was typed. */
+export async function adjustLines(input: { readonly lines: readonly { readonly shows: string; readonly says: string; readonly seconds: number; readonly picture: string }[]; readonly line: number; readonly edited: string; readonly tour: boolean }): Promise<readonly PlannedPart[] | null> {
+  const lines = input.lines.map((line) => ({ ...line, picture: line.picture.slice(0, 400) }));
+  const result = await goApi("/api/v1/editor/lines/adjust", longPlanResponse, { method: "POST", body: { ...input, lines }, timeoutMs: 45_000 });
+  return result.ok && result.data.data.length === lines.length ? result.data.data : null;
 }
 
 export type LongVideoResult = { readonly ok: true; readonly video: ServerLongVideo } | { readonly ok: false; readonly message: string; readonly code?: string };

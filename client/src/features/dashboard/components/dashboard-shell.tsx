@@ -12,7 +12,6 @@ import { type Credits, type DashboardUser, type SidebarProject } from "@/lib/das
 import { AppSidebar, DrawerSidebar } from "./app-sidebar";
 import { CommandPalette } from "./command-palette";
 import { RouteProgress } from "./route-progress";
-import { WorkspaceMenu } from "./workspace-menu";
 
 export function DashboardShell({
   user,
@@ -73,7 +72,7 @@ export function DashboardShell({
           {/* The logo, the expand control and New project used to be copied up
               here whenever the sidebar collapsed. The rail holds all three now,
               so the top bar keeps one job. */}
-          <WorkspaceMenu />
+          <span className="whitespace-nowrap px-2 text-sm font-medium text-ink">Beyond Social</span>
 
           <div className="ml-auto flex items-center gap-1">
             <ThemeSwitch />

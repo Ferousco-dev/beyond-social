@@ -10,4 +10,4 @@ Small, visible fixes. Good first milestone.
 
 Questions for the client
 - Do we have the logo as SVG or a high-res PNG? We need the file, not a screenshot.
-- WhatsApp in the app: decided as a top-bar icon, not floating.
+- WhatsApp in the app: in the account menu, and floating at the bottom right of every dashboard page (owner, 25 Dec 2026). Not in the editor, where it would cover buttons.

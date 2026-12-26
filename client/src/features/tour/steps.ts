@@ -2,7 +2,7 @@
  * The guided tours, as data.
  *
  * "first-video" takes a new person to Assets to add their face, then, on the
- * video page, to the Generate button; "editor" points out the editor's four areas. Each step
+ * video page, to the button that makes it; "editor" points out the editor's four areas. Each step
  * spotlights the element carrying `data-tour="<target>"`.
  */
 
@@ -25,44 +25,44 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
     {
       target: "assets-new-group",
       page: "/dashboard/assets",
-      title: "Start with a group",
-      body: "Make one for a home you are selling. Your face, your voice and pictures of the rooms go in it.",
+      title: "Your assets",
+      body: "Each one holds a face, a voice, photos, videos and notes for a video.",
       side: "bottom",
     },
     {
       target: "assets-add",
       page: "/dashboard/assets",
-      title: "Add your face",
-      body: "A clear photo, looking at the camera. Every video is made from it.",
+      title: "Add another asset",
+      body: "One for each property. Your face and voice are already in it.",
       side: "bottom",
       clickToContinue: true,
     },
     {
       target: "video-basics",
       page: "/dashboard/videos/new",
-      title: "Length and format",
-      body: "Pick how long the video runs and the size it is made for.",
+      title: "Length",
+      body: "Pick how long the video runs.",
       side: "bottom",
     },
     {
       target: "video-assets",
       page: "/dashboard/videos/new",
       title: "Who is in it",
-      body: "Choose a saved person, product or place. Add your own anytime in Assets.",
+      body: "The face and voice come from your asset.",
       side: "bottom",
     },
     {
       target: "video-script",
       page: "/dashboard/videos/new",
       title: "Your script",
-      body: "Every scene is timed against the video. Change any line you like.",
+      body: "Change any line you like. It costs nothing.",
       side: "top",
     },
     {
       target: "video-generate",
       page: "/dashboard/videos/new",
-      title: "Generate your video",
-      body: "When it looks right, tap here. You see the price before anything is spent.",
+      title: "Make the video",
+      body: "When it looks right, tap here. The price is shown first.",
       side: "top",
     },
   ],

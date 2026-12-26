@@ -47,7 +47,7 @@ export function PreviewPanel() {
           onClick={toggle}
           aria-label={playing ? "Pause" : "Play"}
           title={playing ? "Pause (Space)" : "Play (Space)"}
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-cloud focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none [&_svg]:size-4"
         >
           {playing ? <Pause /> : <Play />}
         </button>
@@ -56,7 +56,7 @@ export function PreviewPanel() {
           onClick={() => void frame.current?.requestFullscreen()}
           aria-label="Full screen"
           title="Full screen"
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-4"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none [&_svg]:size-4"
         >
           <Maximize />
         </button>

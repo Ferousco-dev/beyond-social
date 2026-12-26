@@ -1,10 +1,12 @@
 package transform
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"github.com/Ferousco-dev/beyond-social/server/internal/alerts"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
@@ -97,9 +99,12 @@ type Processor struct {
 	// ResultKeys names where a job type's finished file is stored in its
 	// result. Types not listed make videos, stored as video_url.
 	ResultKeys map[string]string
-	// Checks watch a finished clip of their job type; a broken one is made
-	// again once (see remake.go). Types not listed are delivered unchecked.
-	Checks      map[string]Checker
+	// Checks watch a finished clip of their job type after its owner has it
+	// (see check.go). Types not listed are not checked.
+	Checks map[string]Checker
+	// SaveFaults keeps what a check found wrong with a delivered clip.
+	SaveFaults  func(ctx context.Context, jobID string, problems []string) error
+	checking    sync.WaitGroup
 	Jobs        *jobs.Service
 	Provider    Provider
 	Fetcher     Fetcher
@@ -140,7 +145,7 @@ func (p *Processor) now() time.Time {
 // Handle advances one claimed job by one step.
 func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 	switch {
-	case p.now().Sub(startedAt(job)) > maxJobAge:
+	case p.now().Sub(job.CreatedAt) > maxJobAge:
 		p.expire(ctx, job)
 	case job.Stage == stageSubmitting:
 		// The previous worker died around the submit call. The task may or may
@@ -150,7 +155,7 @@ func (p *Processor) Handle(ctx context.Context, job jobs.Job) {
 		slog.Error("job interrupted while submitting", "job_id", job.ID)
 		p.fail(ctx, job, msgInterrupted)
 	case remaking(job):
-		p.submit(ctx, job)
+		p.fail(ctx, job, msgFailed)
 	case job.ProviderTaskID != "":
 		p.poll(ctx, job)
 	default:
@@ -167,11 +172,9 @@ func (p *Processor) Reconcile(ctx context.Context, taskID string) {
 		return
 	}
 	if _, checked := p.Checks[job.Type]; checked {
-		// Watching the clip takes longer than a callback may hold the request,
-		// and only the worker holding the job's lease may start a remake, so
-		// the callback only makes the job due now.
-		// A next run minutes away is a worker's held lease while it checks the
-		// clip; pulling it forward would let a second worker check it too.
+		// Copying the clip takes longer than a callback may hold the request,
+		// so the callback only makes the job due now. A next run minutes away
+		// is a worker's lease; pulling it forward would let a second one in.
 		now := p.now()
 		if job.NextRunAt == nil || job.NextRunAt.Sub(now) <= slowPoll {
 			p.advance(ctx, job, jobs.Update{NextRun: &now})
@@ -209,7 +212,7 @@ func (p *Processor) poll(ctx context.Context, job jobs.Job) {
 		p.deliver(ctx, job, task)
 	case kie.StateFailed:
 		slog.Warn("generation failed at provider", "job_id", job.ID, "code", task.FailCode, "reason", task.FailMsg)
-		p.fail(ctx, job, msgFailed)
+		p.fail(ctx, job, cmp.Or(jobs.RefusalOf(task.FailMsg), msgFailed))
 	default:
 		delay := slowPoll
 		if p.now().Sub(job.CreatedAt) < fastPollWindow {
@@ -223,21 +226,26 @@ func (p *Processor) poll(ctx context.Context, job jobs.Job) {
 
 // deliver records a video the provider finished.
 func (p *Processor) deliver(ctx context.Context, job jobs.Job, task kie.Task) {
-	urls, quality := p.review(ctx, job, task.ResultURLs)
-	if urls == nil {
+	if len(task.ResultURLs) == 0 {
+		p.fail(ctx, job, msgFailed)
 		return
 	}
+	if p.complete(ctx, job, task.ResultURLs) {
+		p.checkDelivered(ctx, job, task.ResultURLs[0])
+	}
+}
+
+// complete hands the finished files over and reports whether this call did it.
+func (p *Processor) complete(ctx context.Context, job jobs.Job, urls []string) bool {
 	p.finish(ctx, job, urls)
 	result := p.result(job.Type, urls)
-	if quality != nil {
-		result[jobs.ResultQuality] = quality
-	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	p.advance(saveCtx, job, jobs.Update{
+	done := p.advance(saveCtx, job, jobs.Update{
 		Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100), Result: result,
 	})
 	p.notifyVideoReady(job)
+	return done
 }
 
 // expire ends a job that has run past its age limit. The provider is asked one
@@ -284,9 +292,9 @@ func (p *Processor) reschedule(ctx context.Context, job jobs.Job, after time.Dur
 }
 
 func (p *Processor) fail(ctx context.Context, job jobs.Job, message string) {
-	if first, ok := firstOf(job); ok {
-		slog.Warn("remake failed, delivering the first clip refunded", "job_id", job.ID, "reason", message)
-		p.keepFirst(ctx, job, first)
+	if first := firstClip(job); first != "" {
+		slog.Warn("second clip failed, delivering the first", "job_id", job.ID, "reason", message)
+		p.complete(ctx, job, []string{first})
 		return
 	}
 	// Detached so the failure is recorded even while shutting down.

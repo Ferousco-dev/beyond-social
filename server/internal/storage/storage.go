@@ -73,14 +73,49 @@ func (c *Client) SignedURL(ctx context.Context, bucket, path string, ttl time.Du
 	if err := c.do(ctx, http.MethodPost, "/object/sign/"+p, body, &out); err != nil {
 		return "", err
 	}
-	signed := c.base + "/" + strings.TrimPrefix(out.SignedURL, "/")
-	// Only ever hand out a URL on the same host the request went to.
+	return c.onOurHost(out.SignedURL)
+}
+
+// onOurHost turns a signed path into a full address, and only ever one on the
+// same host the request went to.
+func (c *Client) onOurHost(signedPath string) (string, error) {
+	signed := c.base + "/" + strings.TrimPrefix(signedPath, "/")
 	want, _ := url.Parse(c.base)
 	got, err := url.Parse(signed)
 	if err != nil || got.Host != want.Host {
 		return "", &provider.Error{Provider: providerName, Message: "signed url on unexpected host"}
 	}
 	return signed, nil
+}
+
+// SignedURLs signs many objects of one bucket in a single request, by path. An
+// object the service cannot sign, such as one that is gone, is left out.
+func (c *Client) SignedURLs(ctx context.Context, bucket string, paths []string, ttl time.Duration) (map[string]string, error) {
+	for _, path := range paths {
+		if _, err := objectPath(bucket, path); err != nil {
+			return nil, err
+		}
+	}
+	body, _ := json.Marshal(map[string]any{"expiresIn": int(ttl.Seconds()), "paths": paths})
+	var out []struct {
+		Path      string `json:"path"`
+		SignedURL string `json:"signedURL"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/object/sign/"+url.PathEscape(bucket), body, &out); err != nil {
+		return nil, err
+	}
+	links := make(map[string]string, len(out))
+	for _, one := range out {
+		if one.SignedURL == "" {
+			continue
+		}
+		link, err := c.onOurHost(one.SignedURL)
+		if err != nil {
+			return nil, err
+		}
+		links[one.Path] = link
+	}
+	return links, nil
 }
 
 // Stat reports the size and type of an object, or ErrNotFound. It asks for the

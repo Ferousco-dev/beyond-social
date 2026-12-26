@@ -12,8 +12,33 @@ import (
 )
 
 type fakeLongPlanner struct {
-	got longplan.Input
-	err error
+	got      longplan.Input
+	adjusted longplan.Adjustment
+	err      error
+}
+
+func (f *fakeLongPlanner) Adjust(_ context.Context, in longplan.Adjustment) ([]longplan.Part, error) {
+	f.adjusted = in
+	return []longplan.Part{{Shows: "She points at the window", Says: "Look at this light.", Talk: true}}, f.err
+}
+
+func TestAHandEditIsAdjustedOnlyForSomeoneSignedIn(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	planner := &fakeLongPlanner{}
+	h.deps.LongPlans = planner
+	h.rebuild()
+	const path, body = "/api/v1/editor/lines/adjust", `{"lines":[{"shows":"A window","says":"Look.","seconds":4,"picture":"Living room"}],"line":1,"edited":"words"}`
+	if res := h.post(path, "", body); res.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", res.Code)
+	}
+	res := h.post(path, h.token(t, alice), body)
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "She points at the window") || planner.adjusted.Edited != longplan.EditedWords || planner.adjusted.Lines[0].Picture != "Living room" {
+		t.Fatalf("adjust: %d %s %+v", res.Code, res.Body, planner.adjusted)
+	}
+	planner.err = longplan.ErrBadPlan
+	if res := h.post(path, h.token(t, alice), body); res.Code != http.StatusBadGateway || strings.Contains(res.Body.String(), "model") {
+		t.Fatalf("a failed adjust: %d %s", res.Code, res.Body)
+	}
 }
 
 func (f *fakeLongPlanner) Plan(_ context.Context, in longplan.Input) ([]longplan.Part, error) {

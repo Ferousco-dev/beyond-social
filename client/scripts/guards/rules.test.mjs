@@ -33,6 +33,22 @@ test("no-double-field-focus catches a ring stacked on a border", () => {
   assert.equal(rule("no-double-field-focus").line('.bs-auth input:focus { outline: 0; box-shadow: inset 0 0 0 1.5px rgb(10 26 56 / 0.3); }'), false);
 });
 
+test("no-field-glow catches the thick glow on a field and passes a thin line or a button's keyboard ring", () => {
+  assert.equal(rule("no-field-glow").line('"border border-hairline focus:border-ink/30 focus:ring-4 focus:ring-ink/5"'), true);
+  assert.equal(rule("no-field-glow").line('"border border-hairline focus:border-ink/30 focus:outline-none"'), false);
+  assert.equal(rule("no-field-glow").line('"rounded-full group-focus-visible:ring-2 group-focus-visible:ring-ink/40"'), false);
+});
+
+test("no-slider-outline catches the outline around the length slider and passes an ordinary button", () => {
+  assert.equal(rule("no-slider-outline").line('"rounded-full bg-ink/10 peer-focus-visible:outline-2 peer-focus-visible:outline-primary"'), true);
+  assert.equal(rule("no-slider-outline").line('"rounded-full bg-ink/10 focus-visible:outline-2"'), false);
+});
+
+test("no-icon-button-ring catches the blue ring on the three dots and passes the grey fill", () => {
+  assert.equal(rule("no-icon-button-ring").line('className="inline-flex size-8 rounded-full text-ink-soft hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary"'), true);
+  assert.equal(rule("no-icon-button-ring").line('className="inline-flex size-8 rounded-full text-ink-soft hover:bg-cloud focus-visible:bg-cloud focus-visible:outline-none"'), false);
+});
+
 test("pill-buttons catches a square button and passes a pill or a card", () => {
   assert.equal(rule("pill-buttons").line('className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-ink-soft"'), true);
   assert.equal(rule("pill-buttons").line('className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm hover:bg-cloud"'), true);
@@ -216,4 +232,26 @@ test("no-storage-note catches a line about how long a copy is kept", () => {
 test("progress-keeps-its-start catches a job banner that forgets when the job began", () => {
   assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} label="Long video generation" />'), true);
   assert.equal(rule("progress-keeps-its-start").line('<GenerationProgress reported={progress} running={!paused} startedAt={generation.startedAt} />'), false);
+});
+
+test("no-whole-logo-pack catches a page importing every logo", () => {
+  const pack = rule("no-whole-logo-pack");
+  assert.equal(pack.line('import { siFacebook, siInstagram, type SimpleIcon } from "simple-icons";'), true);
+  assert.equal(pack.line('import { PLATFORM_MARKS } from "./platform-marks";'), false);
+  assert.equal(pack.files.test("src/components/brand/platform-logo.tsx"), true);
+  assert.equal(pack.files.test("src/components/brand/platform-marks.test.ts"), false);
+});
+
+test("no-heavy-first-load catches big libraries loaded with the page", () => {
+  const heavy = rule("no-heavy-first-load");
+  assert.equal(heavy.line('import { createClient } from "@/lib/supabase/client";'), true);
+  assert.equal(heavy.line('import { zodResolver } from "@hookform/resolvers/zod";'), true);
+  assert.equal(heavy.line('import { driver, type Driver } from "driver.js";'), true);
+  assert.equal(heavy.line('import { socketSession } from "./socket-session";'), true);
+  assert.equal(heavy.line('import { type Driver, type driver as startDriver } from "driver.js";'), false);
+  assert.equal(heavy.line('  void import("./driver-library").then((library) => open(library.driver));'), false);
+  assert.equal(heavy.line('import { browserSupabase } from "@/lib/supabase/on-demand";'), false);
+  assert.equal(heavy.files.test("src/features/asset-groups/upload.ts"), true);
+  assert.equal(heavy.files.test("src/lib/supabase/server.ts"), false);
+  assert.equal(heavy.files.test("src/features/auth/components/header-auth-actions.tsx"), false);
 });

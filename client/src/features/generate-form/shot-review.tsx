@@ -3,7 +3,7 @@
 import { editCut, editSays, editShows, MAX_CUT_CHARS, MAX_SAYS_CHARS, MAX_SHOWS_CHARS, type DraftPart } from "./review-plan";
 
 const fieldClass =
-  "w-full resize-none [field-sizing:content] rounded-lg border border-hairline bg-paper px-2.5 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
+  "w-full resize-none [field-sizing:content] rounded-lg border border-hairline bg-paper px-2.5 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30";
 
 const rowsFor = (text: string): number => Math.min(4, Math.max(1, Math.ceil(text.length / 28)));
 

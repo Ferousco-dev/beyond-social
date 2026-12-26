@@ -14,9 +14,14 @@ import {
   listLibraryAssets,
   deleteLibraryGroup,
   relabelLibraryAsset,
+  noteLibraryGroup,
+  removeLibraryReference,
   renameLibraryGroup,
+  saveLibraryReference,
+  shareLibraryReference,
+  shareLibraryVoice,
 } from "./actions";
-import type { AssetKind, LibraryAsset, LibraryGroup } from "./types";
+import type { AssetKind, LibraryAsset, LibraryGroup, SavedReference } from "./types";
 import { invalidateLibrary } from "./use-library";
 
 /** An asset on screen: saved, or still uploading with a local preview. */
@@ -37,7 +42,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
   }, []);
 
   const add = useCallback(
-    async (kind: AssetKind, label: string, file: File, groupId: string | null = null): Promise<boolean> => {
+    async (kind: AssetKind, label: string, file: File, groupId: string | null = null): Promise<string | null> => {
       setError(null);
       const tempId = `pending-${crypto.randomUUID()}`;
       const preview = URL.createObjectURL(file);
@@ -49,15 +54,16 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
       const uploaded = await uploadGroupFile(file);
       const created =
         uploaded.status === "ok" ? await createLibraryAsset({ kind, label, mediaId: uploaded.mediaId, ...(groupId ? { groupId } : {}) }) : uploaded;
-      URL.revokeObjectURL(preview);
       if (created.status !== "ok") {
+        URL.revokeObjectURL(preview);
         replace(tempId, null);
         setError(created.status === "unconfigured" ? "The service is not available right now. Try again in a few minutes." : created.message);
-        return false;
+        return null;
       }
-      replace(tempId, created.asset);
+      if (created.asset.url) URL.revokeObjectURL(preview);
+      replace(tempId, created.asset.url ? created.asset : { ...created.asset, file_kind: created.asset.file_kind || fileKind, url: preview });
       invalidateLibrary();
-      return true;
+      return created.asset.media_id;
     },
     [replace],
   );
@@ -139,6 +145,59 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     setError(result.status === "error" ? result.message : "That did not save. Try again.");
   }, []);
 
+  const noteGroup = useCallback(async (group: LibraryGroup, about: string): Promise<void> => {
+    setError(null);
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, about } : g)));
+    const result = await noteLibraryGroup(group.id, about);
+    if (result.status === "ok") {
+      invalidateLibrary();
+      return;
+    }
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, about: group.about } : g)));
+    setError(result.status === "error" ? result.message : "That did not save. Try again.");
+  }, []);
+
+  /** Puts the voice saved at setup on one asset, or takes it off that asset only. */
+  const shareVoice = useCallback(async (group: LibraryGroup, shared: boolean): Promise<void> => {
+    setError(null);
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, shared_voice: shared } : g)));
+    const result = await shareLibraryVoice(group.id, shared);
+    if (result.status === "ok") {
+      invalidateLibrary();
+      return;
+    }
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, shared_voice: group.shared_voice } : g)));
+    setError(result.status === "error" ? result.message : "That did not save. Try again.");
+  }, []);
+
+  const saveReference = useCallback(async (groupId: string, reference: SavedReference): Promise<void> => {
+    setError(null);
+    const result = await saveLibraryReference({ id: groupId, url: reference.url, key: reference.key, ...(reference.media_id ? { mediaId: reference.media_id } : {}) });
+    if (result.status !== "ok") {
+      setError(result.status === "error" ? result.message : "That did not save. Try again.");
+      return;
+    }
+    setGroups(result.groups);
+    invalidateLibrary();
+  }, []);
+
+  /** Applies a change to one group's reference at once, and puts it back if the server refuses. */
+  const changeReference = useCallback(async (group: LibraryGroup, change: Partial<Pick<LibraryGroup, "reference" | "shared_reference">>, call: () => ReturnType<typeof shareLibraryReference>): Promise<void> => {
+    setError(null);
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, ...change } : g)));
+    const result = await call();
+    if (result.status === "ok") {
+      invalidateLibrary();
+      return;
+    }
+    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, reference: group.reference, shared_reference: group.shared_reference } : g)));
+    setError(result.status === "error" ? result.message : "That did not save. Try again.");
+  }, []);
+
+  /** Puts the shared reference on one asset, or takes it off that asset only. */
+  const shareReference = useCallback((group: LibraryGroup, shared: boolean) => changeReference(group, { shared_reference: shared }, () => shareLibraryReference(group.id, shared)), [changeReference]);
+  const removeReference = useCallback((group: LibraryGroup) => changeReference(group, { reference: null }, () => removeLibraryReference(group.id)), [changeReference]);
+
   // The group goes at once and its assets show as ungrouped; Undo brings both back.
   const removeGroup = useCallback((group: LibraryGroup): void => {
     setError(null);
@@ -167,17 +226,28 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     });
   }, []);
 
-  const reload = useCallback(async (): Promise<void> => {
-    const fresh = await listLibraryAssets();
-    if (fresh.status === "ok") setAssets(fresh.assets);
-    invalidateLibrary();
-  }, []);
+  /** Shows a voice the phone just saved, filed in the asset it was recorded for. */
+  const takePhoneVoice = useCallback(
+    async (groupId: string): Promise<string | null> => {
+      const fresh = await listLibraryAssets();
+      invalidateLibrary();
+      if (fresh.status !== "ok") {
+        setError("The voice was saved, but it did not show. Refresh the page.");
+        return null;
+      }
+      setAssets(fresh.assets);
+      const saved = fresh.assets.find((asset) => asset.kind === "voice" && !asset.group_id && !assets.some((known) => known.id === asset.id));
+      if (saved) await move(saved, groupId);
+      return saved?.media_id ?? null;
+    },
+    [assets, move],
+  );
 
   return {
     assets,
     groups,
     error,
-    reload,
+    takePhoneVoice,
     dismissError: () => setError(null),
     add,
     relabel,
@@ -186,6 +256,11 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     move,
     createGroup,
     renameGroup,
+    noteGroup,
+    shareVoice,
+    saveReference,
+    shareReference,
+    removeReference,
     removeGroup,
   };
 }

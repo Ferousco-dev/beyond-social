@@ -270,3 +270,65 @@ func TestClaimLeasesDueJobsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAVideoWatchedOnceIsFoundAgainByItsLinkOrFileOnlyForThatPerson(t *testing.T) {
+	store, ctx := NewJobStore(testPool(t)), t.Context()
+	owner, file := uuid.NewString(), uuid.NewString()
+	const link = "https://www.tiktok.com/@a/video/1"
+	watched := func(user string, input map[string]any, end jobs.Status) string {
+		job, _, err := store.Create(ctx, jobs.Job{UserID: user, Type: "video_analysis", Status: jobs.StatusQueued, Input: input})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.pool.Exec(ctx, `update public.jobs set status = $2, result = '{"analysis": {"hook": "h"}}' where id = $1`, job.ID, string(end)); err != nil {
+			t.Fatal(err)
+		}
+		return job.ID
+	}
+	watched(owner, map[string]any{"media_id": file, "link": link}, jobs.StatusFailed)
+	watched(owner, map[string]any{"url": link, "notes": "only the kitchen"}, jobs.StatusCompleted)
+	watched(uuid.NewString(), map[string]any{"url": link}, jobs.StatusCompleted)
+	if _, err := store.LastWatched(ctx, owner, link, file); !errors.Is(err, jobs.ErrNotFound) {
+		t.Fatalf("a failed, partial or someone else's watch must not be used: %v", err)
+	}
+	want := watched(owner, map[string]any{"media_id": file, "link": link}, jobs.StatusCompleted)
+	for name, got := range map[string][2]string{"pasted again": {link, uuid.NewString()}, "same file": {"", file}} {
+		if job, err := store.LastWatched(ctx, owner, got[0], got[1]); err != nil || job.ID != want || job.Result["analysis"] == nil {
+			t.Fatalf("%s: %+v %v", name, job, err)
+		}
+	}
+	if _, err := store.LastWatched(ctx, owner, "", ""); !errors.Is(err, jobs.ErrNotFound) {
+		t.Fatalf("no video named must find nothing: %v", err)
+	}
+}
+
+func TestFaultsAreKeptOnlyOnAFinishedClipAndChangeNothingElse(t *testing.T) {
+	store, ctx := NewJobStore(testPool(t)), t.Context()
+	job := newJob(t, store, uuid.NewString(), "video_generate")
+	read := func() jobs.Job {
+		got, err := store.Get(ctx, job.UserID, job.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	save := func() {
+		if err := store.SaveFaults(ctx, job.ID, []string{"a hand melts at 2 s"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if read().Result["faults"] != nil {
+		t.Fatal("a clip still being made has nothing to judge")
+	}
+	for _, u := range []jobs.Update{status(jobs.StatusRunning), {Status: jobs.StatusCompleted, Result: map[string]any{"video_url": "v"}}} {
+		if _, err := store.Advance(ctx, job.ID, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	got := read()
+	if faults, _ := got.Result["faults"].([]any); len(faults) != 1 || got.Result["video_url"] != "v" || got.Status != jobs.StatusCompleted {
+		t.Fatalf("%+v", got)
+	}
+}

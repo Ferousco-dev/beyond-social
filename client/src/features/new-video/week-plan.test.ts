@@ -46,6 +46,7 @@ test("an idea handed to the form keeps its length and platform", () => {
   assert.equal(ideaBrief({ idea: "Show the first loaf.", seconds: 30, platform: "tiktok" }), "Show the first loaf. About 30 seconds, for TikTok.");
   assert.equal(ideaBrief({ idea: "Show the first loaf." }), "Show the first loaf.");
   assert.equal(lengthLabel(60), "1 min");
+  assert.equal(lengthLabel(90), "1.5 min");
   assert.equal(lengthLabel(undefined), null);
 });
 

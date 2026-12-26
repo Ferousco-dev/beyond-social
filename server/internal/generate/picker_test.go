@@ -83,11 +83,11 @@ func TestGeminiOnlyEverChoosesAModelThatIsSwitchedOn(t *testing.T) {
 		want    string
 	}{
 		{"a good pick is used", []string{EngineKling3, EngineSeedance}, &stubPicker{pick: EngineSeedance}, EngineSeedance},
-		{"a model not switched on falls back to Kling 3.0", []string{EngineKling3, EngineSeedance}, &stubPicker{pick: EngineHappyWan}, EngineKling3},
+		{"a model not switched on falls back to Seedance", []string{EngineKling3, EngineSeedance}, &stubPicker{pick: EngineHappyWan}, EngineSeedance},
 		{"an unknown answer falls back", []string{EngineKling3, EngineHappyWan}, &stubPicker{pick: "sora-9"}, EngineKling3},
 		{"a failed pick falls back", []string{EngineKling3, EngineHappyWan}, &stubPicker{err: errors.New("gemini down")}, EngineKling3},
-		{"without Kling 3.0 the first switched-on model is the fallback", []string{EngineHappyWan, EngineSeedance}, &stubPicker{err: errors.New("gemini down")}, EngineHappyWan},
-		{"nothing switched on is Kling 3.0", nil, &stubPicker{pick: EngineHappyWan}, EngineKling3},
+		{"Seedance is the fallback whatever the order", []string{EngineHappyWan, EngineSeedance}, &stubPicker{err: errors.New("gemini down")}, EngineSeedance},
+		{"nothing switched on is Seedance", nil, &stubPicker{pick: EngineHappyWan}, DefaultEngine},
 	}
 	for _, c := range cases {
 		repo := &recordJobs{}
@@ -97,6 +97,18 @@ func TestGeminiOnlyEverChoosesAModelThatIsSwitchedOn(t *testing.T) {
 		got, _ := repo.input["engine"].(string)
 		if got != c.want {
 			t.Errorf("%s: made with %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestSeedanceMakesEveryClipUntilAnAdminPicksAnotherModel(t *testing.T) {
+	for seconds, want := range map[int]string{8: EngineSeedance2, 3: ""} {
+		repo := &recordJobs{}
+		if _, _, err := NewService(repo).Submit(context.Background(), "u1", Request{Scenes: []Scene{{Prompt: "A cake", Seconds: seconds}}}, ""); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := repo.input["engine"].(string); got != want {
+			t.Fatalf("a %d second clip was made with %q, want %q", seconds, got, want)
 		}
 	}
 }

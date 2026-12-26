@@ -6,10 +6,6 @@ import {
   preloadLibrary,
   useLibrary,
 } from "@/features/asset-library/use-library";
-import {
-  AVATAR_PACK_KEY,
-  type ChosenPerson,
-} from "@/features/new-video/components/avatar-pack-panel";
 import { OptionSheet } from "@/features/new-video/components/option-sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { creditsChanged } from "@/features/billing/live-balance";
@@ -28,14 +24,14 @@ import { needsRewrite, valuesFromAnalysis } from "./analysis-values";
 import { useReferenceScript } from "./reference-script";
 import { VideoSummary } from "./video-summary";
 import { QuickForm } from "./quick-form";
-import { personPhoto, personVoice, pickedShots, usesReference, videoShots, isCopying } from "./asset-use";
+import { personPhoto, personVoice, pickedShots, videoShots, isCopying } from "./asset-use";
 import { knownLength, readLength } from "./footage-length";
 import { useLengthQuote } from "./scene-quotes";
 import { recallScript, rememberScript } from "./script-cache";
 import { StepReview } from "./step-review";
 import { clampLength, spokenText } from "./pacing";
 import { CONTENT_KINDS, EMPTY_FORM, type GenerateFormValues } from "./types";
-import type { OwnIdea } from "@/features/new-video/components/own-idea-panel";
+import { AVATAR_PACK_KEY, type ChosenPerson, type OwnIdea } from "@/features/new-video/handoff";
 import { referenceVideoUrl } from "@/features/new-video/copy-actions";
 import { pastedEmbedUrl } from "@/features/new-video/pasted-embed";
 import { REFERENCE_KEY } from "./reference-script";
@@ -131,6 +127,7 @@ export function GenerateFormShell({
       environmentAssetId: find(pack.environment),
       ...(face?.file_kind === "image" ? { firstFrameId: face.media_id } : {}),
       personMediaId: photo,
+      ...(pack.ratio ? { aspectRatio: pack.ratio } : {}),
       ...fromGroup,
     }));
     const unread = library.assets.filter((a) => places.includes(a.id) && a.file_kind === "video" && knownLength(a.media_id) === undefined);
@@ -178,8 +175,11 @@ export function GenerateFormShell({
       });
       return;
     }
+    const wish = readDraft<{ wish?: unknown }>(REFERENCE_KEY)?.wish;
+    if (typeof wish === "string" && wish !== "") setValues((current) => ({ ...current, extras: wish }));
     const idea = readJSON<OwnIdea>(IDEA_KEY);
     if (!idea) return;
+    const asked = idea.seconds === undefined ? null : clampLength(idea.seconds);
     const quick = readJSON<boolean>(QUICK_KEY);
     removeKey(QUICK_KEY);
     const files = idea.attachments ?? [];
@@ -188,6 +188,7 @@ export function GenerateFormShell({
       title: idea.title ?? "",
       objective: idea.objective,
       attachments: files,
+      ...(asked === null ? {} : { seconds: asked }),
     }));
     setFilling("working");
     const who = person.current
@@ -204,16 +205,17 @@ export function GenerateFormShell({
       hookKind: "",
     };
     const kindAtStart = hookNow.current;
-    void autofillVideo(ideaText, 0, attachmentIds(files), kindAtStart).then((result) => {
+    void autofillVideo(ideaText, asked ?? 0, attachmentIds(files), kindAtStart).then((result) => {
       creditsChanged();
       if (result.ok) {
         if (hookNow.current !== kindAtStart)
-          setRefitFor(result.brief.seconds > 0 ? result.brief.seconds : values.seconds);
+          setRefitFor(asked ?? (result.brief.seconds > 0 ? result.brief.seconds : values.seconds));
         setValues((current) => {
           const chosen = person.current;
           const next = {
             ...current,
             ...valuesFromBrief(current, result.brief),
+            ...(asked === null ? {} : { seconds: asked }),
             ...(chosen
               ? {
                   speakerMode: "single" as const,
@@ -388,7 +390,7 @@ export function GenerateFormShell({
     setValues((current) => ({ ...current, ...next }));
   }
 
-  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", videoShots(values), usesReference(values));
+  const cost = useLengthQuote(values.seconds, spokenText(values).trim() !== "", videoShots(values));
 
   /**
    * Generate: when the idea changed or extras were added, the AI folds them in

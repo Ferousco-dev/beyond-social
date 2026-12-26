@@ -90,6 +90,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) {
 		"user_id": profile.ID, "email": profile.Email, "name": profile.DisplayName,
 		"role": profile.Role, "industry": profile.Industry, "credits": balance, "plan": plan, "created_at": profile.CreatedAt,
 		"payment_failing": paymentFailing,
+		"email_verified":  profile.EmailVerifiedAt != nil, "setup_done": setupDone(profile),
 	})
 }
 
@@ -120,6 +121,7 @@ func (a *App) requireActiveAccount(next http.Handler) http.Handler {
 		}
 		profile, err := a.deps.Accounts.ActiveWithDetails(r.Context(), identity.UserID, identity.Email, identity.Name, accounts.RegistrationDetails{
 			Phone: identity.Phone, BusinessName: identity.BusinessName, Industry: identity.Industry,
+			EmailProven: identity.EmailProven,
 		})
 		if err != nil {
 			a.accountError(w, r, err)

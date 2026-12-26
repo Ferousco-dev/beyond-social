@@ -88,7 +88,7 @@ export function OptionSheet({
             </div>
             {desktop ? (
               <Dialog.Close asChild>
-                <button type="button" aria-label="Close" className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+                <button type="button" aria-label="Close" className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none">
                   <X className="size-4" aria-hidden />
                 </button>
               </Dialog.Close>

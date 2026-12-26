@@ -1,6 +1,6 @@
 import { confirmAttachment, requestAttachmentUpload } from "@/features/conversation/media-actions";
 import { standardType, withStandardType } from "@/lib/file-type";
-import { createClient } from "@/lib/supabase/client";
+import { browserSupabase } from "@/lib/supabase/on-demand";
 import { withTimeout } from "@/lib/with-timeout";
 
 /**
@@ -26,7 +26,7 @@ async function send(
   const type = standardType(file.type, file.name);
   const slot = await requestAttachmentUpload({ name: file.name, mimeType: type, size: file.size });
   if (slot.status !== "ok") return { status: "error", message: slot.message };
-  const supabase = createClient();
+  const supabase = await browserSupabase();
   const { error } = await supabase.storage
     .from("user-media")
     .uploadToSignedUrl(slot.path, slot.token, withStandardType(file), { contentType: type });

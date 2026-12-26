@@ -109,22 +109,49 @@ func (s *sentVoice) Upload(_ context.Context, name, mime string, data []byte) (s
 
 func TestAVoiceIsLeveledBeforeTheModelCopiesIt(t *testing.T) {
 	sent := &sentVoice{}
-	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte) ([]byte, error) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte, float64) ([]byte, error) {
 		return []byte("leveled"), nil
 	}}
 	buildWhenReady(t, b, speakingJob(true))
-	if string(sent.data) != "leveled" || sent.mime != "audio/mp4" {
+	if string(sent.data) != "leveled" || sent.mime != "audio/wav" {
 		t.Fatalf("the model is sent the leveled voice, got %q as %s", sent.data, sent.mime)
 	}
 }
 
 func TestAVoiceThatCannotBeLeveledIsSentAsSaved(t *testing.T) {
 	sent := &sentVoice{}
-	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte) ([]byte, error) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{8}, Uploader: sent, Level: func(context.Context, []byte, float64) ([]byte, error) {
 		return nil, errors.New("no ffmpeg")
 	}}
 	buildWhenReady(t, b, speakingJob(true))
 	if sent.mime != "audio/wav" || len(sent.data) == 0 {
 		t.Fatalf("the saved voice is still sent, got %d bytes as %s", len(sent.data), sent.mime)
+	}
+}
+
+func TestALongRecordingIsCutToWhatTheModelTakesNotDropped(t *testing.T) {
+	for engine, most := range map[string]float64{EngineSeedance2: 15, EngineSeedance: 30} {
+		var kept float64
+		sent := &sentVoice{}
+		b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{60}, Uploader: sent, Level: func(_ context.Context, _ []byte, longest float64) ([]byte, error) {
+			kept = longest
+			return []byte("cut"), nil
+		}}
+		got := buildWhenReady(t, b, tourJob(engine))
+		voices, _ := got.Input["reference_audio_urls"].([]string)
+		if len(voices) != 1 || string(sent.data) != "cut" || kept <= 0 || kept >= most {
+			t.Fatalf("%s: a minute of voice is cut under %v seconds and sent, got %v seconds and %v", engine, most, kept, voices)
+		}
+	}
+}
+
+func TestOnlyAKindOfRecordingTheModelTakesIsSent(t *testing.T) {
+	for mime, want := range map[string]bool{
+		"audio/wav": true, "audio/x-wav": true, "audio/mpeg": true,
+		"audio/mp4": false, "audio/aac": false, "audio/ogg": false, "audio/webm": false,
+	} {
+		if got := voiceTaken(mime); got != want {
+			t.Errorf("%s: sent = %v, want %v", mime, got, want)
+		}
 	}
 }

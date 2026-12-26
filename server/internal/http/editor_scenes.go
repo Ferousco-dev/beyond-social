@@ -14,7 +14,94 @@ import (
 // SceneService makes one new AI video clip for the editor and says what it costs.
 type SceneService interface {
 	Submit(ctx context.Context, userID string, r generate.Request, key string) (jobs.Job, bool, error)
-	Quote(ctx context.Context, seconds int, sound, reference bool) (int, error)
+	Quote(ctx context.Context, seconds int, sound bool) (int, error)
+	// Preview is what a checked clip sends to the video model. It makes nothing.
+	Preview(ctx context.Context, userID string, r generate.Request) (generate.Preview, error)
+}
+
+// sceneBody is one clip as the site asks for it, to be made or only shown.
+type sceneBody struct {
+	Prompt       string `json:"prompt"`
+	Seconds      int    `json:"seconds"`
+	AspectRatio  string `json:"aspect_ratio"`
+	Sound        bool   `json:"sound"`
+	NotifyEmail  bool   `json:"notify_email"`
+	ImageMediaID string `json:"image_media_id"`
+	// PersonMediaID is a photo of the person the user picked, kept in every shot.
+	PersonMediaID string `json:"person_media_id"`
+	// VoiceMediaID is a recording of that person, so the words said in the clip are in their voice.
+	VoiceMediaID string `json:"voice_media_id"`
+	// Look says who is on camera and where, the same for every part of a long video.
+	Look string `json:"look"`
+	// PlaceMediaIDs are the person's own photos of the real place the clip is set in.
+	PlaceMediaIDs []string `json:"place_media_ids"`
+	// OnScreen is what a clip the person checked shows: "person" or "place".
+	OnScreen string `json:"on_screen"`
+	// Shots, when given, are the planned cuts of the clip, each with its own
+	// description and length; they replace prompt and seconds.
+	Shots []struct {
+		Prompt  string `json:"prompt"`
+		Seconds int    `json:"seconds"`
+	} `json:"shots"`
+}
+
+func (b sceneBody) request() generate.Request {
+	shots := []generate.Scene{{Prompt: b.Prompt, Seconds: b.Seconds}}
+	if len(b.Shots) > 0 {
+		shots = make([]generate.Scene, len(b.Shots))
+		for i, shot := range b.Shots {
+			shots[i] = generate.Scene{Prompt: shot.Prompt, Seconds: shot.Seconds}
+		}
+	}
+	return generate.Request{
+		Scenes:        shots,
+		AspectRatio:   b.AspectRatio,
+		Sound:         b.Sound,
+		NotifyEmail:   b.NotifyEmail,
+		ImageMediaID:  b.ImageMediaID,
+		PersonMediaID: b.PersonMediaID,
+		VoiceMediaID:  b.VoiceMediaID,
+		Look:          strings.TrimSpace(b.Look),
+		PlaceMediaIDs: b.PlaceMediaIDs,
+		OnScreen:      b.OnScreen,
+	}
+}
+
+func (b sceneBody) files() []string {
+	var ids []string
+	for _, id := range append([]string{b.ImageMediaID, b.PersonMediaID, b.VoiceMediaID}, b.PlaceMediaIDs...) {
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// previewScene shows the person exactly what a checked clip will send, with
+// nothing made, uploaded or paid for.
+func (a *App) previewScene(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	var req sceneBody
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if len(req.PlaceMediaIDs) > generate.MaxPlacePhotos || !a.ownsAll(r.Context(), identity.UserID, req.files()) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "a picture or voice in this request is not one of your files")
+		return
+	}
+	shown, err := a.deps.Scenes.Preview(r.Context(), identity.UserID, req.request())
+	switch {
+	case errors.Is(err, generate.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
+	case err != nil:
+		writeInternal(w, r, err)
+	default:
+		writeData(w, http.StatusOK, shown)
+	}
 }
 
 func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
@@ -23,54 +110,11 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		writeUnauthorized(w)
 		return
 	}
-	var req struct {
-		Prompt       string `json:"prompt"`
-		Seconds      int    `json:"seconds"`
-		AspectRatio  string `json:"aspect_ratio"`
-		Sound        bool   `json:"sound"`
-		NotifyEmail  bool   `json:"notify_email"`
-		ImageMediaID string `json:"image_media_id"`
-		// PersonMediaID is a photo of the person the user picked, kept in every shot.
-		PersonMediaID string `json:"person_media_id"`
-		// VoiceMediaID is a recording of that person, so the words said in the clip are in their voice.
-		VoiceMediaID string `json:"voice_media_id"`
-		// Look says who is on camera and where, the same for every part of a long video.
-		Look string `json:"look"`
-		// PlaceMediaIDs are the person's own photos of the real place the clip is set in.
-		PlaceMediaIDs []string `json:"place_media_ids"`
-		// ReferenceMediaID is a video whose camera moves the clip copies, from ReferenceStart seconds in.
-		ReferenceMediaID string  `json:"reference_media_id"`
-		ReferenceStart   float64 `json:"reference_start"`
-		// Shots, when given, are the planned cuts of the clip, each with its own
-		// description and length; they replace prompt and seconds.
-		Shots []struct {
-			Prompt  string `json:"prompt"`
-			Seconds int    `json:"seconds"`
-		} `json:"shots"`
-	}
+	var req sceneBody
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	shots := []generate.Scene{{Prompt: req.Prompt, Seconds: req.Seconds}}
-	if len(req.Shots) > 0 {
-		shots = make([]generate.Scene, len(req.Shots))
-		for i, shot := range req.Shots {
-			shots[i] = generate.Scene{Prompt: shot.Prompt, Seconds: shot.Seconds}
-		}
-	}
-	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, generate.Request{
-		Scenes:           shots,
-		AspectRatio:      req.AspectRatio,
-		Sound:            req.Sound,
-		NotifyEmail:      req.NotifyEmail,
-		ImageMediaID:     req.ImageMediaID,
-		PersonMediaID:    req.PersonMediaID,
-		VoiceMediaID:     req.VoiceMediaID,
-		Look:             strings.TrimSpace(req.Look),
-		PlaceMediaIDs:    req.PlaceMediaIDs,
-		ReferenceMediaID: req.ReferenceMediaID,
-		ReferenceStart:   req.ReferenceStart,
-	}, r.Header.Get("Idempotency-Key"))
+	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, req.request(), r.Header.Get("Idempotency-Key"))
 	switch {
 	case errors.Is(err, generate.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
@@ -98,7 +142,7 @@ func (a *App) sceneQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 		return
 	}
-	credits, err := a.deps.Scenes.Quote(r.Context(), seconds, r.URL.Query().Get("sound") == "1", r.URL.Query().Get("reference") == "1")
+	credits, err := a.deps.Scenes.Quote(r.Context(), seconds, r.URL.Query().Get("sound") == "1")
 	if err != nil {
 		if !writeCreditError(w, err) {
 			writeInternal(w, r, err)

@@ -13,6 +13,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// proven is a sign-in with a code from the person's inbox, which welcome credits wait for.
+var proven = accounts.RegistrationDetails{EmailProven: true}
+
 func TestWelcomeCreditsAreNotGivenAgainToTheSameEmailOnANewAccount(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -21,7 +24,7 @@ func TestWelcomeCreditsAreNotGivenAgainToTheSameEmailOnANewAccount(t *testing.T)
 	email := uuid.NewString() + "@example.com"
 
 	first := uuid.NewString()
-	if _, err := acc.Active(ctx, first, email, "Sam"); err != nil {
+	if _, err := acc.ActiveWithDetails(ctx, first, email, "Sam", proven); err != nil {
 		t.Fatal(err)
 	}
 	if balance, _ := svc.Balance(ctx, first); balance != 300 {
@@ -37,7 +40,7 @@ func TestWelcomeCreditsAreNotGivenAgainToTheSameEmailOnANewAccount(t *testing.T)
 	}
 
 	second := uuid.NewString()
-	if _, err := acc.Active(ctx, second, email, "Sam"); err != nil {
+	if _, err := acc.ActiveWithDetails(ctx, second, email, "Sam", proven); err != nil {
 		t.Fatal(err)
 	}
 	if balance, _ := svc.Balance(ctx, second); balance != 0 {
@@ -52,7 +55,7 @@ func TestSignupGrantAppliedOnceAcrossRequests(t *testing.T) {
 	acc := accounts.NewService(NewProfileStore(pool)).WithGranter(svc)
 	id := uuid.NewString()
 	for range 3 {
-		if _, err := acc.Active(ctx, id, id+"@example.com", "G"); err != nil {
+		if _, err := acc.ActiveWithDetails(ctx, id, id+"@example.com", "G", proven); err != nil {
 			t.Fatal(err)
 		}
 	}

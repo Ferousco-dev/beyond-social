@@ -19,6 +19,7 @@ import { mediaRef } from "../lib/media-ref";
 import { useStudio } from "../store/editor-store";
 import { outcomeUnknown } from "@/features/generate-form/attempt";
 import { GenerationProgress } from "./generation-progress";
+import { LongVideoFix } from "./long-video-fix";
 import { LongVideoRetry } from "./long-video-retry";
 
 type Parts = readonly LongPart[];
@@ -163,6 +164,12 @@ export function LongVideoJob() {
     rememberStart();
     placeArrivedParts();
     void follow();
+    const stopped = useStudio.getState().history.present.generation;
+    if (stopped?.state === "failed" && stopped.longVideoId) {
+      void longVideoStatus(stopped.longVideoId).then((result) => {
+        if (result.ok) setVideo(result.video);
+      });
+    }
   });
 
   if (!generation || parts.length === 0) return null;
@@ -170,6 +177,7 @@ export function LongVideoJob() {
   const total = videoSeconds(parts);
   const complete = generation.state === "completed";
   const failed = generation.state === "failed";
+  const current = video && video.id === generation.longVideoId ? video : null;
   const paused = video?.state === "paused";
   const progress = video?.progress ?? (done / parts.length) * 100;
 
@@ -191,6 +199,12 @@ export function LongVideoJob() {
               ? video.message
               : problem ?? `${done} of ${parts.length} parts on your timeline. You can close this page.`}
         </p>
+        {!complete && !failed && current?.trouble ? (
+          <p role="alert" className="mt-1 text-sm font-medium text-destructive">
+            {current.trouble}
+          </p>
+        ) : null}
+        {!complete && current ? <LongVideoFix parts={parts} video={current} /> : null}
         {failed ? (
           <LongVideoRetry
             key={generation.jobId}

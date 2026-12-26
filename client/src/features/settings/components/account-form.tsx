@@ -8,7 +8,7 @@ import { updateProfile } from "../actions";
 import { Spinner } from "@/components/ui/spinner";
 
 const FIELD =
-  "mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-1.5 w-full rounded-lg border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus-visible:outline-none";
 
 /** Referenced by the name field, so a rejection is announced with it. */
 const MESSAGE_ID = "account-form-message";

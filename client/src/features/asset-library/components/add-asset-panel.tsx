@@ -29,6 +29,7 @@ type VoiceWay = "record" | "phone" | "upload";
 export function AddAssetPanel({
   initialKind,
   lockKind = false,
+  kinds = ASSET_KINDS,
   groups = [],
   initialGroupId = null,
   onAdd,
@@ -38,6 +39,8 @@ export function AddAssetPanel({
   initialKind: AssetKind;
   /** Opened from a single kind's tab, so there is nothing to choose. */
   lockKind?: boolean;
+  /** What can be added here, such as only a face or a voice for a person. */
+  kinds?: readonly AssetKind[];
   groups?: readonly LibraryGroup[];
   /** Opened from a group, so the asset goes into it unless changed. */
   initialGroupId?: string | null;
@@ -102,7 +105,7 @@ export function AddAssetPanel({
   return (
     <section
       aria-label="Add an asset"
-      className="rounded-xl border border-hairline bg-paper p-4 sm:p-5"
+      className="rounded-2xl bg-paper p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -115,7 +118,7 @@ export function AddAssetPanel({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -127,7 +130,7 @@ export function AddAssetPanel({
           role="group"
           aria-label="Kind"
         >
-          {ASSET_KINDS.map((item) => (
+          {kinds.map((item) => (
             <Chip
               key={item}
               selected={kind === item}
@@ -257,7 +260,7 @@ export function AddAssetPanel({
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={labelId} className="text-sm font-medium text-ink">
-            Label
+            Name
           </label>
           <input
             id={labelId}
@@ -265,7 +268,7 @@ export function AddAssetPanel({
             onChange={(event) => setLabel(event.target.value)}
             maxLength={60}
             placeholder={meta.example}
-            className="h-11 rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
+            className="h-11 rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30"
           />
           {groups.length > 0 && !byPhone ? (
             <div className="mt-1 flex flex-col gap-1.5">
@@ -290,7 +293,7 @@ export function AddAssetPanel({
               }}
               className="btn btn-primary btn-md mt-auto"
             >
-              Add to library
+              Add
             </button>
           )}
         </div>

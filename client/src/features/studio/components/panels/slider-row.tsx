@@ -86,7 +86,7 @@ export function Section({
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {onReset ? (
-          <button type="button" aria-label={`Reset ${title.toLowerCase()}`} title="Reset" onClick={onReset} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+          <button type="button" aria-label={`Reset ${title.toLowerCase()}`} title="Reset" onClick={onReset} className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none">
             <RotateIcon />
           </button>
         ) : null}

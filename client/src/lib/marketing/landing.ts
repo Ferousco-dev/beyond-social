@@ -73,7 +73,7 @@ export const LANDING_FAQ: readonly FaqItem[] = [
   {
     question: "How do I make TikTok videos with AI?",
     answer:
-      "Sign up, pick one of your weekly ideas or describe your own, choose who appears in it, and make the video. Edit it by chat if you like, then schedule it straight to TikTok.",
+      "Sign up, pick a ready idea or describe your own, choose who appears in it, and make the video. Edit it by chat if you like, then schedule it straight to TikTok.",
   },
   {
     question: "Can I copy the style of a trending video?",

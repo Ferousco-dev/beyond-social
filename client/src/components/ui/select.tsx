@@ -17,7 +17,7 @@ const EMPTY = "__empty__";
 const fromRadix = (value: string): string => (value === EMPTY ? "" : value);
 
 const triggerClass =
-  "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-hairline bg-paper px-3 text-left text-sm font-normal text-ink transition-colors hover:bg-cloud/50 focus:outline-none focus-visible:border-ink/30 focus-visible:ring-4 focus-visible:ring-ink/5 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive data-[placeholder]:text-ink-soft";
+  "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-hairline bg-paper px-3 text-left text-sm font-normal text-ink transition-colors hover:bg-cloud/50 focus:outline-none focus-visible:border-ink/30 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive data-[placeholder]:text-ink-soft";
 
 /**
  * The app's dropdown, in place of the browser's own.

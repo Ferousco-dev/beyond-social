@@ -41,6 +41,23 @@ func (s *MediaStore) Get(ctx context.Context, userID, id string) (media.Item, er
 	return scanMedia(s.pool.QueryRow(ctx, `select `+mediaColumns+` from public.media where id = $1 and user_id = $2`, id, userID))
 }
 
+func (s *MediaStore) GetMany(ctx context.Context, userID string, ids []string) ([]media.Item, error) {
+	rows, err := s.pool.Query(ctx, `select `+mediaColumns+` from public.media where user_id = $1 and id = any($2::uuid[])`, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]media.Item, 0, len(ids))
+	for rows.Next() {
+		item, err := scanMedia(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 func (s *MediaStore) MarkReady(ctx context.Context, id string, size int64) error {
 	_, err := s.pool.Exec(ctx, `update public.media set ready_at = coalesce(ready_at, now()), size_bytes = $2 where id = $1`, id, size)
 	return err

@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 
+import { MAX_IDEA } from "./types";
+
 const briefSchema = z.object({
   title: z.string(),
   objective: z.string(),
@@ -52,15 +54,18 @@ export type AutofillResult = { readonly ok: true; readonly brief: Brief } | { re
  * Asks the AI to fill the whole form from a sentence or two, capped per hour by
  * the server. `attachments` are uploaded photos or videos it looks at first;
  * `hookKind` is how the video opens, empty for the AI's pick. `seriesId` makes
- * it the next episode of that series, written from the story so far.
+ * it the next episode of that series, written from the story so far. The same
+ * `key` gets the same answer back, charged once. `assets` are the saved files in
+ * this video, so only the notes of the assets they come from are read.
  */
-export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = [], hookKind = "", seriesId = ""): Promise<AutofillResult> {
+export async function autofillVideo(idea: string, seconds = 0, attachments: readonly string[] = [], hookKind = "", seriesId = "", key = "", assets: readonly string[] = []): Promise<AutofillResult> {
   const text = idea.trim();
-  if (text === "" || text.length > 2000) return { ok: false, message: "Describe your video in a sentence or two." };
+  if (text === "" || text.length > MAX_IDEA) return { ok: false, message: "Describe your video in a sentence or two." };
   if (!isGoApiConfigured()) return { ok: false, message: "This is not available right now. Fill it in yourself." };
   const result = await goApi("/api/v1/compose/brief", z.object({ data: briefSchema }), {
     method: "POST",
-    body: { idea: text, ...(seconds > 0 ? { seconds } : {}), ...(attachments.length > 0 ? { attachments } : {}), ...(hookKind ? { hook_kind: hookKind } : {}), ...(z.string().uuid().safeParse(seriesId).success ? { series_id: seriesId } : {}) },
+    ...(z.string().uuid().safeParse(key).success ? { headers: { "Idempotency-Key": key } } : {}),
+    body: { idea: text, ...(seconds > 0 ? { seconds } : {}), ...(attachments.length > 0 ? { attachments } : {}), ...(hookKind ? { hook_kind: hookKind } : {}), ...(z.string().uuid().safeParse(seriesId).success ? { series_id: seriesId } : {}), ...(assets.length > 0 ? { asset_ids: assets } : {}) },
     timeoutMs: attachments.length > 0 ? 120_000 : 60_000,
   });
   if (result.ok) return { ok: true, brief: result.data.data };

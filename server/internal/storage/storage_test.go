@@ -133,3 +133,21 @@ func TestOwnObjectRecognisesOnlySignedLinksOnItsOwnHost(t *testing.T) {
 		}
 	}
 }
+
+func TestSignedURLsSignsAListInOneRequestAndLeavesOutWhatIsGone(t *testing.T) {
+	calls := 0
+	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPost || r.URL.Path != "/storage/v1/object/sign/user-media" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`[{"error":null,"path":"u1/a.jpg","signedURL":"/object/sign/user-media/u1/a.jpg?token=x"},{"error":"gone","path":"u1/b.jpg","signedURL":null}]`))
+	})
+	links, err := c.SignedURLs(context.Background(), "user-media", []string{"u1/a.jpg", "u1/b.jpg"}, time.Hour)
+	if err != nil || calls != 1 || len(links) != 1 || !strings.HasSuffix(links["u1/a.jpg"], "/storage/v1/object/sign/user-media/u1/a.jpg?token=x") {
+		t.Fatalf("%v %v after %d calls", links, err, calls)
+	}
+	if _, err := c.SignedURLs(context.Background(), "user-media", []string{"../x"}, time.Hour); !errors.Is(err, ErrBadPath) {
+		t.Fatalf("a bad path was sent: %v", err)
+	}
+}

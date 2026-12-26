@@ -4,6 +4,9 @@
  * the line that says what the ideas were based on.
  */
 
+/** Off by the owner, 25 Dec 2026: New Video shows only the ready ideas. Turn it on to bring "Plan my week" back. */
+export const WEEKLY_IDEAS: boolean = false;
+
 export const WEEK_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -80,7 +83,7 @@ export function basisLine(basis: Basis): string {
 
 export function lengthLabel(seconds: number | undefined): string | null {
   if (!seconds || seconds <= 0) return null;
-  return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)} min`;
+  return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 30) / 2} min`;
 }
 
 const PLATFORM_NAMES: Readonly<Record<string, string>> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube Shorts" };

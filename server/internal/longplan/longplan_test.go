@@ -167,3 +167,28 @@ func TestAPartSaidToCameraHoldsFewerWordsThanOneHeardOverPictures(t *testing.T) 
 		}
 	}
 }
+
+func TestAPlanOverThreeMinutesIsRefusedBeforeTheModelIsAsked(t *testing.T) {
+	seconds := make([]int, MaxSeconds/MaxPartSeconds+1)
+	for i := range seconds {
+		seconds[i] = MaxPartSeconds
+	}
+	if _, err := (&Planner{}).Plan(context.Background(), Input{Story: "A tour", Seconds: seconds}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a plan of %d seconds gave %v, want ErrInvalid", MaxPartSeconds*len(seconds), err)
+	}
+}
+
+func TestAChangeRewritesTheWordsRoomByRoom(t *testing.T) {
+	model := &systemStub{stubModel: stubModel{reply: `{"parts":[{"shows":"Ada","says":"Come in.","on_camera":true},{"shows":"The kitchen","says":"Morning sun.","on_camera":true}]}`}}
+	in := Input{Story: "Come in, everyone.\nThe kitchen gets the morning sun.", Seconds: []int{5, 5}, Rooms: []string{"Ada", "Kitchen"}, Change: "make it shorter"}
+	if _, err := New(model).Plan(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(model.user, "Part 2 shows: Kitchen") || !strings.Contains(model.user, "make it shorter") || !strings.Contains(model.system, "Keep every fact") || !strings.Contains(model.system, "Never talk about one room over a picture of another") {
+		t.Fatalf("the model was not told the rooms and the change: %s\n%s", model.system, model.user)
+	}
+	in.Change = strings.Repeat("a", MaxChangeRunes+1)
+	if _, err := New(model).Plan(context.Background(), in); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an endless change gave %v, want ErrInvalid", err)
+	}
+}

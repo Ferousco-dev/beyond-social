@@ -1,4 +1,5 @@
 export interface DashboardUser {
+  id: string;
   readonly name: string;
   readonly email: string;
   readonly initials: string;
@@ -12,6 +13,10 @@ export interface DashboardUser {
   readonly isAdmin: boolean;
   /** A renewal payment failed; the card needs updating. */
   readonly paymentFailing?: boolean;
+  /** They typed the code we emailed. Making a video needs it. */
+  readonly emailVerified: boolean;
+  /** They added themselves and a property. The product stays closed until then. */
+  readonly setupDone: boolean;
 }
 
 export interface SidebarProject {

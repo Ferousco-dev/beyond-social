@@ -1,31 +1,11 @@
 import { type ReactNode } from "react";
 
-import { CardArt } from "@/features/new-video/components/card-art";
-import { NEW_VIDEO_OPTIONS } from "@/features/new-video/options";
-
-/**
- * New Video while its page loads: the same title and starting points, so
- * coming Back here looks finished at once and the cards only become clickable.
- */
+/** New Video while its page loads: the box, already in its place. */
 export default function NewVideoLoading(): ReactNode {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">New Video</h1>
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-        {NEW_VIDEO_OPTIONS.map((item) => (
-          <li key={item.id}>
-            <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-hairline bg-paper text-left">
-              <span className="block h-32 w-full bg-cloud/70 px-3 pt-3 sm:h-40">
-                <CardArt id={item.id} />
-              </span>
-              <span className="block p-3.5 sm:p-4">
-                <span className="block text-sm font-semibold text-ink">{item.title}</span>
-                <span className="mt-1 block text-xs leading-relaxed text-ink-soft">{item.body}</span>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-12 pt-[clamp(2.5rem,16vh,10rem)]" aria-busy>
+      <div className="mx-auto mb-7 h-10 w-80 max-w-full rounded-full bg-cloud" />
+      <div className="h-40 rounded-3xl border border-hairline bg-cloud" />
     </div>
   );
 }

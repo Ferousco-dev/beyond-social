@@ -25,6 +25,21 @@ func (f *fakeLibraryGroups) CreateGroup(_ context.Context, _, name string) (asse
 func (f *fakeLibraryGroups) RenameGroup(_ context.Context, _, id, name string) (assetlib.Group, error) {
 	return assetlib.Group{ID: id, Name: name}, nil
 }
+func (f *fakeLibraryGroups) NoteGroup(_ context.Context, _, id, about string) (assetlib.Group, error) {
+	return assetlib.Group{ID: id, About: about}, nil
+}
+func (f *fakeLibraryGroups) ShareVoice(_ context.Context, _, id string, shared bool) (assetlib.Group, error) {
+	return assetlib.Group{ID: id, SharedVoice: shared}, nil
+}
+func (f *fakeLibraryGroups) SaveReference(_ context.Context, _, id string, ref assetlib.Reference) ([]assetlib.Group, error) {
+	return []assetlib.Group{{ID: id, Reference: &ref}}, nil
+}
+func (f *fakeLibraryGroups) RemoveReference(_ context.Context, _, id string) (assetlib.Group, error) {
+	return assetlib.Group{ID: id}, nil
+}
+func (f *fakeLibraryGroups) ShareReference(_ context.Context, _, id string, shared bool) (assetlib.Group, error) {
+	return assetlib.Group{ID: id, SharedReference: shared}, nil
+}
 func (f *fakeLibraryGroups) DeleteGroup(context.Context, string, string) error {
 	return assetlib.ErrGroupNotFound
 }
@@ -69,6 +84,28 @@ func TestLibraryGroupRoutes(t *testing.T) {
 	}
 	if res := groupRequest(t, app, app.assignLibraryGroup, "PUT", "/x", asset, `{"group_id":""}`); res.Code != http.StatusOK || f.assigned[1] != "u1/"+asset+"/" {
 		t.Fatalf("ungroup: %d %v", res.Code, f.assigned)
+	}
+
+	if res := groupRequest(t, app, app.shareLibraryGroupVoice, "PUT", "/x", group, `{"shared":false}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"shared_voice":false`) {
+		t.Fatalf("voice off: %d %s", res.Code, res.Body)
+	}
+	if res := groupRequest(t, app, app.shareLibraryGroupVoice, "PUT", "/x", group, `{}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("an empty request took the voice off: %d", res.Code)
+	}
+
+	for body, want := range map[string]int{
+		`{"url":"https://www.tiktok.com/@a/video/1?x=2","key":"abcdefgh"}`:                    http.StatusOK,
+		`{"url":"https://vm.tiktok.com/Zabc/","key":"abcdefgh"}`:                              http.StatusOK,
+		`{"url":"https://evil.example/video/1","key":"abcdefgh"}`:                             http.StatusBadRequest,
+		`{"url":"javascript:alert(1)","key":"abcdefgh"}`:                                      http.StatusBadRequest,
+		`{"url":"https://www.tiktok.com/@a/video/1","key":"abcdefgh","media_id":"not-an-id"}`: http.StatusBadRequest,
+	} {
+		if res := groupRequest(t, app, app.saveLibraryGroupReference, "PUT", "/x", group, body); res.Code != want {
+			t.Fatalf("save reference %s: %d, want %d", body, res.Code, want)
+		}
+	}
+	if res := groupRequest(t, app, app.shareLibraryGroupReference, "PUT", "/x", group, `{"shared":false}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"shared_reference":false`) {
+		t.Fatalf("reference off: %d %s", res.Code, res.Body)
 	}
 
 	off := &App{deps: Deps{}}

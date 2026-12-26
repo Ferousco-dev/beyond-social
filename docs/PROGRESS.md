@@ -5,6 +5,144 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## One box for New Video (25 Dec 2026, local only, not tested on screen)
+
+- Setup, Assets and New Video are being rebuilt on `feat/onboarding`. Assets is one card per asset, each with a face, voice, photos, videos and notes.
+- New Video is one box: the words, + for assets or a reference video, the length, and send. The four starting options and the saved-person screen are gone. Discover keeps the trending search.
+- The length picked in the box is now the length the script is written for.
+- Next: one paid test of a room clip and a talking clip, asked for first.
+- Still to do before a pull request: `client/e2e` presses the old buttons and the old sign-up.
+
+### Scripts that sound human, 26 Dec 2026 (local only)
+
+- The first real 8-second video was made: two clips of 4 seconds, 328 kie credits ($1.64), about 5 minutes, both made at the same time. The WAV voice was accepted.
+- The words heard in the reference now reach the script writer, which follows how that person talks. Before, they were heard and thrown away.
+- Rooms are shown with "Here is the kitchen", never "step into". The humanizer rules are written into every prompt for spoken lines.
+- Each line is given its word limit, and one that is too long is written again once. Before, it fell back to the script cut evenly.
+- A room with nobody in it gets one small, slow camera move inside its photo.
+- Checked: tests, and real Gemini on the real reference and asset. Not checked: a new real clip.
+- Next: lip-sync and voice (own recorded lines, closer talking shots, better recording), and the page's time estimate, which is far too short.
+
+### Auto length, real cuts, and the exact text sent, 26 Dec 2026 (local only)
+
+- The length starts on Auto, the first stop on the slider, with a slow light in the bar. Picking a length keeps it exactly, from 5 seconds to 3 minutes.
+- The video is cut where Gemini saw cuts in the reference. Clips are 4 to 15 seconds, because the video model makes nothing shorter than 4. With no reference a clip runs about 6 seconds.
+- A video of 3 minutes holds 24 clips at most, so its clips run about 8 seconds.
+- Each line on the confirm page opens to show its pictures, voice and the whole prompt, as they are sent. It updates as the line is edited.
+- Editing a line, changing its picture or removing it sends the video to Gemini, which makes the rest fit. Undo brings back what was typed. It is free, up to 120 edits an hour.
+- The New Video box shows how much of its 1,200 characters is used.
+- Checked: tests and guards, and the slider, Auto, the panel and an edit on the local site with practice services. The practice Gemini hands edits back unchanged. Not checked: real Gemini cuts or edits, or a real clip.
+- Next: the owner tries it locally, then one paid test of about 8 seconds.
+
+### You inside the rooms, and no waiting for our check, 26 Dec 2026 (local only)
+
+- When the reference shows someone on camera, the person is filmed inside the property's room: the face photo and the room photo go to Seedance together. The face photo no longer takes a line of its own then. The confirm page shows a small face on those pictures.
+- A finished clip is handed over at once. Our check watches it afterwards and only keeps the faults it saw. It no longer holds the clip up to 75 seconds, makes it a second time or gives credits back.
+- A clip that was being made a second time when this goes live keeps its first version.
+- Checked: all tests and guards, database tests, and the confirm page on the local site. Not checked: a real clip, so how well Seedance keeps the room around the person is unknown.
+- Next: one small paid test clip, when the owner says so.
+
+### The video follows the reference, not the face, 26 Dec 2026 (local only)
+
+- "Import your own" and the property step of setup ask for a reference video. It is optional. At setup it goes on the person, so every asset follows it.
+- Gemini watches a link or file once per person. The result stays in our database, so pasting the same link again does not watch or charge again.
+- The lines follow the reference: the person where it shows someone on camera, the rooms everywhere else. A reference with nobody on camera keeps the person's line for the end.
+- The clip prompt no longer says "opens as in Picture 1". The photo is only who the person is. Pictures are named "Image 1" and the voice "Audio 1", spoken words are in double quotes, and subtitles, logos and invented things are ruled out, as Seedance's own guide advises.
+- The script writer now reads up to 4,000 characters (was 2,000), so a long prompt no longer cuts off the reference.
+- Checked: all tests and guards, the Import sheet on screen, and adding and removing a reference at setup on the local site. Not checked: a real clip from kie, and saving a reference from the Import sheet.
+- Next: agree the rules Gemini follows from the box to the finished video.
+
+### A reference video and a note for each asset, 26 Dec 2026 (local only)
+
+- A reference video is saved on the asset (migration 076). The first one added is in every asset. The x takes it off that asset only, "Add a reference" gives it another, and "Use my reference" puts the shared one back.
+- New Video brings the asset's reference into the box, and the "Copy a video you like?" step is skipped. Removing it in the box is for that video only.
+- Gemini watches it once and writes the moves into each line. Seedance gets those words, never the video, so the price per second does not change.
+- A watch that failed can be tried again. Before, the same video failed for good.
+- Copies of other people's videos are deleted after a day. One saved on an asset is kept until it is taken off.
+- Fixed: the script writer was given the notes of every asset. It now gets only the notes of the assets in the video.
+- Tried in the app with a fake TikTok link: add, shown on two assets, off on one, reload, and in the New Video box. Not tried: a real link, the real Gemini, or a real clip.
+
+### A voice for each asset, 26 Dec 2026 (local only)
+
+- Every asset starts with the voice saved at setup. The x takes it off that asset only (`library_groups.shared_voice`, migration 075). "Add a voice" gives it another, and "Use my voice" puts the first one back.
+- An asset's own voice takes over once its consent is given. Until then the person's voice stays.
+- A video speaks in the voice of the asset it starts with. Picking another asset brings that asset's voice, or none.
+- A voice recorded on the phone goes into the asset it was recorded for. Before, it landed in "Other files".
+- Fixed: Seedance 2.0 takes a voice of up to 15 seconds and our reading script is about a minute, so a recording made with it was dropped and the model made up a voice. It is now cut to fit.
+- With no voice on an asset, Seedance makes one up for each clip, so it can change between clips.
+- Tried in the app: take off, reload, open the add form, put back. Not tried: recording a new voice, the phone, or a real clip.
+
+### Confirm page and video maker, 25 Dec 2026 (local only, no paid clip made yet)
+
+- The confirm page shows the person and their voice once at the top, with the shape and length beside them. Each line has its photo in the chosen shape, the words, what happens on screen, and its seconds. Closing the length slider rewrites the words for the new length, with Undo.
+- What is read is what is sent: no model rewrites the shot (`generate/checked.go`).
+- A line on the person's photo is them talking. A line on any other photo is that photo alone, with their voice over it (`on_screen`: `person` or `place`).
+- No light is made up and no picture is drawn, on every video model. The light and the room come from the photo.
+- All clips are handed to the server when Make video is pressed. Before, that waited for the editor page, so leaving early made only the first clip. The editor asks again with the same key, so it is one purchase.
+- Tried with the fake providers: 4 of 4 clips started, each from its own photo.
+- A refresh keeps the script. A refresh while it is being written gets the same script back and is charged once (`brief_replays.go`). An API restart or 15 minutes forgets it.
+- Weekly ideas are switched off (`WEEKLY_IDEAS`), code kept.
+- Not known: how the room clips and the voice over them look from the real Seedance. That needs one paid test, asked for first. Kling opens on the real photo but does not take the recorded voice this way.
+
+### Reference step, 25 Dec 2026 (local only)
+
+- After Make video in the box, one step asks "Copy a video you like?" with Skip. One field takes a pasted link or words to search on TikTok, Instagram or YouTube. A link added from the + menu skips the step, and so do the person's own videos.
+- Gemini watches the picked video and writes its camera moves into each line. The confirm page plays the matching piece beside the person's own photo. Tapping the photo swaps it.
+- The reference is never sent to kie and the price does not change.
+- Tried with the fake providers: search, pick, watch, confirm page. Not known: how closely a real clip follows the written moves. That needs the paid test.
+
+### Speed pass, 25 Dec 2026 (local only)
+
+- Code sent on first open, in kB: sign in 278 to 192, sign up 278 to 192, onboarding 256 to 190, New Video 327 to 242, confirm page 340 to 275, Assets 333 to 247, Discover 288 to 223, editor 370 to 298, Projects 206 to 186.
+- The project list no longer opens every project's document. With 60 large projects the query went from 23 ms to 0.2 ms. The sidebar and the page share one read.
+- Files are looked up with one query and signed with one call, however many there are. A link is reused for ten minutes, so pictures come from the browser's saved copy after a reload.
+- The confirm page takes the credit balance from the account read and no longer asks for it twice.
+- Held by the guard `no-heavy-first-load`, `view_links_test.go`, `storage_test.go` and `media_test.go`.
+- Not measured on the live site. A few small tables have foreign keys without an index; adding them needs a migration and the owner's yes.
+
+### Faster local site, 25 Dec 2026 (local only)
+
+- Every page in development loaded about 14,000 modules, because the whole icon pack and the whole logo pack came along. `next.config.ts` now loads only the icons in use, and the five platform logos live in `components/brand/platform-marks.ts`.
+- Held by the guard `no-whole-logo-pack` and `platform-marks.test.ts`.
+
+### Seedance by default, 25 Dec 2026 (local only)
+
+- With no model picked in admin, clips are made by Seedance 2.0. It was Kling 3.0. A clip under 4 seconds still goes to Kling 3.0.
+- The pricing page's "about N videos" uses the Seedance price, so it shows fewer than before.
+- At deploy: check the saved model in admin. A saved choice wins over this default.
+
+### New Video page, 25 Dec 2026 (local only)
+
+- Picked assets: the person and their voice share one pill, and the photos are a numbered stack in the order they play. The assets popup uses the same numbers.
+- The + menu has Use assets, Reference video (links only) and Import your own. Import asks for what setup asks for: a name, 3 or more named photos, videos if any, and notes.
+- Ideas play short films from the person's own photos. Each one fills the box with a full brief: opening, middle, ending, voice and true facts only. The box takes 1,200 characters.
+- Length is a slider from 15 seconds to 3 minutes. Beside it is the shape: tall, wide or square, each shown on the person's own photo. Tall to start with.
+- The saved video bar is gone from New Video and Assets. The unfinished video is in the sidebar.
+- Light opens in a circle from the switch and closes back into it for dark, in 480ms (`client/src/lib/theme-wave.ts`).
+- Text fields have one thin border and no glow (guard `no-field-glow`). Picture links renew before they expire.
+- The email code notice is a small floating pill with one button, not a bar across the page. Send again is in the box it opens.
+- The saved assets are read with the page, so the box is filled straight after a reload. A placeholder shows while they arrive, and Try again if they fail.
+- No outline around the length slider (guard `no-slider-outline`).
+- Small round icon buttons go grey on focus instead of a blue ring (guard `no-icon-button-ring`).
+- Opening a page shows a small light sliding across the top, not a bar that pretends to know how much is left.
+- The Assets loading shapes match the page: one card with a face, photos, the add square, a voice and notes.
+- WhatsApp help button at the bottom right. The menu under the Beyond Social name is gone.
+
+- `e2e/local.sh real` runs the same local data with the real video AI. It reads
+  only the kie.ai, Gemini and Apify keys from `server/.env`, asks for any that
+  is missing, and saves none. Every video made there spends kie credits. `e2e/local.sh up`
+  goes back to practice. Real download, watching and script writing work with it.
+- A person's voice is sent to the video model as WAV. It was sent as AAC, which
+  the model refuses, so every clip with a saved voice failed. **Live has the same
+  bug until the next deploy.** Not yet seen working in a real clip.
+- A refused clip stops at once instead of being tried three times. The editor
+  says which part failed while the rest is still being made, and a button opens
+  Assets at the voice, face or room photo to change. Try again then uses the new
+  file. Seen on screen up to the open recorder; the upload and return were not
+  clicked through.
+- A photo just added to an asset keeps showing instead of going blank until a
+  reload. Not yet checked on screen.
+
 ## Credit policy (server-side, verified)
 
 - Append-only `credit_ledger` + `credit_balances` (migration `011_credits.sql`).
@@ -65,16 +203,10 @@ Quick checks only (TEST-6): typecheck, lint, guards, the form tests. Not checked
 
 ### Copy a reference video (25 Dec 2026)
 
-Branch `feat/reference-video-match`. Seetoh asked for one option, with the reference always sent to kie.
+Sending the reference to kie at double price (#73, still what the live site runs) is removed on `feat/onboarding`. See "Reference step" above and RULE.md VIDEO-22 and VIDEO-23.
 
-- Gemini watches a reference video closer: 3 frames a second instead of 1, long thinking, and for every shot it writes the framing, the camera move, what the presenter does, the words and the cut. The form's scenes now carry those details.
-- A linked TikTok or Instagram reference is kept in the person's storage when Gemini watches it. YouTube links are not downloaded, so they cannot be copied this way.
-- When a picked person's video is made from a reference, every Seedance part is sent its own stretch of it: a part a third of the way in copies from a third of the way into the reference. ffmpeg cuts it silent, at 30 frames a second and about 900,000 pixels. Seedance is told to copy only the moves.
-- Those clips cost double, on the form, on the review and in the charge. Kling and clips without a picked person are never sent it and never doubled. kie bills a reference at a lower rate a second for the reference plus the clip, so double still leaves a margin.
-- A reference that cannot be read or cut fails the part, which refunds it.
-- No database change: the reference rides on each part's saved JSON.
-
-Not checked: any real clip (nothing was generated), the form in a browser, a real TikTok download, and Seedance actually following the moves. Property tours made over the agent's own footage do not use Seedance, so they do not use the reference.
+- Gemini watches a reference at 3 frames a second and writes, for every shot, the framing, the camera move, what the presenter does, the words and the cut.
+- A linked TikTok or Instagram reference is kept in the person's storage when Gemini watches it. YouTube links are not downloaded, so no piece of them plays beside the lines.
 
 The hero video is blurry because it is 1280 by 800 at about 200 kbps. Re-encoding it cannot bring detail back: it needs the original recordings, or a new one.
 
@@ -82,7 +214,7 @@ The hero video is blurry because it is 1280 by 800 at about 200 kbps. Re-encodin
 
 Branch `fix/seedance-lips-and-framing`. Read through how a video is made, then fixed what pushed it toward looking fake or off-product. Nothing generated.
 
-- Lips: a clip where the person talks is now checked for lips that miss the words on Seedance too, not only Kling. A failed check remakes the clip once for free, so this can cost more kie credits.
+- Lips: a clip where the person talks is now checked for lips that miss the words on Seedance too, not only Kling. Since 26 Dec 2026 a failed check no longer remakes the clip.
 - Framing: the shot writer is told a real tour's camera distance and keeps it, and the shot is no longer also called "handheld".
 - Wording: the script and caption writers write for a property agent showing a home, not a small business selling a product.
 - Pace: words said to camera are capped at 2 a second plus two (32 in 15 seconds, was 39), on the server, the plan review and the tour's own word cutting. Words heard over pictures stay at 2.5.

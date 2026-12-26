@@ -16,9 +16,6 @@ import (
 
 func (p *Processor) submit(ctx context.Context, job jobs.Job) {
 	firstStage, firstProgress := stagePreparing, 5
-	if remaking(job) {
-		firstStage, firstProgress = stageRemaking, progress(job)
-	}
 	if !p.advance(ctx, job, jobs.Update{Status: jobs.StatusRunning, Stage: &firstStage, Progress: &firstProgress}) {
 		return
 	}
@@ -43,7 +40,7 @@ func (p *Processor) submit(ctx context.Context, job jobs.Job) {
 		return
 	}
 
-	p.advance(ctx, job, jobs.Update{Stage: ptr(stageUploading), Progress: ptr(max(20, progress(job)))})
+	p.advance(ctx, job, jobs.Update{Stage: ptr(stageUploading), Progress: ptr(20)})
 	uploaded, err := p.Provider.Upload(ctx, job.ID+extension(mimeType), mimeType, data)
 	if err != nil {
 		p.prepFailed(ctx, job, err)
@@ -52,7 +49,7 @@ func (p *Processor) submit(ctx context.Context, job jobs.Job) {
 
 	// Recorded before the call that spends money: if we die between here and the
 	// task ID being saved, recovery sees stage=submitting and refuses to resubmit.
-	if !p.advance(ctx, job, jobs.Update{Stage: ptr(stageSubmitting), Progress: ptr(max(30, progress(job)))}) {
+	if !p.advance(ctx, job, jobs.Update{Stage: ptr(stageSubmitting), Progress: ptr(30)}) {
 		return
 	}
 	taskID, err := p.Provider.CreateTask(ctx, kie.TaskRequest{
@@ -65,7 +62,7 @@ func (p *Processor) submit(ctx context.Context, job jobs.Job) {
 		return
 	}
 	next := p.now().Add(fastPoll)
-	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(generatingStage(job)), Progress: ptr(40), NextRun: &next}); err != nil {
+	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(stageGenerating), Progress: ptr(40), NextRun: &next}); err != nil {
 		// The task exists at KIE but we could not record it. Log the ID so it can
 		// be matched by hand; the job will be failed as interrupted on recovery.
 		slog.Error("could not record provider task", "job_id", job.ID, "task_id", taskID, "error", err)
@@ -150,7 +147,7 @@ func (p *Processor) submitBuilt(ctx context.Context, job jobs.Job, build Builder
 		p.prepFailed(ctx, job, err)
 		return
 	}
-	if !p.advance(ctx, job, jobs.Update{Stage: ptr(stageSubmitting), Progress: ptr(max(30, progress(job)))}) {
+	if !p.advance(ctx, job, jobs.Update{Stage: ptr(stageSubmitting), Progress: ptr(30)}) {
 		return
 	}
 	taskID, err := p.Provider.CreateModelTask(ctx, prepared.Model, prepared.Input, p.CallbackURL)
@@ -159,7 +156,7 @@ func (p *Processor) submitBuilt(ctx context.Context, job jobs.Job, build Builder
 		return
 	}
 	next := p.now().Add(fastPoll)
-	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(generatingStage(job)), Progress: ptr(max(40, progress(job))), NextRun: &next, Result: withSent(job.Result, prepared.Input)}); err != nil {
+	if _, err := p.Jobs.Advance(ctx, job.ID, jobs.Update{ProviderTaskID: &taskID, Stage: ptr(stageGenerating), Progress: ptr(40), NextRun: &next, Result: withSent(job.Result, prepared.Input)}); err != nil {
 		slog.Error("could not record provider task", "job_id", job.ID, "task_id", taskID, "error", err)
 	}
 }
@@ -193,31 +190,3 @@ func withSent(result, input map[string]any) map[string]any {
 
 // SentPrompts are the prompts the model was given for this job, in order.
 func SentPrompts(job jobs.Job) []string { return stringsOf(job.Result[resultSent]) }
-
-// RemakeProblems is what the check found wrong with the first clip, when this
-// job is being made again; the builder tells the model to avoid them.
-func RemakeProblems(job jobs.Job) []string {
-	first, ok := firstOf(job)
-	if !ok {
-		return nil
-	}
-	return first.Problems
-}
-
-// generatingStage names a remake's generation as the remake, so the person
-// sees why their video is being made again.
-func generatingStage(job jobs.Job) string {
-	if remaking(job) {
-		return stageRemaking
-	}
-	return stageGenerating
-}
-
-// progress keeps a remake's bar where the first clip left it instead of
-// starting again from nothing.
-func progress(job jobs.Job) int {
-	if remaking(job) {
-		return 40
-	}
-	return 0
-}

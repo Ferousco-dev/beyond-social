@@ -2,23 +2,16 @@ import { Plus } from "@/components/icons";
 import { type Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode } from "react";
-import { z } from "zod";
 
 import { ProjectsGrid } from "@/features/dashboard/components/projects-grid";
-import { goApi } from "@/lib/go-api/client";
+import { getProjects } from "@/lib/dashboard/conversations";
 
 export const metadata: Metadata = { title: "Projects" };
 
-const projectsResponse = z.object({
-  data: z.array(z.object({ id: z.string().uuid(), title: z.string(), updated_at: z.string(), has_video: z.boolean().optional(), has_poster: z.boolean().optional() })),
-});
-
 export default async function ProjectsPage(): Promise<ReactNode> {
-  const result = await goApi("/api/v1/editor/projects?limit=60", projectsResponse);
+  const result = await getProjects();
   const projects = result.ok
-    ? [...result.data.data]
-        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-        .map((item) => ({
+    ? result.projects.map((item) => ({
           id: item.id,
           title: item.title || "Untitled project",
           updatedAt: item.updated_at,

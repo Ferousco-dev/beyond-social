@@ -50,14 +50,15 @@ func VoiceModel(settings EmailSettings) func(context.Context) string {
 	}
 }
 
-// VideoEngine reads the model new clips are made with, Kling 3.0 unless an
+// VideoEngine reads the model new clips are made with, the default unless an
 // admin chose another model or automatic choice. A setting that cannot be
-// read keeps Kling 3.0.
+// read keeps the default. Kling 3.0 is saved as an empty value, so choosing
+// it is not the same as choosing nothing.
 func VideoEngine(settings EmailSettings) func(context.Context) string {
 	return func(ctx context.Context) string {
 		value, found, err := settings.Get(ctx, VideoEngineKey)
 		if err != nil || !found || (value != generate.EngineAuto && !generate.KnownEngine(value)) {
-			return generate.EngineKling3
+			return generate.DefaultEngine
 		}
 		return value
 	}

@@ -11,6 +11,8 @@ type Identity struct {
 	Phone        string `json:"phone,omitempty"`
 	BusinessName string `json:"business_name,omitempty"`
 	Industry     string `json:"industry,omitempty"`
+	// EmailProven is true when this sign-in used a code sent to the email address.
+	EmailProven bool `json:"-"`
 	// SessionID is the sign-in session the token came from; never sent back to the client.
 	SessionID string `json:"-"`
 }

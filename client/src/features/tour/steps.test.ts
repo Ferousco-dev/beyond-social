@@ -5,7 +5,7 @@ import { TOURS, onPage, pageRun, pageStart, parseProgress } from "./steps.ts";
 
 const steps = TOURS["first-video"];
 
-test("the first-video tour starts on Assets with the person's face and ends on the Generate button", () => {
+test("the first-video tour starts on Assets and ends on the Generate button", () => {
   assert.equal(steps[0]?.page, "/dashboard/assets");
   assert.equal(steps[1]?.target, "assets-add");
   assert.equal(steps.at(-1)?.target, "video-generate");

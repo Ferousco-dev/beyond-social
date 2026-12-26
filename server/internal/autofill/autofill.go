@@ -19,8 +19,9 @@ import (
 	"google.golang.org/genai"
 )
 
-// MaxIdeaRunes bounds what the person types.
-const MaxIdeaRunes = 2000
+// MaxIdeaRunes bounds what the script is written from: what the person types,
+// plus how the reference video they picked is built.
+const MaxIdeaRunes = 4000
 
 // A chosen length may be any whole number of seconds in this range; the model,
 // when it picks one itself, still picks from Lengths.

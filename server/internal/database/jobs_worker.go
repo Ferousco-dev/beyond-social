@@ -101,3 +101,12 @@ func (s *JobStore) Advance(ctx context.Context, jobID string, u jobs.Update) (jo
 	}
 	return updated, nil
 }
+
+// SaveFaults keeps what the check found wrong with a clip its owner already
+// has. Nothing else about the finished job changes.
+func (s *JobStore) SaveFaults(ctx context.Context, jobID string, problems []string) error {
+	_, err := s.pool.Exec(ctx, `
+		update public.jobs set result = coalesce(result, '{}'::jsonb) || jsonb_build_object('faults', $2::text[])
+		where id = $1 and status = 'completed'`, jobID, problems)
+	return err
+}

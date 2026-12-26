@@ -134,15 +134,15 @@ func clip(s string, n int) string {
 // picked on the form are first put into filmed-reality words (package look),
 // so neither the director nor its fallback ever sees "Cinematic" or "Studio".
 func (b Builder) directShot(ctx context.Context, brief string, seconds int, hasPicture bool, maxRunes int) string {
+	if b.onScreen != "" {
+		return b.checkedShot(brief, maxRunes)
+	}
 	brief = look.Brief(brief)
 	if b.shared != "" {
 		brief += "\n" + b.shared
 	}
 	if b.Director != nil {
 		directed := brief
-		if len(b.avoid) > 0 {
-			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
-		}
 		if out, err := b.Director.Direct(ctx, directed, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), maxRunes)
 		}
@@ -211,9 +211,9 @@ func castTail(light string, framed bool) string {
 	return "Lit by " + light + ". " + filmed
 }
 
-// Speaks says whether the person in the clip says words out loud.
+// Speaks says whether the person in the clip is seen saying words out loud.
 func (r Request) Speaks() bool {
-	if !r.Sound {
+	if !r.Sound || r.OnScreen == OnScreenPlace {
 		return false
 	}
 	for _, s := range r.Scenes {
@@ -241,6 +241,9 @@ func spokenLines(brief string) string {
 // sees and what is said, written short, then the video's one light.
 // framing, when set, is the one camera distance the shot must keep.
 func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRunes int, framing string) string {
+	if b.onScreen != "" {
+		return b.checkedShot(brief, maxRunes)
+	}
 	seen := strings.TrimSpace(SceneText(look.Brief(brief)) + "\n" + spokenLines(brief))
 	if seen == "" {
 		seen = strings.TrimSpace(brief)
@@ -251,9 +254,6 @@ func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRun
 		directed := seen
 		if framing != "" {
 			directed = framing + "\n" + seen
-		}
-		if len(b.avoid) > 0 {
-			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
 		}
 		if out, err := writer.DirectCast(ctx, directed, seconds, min(room, castShotRunes)); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), min(room, castShotRunes)) + " " + tail

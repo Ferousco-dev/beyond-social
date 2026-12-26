@@ -56,6 +56,8 @@ export const meResponse = z.object({
     industry: z.string().optional(),
     /** True while a renewal payment has failed and Stripe is retrying. */
     payment_failing: z.boolean().optional(),
+    email_verified: z.boolean().optional(),
+    setup_done: z.boolean().optional(),
   }),
 });
 

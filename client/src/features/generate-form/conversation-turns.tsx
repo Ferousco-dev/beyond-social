@@ -8,7 +8,7 @@ import type { LibraryAsset } from "@/features/asset-library/types";
 import { MAX_TURNS, MIN_TURNS, newTurn, type ConversationTurn } from "./types";
 
 const iconButton =
-  "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30";
+  "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30";
 
 /**
  * The people in a conversation, one turn each, in the order they speak.
@@ -84,7 +84,7 @@ export function ConversationTurns({
                 rows={2}
                 maxLength={5000}
                 placeholder="The words in this voice recording"
-                className="w-full rounded-[10px] border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5"
+                className="w-full rounded-[10px] border border-hairline bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft focus:outline-none focus:border-ink/30"
               />
             </label>
           </li>

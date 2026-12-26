@@ -12,7 +12,6 @@ const STAGE_LABEL: Readonly<Record<string, string>> = {
   uploading: "Uploading",
   submitting: "Sending to the generator",
   generating: "Generating",
-  remaking: "We spotted a fault, so we are making the video again for free",
 };
 
 /**

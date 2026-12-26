@@ -75,6 +75,7 @@ export function OtpInput({ length = 6, value, onChange, disabled }: OtpInputProp
           aria-label={`Digit ${index + 1}`}
           className={cn(
             "h-12 w-full rounded-lg border border-input bg-card text-center text-lg font-semibold tabular-nums text-foreground shadow-sm transition-colors",
+            index * 2 === length && "ml-2",
             "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
             "disabled:cursor-not-allowed disabled:opacity-50",
           )}

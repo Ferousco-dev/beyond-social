@@ -51,7 +51,7 @@ const PLATFORMS = [
 ] as const;
 
 const fieldClass =
-  "h-11 w-full rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
+  "h-11 w-full rounded-[10px] border border-hairline bg-paper px-3 text-sm text-ink focus:outline-none focus:border-ink/30";
 
 /**
  * Find a video to copy the idea of: industry, country, platform and a search

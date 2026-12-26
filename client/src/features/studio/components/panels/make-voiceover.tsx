@@ -145,7 +145,7 @@ function VoiceSample({ id }: { readonly id: string }): ReactNode {
         aria-label={playing ? `Stop ${name}` : `Hear ${name}`}
         title={playing ? "Stop" : "Hear this voice"}
         onClick={() => (playing ? stopAudition() : sample && audition(sample))}
-        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-hairline bg-paper text-ink hover:bg-cloud focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4"
+        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-hairline bg-paper text-ink hover:bg-cloud focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4"
       >
         {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
       </button>

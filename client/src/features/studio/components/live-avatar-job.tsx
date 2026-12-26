@@ -24,7 +24,6 @@ const STAGE_LABELS: Readonly<Record<string, string>> = {
   uploading: "Uploading to the generator",
   submitting: "Sending to the generator",
   generating: "Generating",
-  remaking: "We spotted a fault, so we are making the video again for free",
 };
 
 function estimateSeconds(script: string): number {
@@ -108,7 +107,7 @@ export function LiveAvatarJob({ generation }: { generation: ProjectGeneration })
     const placed = placeGeneratedVideo(copied.mediaId, seconds, label, 1, isAvatarGenerator ? true : undefined);
     setFinished(true);
     setFailed(Boolean(placed.error));
-    setMessage(placed.error ?? [`${label} added to your timeline.`, result.note].filter(Boolean).join(" "));
+    setMessage(placed.error ?? `${label} added to your timeline.`);
     saveGenerationState(placed.error ? "failed" : "completed", placed.error ?? undefined);
   }, [jobId, saveGenerationState, script, generation.seconds, isAvatarGenerator]);
 

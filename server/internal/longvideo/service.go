@@ -277,15 +277,14 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 	}
 	sound := v.Sound && !voiced(v)
 	job, _, err := s.Scenes.Submit(ctx, v.UserID, generate.Request{
-		Scenes:           cutsOf(*p),
-		AspectRatio:      v.AspectRatio,
-		Sound:            sound,
-		ImageMediaID:     image,
-		PersonMediaID:    p.PersonMediaID,
-		PlaceMediaIDs:    p.PlaceMediaIDs,
-		Look:             lookOf(v),
-		ReferenceMediaID: p.ReferenceMediaID,
-		ReferenceStart:   p.ReferenceStart,
+		Scenes:        cutsOf(*p),
+		AspectRatio:   v.AspectRatio,
+		Sound:         sound,
+		ImageMediaID:  image,
+		PersonMediaID: p.PersonMediaID,
+		PlaceMediaIDs: p.PlaceMediaIDs,
+		Look:          lookOf(v),
+		OnScreen:      p.OnScreen,
 	}, p.Key)
 	if err != nil {
 		return err
@@ -306,16 +305,15 @@ func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
 		image = v.ImageMediaID
 	}
 	job, _, err := s.Scenes.Submit(ctx, v.UserID, generate.Request{
-		Scenes:           []generate.Scene{{Prompt: SpokenPrompt(*p), Seconds: p.Seconds}},
-		AspectRatio:      v.AspectRatio,
-		Sound:            true,
-		ImageMediaID:     image,
-		PersonMediaID:    p.PersonMediaID,
-		VoiceMediaID:     p.PersonVoiceMediaID,
-		PlaceMediaIDs:    p.PlaceMediaIDs,
-		Look:             lookOf(v),
-		ReferenceMediaID: p.ReferenceMediaID,
-		ReferenceStart:   p.ReferenceStart,
+		Scenes:        []generate.Scene{{Prompt: SpokenPrompt(*p), Seconds: p.Seconds}},
+		AspectRatio:   v.AspectRatio,
+		Sound:         true,
+		ImageMediaID:  image,
+		PersonMediaID: p.PersonMediaID,
+		VoiceMediaID:  p.PersonVoiceMediaID,
+		PlaceMediaIDs: p.PlaceMediaIDs,
+		Look:          lookOf(v),
+		OnScreen:      p.OnScreen,
 	}, p.Key)
 	if err != nil {
 		return err
@@ -425,6 +423,11 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case job.Status == jobs.StatusFailed:
 			slog.Warn("long video: clip failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
 			p.Why = job.Error
+			if jobs.Refused(job.Error) {
+				p.Attempts++
+				giveUp(p)
+				return
+			}
 			retryClip(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted:
@@ -556,6 +559,36 @@ func giveUp(p *Part) {
 	}
 }
 
+// Trouble is what to tell the person while the video is still being made: which
+// part failed, why when that is known, and whether it is being made again.
+func (v Video) Trouble() string {
+	if v.State != StateRunning {
+		return ""
+	}
+	for i, p := range v.Parts {
+		if p.State == PartCompleted || p.Attempts == 0 {
+			continue
+		}
+		text := fmt.Sprintf("Part %d failed.", i+1)
+		if jobs.Refused(p.Why) {
+			text += " " + firstSentence(p.Why)
+		}
+		if p.State != PartFailed {
+			text += " Trying again."
+		}
+		return text
+	}
+	return ""
+}
+
+// Fault is the upload to change before this part can be made, if that is why it failed.
+func (p Part) Fault() jobs.Fault {
+	if p.State != PartFailed {
+		return ""
+	}
+	return jobs.FaultOf(p.Why)
+}
+
 // firstSentence keeps what went wrong and drops the advice after it, which
 // does not fit a part of a longer video.
 func firstSentence(text string) string {
@@ -633,6 +666,13 @@ func validate(v *Video) error {
 			return fmt.Errorf("%w: image_media_id must be a media id", ErrInvalid)
 		}
 	}
+	total := 0
+	for _, p := range v.Parts {
+		total += p.Seconds
+	}
+	if total > MaxSeconds {
+		return fmt.Errorf("%w: a video is at most %d seconds", ErrInvalid, MaxSeconds)
+	}
 	keys := map[string]bool{}
 	fresh := func(key string) string {
 		if _, err := uuid.Parse(key); err != nil || keys[key] {
@@ -656,18 +696,21 @@ func validate(v *Video) error {
 		}
 		if p.PersonMediaID == "" {
 			p.PlaceMediaIDs = nil
-			p.ReferenceMediaID = ""
+			p.OnScreen = ""
 		}
-		if p.ReferenceMediaID == "" {
-			p.ReferenceStart = 0
-		}
-		if p.ReferenceStart < 0 || p.ReferenceStart > generate.MaxReferenceStart {
-			return fmt.Errorf("%w: a part's reference starts at 0 to %d seconds", ErrInvalid, generate.MaxReferenceStart)
+		switch p.OnScreen {
+		case "", generate.OnScreenPerson:
+		case generate.OnScreenPlace:
+			if p.ImageMediaID == "" || p.ImageMediaID == p.PersonMediaID {
+				return fmt.Errorf("%w: a part that shows a place needs its picture", ErrInvalid)
+			}
+		default:
+			return fmt.Errorf("%w: a part shows the person or a place", ErrInvalid)
 		}
 		if len(p.PlaceMediaIDs) > generate.MaxPlacePhotos {
 			return fmt.Errorf("%w: a part follows up to %d photos of its place", ErrInvalid, generate.MaxPlacePhotos)
 		}
-		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID, p.ReferenceMediaID}, p.PlaceMediaIDs...) {
+		for _, id := range append([]string{p.ImageMediaID, p.PersonMediaID, p.PersonVoiceMediaID, p.MediaID, p.VoiceMediaID}, p.PlaceMediaIDs...) {
 			if id == "" {
 				continue
 			}

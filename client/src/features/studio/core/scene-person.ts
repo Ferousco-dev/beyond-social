@@ -17,6 +17,8 @@ export interface SceneLook {
   readonly voiceMediaId?: string;
   /** The person's own pictures of the room the clip shows. */
   readonly placeMediaIds?: readonly string[];
+  /** What the clip shows when it was checked before it was made. */
+  readonly onScreen?: "person" | "place";
 }
 
 /** The picture this video was made from: the video's own, or else its first part's. */
@@ -126,5 +128,6 @@ export function remakeLook(project: Project | null | undefined, itemId: string |
     personMediaId: part.personMediaId,
     ...(part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
     ...(part.placeMediaIds && part.placeMediaIds.length > 0 ? { placeMediaIds: part.placeMediaIds } : {}),
+    ...(part.onScreen ? { onScreen: part.onScreen } : {}),
   };
 }

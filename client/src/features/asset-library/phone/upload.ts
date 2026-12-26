@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { browserSupabase } from "@/lib/supabase/on-demand";
 
 import { finishPhoneRecording, phoneUploadSlot } from "./actions";
 
@@ -9,7 +9,9 @@ export async function sendPhoneRecording(
 ): Promise<{ readonly status: "ok"; readonly label: string } | { readonly status: "error"; readonly message: string }> {
   const slot = await phoneUploadSlot(secret, file.size);
   if (slot.status !== "ok") return slot;
-  const { error } = await createClient().storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, file, { contentType: "audio/wav" });
+  const error = await browserSupabase()
+    .then((supabase) => supabase.storage.from("user-media").uploadToSignedUrl(slot.path, slot.token, file, { contentType: "audio/wav" }))
+    .then((sent) => sent.error, () => true);
   if (error) return { status: "error", message: "The upload did not finish. Check your connection and try again." };
   return finishPhoneRecording(secret, slot.id);
 }

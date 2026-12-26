@@ -9,7 +9,7 @@ const storage = {
 };
 Object.assign(globalThis, { window: { localStorage: storage, sessionStorage: storage } });
 
-const { COPY_KEY, clearDraft, draftSummary, restoreDraft, snapshotDraft } = await import("./draft.ts");
+const { COPY_KEY, clearDraft, draftSummary } = await import("./draft.ts");
 
 test("a pasted video still being watched counts as an unfinished video, so it can be continued", () => {
   store.clear();
@@ -18,12 +18,9 @@ test("a pasted video still being watched counts as an unfinished video, so it ca
   assert.deepEqual(draftSummary(), { title: "Copying a video" });
 });
 
-test("discarding drops the pasted video too, and undo brings it back", () => {
+test("starting another video drops the pasted one too", () => {
   store.clear();
   store.set(COPY_KEY, "{}");
-  const saved = snapshotDraft();
   clearDraft();
   assert.equal(draftSummary(), null);
-  restoreDraft(saved);
-  assert.deepEqual(draftSummary(), { title: "Copying a video" });
 });

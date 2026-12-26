@@ -5,6 +5,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,28 +13,45 @@ import (
 )
 
 type fakeProfiles struct {
+	mu    sync.Mutex
 	rows  map[string]accounts.Profile
 	calls int
 }
 
 func (f *fakeProfiles) Ensure(_ context.Context, id, email, name string) (accounts.Profile, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls++
 	if p, ok := f.rows[id]; ok {
 		return p, nil
 	}
-	p := accounts.Profile{ID: id, Email: email, DisplayName: name, Role: accounts.RoleUser, CreatedAt: time.Now()}
+	now := time.Now()
+	p := accounts.Profile{ID: id, Email: email, DisplayName: name, Role: accounts.RoleUser, CreatedAt: now, EmailVerifiedAt: &now, SetupDoneAt: &now}
+	f.rows[id] = p
+	return p, nil
+}
+
+func (f *fakeProfiles) MarkEmailVerified(_ context.Context, id string) (accounts.Profile, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, now := f.rows[id], time.Now()
+	p.EmailVerifiedAt = &now
 	f.rows[id] = p
 	return p, nil
 }
 
 func (f *fakeProfiles) MarkGranted(context.Context, string) error { return nil }
 func (f *fakeProfiles) SetDisplayName(_ context.Context, id, name string) (accounts.Profile, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p := f.rows[id]
 	p.ID, p.DisplayName = id, name
 	f.rows[id] = p
 	return p, nil
 }
 func (f *fakeProfiles) MarkDeleted(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p := f.rows[id]
 	now := time.Now()
 	p.DeletedAt = &now

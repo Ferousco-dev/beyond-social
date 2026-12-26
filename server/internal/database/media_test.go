@@ -53,3 +53,25 @@ func TestMediaIsOwnedAndAttachmentsSurviveInMessages(t *testing.T) {
 		t.Fatalf("reloaded = %+v", msgs)
 	}
 }
+
+func TestManyFilesAreReadTogetherAndOnlyTheOwners(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	alice, bob := uuid.NewString(), uuid.NewString()
+	store := NewMediaStore(pool)
+	var ids []string
+	for _, owner := range []string{alice, alice, bob} {
+		if _, err := NewProfileStore(pool).Ensure(ctx, owner, owner[:8]+"@example.com", "U"); err != nil {
+			t.Fatal(err)
+		}
+		id := uuid.NewString()
+		if _, err := store.Create(ctx, media.Item{ID: id, UserID: owner, Kind: media.KindImage, Name: "a.png", MIME: "image/png", Size: 10, Path: owner + "/" + id + ".png"}); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	got, err := store.GetMany(ctx, alice, ids)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %d files, want alice's 2: %v", len(got), err)
+	}
+}

@@ -11,6 +11,12 @@ export interface DraftPart {
   readonly says: string;
   readonly talk: boolean;
   readonly cuts?: readonly DraftCut[];
+  /** The picture this part starts from, once the person has seen the plan with its pictures. */
+  readonly mediaId?: string;
+  /** Where in the reference video this part's camera move was seen, in seconds, to show beside its photo. The video itself is never sent. */
+  readonly copyFrom?: number;
+  /** The person is filmed inside the place in this part's picture. */
+  readonly inRoom?: boolean;
 }
 
 /** The same limits the server holds a plan to (server/internal/scenes and longplan). */
@@ -20,6 +26,19 @@ const SPARE_WORDS = 2;
 export const MAX_CUT_CHARS = 240;
 export const MAX_SHOWS_CHARS = 600;
 export const MAX_SAYS_CHARS = 400;
+
+/** What a part shows when the person left its shot empty. */
+const PLAIN_SHOT = "The camera moves slowly across the picture.";
+
+/** What happens in a checked part, as one line: it is sent to the video model exactly as it was read. */
+export function shotOf(part: Pick<DraftPart, "shows">): string {
+  return part.shows.trim().replace(/\s+/gu, " ") || PLAIN_SHOT;
+}
+
+/** A part shows the person on their own photo, or filmed inside its room. Any other picture is shown as it is, with their voice over it. */
+export function onScreenOf(part: Pick<DraftPart, "mediaId" | "inRoom">, personMediaId: string): "person" | "place" {
+  return part.mediaId === personMediaId || part.inRoom === true ? "person" : "place";
+}
 
 /** The most words that can be said in this many seconds. */
 export function maxWords(seconds: number, toCamera = false): number {

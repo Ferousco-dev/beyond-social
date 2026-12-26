@@ -112,7 +112,7 @@ export function IdeaComposer({
     <div className="flex flex-col gap-1.5">
       <div
         className={cn(
-          "flex flex-col rounded-xl border bg-paper transition-colors focus-within:border-ink/30 focus-within:ring-4 focus-within:ring-ink/5",
+          "flex flex-col rounded-xl border bg-paper transition-colors focus-within:border-ink/30",
           invalid ? "border-destructive" : "border-hairline",
         )}
       >

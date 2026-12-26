@@ -19,7 +19,7 @@ function ToolButton({ label, onClick, disabled, active, children }: { label: str
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4",
+        "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-4",
         active && "bg-cloud text-ink",
       )}
     >

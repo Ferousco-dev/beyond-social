@@ -11,7 +11,7 @@ import { videoKind } from "./start-generation";
 import { isTalking, type GenerateFormValues } from "./types";
 
 const inputClass =
-  "w-full rounded-lg border border-hairline bg-paper px-2.5 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30 focus:ring-4 focus:ring-ink/5";
+  "w-full rounded-lg border border-hairline bg-paper px-2.5 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:outline-none focus:border-ink/30";
 
 const time = (seconds: number): string => {
   const whole = Math.round(seconds);

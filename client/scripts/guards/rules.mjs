@@ -14,6 +14,22 @@ const tokens = (text) => text.split(/\s+/u).filter(Boolean);
 
 export const RULES = [
   {
+    id: "no-whole-logo-pack",
+    fix: "25 Dec 2026: the owner found localhost slow. Five platform logos pulled in all of simple-icons, 13 MB on every page in development.",
+    message: "Never import simple-icons in a page. Add the one mark to components/brand/platform-marks.ts and its test.",
+    files: /(?<!\.test)\.tsx?$/u,
+    line: (text) => /from\s+["']simple-icons(\/[\w-]+)?["']/u.test(text),
+  },
+  {
+    id: "no-heavy-first-load",
+    fix: "25 Dec 2026 speed pass: every dashboard page carried 60 kB of Supabase it used only for uploads and live updates, and the sign-in pages carried a second copy of zod, 117 kB instead of 26.",
+    message: "Load Supabase in the browser with browserSupabase() from @/lib/supabase/on-demand, socket-session and driver.js with import(), and check forms with standardSchemaResolver.",
+    files: /src\/(?!lib\/supabase\/|lib\/go-api\/socket-session\.ts|features\/tour\/driver-library\.ts|features\/auth\/components\/header-auth-actions\.tsx).*\.tsx?$/u,
+    line: (text) =>
+      /^\s*(import|export)\s+(?!type\b)(?!\{\s*type\s[^,}]*(,\s*type\s[^,}]*)*\}).*from\s+["'](@\/lib\/supabase\/client|@supabase\/[\w-]+|driver\.js|[\w@./-]*\/socket-session|[\w@./-]*\/driver-library)["']/u.test(text) ||
+      /["']@hookform\/resolvers\/zod["']/u.test(text),
+  },
+  {
     id: "own-search-address",
     fix: "22 Dec 2026 SEO pass: the root layout set canonical to the homepage, so pricing, help and every other page told search engines it was a copy of the homepage.",
     message: "The root layout never sets a canonical address. Each public page names its own with pageMetadata from @/lib/seo/site.",
@@ -109,6 +125,31 @@ export const RULES = [
     message: "A focused field gets one quiet border (see globals.css), never a ring stacked on a border.",
     files: /\.css$/u,
     line: (text) => /input[^{]*:focus[^{]*\{[^}]*box-shadow:[^;}]*,/u.test(text),
+  },
+  {
+    id: "no-field-glow",
+    fix: "25 Dec 2026: a focused field had a thin line plus a thick grey glow around it; the owner asked for the thin line only.",
+    message: "A focused field shows one thin line. Remove the focus ring; globals.css sets the border.",
+    files: /\.tsx?$/u,
+    line: (text) => /(?<!group-)\bfocus(-within|-visible)?:ring-(4|\[3px\])/u.test(text),
+  },
+  {
+    id: "no-slider-outline",
+    fix: "25 Dec 2026: the length slider opened with a thick blue outline around its whole track; the owner hates seeing it.",
+    message: "A slider shows where it is with its handle. Remove the outline around the track.",
+    files: /\.tsx?$/u,
+    line: (text) => /\bpeer-focus(-visible)?:outline-(?!none)/u.test(text),
+  },
+  {
+    id: "no-icon-button-ring",
+    fix: "25 Dec 2026: the three dots beside a video in the sidebar kept a thick blue ring after its menu closed; the owner hates seeing it.",
+    message: "A small round icon button goes grey on focus, the same as on hover: focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none.",
+    files: /\.tsx$/u,
+    line: (text) =>
+      literals(text).some((value) => {
+        const parts = tokens(value);
+        return parts.includes("rounded-full") && parts.includes("focus-visible:outline-primary") && parts.some((part) => /^size-(7|8|9|10)$/u.test(part)) && parts.some((part) => /^hover:bg-(cloud|paper)$/u.test(part));
+      }),
   },
   {
     id: "one-send-button",

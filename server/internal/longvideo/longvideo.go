@@ -40,6 +40,8 @@ const (
 const (
 	// MaxParts matches the editor's limit on one long video.
 	MaxParts = 24
+	// MaxSeconds is the longest finished video, three minutes.
+	MaxSeconds = 180
 	// MaxInFlight is how many parts are made at once, the server's limit per person.
 	MaxInFlight = 3
 	// MaxAttempts is how many times a part is made before the video gives up on it.
@@ -87,14 +89,12 @@ type Part struct {
 	// PlaceMediaIDs are more of the person's own photos of the place this part
 	// shows, such as other sides of the same room.
 	PlaceMediaIDs []string `json:"place_media_ids,omitempty"`
-	// ReferenceMediaID is a video whose camera moves this part copies, and
-	// ReferenceStart is where in it this part's stretch begins.
-	ReferenceMediaID string  `json:"reference_media_id,omitempty"`
-	ReferenceStart   float64 `json:"reference_start,omitempty"`
-	JobID            string  `json:"job_id,omitempty"`
-	VoiceJobID       string  `json:"voice_job_id,omitempty"`
-	MediaID          string  `json:"media_id,omitempty"`
-	VoiceMediaID     string  `json:"voice_media_id,omitempty"`
+	// OnScreen is what a part the person checked shows: the person or a place.
+	OnScreen     string `json:"on_screen,omitempty"`
+	JobID        string `json:"job_id,omitempty"`
+	VoiceJobID   string `json:"voice_job_id,omitempty"`
+	MediaID      string `json:"media_id,omitempty"`
+	VoiceMediaID string `json:"voice_media_id,omitempty"`
 	// InTake marks a part whose words are in the voice take of an earlier
 	// part, so one take runs across the cuts and it records none of its own.
 	InTake        bool    `json:"in_take,omitempty"`

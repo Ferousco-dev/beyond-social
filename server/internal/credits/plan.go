@@ -2,6 +2,8 @@ package credits
 
 import (
 	"context"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 )
 
 type Plan string
@@ -103,7 +105,7 @@ type PlanInfo struct {
 	FreeSearchesPerDay int `json:"free_searches_per_day"`
 	FreeSearchResults  int `json:"free_search_results"`
 	// VideoSecondCredits is what a paid member pays for a second of video with
-	// sound, or 0 when that price is switched off. The pricing page turns it
+	// sound on the default model, or 0 when that price is switched off. The pricing page turns it
 	// into "about N videos a month".
 	VideoSecondCredits int `json:"video_second_credits"`
 }
@@ -116,7 +118,7 @@ func (s *Service) Info(ctx context.Context) (PlanInfo, error) {
 		}
 		return fallback
 	}
-	second, err := s.Quote(ctx, VideoAction(true, ""))
+	second, err := s.Quote(ctx, VideoAction(true, generate.DefaultEngine))
 	if err != nil {
 		second = 0
 	}

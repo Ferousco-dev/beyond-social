@@ -50,7 +50,7 @@ func TestSeedanceFilmsTheRealPersonInTheirRealRoomsInTheirOwnVoice(t *testing.T)
 			t.Fatalf("%s is asked for 8 seconds at 720p with sound: %+v", engine, got.Input)
 		}
 		prompt, _ := got.Input["prompt"].(string)
-		if !strings.Contains(prompt, "Picture 1 is the person") || !strings.Contains(prompt, "Pictures 2 to 3 are real") || !strings.Contains(prompt, "This is the living room.") {
+		if !strings.Contains(prompt, "Image 1 is who the person") || !strings.Contains(prompt, "Images 2 to 3 are real") || !strings.Contains(prompt, "This is the living room.") {
 			t.Fatalf("%s is told what each picture is and the exact words said: %q", engine, prompt)
 		}
 	}
@@ -133,5 +133,19 @@ func TestADrawnCastStillPicksItsOwnFraming(t *testing.T) {
 	Builder{Director: d}.castShot(context.Background(), partBrief, 5, MaxShotRunes-personTagCost, "")
 	if strings.Contains(d.cast, "Framing:") {
 		t.Fatalf("only a real tour fixes the framing: %q", d.cast)
+	}
+}
+
+func TestAPersonInARoomIsSentAsTheirFaceAndThatRoom(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")
+	input := buildWhenReady(t, b, job).Input
+	pictures, _ := input["reference_image_urls"].([]string)
+	prompt, _ := input["prompt"].(string)
+	if len(pictures) != 2 || !strings.Contains(prompt, "filmed inside the place in Image 2") || strings.Contains(prompt, "No person comes into view") {
+		t.Fatalf("pictures %v prompt %q", pictures, prompt)
+	}
+	if got := checkedPicture(Request{OnScreen: OnScreenPerson, PersonMediaID: adaPhoto, ImageMediaID: livingRoom}); got != adaPhoto {
+		t.Fatalf("a model that takes one picture opens on the person, never on an empty room with a stranger: %s", got)
 	}
 }
