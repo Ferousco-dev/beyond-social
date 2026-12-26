@@ -37,6 +37,8 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
   const [sending, setSending] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [voice, setVoice] = useState<LibraryAsset | null>(null);
+  const [face, setFace] = useState<LibraryAsset | null>(null);
+  const [facePreview, setFacePreview] = useState<string | null>(null);
   const group = useRef<Promise<LibraryGroup | null> | null>(null);
   const labels = useRef<string[]>([]);
   const typed = useRef(new Map<string, string>());
@@ -64,6 +66,44 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     setAbout("");
     setFiles([]);
     setVoice(null);
+    setFace(null);
+    if (facePreview) URL.revokeObjectURL(facePreview);
+    setFacePreview(null);
+  }
+
+  /** A photo of the person added here is theirs too, so it is saved with them and not in the new asset. */
+  async function addFace(file: File): Promise<void> {
+    setProblem(null);
+    const refused = fileProblem("face", file);
+    if (refused) return setProblem(refused);
+    setSending((count) => count + 1);
+    try {
+      const uploaded = await uploadGroupFile(file);
+      if (uploaded.status !== "ok") return setProblem(uploaded.message);
+      const mine = taken.groups.find((other) => other.kind === "person");
+      const called = freeLabel(mine?.name || "Photo", taken.assets.filter((asset) => asset.kind === "face").map((asset) => asset.label));
+      const made = await createLibraryAsset({ kind: "face", label: called, mediaId: uploaded.mediaId, ...(mine ? { groupId: mine.id } : {}) });
+      if (made.status !== "ok") return setProblem(messageOf(made));
+      setFace(made.asset);
+      if (facePreview) URL.revokeObjectURL(facePreview);
+      setFacePreview(URL.createObjectURL(file));
+      invalidateLibrary();
+    } catch {
+      setProblem("The upload did not finish. Check your connection and try again.");
+    } finally {
+      setSending((count) => count - 1);
+    }
+  }
+
+  /** The photo goes in the video only once the person in it has agreed to it. */
+  async function agreeFace(): Promise<void> {
+    if (!face) return;
+    setProblem(null);
+    const agreed = await consentLibraryAsset(face.id);
+    if (agreed.status !== "ok") return setProblem(messageOf(agreed));
+    setFace(agreed.asset);
+    invalidateLibrary();
+    onSaved(agreed.asset);
   }
 
   /** A voice added here is the person's, so it is saved with them and not in the new asset. */
@@ -252,5 +292,5 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     invalidateLibrary();
   }
 
-  return { voice, addVoice, takePhoneVoice, agreeVoice, name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
+  return { voice, addVoice, takePhoneVoice, agreeVoice, face, facePreview, addFace, agreeFace, name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
 }

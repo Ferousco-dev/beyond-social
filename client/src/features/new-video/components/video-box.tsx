@@ -284,11 +284,12 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
       />
       {sheet === "setup" || sheet === "property" || sheet === "you" ? <VideoSetup start={sheet === "setup" ? null : sheet} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
       <PersonSheet open={sheet === "person" || sheet === "person-then-make"} people={peopleIn(files)} onPick={pickPerson} onClose={() => setSheet(null)} />
-      <ImportSheet open={sheet === "import"} work={own} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} onClose={() => setSheet(null)} />
+      <ImportSheet open={sheet === "import"} work={own} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} face={picked.find((item) => item.kind === "face") ?? null} onClose={() => setSheet(null)} />
       <ReferenceSheet
         open={sheet === "reference"}
         reference={reference}
         onLink={addLink}
+        onUse={() => setSheet(null)}
         onClose={() => setSheet(null)}
       />
     </div>

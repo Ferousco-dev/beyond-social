@@ -13,12 +13,15 @@ export function ReferenceSheet({
   open,
   reference,
   onLink,
+  onUse,
   onClose,
 }: {
   open: boolean;
   reference: ShownReference | null;
   /** Returns why the link cannot be used, or null when it can. */
   onLink: (url: string) => string | null;
+  /** Keeps the video shown and closes the sheet. Omit it where the video is only watched. */
+  onUse?: () => void;
   onClose: () => void;
 }): ReactNode {
   const [url, setUrl] = useState("");
@@ -36,7 +39,13 @@ export function ReferenceSheet({
             <Spinner className="size-6 text-white" />
           ) : null}
         </div>
-      ) : (
+      ) : null}
+      {reference && onUse && (reference.src || reference.embed) ? (
+        <button type="button" className="btn btn-primary btn-md mx-auto mt-4 flex" onClick={onUse}>
+          Use this video
+        </button>
+      ) : null}
+      {reference ? null : (
         <form
           noValidate
           onSubmit={(event) => {
