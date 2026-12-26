@@ -17,7 +17,7 @@ import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
 import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
-import { assetReference, boxStart, followAsset, goesOnAfterSetup, togglePick, wholeAsset, type BoxReference } from "../start-video";
+import { assetReference, boxStart, followAsset, goesOnAfterSetup, peopleIn, togglePick, wholeAsset, withOnlyPerson, withPerson, type BoxReference } from "../start-video";
 import { type BoxIdea } from "../ideas";
 import { useImport } from "../use-import";
 import { referenceVideoUrl } from "../copy-actions";
@@ -26,6 +26,7 @@ import { type WeekPlan } from "../week-plan-actions";
 import { AssetPicker } from "./asset-picker";
 import { ImportSheet } from "./import-sheet";
 import { LengthDial } from "./length-dial";
+import { PersonSheet } from "./person-sheet";
 import { PickedStrip, PickedWaiting } from "./picked-strip";
 import { ReferenceSheet } from "./reference-sheet";
 import { ShapePick, type Shape } from "./shape-pick";
@@ -49,7 +50,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   const [seconds, setSeconds] = useState<number | null>(null);
   const [shape, setShape] = useState<Shape>("9:16");
   const [chosen, setChosen] = useState<LibraryAsset[] | null>(null);
-  const [sheet, setSheet] = useState<"assets" | "reference" | "import" | "setup" | "property" | null>(null);
+  const [sheet, setSheet] = useState<"assets" | "reference" | "import" | "setup" | "property" | "you" | "person" | "person-then-make" | null>(null);
   const [skipped, setSkipped] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { reference: added, problem: referenceProblem, addLink, clear } = useReference();
@@ -63,7 +64,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   const cards = library.status === "ready" ? cardsOf(library.groups, [...library.assets].reverse()) : [];
   const first = cards.find((card) => card.group.id === initialAsset) ?? (cards.length === 1 ? cards[0] : undefined);
   const files = library.status === "ready" ? library.assets : [];
-  const picked = chosen ? chosen.flatMap((item) => files.find((file) => file.id === item.id) ?? []) : first ? wholeAsset(first.items) : [];
+  const picked = chosen ? chosen.flatMap((item) => files.find((file) => file.id === item.id) ?? []) : first ? withOnlyPerson(wholeAsset(first.items), files) : [];
   const onAsset = library.status === "ready" ? assetReference(picked, cards, library.groups) : null;
   const follows = added || onAsset?.key === leftOut ? null : onAsset;
   const savedUrl = useLoad(() => referenceVideoUrl(follows?.media_id ?? ""), follows?.media_id ?? null);
@@ -88,7 +89,17 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
 
   function pick(next: LibraryAsset[]): void {
     setProblem(null);
-    setChosen(followAsset(picked, next, cards));
+    const followed = followAsset(picked, next, cards);
+    setChosen(picked.some((item) => item.kind === "environment") ? followed : withOnlyPerson(followed, files));
+  }
+
+  /** The person ticked in the sheet. Someone who had pressed Make video goes straight on to it. */
+  function pickPerson(chosenPerson: LibraryAsset): void {
+    const next = withPerson(picked, chosenPerson, files);
+    setProblem(null);
+    setChosen(next);
+    setSheet(null);
+    if (sheet === "person-then-make") make(next, names, reference);
   }
 
   /** A video of what is being imported: nothing picked by hand is lost, but the asset ticked for them makes way. */
@@ -104,7 +115,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
 
   function fillIn(idea: BoxIdea): void {
     setProblem(null);
-    if (picked.length === 0 && shownItems.length > 0) setChosen(wholeAsset(shownItems));
+    if (picked.length === 0 && shownItems.length > 0) setChosen(withOnlyPerson(wholeAsset(shownItems), files));
     setWish(idea.wish.slice(0, MAX_WISH));
     setSeconds(idea.seconds);
     words.current?.focus();
@@ -140,7 +151,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
       openImport();
       return;
     }
-    if (picked.length === 0) {
+    if (!picked.some((item) => item.kind === "environment")) {
       setSheet("assets");
       return;
     }
@@ -148,6 +159,10 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   }
 
   function make(items: readonly LibraryAsset[], from: readonly string[], follow: BoxReference | null): void {
+    if (!items.some((item) => item.kind === "face")) {
+      setSheet("person-then-make");
+      return;
+    }
     const made = boxStart({ wish, picked: items, names: from, seconds, ratio: shape, reference: follow });
     if ("problem" in made) {
       setProblem(made.problem);
@@ -184,6 +199,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
             title={names.join(", ") || "Your photos"}
             reference={reference}
             onOpen={() => setSheet("assets")}
+            onPerson={() => setSheet(hasFace ? "person" : "you")}
             onOpenReference={() => setSheet("reference")}
             onRemove={(item) => pick(picked.filter((other) => other.id !== item.id))}
             onRemoveReference={() => {
@@ -260,7 +276,8 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
         onChange={pick}
         onClose={() => setSheet(null)}
       />
-      {sheet === "setup" || sheet === "property" ? <VideoSetup start={sheet === "property" ? "property" : null} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
+      {sheet === "setup" || sheet === "property" || sheet === "you" ? <VideoSetup start={sheet === "setup" ? null : sheet} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
+      <PersonSheet open={sheet === "person" || sheet === "person-then-make"} people={peopleIn(files)} onPick={pickPerson} onClose={() => setSheet(null)} />
       <ImportSheet open={sheet === "import"} work={own} onClose={() => setSheet(null)} />
       <ReferenceSheet
         open={sheet === "reference"}

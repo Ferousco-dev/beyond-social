@@ -13,7 +13,14 @@ Chat-first creation is retired; structured forms are the interface.
 - Next: one paid test of a room clip and a talking clip, asked for first.
 - Still to do before a pull request: `client/e2e` presses the old buttons and the old sign-up.
 
-## Failure alerts, an MCP for Muse, and the video that did not start, 26 Dec 2026 (local only)
+## No way to pick the person in New Video, 26 Dec 2026
+
+- Seetoh saw "Pick the person who is in the video" with no button for it. It happens when the photos come from an asset with no person in it.
+- The box now shows "Pick a person" while nobody is in the video. Make video opens the same choice, and one tap carries on to the video.
+- With one person saved, they are put in by themselves. Swapping to an asset with nobody in it no longer drops the person already picked.
+- Checked on screen on the local site: the button at desktop width; the choice and the step after it at phone width.
+
+## Failure alerts, an MCP for Muse, and the video that did not start, 26 Dec 2026
 
 - After the property page, a video someone had asked for now carries on by itself. Before, they landed back on New Video and had to press Make video again.
 - Every failed job now messages the alert webhook and alert email at once. Before, only low provider credit, broken keys and crashes did.

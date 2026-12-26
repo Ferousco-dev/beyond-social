@@ -60,7 +60,30 @@ export function followAsset<T extends BoxFile>(before: readonly T[], after: read
   if (!lead || lead === leadOf(before)) return [...after];
   const cast = wholeAsset(lead.items).filter((item) => item.kind !== "environment");
   const kept = after.filter((item) => item.kind === "environment" || lead.items.some((other) => other.id === item.id));
-  return [...kept, ...cast.filter((item) => !kept.some((other) => other.kind === item.kind))];
+  const next = [...kept, ...cast.filter((item) => !kept.some((other) => other.kind === item.kind))];
+  const person = next.some((item) => item.kind === "face") ? undefined : after.find((item) => item.kind === "face");
+  if (!person) return next;
+  const voice = next.some((item) => item.kind === "voice") ? undefined : after.find((item) => item.kind === "voice");
+  return [...next, person, ...(voice ? [voice] : [])];
+}
+
+/** Everyone saved who can be in a video, whichever asset they are in, or none. */
+export function peopleIn<T extends BoxFile>(files: readonly T[]): T[] {
+  return usable(files).filter((item) => item.kind === "face");
+}
+
+/** Puts a person in the video. They bring the voice saved with them unless the video has one. */
+export function withPerson<T extends BoxFile & { readonly group_id?: string | null }>(picked: readonly T[], person: T, files: readonly T[]): T[] {
+  const others = picked.filter((item) => item.kind !== "face");
+  const voice = others.some((item) => item.kind === "voice") || !person.group_id ? undefined : usable(files).find((item) => item.kind === "voice" && item.group_id === person.group_id);
+  return [...others, person, ...(voice ? [voice] : [])];
+}
+
+/** An asset with nobody in it is shown by the only person saved. With more than one, they are asked who. */
+export function withOnlyPerson<T extends BoxFile & { readonly group_id?: string | null }>(picked: readonly T[], files: readonly T[]): T[] {
+  const [person, ...rest] = peopleIn(files);
+  if (!person || rest.length > 0 || picked.some((item) => item.kind === "face")) return [...picked];
+  return withPerson(picked, person, files);
 }
 
 /**
