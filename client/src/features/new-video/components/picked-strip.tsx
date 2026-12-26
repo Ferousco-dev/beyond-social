@@ -62,7 +62,7 @@ export function PickedStrip({
   const more = places.length - shown.length;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 pt-5">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 pt-5 pr-24">
       {face || voice ? (
         <div className="flex h-16 items-center rounded-full bg-paper p-1.5">
           {face ? (

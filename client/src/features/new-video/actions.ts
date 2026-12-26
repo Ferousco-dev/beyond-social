@@ -148,7 +148,7 @@ export async function startAnalysis(input: z.input<typeof startSchema>): Promise
   const clip = clipStart !== undefined && clipEnd !== undefined ? { clip_start: clipStart, clip_end: clipEnd } : {};
   const created = await goApi("/api/v1/analyses", jobResponse, {
     method: "POST",
-    body: mediaId ? { media_id: mediaId, notes, ...clip } : { url, notes, ...clip },
+    body: mediaId ? { media_id: mediaId, url, notes, ...clip } : { url, notes, ...clip },
     headers: { "Idempotency-Key": idempotencyKey },
   });
   if (!created.ok) return { status: "error", message: created.message };

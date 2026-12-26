@@ -143,9 +143,6 @@ func (b Builder) directShot(ctx context.Context, brief string, seconds int, hasP
 	}
 	if b.Director != nil {
 		directed := brief
-		if len(b.avoid) > 0 {
-			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
-		}
 		if out, err := b.Director.Direct(ctx, directed, seconds, hasPicture, maxRunes-80); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), maxRunes)
 		}
@@ -257,9 +254,6 @@ func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRun
 		directed := seen
 		if framing != "" {
 			directed = framing + "\n" + seen
-		}
-		if len(b.avoid) > 0 {
-			directed += "\nThe last clip made from this brief had these faults; write the shot so they cannot happen again: " + strings.Join(b.avoid, "; ")
 		}
 		if out, err := writer.DirectCast(ctx, directed, seconds, min(room, castShotRunes)); err == nil && strings.TrimSpace(out) != "" {
 			return clip(strings.TrimSpace(out), min(room, castShotRunes)) + " " + tail

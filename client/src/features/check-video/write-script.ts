@@ -7,17 +7,15 @@ import { knownLength, readLength } from "@/features/generate-form/footage-length
 import { spokenText } from "@/features/generate-form/pacing";
 import { longSetting, longStory } from "@/features/generate-form/start-generation";
 import { tourOf } from "@/features/generate-form/tour";
-import { EMPTY_FORM, type GenerateFormValues } from "@/features/generate-form/types";
-import { planLong } from "@/features/studio/assist-actions";
+import { EMPTY_FORM, MAX_IDEA, type GenerateFormValues } from "@/features/generate-form/types";
+import { adjustLines, planLong } from "@/features/studio/assist-actions";
 
 import { type AnalysisContent } from "@/features/new-video/actions";
-import { filmedLike, lengthOf, piecesOf, shapeOf, type Copied, type Piece } from "./copy-reference";
-import { eachPicture, evenLines, linesFrom, reslot, slotsOf, TALKING, totalSeconds, type CheckLine, type Slot } from "./lines";
+import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, type Copied, type Piece } from "./copy-reference";
+import { eachPicture, evenLines, linesFrom, reslot, slotsOf, TALKING, totalSeconds, type CheckLine, type HandEdit, type Slot } from "./lines";
+import { autoLength } from "./cuts";
 import { type CheckAsk } from "./saved";
 import { watchReference } from "./watch-reference";
-
-/** The most the script writer reads. */
-const MAX_IDEA = 2000;
 
 export type Written = { readonly ok: true; readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly copied: Copied | null } | { readonly ok: false; readonly message: string };
 
@@ -26,19 +24,33 @@ export function namesOf(slots: readonly Slot[], assets: readonly LibraryAsset[])
   return slots.map((slot) => {
     const asset = assets.find((item) => item.media_id === slot.mediaId);
     if (!asset) return "";
+    if (slot.inRoom) return `${asset.label}, with the person in that place, ${TALKING}`;
     return asset.kind === "face" ? `${asset.label}, ${TALKING}` : asset.label;
   });
 }
 
 /** What the lines need from a watched video. Scenes without times cannot be placed, so they are left out. */
 function copiedFrom({ analysis, mediaId }: { readonly analysis: AnalysisContent; readonly mediaId?: string }): Copied {
-  const scenes = analysis.scenes.flatMap((scene) => (scene.start === undefined || scene.end === undefined ? [] : [{ start: scene.start, end: scene.end, moves: [scene.shot, scene.camera].map((part) => part.trim()).filter(Boolean).join(", "), presenter: scene.presenter.trim() }]));
+  const scenes = analysis.scenes.flatMap((scene) => (scene.start === undefined || scene.end === undefined ? [] : [{ start: scene.start, end: scene.end, moves: [scene.shot, scene.camera].map((part) => part.trim()).filter(Boolean).join(", "), presenter: onCamera(scene.presenter) }]));
   return { ...(mediaId ? { mediaId } : {}), seconds: lengthOf(analysis.seconds, scenes), scenes };
 }
 
 /** Each line's picture, with how the reference films that moment, so what happens on screen follows it. */
 function notesOf(slots: readonly Slot[], assets: readonly LibraryAsset[], pieces: readonly Piece[] | null): string[] {
   return namesOf(slots, assets).map((name, index) => filmedLike(name, pieces?.[index], name.endsWith(TALKING)));
+}
+
+/**
+ * Who and what is in each clip. With a reference, the person is inside the
+ * rooms where it shows someone; when it shows nobody their own line is kept
+ * for last. A video of one clip has no room for a line of their own, so they
+ * are filmed in the room.
+ */
+function filmedAs(pictures: readonly string[], seconds: number, copied: Copied | null, person: string): readonly Slot[] {
+  const rooms = reslot(pictures.filter((mediaId) => mediaId !== person).map((mediaId) => ({ mediaId })), seconds, copied);
+  const all = reslot(pictures.map((mediaId) => ({ mediaId })), seconds, copied);
+  if (copied) return inRooms(rooms, copied) ?? (all.length === 1 ? rooms : orderedLike(all, copied, person));
+  return all.length === 1 && rooms.length > 0 ? rooms.map((room) => ({ ...room, inRoom: true })) : all;
 }
 
 function withPieces(slots: readonly Slot[], copied: Copied | null, pieces: readonly Piece[] | null): Slot[] {
@@ -79,20 +91,24 @@ export async function writeVideo(ask: CheckAsk, alive: () => boolean): Promise<W
     personVoiceMediaId: personVoice(photo, voice, assets),
     assetShots,
   };
-  const planSlots = slotsOf(ask.seconds, videoShots({ firstFrameId: photo, assetShots }));
-  if (planSlots.every((slot) => slot.mediaId === photo)) return { ok: false, message: "The videos you picked are too short or could not be opened. Pick another on New Video." };
-  const seconds = totalSeconds(planSlots);
+  const shots = videoShots({ firstFrameId: photo, assetShots });
+  const pictures = shots.map((shot) => shot.mediaId);
   const ownFootage = tourOf(assetShots) !== null;
+  if (!ownFootage && pictures.every((mediaId) => mediaId === photo)) return { ok: false, message: "The videos you picked are too short or could not be opened. Pick another on New Video." };
 
   const watched = ask.reference ? await watchReference(ask.reference, alive) : null;
   if (watched && !watched.ok) return watched;
   const copied = watched && !ownFootage ? copiedFrom(watched) : null;
-  const pieces = copied ? piecesOf(copied, planSlots.map((slot) => slot.seconds)) : null;
-  const slots = withPieces(planSlots, copied, pieces);
   const idea = watched ? `${ask.idea}\n\n${shapeOf(watched.analysis)}`.slice(0, MAX_IDEA) : ask.idea;
+  const fixed = ownFootage ? totalSeconds(slotsOf(0, shots)) : (ask.seconds ?? (copied && copied.seconds > 0 ? autoLength(copied.seconds, pictures.length - 1) : 0));
 
-  const filled = await autofillVideo(idea, seconds, [], "", "", ask.key);
+  const filled = await autofillVideo(idea, fixed, [], "", "", ask.key, [face, voice, ...places].filter((id) => id !== ""));
   if (!filled.ok) return filled;
+  const length = fixed > 0 ? fixed : autoLength(filled.brief.seconds, pictures.length);
+  const filmed = ownFootage ? slotsOf(length, shots) : filmedAs(pictures, length, copied, photo);
+  const pieces = copied ? piecesOf(copied, filmed.map((slot) => slot.seconds)) : null;
+  const slots = withPieces(filmed, copied, pieces);
+  const seconds = totalSeconds(slots);
   const start: GenerateFormValues = { ...EMPTY_FORM, idea: ask.idea };
   const brief = { ...start, ...valuesFromBrief(start, filled.brief), ...picked, seconds };
   const values = { ...brief, continuity: brief.continuity.trim() || "The same person, clothes and light in every part." };
@@ -106,7 +122,7 @@ export async function writeVideo(ask: CheckAsk, alive: () => boolean): Promise<W
 export async function rewrite(input: { readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly assets: readonly LibraryAsset[]; readonly change: string; readonly seconds: number; readonly copied: Copied | null }): Promise<readonly CheckLine[] | null> {
   const { values, lines, assets, seconds, copied } = input;
   const resized = seconds !== totalSeconds(lines);
-  const plain: readonly Slot[] = resized ? reslot(lines, seconds) : lines;
+  const plain: readonly Slot[] = resized ? filmedAs(lines.some((line) => line.inRoom) ? [...new Set([values.personMediaId, ...lines.map((line) => line.mediaId)])] : lines.map((line) => line.mediaId), seconds, copied, values.personMediaId) : lines;
   const pieces = copied ? piecesOf(copied, plain.map((slot) => slot.seconds)) : null;
   const slots = pieces ? withPieces(plain, copied, pieces) : plain;
   const said = lines.map((line) => line.says.trim()).filter(Boolean).join("\n");
@@ -121,7 +137,19 @@ export async function rewrite(input: { readonly values: GenerateFormValues; read
   }).catch(() => null);
   if (!planned) return null;
   return linesFrom(
-    slots.map(({ mediaId, seconds: length, trimIn, copyFrom }) => ({ mediaId, seconds: length, ...(trimIn === undefined ? {} : { trimIn }), ...(copyFrom === undefined ? {} : { copyFrom }) })),
+    slots.map(({ mediaId, seconds: length, trimIn, copyFrom, inRoom }) => ({ mediaId, seconds: length, ...(inRoom ? { inRoom } : {}), ...(trimIn === undefined ? {} : { trimIn }), ...(copyFrom === undefined ? {} : { copyFrom }) })),
     planned,
   );
+}
+
+/** Fits the shots and words around an edit made by hand. The pictures and lengths never move. Null when it could not be done. */
+export async function adjust(input: { readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly assets: readonly LibraryAsset[]; readonly edit: HandEdit }): Promise<readonly CheckLine[] | null> {
+  const { values, lines, assets, edit } = input;
+  const names = namesOf(lines, assets);
+  const tour = tourOf(values.assetShots) !== null;
+  const fitted = await adjustLines({ lines: lines.map((line, index) => ({ shows: line.shows, says: line.says, seconds: line.seconds, picture: names[index] ?? "" })), ...edit, tour }).catch(() => null);
+  return fitted && lines.map((line, index) => {
+    const says = fitted[index]?.says ?? line.says;
+    return { ...line, shows: fitted[index]?.shows ?? line.shows, says, talk: says !== "" && (tour || (names[index] ?? "").endsWith(TALKING)) };
+  });
 }

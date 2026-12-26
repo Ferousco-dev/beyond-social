@@ -1,0 +1,76 @@
+import { type LongPart } from "../studio/core/types.ts";
+import { keptPerson, keptVoice, roomPhotos, videoShots } from "./asset-use.ts";
+import { spokenPrompt, wordsOf } from "./long-video.ts";
+import { onScreenOf, shotOf, type DraftPart } from "./review-plan.ts";
+import { type GenerateFormValues } from "./types.ts";
+
+/** One clip as the server is asked for it. */
+export interface SentScene {
+  readonly prompt: string;
+  readonly seconds: number;
+  readonly aspectRatio: "9:16" | "16:9" | "1:1";
+  readonly sound: boolean;
+  readonly look?: string;
+  readonly shots?: { readonly prompt: string; readonly seconds: number }[];
+  readonly imageMediaId?: string;
+  readonly personMediaId?: string;
+  readonly voiceMediaId?: string;
+  readonly placeMediaIds?: string[];
+  readonly onScreen?: "person" | "place";
+}
+
+export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen"> & {
+  readonly placeMediaIds?: readonly string[];
+  readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
+};
+
+type SceneValues = Pick<GenerateFormValues, "aspectRatio" | "firstFrameId">;
+type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity">;
+
+/** What is on camera and where, the same for every part. */
+export function lookOf(values: Pick<GenerateFormValues, "continuity">): { look?: string } {
+  const look = values.continuity.trim().slice(0, 300);
+  return look === "" ? {} : { look };
+}
+
+/** What a part asks the server for. The page that shows a clip and the button that makes it both read it here. */
+export function sceneFor(part: ScenePart, values: SceneValues, sound: boolean, shared: { look?: string }): SentScene {
+  const says = part.says ?? "";
+  const filmedSpeaking = part.spoken === true && says !== "";
+  const image = part.imageMediaId || values.firstFrameId;
+  return {
+    ...shared,
+    prompt: filmedSpeaking ? spokenPrompt(part.prompt, says) : part.prompt,
+    seconds: part.seconds,
+    aspectRatio: values.aspectRatio,
+    sound: filmedSpeaking || sound,
+    ...(part.shots && !filmedSpeaking ? { shots: [...part.shots] } : {}),
+    ...(image ? { imageMediaId: image } : {}),
+    ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
+    ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
+    ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
+    ...(part.personMediaId && part.onScreen ? { onScreen: part.onScreen } : {}),
+  };
+}
+
+/** The parts of a checked video: each line's own shot, words and pictures, with nothing added. */
+export function checkedLongParts(values: CheckedValues, lines: readonly DraftPart[], keyFor: (index: number) => string): LongPart[] {
+  const shots = videoShots(values);
+  return lines.map((line, index) => ({
+    key: keyFor(index),
+    prompt: shotOf(line),
+    seconds: line.seconds,
+    state: "pending" as const,
+    ...wordsOf(line),
+    ...keptPerson(values),
+    ...keptVoice(values, line.says.trim() !== ""),
+    onScreen: onScreenOf(line, values.personMediaId),
+    ...(line.mediaId === undefined ? {} : { imageMediaId: line.mediaId }),
+    ...roomPhotos(shots, line.mediaId, values.personMediaId),
+  }));
+}
+
+/** What each line on the check page will ask for when the video is made. */
+export function checkedScenes(values: CheckedValues, lines: readonly DraftPart[], sound: boolean): SentScene[] {
+  return checkedLongParts(values, lines, String).map((part) => sceneFor(part, values, sound, lookOf(values)));
+}

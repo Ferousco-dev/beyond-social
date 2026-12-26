@@ -1,12 +1,16 @@
+import { referenceOf } from "../asset-library/cards.ts";
 import { groupVideoStart, MAX_GROUP_PLACES, usable } from "../asset-library/group-video.ts";
-import type { AssetKind } from "../asset-library/types.ts";
+import type { AssetKind, SavedReference } from "../asset-library/types.ts";
 import type { ChosenPerson, OwnIdea } from "./handoff.ts";
 
 export const BOX_LENGTHS = [15, 30, 60, 90, 120, 180] as const;
-export const DEFAULT_LENGTH = 30;
-export const SHORTEST = BOX_LENGTHS[0];
 export const LONGEST = 180;
-export const LENGTH_STEP = 5;
+/** Every length on the slider: each second while the video is short, then every five. */
+export const LENGTH_STOPS: readonly number[] = [...Array.from({ length: 15 }, (_, index) => index + 5), ...Array.from({ length: 33 }, (_, index) => 20 + index * 5)];
+/** The stop on the slider nearest to a length. */
+export function stopFor(seconds: number): number {
+  return LENGTH_STOPS.reduce((best, length, index) => (Math.abs(length - seconds) < Math.abs((LENGTH_STOPS[best] ?? 0) - seconds) ? index : best), 0);
+}
 
 /** A length in words: "45 sec", "1 min", "1 min 30 sec". */
 export function lengthText(seconds: number): string {
@@ -42,6 +46,34 @@ export function togglePick<T extends BoxFile>(picked: readonly T[], item: T, swa
   return [...picked.filter((other) => other.kind !== item.kind), item];
 }
 
+/**
+ * The person and voice of a video are those of the asset it starts with. When
+ * another asset takes that place its own come with it, and one with no voice
+ * brings none. A choice made inside the asset is kept.
+ */
+export function followAsset<T extends BoxFile>(before: readonly T[], after: readonly T[], cards: readonly { readonly items: readonly T[] }[]): T[] {
+  const leadOf = (picked: readonly T[]) => {
+    const place = picked.find((item) => item.kind === "environment");
+    return place && cards.find((card) => card.items.some((item) => item.id === place.id));
+  };
+  const lead = leadOf(after);
+  if (!lead || lead === leadOf(before)) return [...after];
+  const cast = wholeAsset(lead.items).filter((item) => item.kind !== "environment");
+  const kept = after.filter((item) => item.kind === "environment" || lead.items.some((other) => other.id === item.id));
+  return [...kept, ...cast.filter((item) => !kept.some((other) => other.kind === item.kind))];
+}
+
+/**
+ * The reference saved on the asset a video starts with. None when a picked
+ * video of a place plays as it was filmed, since nothing is left to move.
+ */
+export function assetReference(picked: readonly BoxFile[], cards: readonly { readonly group: { readonly id: string }; readonly items: readonly BoxFile[] }[], groups: Parameters<typeof referenceOf>[0]): SavedReference | null {
+  const places = picked.filter((item) => item.kind === "environment");
+  const lead = cards.find((card) => card.items.some((item) => item.id === places[0]?.id));
+  if (!lead || places.some((place) => place.file_kind === "video")) return null;
+  return referenceOf(groups, lead.group.id)?.reference ?? null;
+}
+
 export interface BoxReference {
   readonly key: string;
   readonly url: string;
@@ -61,7 +93,8 @@ export function boxStart(input: {
   readonly picked: readonly BoxFile[];
   /** The names of the assets the picked places come from. */
   readonly names: readonly string[];
-  readonly seconds: number;
+  /** The length picked, or null to have it chosen. */
+  readonly seconds: number | null;
   readonly ratio: NonNullable<ChosenPerson["ratio"]>;
   readonly reference: BoxReference | null;
 }): BoxStart {
@@ -73,7 +106,7 @@ export function boxStart(input: {
   if (!made) return { problem: "Pick at least one photo or video to show." };
   const person: ChosenPerson = { ...made.start, ratio: input.ratio };
   if (wish === "" && !input.reference) return { problem: "Say what the video is about." };
-  const idea = { objective: made.idea, seconds: input.seconds };
+  const idea = { objective: made.idea, ...(input.seconds === null ? {} : { seconds: input.seconds }) };
   if (!input.reference) return { person, idea };
   const { key, url, mediaId } = input.reference;
   return { person, idea: { ...idea, reference: { key, url, ...(mediaId ? { mediaId } : {}) } } };

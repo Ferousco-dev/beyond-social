@@ -11,7 +11,8 @@ export type AskReference = NonNullable<OwnIdea["reference"]>;
 export interface CheckAsk {
   /** Everything the script is written from. */
   readonly idea: string;
-  readonly seconds: number;
+  /** The length the person picked. Absent on Auto. */
+  readonly seconds?: number;
   readonly pack: AvatarPack & { readonly name?: string };
   /** Names this script, so a refresh while it is written gets the same one and pays once. */
   readonly key?: string;
@@ -57,6 +58,6 @@ export function takeCheck(): CheckDraft | null {
   for (const key of [IDEA_KEY, QUICK_KEY, AVATAR_PACK_KEY]) removeKey(key);
   const who = sent.pack.name ? `The person in the video is ${sent.pack.name}.` : "";
   const idea = [sent.idea.objective, who].filter(Boolean).join("\n\n");
-  const seconds = sent.idea.seconds ?? 30;
-  return { ...EMPTY_FORM, idea, objective: sent.idea.objective, seconds, check: { ask: { idea, seconds, pack: sent.pack, key: crypto.randomUUID(), ...(sent.idea.reference ? { reference: sent.idea.reference } : {}) }, lines: null } };
+  const { seconds } = sent.idea;
+  return { ...EMPTY_FORM, idea, objective: sent.idea.objective, check: { ask: { idea, ...(seconds === undefined ? {} : { seconds }), pack: sent.pack, key: crypto.randomUUID(), ...(sent.idea.reference ? { reference: sent.idea.reference } : {}) }, lines: null } };
 }

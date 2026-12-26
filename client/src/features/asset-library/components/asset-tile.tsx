@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useRef, useState } from "react";
-import { AudioLines, Check, FolderInput, MoreHorizontal, Pause, Play, ShieldCheck, Trash2 } from "@/components/icons";
+import { AudioLines, Check, FolderInput, Mic, MoreHorizontal, Pause, Play, ShieldCheck, Trash2, X } from "@/components/icons";
 
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -15,20 +15,29 @@ import type { ShownAsset } from "../use-asset-library";
 export function AssetTile({
   asset,
   groups,
+  refused = false,
   everywhere = false,
   onRelabel,
   onConsent,
   onMove,
   onRemove,
+  onTakeOff,
+  onAnother,
 }: {
   asset: ShownAsset;
   groups: readonly LibraryGroup[];
+  /** A video could not be made from it. */
+  refused?: boolean;
   /** It is in every asset, so deleting it takes it out of all of them. */
   everywhere?: boolean;
   onRelabel: (label: string) => void;
   onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
+  /** Takes a voice off the asset it is shown in, and only that one. */
+  onTakeOff?: () => void;
+  /** Gives the asset it is shown in another voice. */
+  onAnother?: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -39,12 +48,12 @@ export function AssetTile({
   }
 
   if (asset.file_kind === "audio") {
-    return <AudioTile asset={asset} groups={groups} everywhere={everywhere} onConsent={onConsent} onMove={onMove} onRemove={onRemove} />;
+    return <AudioTile asset={asset} refused={refused} groups={groups} everywhere={everywhere} onConsent={onConsent} onMove={onMove} onRemove={onRemove} onTakeOff={onTakeOff} onAnother={onAnother} />;
   }
 
   return (
     <li className={cn("flex w-24 shrink-0 flex-col gap-1.5", asset.pending && "opacity-70")}>
-      <div className={cn("relative size-24 overflow-hidden bg-paper", asset.kind === "face" ? "rounded-full" : "rounded-2xl")}>
+      <div className={cn("relative size-24 overflow-hidden bg-paper", asset.kind === "face" ? "rounded-full" : "rounded-2xl", refused && "ring-2 ring-destructive")}>
         <Preview asset={asset} />
         {asset.pending ? (
           <span className="absolute inset-0 flex items-center justify-center bg-paper/40" aria-label="Uploading">
@@ -77,18 +86,24 @@ export function AssetTile({
 /** A sound is a slim row: play, name, menu. A big picture card has nothing to show for it. */
 function AudioTile({
   asset,
+  refused,
   groups,
   everywhere,
   onConsent,
   onMove,
   onRemove,
+  onTakeOff,
+  onAnother,
 }: {
   asset: ShownAsset;
+  refused: boolean;
   groups: readonly LibraryGroup[];
   everywhere: boolean;
   onConsent: () => void;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
+  onTakeOff?: () => void;
+  onAnother?: () => void;
 }) {
   const player = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -99,7 +114,7 @@ function AudioTile({
     else audio.pause();
   };
   return (
-    <li className={cn("flex min-w-56 items-center gap-3 rounded-full bg-paper p-1.5 pr-2", asset.pending && "opacity-70")}>
+    <li className={cn("flex min-w-56 items-center gap-3 rounded-full bg-paper p-1.5 pr-2", asset.pending && "opacity-70", refused && "ring-2 ring-destructive")}>
       <button
         type="button"
         onClick={toggle}
@@ -117,7 +132,22 @@ function AudioTile({
         <p className="text-xs text-ink-soft">{KIND_META[asset.kind].plural.replace(/s$/u, "")}</p>
         <ConsentBadge asset={asset} onConsent={onConsent} />
       </div>
-      {asset.pending ? null : <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} />}
+      {asset.pending ? null : (
+        <div className="flex shrink-0 items-center">
+          <TileMenu asset={asset} groups={groups} everywhere={everywhere} onMove={onMove} onRemove={onRemove} onAnother={onAnother} />
+          {onTakeOff ? (
+            <button
+              type="button"
+              onClick={onTakeOff}
+              aria-label={`Take ${asset.label} off this asset`}
+              title="Take off this asset"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-soft hover:bg-cloud hover:text-ink focus-visible:bg-cloud focus-visible:text-ink focus-visible:outline-none"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      )}
     </li>
   );
 }
@@ -168,12 +198,14 @@ function TileMenu({
   everywhere,
   onMove,
   onRemove,
+  onAnother,
 }: {
   asset: ShownAsset;
   groups: readonly LibraryGroup[];
   everywhere: boolean;
   onMove: (groupId: string | null) => void;
   onRemove: () => void;
+  onAnother?: () => void;
 }) {
   const current = asset.group_id ?? null;
   return (
@@ -186,7 +218,13 @@ function TileMenu({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-48 rounded-lg border border-hairline bg-paper p-1 text-ink shadow-card">
-          {groups.length > 0 ? (
+          {onAnother ? (
+            <DropdownMenu.Item onSelect={onAnother} className={itemClass}>
+              <Mic className="size-4 text-ink-soft" aria-hidden />
+              Use another voice
+            </DropdownMenu.Item>
+          ) : null}
+          {groups.length > 0 && !everywhere ? (
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger className={itemClass}>
                 <FolderInput className="size-4 text-ink-soft" aria-hidden />

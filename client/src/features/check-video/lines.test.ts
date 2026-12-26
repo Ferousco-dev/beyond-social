@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { eachPicture, evenLines, linesFrom, removeLine, reslot, slotsOf, swapPicture, tooLong, totalSeconds } from "./lines.ts";
+import { eachPicture, evenLines, linesFrom, removeLine, reslot, slotsOf, swapPicture, tooLong, totalSeconds, typedEdit } from "./lines.ts";
 
 const shots = [{ mediaId: "face", person: true }, { mediaId: "living" }, { mediaId: "kitchen" }];
 const words = (shows: string, says: string) => ({ shows, says, talk: true });
-const lines = linesFrom(slotsOf(30, shots), [words("Ada", "Come in."), words("The living room", "Sit here."), words("The kitchen", "Cook here.")]);
+const lines = linesFrom(slotsOf(18, shots), [words("Ada", "Come in."), words("The living room", "Sit here."), words("The kitchen", "Cook here.")]);
 
 test("each line keeps the picture its words were written for", () => {
   assert.deepEqual(lines.map((line) => [line.mediaId, line.says]), [["face", "Come in."], ["living", "Sit here."], ["kitchen", "Cook here."]]);
-  assert.equal(totalSeconds(lines), 30);
+  assert.equal(totalSeconds(lines), 18);
 });
 
 test("a swapped picture is not told to show the old room", () => {
@@ -29,7 +29,7 @@ test("a line moved to the person's photo is them talking, and moved to a room is
 
 test("taking a line out shortens the video, and the last line stays", () => {
   const two = removeLine(lines, 1);
-  assert.equal(totalSeconds(two), 20);
+  assert.equal(totalSeconds(two), 12);
   assert.equal(removeLine(removeLine(two, 0), 0).length, 1);
 });
 
@@ -52,11 +52,20 @@ test("a new length keeps the pictures and their order", () => {
 });
 
 test("with no plan the script is shared out so every line can be said", () => {
-  const even = evenLines(slotsOf(30, shots), "One two three. Four five six. Seven eight nine.", ["Ada", "Living room", "Kitchen"]);
+  const even = evenLines(slotsOf(18, shots), "One two three. Four five six. Seven eight nine.", ["Ada", "Living room", "Kitchen"]);
   assert.ok(even.every((line) => line.says !== "" && tooLong(line) === null));
 });
 
 test("three photos named living room are three lines, not one", () => {
   const all = eachPicture([{ mediaId: "face", person: true }, { mediaId: "living", also: ["living-2", "living-3"] }]);
-  assert.deepEqual(slotsOf(30, all).map((slot) => slot.mediaId), ["face", "living", "living-2", "living-3"]);
+  assert.deepEqual(slotsOf(24, all).map((slot) => slot.mediaId), ["face", "living", "living-2", "living-3"]);
+});
+
+test("only a real change to a line counts as an edit, and it says what changed", () => {
+  const line = lines[1];
+  assert.ok(line);
+  assert.equal(typedEdit(line, { ...line, says: ` ${line.says} ` }, 1), null);
+  assert.deepEqual(typedEdit(line, { ...line, says: "Look up." }, 1), { line: 2, edited: "words" });
+  assert.deepEqual(typedEdit(line, { ...line, shows: "She sits." }, 1), { line: 2, edited: "shot" });
+  assert.deepEqual(typedEdit(line, { ...line, says: "Look up.", shows: "She sits." }, 1), { line: 2, edited: "both" });
 });

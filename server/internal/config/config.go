@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -106,6 +107,20 @@ func (c Config) AppURL() string {
 }
 
 func (c Config) IsProduction() bool { return c.Environment == EnvProduction }
+
+// LocalStorageURL is the file storage running on this same machine, or empty.
+// Files there sit on a private address, which downloads refuse unless told.
+// Production never has one.
+func (c Config) LocalStorageURL() string {
+	u, err := url.Parse(c.SupabaseURL)
+	if err != nil || c.IsProduction() {
+		return ""
+	}
+	if addr, err := netip.ParseAddr(u.Hostname()); err != nil || !addr.IsLoopback() {
+		return ""
+	}
+	return c.SupabaseURL
+}
 
 // Issuer is the `iss` claim Supabase Auth stamps on every access token.
 func (c Config) Issuer() string { return c.SupabaseURL + "/auth/v1" }

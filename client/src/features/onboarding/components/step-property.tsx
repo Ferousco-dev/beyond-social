@@ -7,9 +7,11 @@ import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { deleteLibraryAsset } from "@/features/asset-library/actions";
 import { AuthHeader } from "@/features/auth/components/auth-header";
 import { TextField } from "@/features/auth/components/text-field";
+import { ReferenceField } from "@/features/new-video/components/reference-field";
 
 import { addHomeFiles, finishSetup, getSetup, nameFile, saveHome } from "../actions";
 import { FILES_AT_ONCE, givenName, groupsOf, MAX_FILES, propertyProblem, type HomeFile, type HomeKind, type Setup } from "../setup";
+import { useSetupReference } from "../use-setup-reference";
 import { HomeFiles, type Waiting } from "./home-files";
 import { FieldError, SetupProgress } from "./setup-parts";
 
@@ -34,7 +36,8 @@ export function StepProperty({
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
-  const busy = waiting.length > 0;
+  const following = useSetupReference();
+  const busy = waiting.length > 0 || following.busy;
 
   const says = (field: string): string | undefined => (problem?.field === field ? problem.message : undefined);
 
@@ -172,6 +175,13 @@ export function StepProperty({
             onRemove={(file) => void removeFile(kind, file.id)}
           />
         ))}
+
+        <fieldset className="min-w-0">
+          <legend className="bs-legend">
+            Reference video <span>(a video to copy the style of)</span>
+          </legend>
+          <ReferenceField reference={following.reference} problem={following.problem} onLink={following.addLink} onRemove={() => void following.remove()} />
+        </fieldset>
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="about">Notes about this property</label>

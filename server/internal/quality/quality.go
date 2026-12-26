@@ -1,8 +1,8 @@
-// Package quality has our AI watch a finished clip before the person sees it,
+// Package quality has our AI watch a finished clip once the person has it,
 // for the faults that make a video look broken: hands with the wrong number of
 // fingers, text that is gibberish, a face that turns into another person, a
-// mouth that freezes while speech plays. A clip with one of these is made
-// again once, at our cost (see transform.Processor).
+// mouth that freezes while speech plays. What it finds is kept on the job; the
+// clip is never held back or made again for it (see transform/check.go).
 package quality
 
 import (

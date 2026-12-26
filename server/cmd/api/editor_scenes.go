@@ -12,6 +12,11 @@ import (
 type editorScenes struct {
 	generate *generate.Service
 	credits  *credits.Service
+	builder  generate.Builder
+}
+
+func (e editorScenes) Preview(ctx context.Context, userID string, r generate.Request) (generate.Preview, error) {
+	return e.generate.Preview(ctx, e.builder, userID, r)
 }
 
 func (e editorScenes) Submit(ctx context.Context, userID string, r generate.Request, key string) (jobs.Job, bool, error) {

@@ -24,6 +24,18 @@ func (f *fakeGroups) RenameGroup(_ context.Context, _, id, name string) (Group, 
 func (f *fakeGroups) NoteGroup(_ context.Context, _, id, about string) (Group, error) {
 	return Group{ID: id, About: about}, nil
 }
+func (f *fakeGroups) ShareVoice(_ context.Context, _, id string, shared bool) (Group, error) {
+	return Group{ID: id, SharedVoice: shared}, nil
+}
+func (f *fakeGroups) SaveReference(_ context.Context, _, id string, ref Reference) ([]Group, error) {
+	return []Group{{ID: id, Reference: &ref}}, nil
+}
+func (f *fakeGroups) RemoveReference(_ context.Context, _, id string) (Group, error) {
+	return Group{ID: id}, nil
+}
+func (f *fakeGroups) ShareReference(_ context.Context, _, id string, shared bool) (Group, error) {
+	return Group{ID: id, SharedReference: shared}, nil
+}
 func (f *fakeGroups) DeleteGroup(context.Context, string, string) error { return nil }
 func (f *fakeGroups) Assign(_ context.Context, _, assetID, groupID string) (Asset, error) {
 	if f.assigned == nil {

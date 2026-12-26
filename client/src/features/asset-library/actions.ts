@@ -110,6 +110,44 @@ export async function noteLibraryGroup(id: string, about: string): Promise<Group
   return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
 }
 
+/** Puts the voice saved at setup on one asset, or takes it off that asset only. */
+export async function shareLibraryVoice(id: string, shared: boolean): Promise<GroupResult> {
+  const parsed = z.object({ id: idSchema, shared: z.boolean() }).safeParse({ id, shared });
+  if (!parsed.success) return { status: "error", message: "That asset could not be found." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const result = await goApi(`/api/v1/assets/groups/${parsed.data.id}/voice`, groupOne, { method: "PUT", body: { shared: parsed.data.shared } });
+  return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
+}
+
+const referenceInput = z.object({ id: idSchema, url: z.string().url().max(2000), key: z.string().min(8).max(128), mediaId: idSchema.optional() });
+
+/** Saves a video for an asset to follow. Every group comes back: the first one saved is shared by all of them. */
+export async function saveLibraryReference(input: z.input<typeof referenceInput>): Promise<{ readonly status: "ok"; readonly groups: readonly LibraryGroup[] } | Failure> {
+  const parsed = referenceInput.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "That video could not be saved. Add it again." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const { id, url, key, mediaId } = parsed.data;
+  const result = await goApi(`/api/v1/assets/groups/${id}/reference`, groupList, { method: "PUT", body: { url, key, ...(mediaId ? { media_id: mediaId } : {}) } });
+  return result.ok ? { status: "ok", groups: result.data.data } : { status: "error", message: result.message };
+}
+
+/** Removes the reference saved on this group itself. */
+export async function removeLibraryReference(id: string): Promise<GroupResult> {
+  if (!idSchema.safeParse(id).success) return { status: "error", message: "That asset could not be found." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const result = await goApi(`/api/v1/assets/groups/${id}/reference`, groupOne, { method: "DELETE" });
+  return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
+}
+
+/** Puts the shared reference on one asset, or takes it off that asset only. */
+export async function shareLibraryReference(id: string, shared: boolean): Promise<GroupResult> {
+  const parsed = z.object({ id: idSchema, shared: z.boolean() }).safeParse({ id, shared });
+  if (!parsed.success) return { status: "error", message: "That asset could not be found." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const result = await goApi(`/api/v1/assets/groups/${parsed.data.id}/reference/shared`, groupOne, { method: "PUT", body: { shared: parsed.data.shared } });
+  return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
+}
+
 /** Deletes the group only; its assets stay in the library. */
 export async function deleteLibraryGroup(id: string): Promise<{ readonly status: "ok" } | Failure> {
   if (!idSchema.safeParse(id).success) return { status: "error", message: "That group could not be found." };

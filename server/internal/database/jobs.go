@@ -101,6 +101,18 @@ func (s *JobStore) CountSince(ctx context.Context, userID, jobType string, since
 	return n, err
 }
 
+// LastWatched is the newest finished analysis of a whole video, found by the
+// link it came from or by its stored file. One made with extra instructions or
+// of a part of the video does not count.
+func (s *JobStore) LastWatched(ctx context.Context, userID, link, mediaID string) (jobs.Job, error) {
+	return scanJob(s.pool.QueryRow(ctx, `
+		select `+jobColumns+` from public.jobs
+		where user_id = $1 and job_type = 'video_analysis' and status = 'completed' and result ? 'analysis'
+			and not input ?| array['notes', 'clip_start', 'conversation_id']
+			and (($2 <> '' and $2 in (input->>'url', input->>'link')) or ($3 <> '' and input->>'media_id' = $3))
+		order by created_at desc limit 1`, userID, link, mediaID))
+}
+
 func scanJob(row pgx.Row) (jobs.Job, error) {
 	var (
 		job           jobs.Job

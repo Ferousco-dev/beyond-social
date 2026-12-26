@@ -27,7 +27,7 @@ func TestACheckedRoomIsMadeFromItsRealPhotoWithThePersonHeardAndNotSeen(t *testi
 		t.Fatalf("the words are still in the person's own voice: %v", voices)
 	}
 	prompt, _ := got.Input["prompt"].(string)
-	for _, want := range []string{"Picture 1 is real", "The camera glides to the window.", "never seen", "This is the living room."} {
+	for _, want := range []string{"Image 1 is real", "The camera glides to the window.", "never seen", "This is the living room."} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("missing %q: %s", want, prompt)
 		}
@@ -98,5 +98,19 @@ func TestACheckedRoomMovesTheCameraTheWayItsLineSays(t *testing.T) {
 	prompt, _ := got.Input["prompt"].(string)
 	if !strings.Contains(prompt, "A quick walk in from the door.") || strings.Contains(prompt, "slow, steady") {
 		t.Fatalf("the line's own camera move is the only one asked for: %s", prompt)
+	}
+}
+
+func TestACheckedPersonIsFilmedTheWayTheShotSaysAndNotTheWayTheirPhotoIsCropped(t *testing.T) {
+	const shot = "Wide shot from the doorway, walking in behind them."
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	prompt, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, adaPhoto, shot)).Input["prompt"].(string)
+	if strings.Contains(strings.ToLower(prompt), "opens as in") {
+		t.Fatalf("the photo must not decide how the clip opens: %s", prompt)
+	}
+	for _, want := range []string{shot, "never from the pose or crop of Image 1", `word for word: "This is the living room."`, "no subtitles"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("missing %q: %s", want, prompt)
+		}
 	}
 }

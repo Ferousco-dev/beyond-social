@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { type useImport } from "../use-import";
 import { OptionSheet } from "./option-sheet";
+import { ReferenceField } from "./reference-field";
 
 type Work = ReturnType<typeof useImport>;
 
@@ -26,7 +27,7 @@ const TITLE = "text-sm font-semibold text-ink";
 /** A new asset, asked for the same things setup asks of a property. Each file saves as soon as it is added. */
 export function ImportSheet({ open, work, onClose }: { open: boolean; work: Work; onClose: () => void }): ReactNode {
   function close(): void {
-    void work.keepNames();
+    void work.keep();
     onClose();
   }
 
@@ -46,6 +47,10 @@ export function ImportSheet({ open, work, onClose }: { open: boolean; work: Work
         </label>
         <Files kind="photo" work={work} />
         <Files kind="video" work={work} />
+        <fieldset className="min-w-0">
+          <legend className={cn(TITLE, "mb-2")}>Reference video</legend>
+          <ReferenceField reference={work.reference} problem={work.referenceProblem} {...(work.shared ? { placeholder: "Yours is on. Paste a link to use another" } : {})} onLink={work.addReference} onRemove={work.removeReference} />
+        </fieldset>
         <label className="flex flex-col gap-2">
           <span className={TITLE}>Notes</span>
           <Textarea placeholder="3 bedrooms, near the station, $1.2M" rows={2} maxLength={MAX_GROUP_NOTES} value={work.about} onChange={(event) => work.setAbout(event.target.value)} />

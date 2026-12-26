@@ -10,6 +10,7 @@ import { creditsChanged } from "@/features/billing/live-balance";
 import { CreditShortfallDialog } from "@/features/generate-form/credit-shortfall-dialog";
 import { DRAFT_KEY } from "@/features/generate-form/draft";
 import { linesQuote } from "@/features/generate-form/scene-quotes";
+import { checkedScenes } from "@/features/generate-form/sent-scene";
 import { clipSound } from "@/features/generate-form/start-generation";
 import { tourOf } from "@/features/generate-form/tour";
 import { EMPTY_FORM, type GenerateFormValues } from "@/features/generate-form/types";
@@ -25,10 +26,10 @@ import { useSavedValue } from "@/lib/hooks/use-saved-value";
 import { cn } from "@/lib/utils";
 
 import { type Copied } from "../copy-reference";
-import { removeLine, swapPicture, tooLong, totalSeconds, type CheckLine } from "../lines";
+import { removeLine, swapPicture, tooLong, totalSeconds, typedEdit, type CheckLine, type HandEdit } from "../lines";
 import { takeCheck, type AskReference, type CheckAsk } from "../saved";
 import { useStartVideo } from "../use-start-video";
-import { rewrite, writeVideo } from "../write-script";
+import { adjust, rewrite, writeVideo } from "../write-script";
 import { CheckShapes } from "./check-shapes";
 import { LineRow } from "./line-row";
 import { PictureSheet } from "./picture-sheet";
@@ -44,6 +45,7 @@ const MAX_CHANGE = 200;
 export function CheckPage({ balance, proPrice }: { balance: number | null; proPrice: string | null }): ReactNode {
   const began = useRef(false);
   const rewriting = useRef(false);
+  const typing = useRef<{ readonly at: number; readonly from: CheckLine | undefined } | null>(null);
   const here = useRef(true);
   const library = useLibrary();
   const online = useOnline();
@@ -59,6 +61,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const [change, setChange] = useState("");
   const [wanted, setWanted] = useState<number | null>(null);
   const [changing, setChanging] = useState(false);
+  const [adjusting, setAdjusting] = useState<number | null>(null);
   const [changeProblem, setChangeProblem] = useState<string | null>(null);
   const [shortOpen, setShortOpen] = useState(false);
   const { starting, problem, start } = useStartVideo();
@@ -125,6 +128,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const seconds = totalSeconds(shown);
   const tour = tourOf(values.assetShots) !== null;
   const sound = clipSound(values);
+  const sent = tour ? [] : checkedScenes(values, shown, sound);
   const priceKey = lines ? `${tour}:${sound}:${shown.map((line) => `${line.seconds}${line.says.trim() === "" ? "" : "s"}`).join(",")}` : null;
   const quote = useLoad(() => linesQuote(shown, sound, tour), priceKey);
   const referenceUrl = useLoad(() => referenceVideoUrl(copied?.mediaId ?? ""), copied?.mediaId ?? null);
@@ -159,6 +163,39 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     setBefore(null);
     setWanted(null);
     setLines(next);
+  }
+
+  /** Has everything else made to fit an edit. When that fails the edit stays as it was typed. */
+  async function fit(next: readonly CheckLine[], hand: HandEdit): Promise<void> {
+    edit(next);
+    if (rewriting.current) return;
+    rewriting.current = true;
+    setChanging(true);
+    setAdjusting(hand.line);
+    setChangeProblem(null);
+    const fitted = await adjust({ values, lines: next, assets, edit: hand }).catch(() => null);
+    rewriting.current = false;
+    setChanging(false);
+    setAdjusting(null);
+    if (!fitted) {
+      setChangeProblem("Your edit is saved, but the rest was not adjusted to it.");
+      return;
+    }
+    if (fitted.every((line, index) => line.says === next[index]?.says && line.shows === next[index]?.shows)) return;
+    setBefore(next);
+    setLines(fitted);
+  }
+
+  function type(at: number, typed: Partial<Pick<CheckLine, "says" | "shows">>): void {
+    if (typing.current?.at !== at) typing.current = { at, from: shown[at] };
+    edit(shown.map((other, index) => (index === at ? { ...other, ...typed } : other)));
+  }
+
+  function finishTyping(at: number): void {
+    const from = typing.current?.at === at ? typing.current.from : undefined;
+    typing.current = null;
+    const hand = typedEdit(from, shown[at], at);
+    if (hand) void fit(shown, hand);
   }
 
   function make(): void {
@@ -248,13 +285,18 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
             line={line}
             number={index + 1}
             asset={assets.find((asset) => asset.media_id === line.mediaId)}
+            person={line.inRoom ? face : undefined}
+            sent={sent[index] ?? null}
+            assets={assets}
             shape={values.aspectRatio}
             copied={referenceUrl.status === "done" ? referenceUrl.value : null}
             disabled={busy}
-            onSays={(says) => edit(shown.map((other, at) => (at === index ? { ...other, says } : other)))}
-            onShows={tour ? null : (shows) => edit(shown.map((other, at) => (at === index ? { ...other, shows } : other)))}
+            adjusting={adjusting === index + 1}
+            onSays={(says) => type(index, { says })}
+            onShows={tour ? null : (shows) => type(index, { shows })}
+            onDone={() => finishTyping(index)}
             onSwap={tour ? null : () => setSwapping(index)}
-            onRemove={tour || shown.length === 1 ? null : () => edit(removeLine(shown, index))}
+            onRemove={tour || shown.length === 1 ? null : () => void fit(removeLine(shown, index), { line: 0, edited: "removed" })}
           />
         ))}
       </ol>
@@ -320,7 +362,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         current={swapping === null ? "" : (shown[swapping]?.mediaId ?? "")}
         used={shown.map((line) => line.mediaId)}
         onPick={(asset) => {
-          if (swapping !== null) edit(swapPicture(shown, swapping, { mediaId: asset.media_id, name: asset.label, person: asset.media_id === values.personMediaId }));
+          if (swapping !== null && asset.media_id !== shown[swapping]?.mediaId) void fit(swapPicture(shown, swapping, { mediaId: asset.media_id, name: asset.label, person: asset.media_id === values.personMediaId }), { line: swapping + 1, edited: "picture" });
           setSwapping(null);
         }}
         onClose={() => setSwapping(null)}

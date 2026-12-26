@@ -3,10 +3,38 @@ package autofill
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/assetlib"
 )
+
+type pickedKey struct{}
+
+// WithPicked limits the library to the files already chosen for this video, and
+// the notes to the groups those files are in, so the price of one home is never
+// said in the video of another.
+func WithPicked(ctx context.Context, assetIDs []string) context.Context {
+	return context.WithValue(ctx, pickedKey{}, assetIDs)
+}
+
+func onlyPicked(ctx context.Context, assets []assetlib.Asset, groups []assetlib.Group) ([]assetlib.Asset, []assetlib.Group) {
+	ids, _ := ctx.Value(pickedKey{}).([]string)
+	if len(ids) == 0 {
+		return assets, groups
+	}
+	in := map[string]bool{}
+	var files []assetlib.Asset
+	for _, a := range assets {
+		if slices.Contains(ids, a.ID) {
+			files = append(files, a)
+			if a.GroupID != nil {
+				in[*a.GroupID] = true
+			}
+		}
+	}
+	return files, slices.DeleteFunc(slices.Clone(groups), func(g assetlib.Group) bool { return !in[g.ID] })
+}
 
 // libraryFor reads the person's assets; a library that cannot be read only
 // means no assets are suggested.
@@ -19,7 +47,7 @@ func (s *Service) libraryFor(ctx context.Context, userID string) ([]assetlib.Ass
 		return nil, nil
 	}
 	groups, _ := s.library.ListGroups(ctx, userID)
-	return assets, groups
+	return onlyPicked(ctx, assets, groups)
 }
 
 // prompt lists the idea and the library. Only ids, kinds, labels, group names

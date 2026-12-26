@@ -16,10 +16,15 @@ import (
 // LongPlanner cuts a long video into parts. *longplan.Planner is the real one.
 type LongPlanner interface {
 	Plan(ctx context.Context, in longplan.Input) ([]longplan.Part, error)
+	// Adjust makes the rest of a video fit an edit made by hand.
+	Adjust(ctx context.Context, in longplan.Adjustment) ([]longplan.Part, error)
 }
 
 // longPlansPerHour caps the free planning calls, which cost a model call each.
 const longPlansPerHour = 30
+
+// lineAdjustsPerHour caps the free adjusting of hand edits, which come more often than whole plans.
+const lineAdjustsPerHour = 120
 
 // planLongVideo returns what each part of a long video shows and says, and
 // which parts are said to the camera. Any failure tells the browser to cut the
@@ -53,6 +58,39 @@ func (a *App) planLongVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "this video could not be split into parts; check the script and length, then try again")
 	case err != nil:
 		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not plan this video right now; try again in a few minutes")
+	default:
+		writeData(w, http.StatusOK, parts)
+	}
+}
+
+// adjustLines makes a video fit an edit made by hand. When it fails the page
+// keeps the edit as it was typed.
+func (a *App) adjustLines(w http.ResponseWriter, r *http.Request) {
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	var req struct {
+		Lines  []longplan.Line `json:"lines"`
+		Line   int             `json:"line"`
+		Edited longplan.Edited `json:"edited"`
+		Tour   bool            `json:"tour"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if allowed, wait := a.lineAdjusts.allow(identity.UserID); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have made many edits this hour; try again later")
+		return
+	}
+	parts, err := a.deps.LongPlans.Adjust(r.Context(), longplan.Adjustment{Lines: req.Lines, Line: req.Line, Edited: req.Edited, Tour: req.Tour})
+	switch {
+	case errors.Is(err, longplan.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_request", "this edit could not be read; check the lines, then try again")
+	case err != nil:
+		writeError(w, http.StatusBadGateway, "provider_unavailable", "we could not adjust the video to your edit right now")
 	default:
 		writeData(w, http.StatusOK, parts)
 	}

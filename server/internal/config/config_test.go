@@ -137,3 +137,21 @@ func TestFakeProvidersLoadForTheTestStack(t *testing.T) {
 		t.Fatal("a real https provider address was accepted as the fake")
 	}
 }
+
+func TestOnlyStorageOnThisMachineOutsideProductionIsReadDirectly(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"this machine", Config{Environment: EnvDevelopment, SupabaseURL: "http://127.0.0.1:54321"}, "http://127.0.0.1:54321"},
+		{"production", Config{Environment: EnvProduction, SupabaseURL: "http://127.0.0.1:54321"}, ""},
+		{"another machine on the network", Config{Environment: EnvDevelopment, SupabaseURL: "http://192.168.1.5:54321"}, ""},
+		{"cloud metadata", Config{Environment: EnvDevelopment, SupabaseURL: "http://169.254.169.254"}, ""},
+		{"the hosted project", Config{Environment: EnvDevelopment, SupabaseURL: "https://a.supabase.co"}, ""},
+	} {
+		if got := c.cfg.LocalStorageURL(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

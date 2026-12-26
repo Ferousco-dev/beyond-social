@@ -20,7 +20,7 @@ const SPARKS = 22;
 const HANDLE = 22;
 
 /** One comet of light: a faint tail that thickens into a bright, soft head. */
-function comet(): HTMLCanvasElement {
+export function comet(): HTMLCanvasElement {
   const sprite = document.createElement("canvas");
   sprite.width = 256;
   sprite.height = 32;
@@ -40,6 +40,19 @@ function comet(): HTMLCanvasElement {
     pen.fillRect(x, 0, 1, 32);
   }
   return sprite;
+}
+
+/** Shades the top and bottom edges, so the bar reads as a round tube. */
+export function roundOff(pen: CanvasRenderingContext2D, width: number, height: number): void {
+  pen.globalCompositeOperation = "source-over";
+  pen.globalAlpha = 1;
+  const round = pen.createLinearGradient(0, 0, 0, height);
+  round.addColorStop(0, "rgb(255 255 255 / 0.16)");
+  round.addColorStop(0.28, "rgb(255 255 255 / 0)");
+  round.addColorStop(0.7, "rgb(3 16 80 / 0)");
+  round.addColorStop(1, "rgb(3 16 80 / 0.34)");
+  pen.fillStyle = round;
+  pen.fillRect(0, 0, width, height);
 }
 
 /** Gives back a function that moves the light on by some seconds and draws it. */
@@ -116,14 +129,6 @@ export function warpLight(canvas: HTMLCanvasElement, width: number, height: numb
       pen.stroke();
     }
 
-    pen.globalCompositeOperation = "source-over";
-    pen.globalAlpha = 1;
-    const round = pen.createLinearGradient(0, 0, 0, height);
-    round.addColorStop(0, "rgb(255 255 255 / 0.16)");
-    round.addColorStop(0.28, "rgb(255 255 255 / 0)");
-    round.addColorStop(0.7, "rgb(3 16 80 / 0)");
-    round.addColorStop(1, "rgb(3 16 80 / 0.34)");
-    pen.fillStyle = round;
-    pen.fillRect(0, 0, width, height);
+    roundOff(pen, width, height);
   };
 }

@@ -11,6 +11,7 @@ import {
   askAssistant,
   longVideoStatus,
   musicStatus,
+  previewScene,
   quoteScene,
   sceneStatus,
   transcribeVideo,
@@ -42,6 +43,7 @@ export const PARALLEL_CALLS = {
   askAssistant,
   watchClip,
   transcribeVideo,
+  previewScene,
   quoteScene,
   createLibraryAsset,
 } as const;

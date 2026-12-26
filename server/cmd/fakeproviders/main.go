@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
 )
 
 //go:embed media
@@ -172,6 +174,11 @@ func (f *fakes) apifyItems(w http.ResponseWriter, r *http.Request) {
 func (f *fakes) gemini(w http.ResponseWriter, r *http.Request) {
 	f.count("gemini")
 	var body struct {
+		Contents []struct {
+			Parts []struct {
+				Text string `json:"text"`
+			} `json:"parts"`
+		} `json:"contents"`
 		GenerationConfig struct {
 			ResponseSchema     map[string]any `json:"responseSchema"`
 			ResponseJSONSchema map[string]any `json:"responseJsonSchema"`
@@ -186,6 +193,13 @@ func (f *fakes) gemini(w http.ResponseWriter, r *http.Request) {
 	if schema != nil {
 		answer = instance(schema, "answer", 0)
 	}
+	for _, content := range body.Contents {
+		for _, part := range content.Parts {
+			if lines := linesAsSent(part.Text); lines != nil {
+				answer = map[string]any{"parts": lines}
+			}
+		}
+	}
 	text, _ := json.Marshal(answer)
 	if s, ok := answer.(string); ok && schema == nil {
 		text = []byte(s)
@@ -195,6 +209,25 @@ func (f *fakes) gemini(w http.ResponseWriter, r *http.Request) {
 		"usageMetadata": map[string]any{"promptTokenCount": 10, "candidatesTokenCount": 20, "totalTokenCount": 30},
 		"modelVersion":  "fake",
 	})
+}
+
+// linesAsSent hands a video that was edited by hand back as it is, so trying
+// the page locally never replaces what someone typed with sample words.
+func linesAsSent(prompt string) []any {
+	_, list, found := strings.Cut(prompt, longplan.LinesMark)
+	var lines []longplan.Line
+	if !found || json.Unmarshal([]byte(list), &lines) != nil {
+		return nil
+	}
+	parts := make([]any, len(lines))
+	for i, line := range lines {
+		shows := line.Shows
+		if shows == "" {
+			shows = "A slow camera move."
+		}
+		parts[i] = map[string]any{"shows": shows, "says": line.Says, "on_camera": line.Says != "", "cuts": []any{}}
+	}
+	return parts
 }
 
 func writeJSON(w http.ResponseWriter, value any) {

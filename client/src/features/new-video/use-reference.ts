@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { type SavedReference } from "@/features/asset-library/types";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
@@ -29,8 +30,14 @@ function platformOf(url: string): "tiktok" | "instagram" | "youtube" {
   return host.endsWith("instagram.com") ? "instagram" : "youtube";
 }
 
-/** The one video whose style is copied: a pasted link we fetch and show. */
-export function useReference() {
+/** A video saved on an asset, ready to show. `src` is a link to our copy, once it is known. */
+export function savedReference(saved: SavedReference, src: string | null): ShownReference {
+  const { url, key, media_id: mediaId } = saved;
+  return { key, url, name: "Reference video", platform: platformOf(url), src, embed: mediaId ? null : pastedEmbedUrl(url), loading: false, ...(mediaId ? { mediaId } : {}) };
+}
+
+/** The one video whose style is copied: a pasted link we fetch and show. `onReady` runs once it can be used. */
+export function useReference(onReady?: (reference: BoxReference) => void) {
   const [reference, setReference] = useState<ShownReference | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<string | null>(null);
@@ -66,6 +73,7 @@ export function useReference() {
     const loading = platform !== "youtube";
     begin({ key, url, name: "Reference video", platform, src: null, embed: loading ? null : pastedEmbedUrl(url), loading });
     if (loading) void copyLink(key, url);
+    else onReady?.({ key, url });
     return null;
   }
 
@@ -86,7 +94,10 @@ export function useReference() {
       });
       if (!alive()) return;
       const result = done === null || done.status === "unread" ? TOO_SLOW : done;
-      if (result.status === "ready") settle(key, { src: result.url, mediaId: result.mediaId });
+      if (result.status === "ready") {
+        settle(key, { src: result.url, mediaId: result.mediaId });
+        onReady?.({ key, url, mediaId: result.mediaId });
+      }
       else clear(result.status === "error" ? result.message : null);
     } catch {
       if (alive()) clear("The video could not be fetched. Try again.");

@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 
 import { listLibraryAssets, listLibraryGroups } from "@/features/asset-library/actions";
 import { AssetLibrary } from "@/features/asset-library/components/asset-library";
+import { fixSchema } from "@/features/asset-library/fix";
 import { listCast } from "@/features/cast/actions";
 import { CastRow } from "@/features/cast/components/cast-row";
 
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 /**
  * Everything a video is made from, one card per asset.
  */
-export default async function AssetsPage(): Promise<ReactNode> {
+export default async function AssetsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<ReactNode> {
+  const fix = fixSchema.safeParse(await searchParams);
   const [library, groups, cast] = await Promise.all([listLibraryAssets(), listLibraryGroups(), listCast()]);
 
   return (
@@ -22,7 +24,7 @@ export default async function AssetsPage(): Promise<ReactNode> {
           {library.status === "unconfigured" ? "The service is not available right now. Try again in a few minutes." : library.message}
         </p>
       ) : (
-        <AssetLibrary initial={library.assets} initialGroups={groups} />
+        <AssetLibrary initial={library.assets} initialGroups={groups} fix={fix.success ? fix.data : null} />
       )}
       <CastRow initial={cast} />
     </div>

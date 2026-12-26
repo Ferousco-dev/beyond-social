@@ -12,6 +12,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/apify"
 	"github.com/Ferousco-dev/beyond-social/server/internal/gemini"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
 )
 
@@ -87,5 +88,19 @@ func TestTheRealGeminiClientGetsJSONShapedLikeItsSchema(t *testing.T) {
 	}
 	if got.Hook == "" || got.Seconds < 5 || got.Seconds > 30 || got.Tone != "playful" || len(got.Words) < 2 || got.Words[1].Start <= got.Words[0].Start || got.Words[0].End <= got.Words[0].Start {
 		t.Fatalf("answer does not fit the schema: %s", raw)
+	}
+}
+
+func TestTheFakeNeverReplacesWordsSomeoneTyped(t *testing.T) {
+	fake := httptest.NewServer(newHandler())
+	defer fake.Close()
+	client, err := gemini.NewClient(gemini.Config{APIKey: "fake-key", BaseURL: fake.URL + "/gemini", FallbackModel: gemini.DefaultModel})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := []longplan.Line{{Shows: "She sits", Says: "My own words.", Seconds: 4}}
+	parts, err := longplan.New(client).Adjust(context.Background(), longplan.Adjustment{Lines: lines, Line: 1, Edited: longplan.EditedWords})
+	if err != nil || parts[0].Says != "My own words." || parts[0].Shows != "She sits" {
+		t.Fatalf("got %+v, %v", parts, err)
 	}
 }

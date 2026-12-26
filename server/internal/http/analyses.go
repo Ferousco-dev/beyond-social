@@ -48,6 +48,9 @@ func (a *App) submitAnalysis(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		queued.MediaID = req.MediaID
+		if link, valid := analysis.ParseLink(req.URL); valid {
+			queued.Link = link
+		}
 	} else {
 		link, valid := analysis.ParseLink(req.URL)
 		if !valid {

@@ -3,20 +3,27 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState, type ReactNode } from "react";
 
-import { MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
+import { Film, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
 import { EmptyScreen } from "@/components/ui/empty-art";
+import { ReferenceSheet } from "@/features/new-video/components/reference-sheet";
+import { referenceVideoUrl } from "@/features/new-video/copy-actions";
+import { savedReference, useReference } from "@/features/new-video/use-reference";
+import { useLoad } from "@/lib/hooks/use-load";
+import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
-import { cardsOf } from "../cards";
+import { cardsOf, referenceOf, sharedPerson } from "../cards";
+import { fixCard, rememberSwap, type Fix } from "../fix";
 import { freeLabel } from "../labels";
-import { fileProblem, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAsset, type LibraryGroup } from "../types";
+import { fileProblem, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAsset, type LibraryGroup, type SavedReference } from "../types";
 import { useAssetLibrary, type ShownAsset } from "../use-asset-library";
 import { AddAssetPanel } from "./add-asset-panel";
 import { AssetTile } from "./asset-tile";
+import { FixBar } from "./fix-bar";
 import { GroupNotesForm } from "./group-notes";
 import { GroupVideoButton } from "./group-video-start";
+import { ReferenceTile } from "./reference-tile";
 
-const PERSON_KINDS: readonly AssetKind[] = ["face", "voice"];
 const ADD = "flex size-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-primary/10 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary";
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-cloud";
 
@@ -25,30 +32,52 @@ const ITEM = "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text
  * videos and notes. The face and voice from setup are in every one, until an
  * asset is given its own.
  */
-export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonly LibraryAsset[]; initialGroups?: readonly LibraryGroup[] }) {
+export function AssetLibrary({ initial, initialGroups = [], fix = null }: { initial: readonly LibraryAsset[]; initialGroups?: readonly LibraryGroup[]; /** A file a video was refused for, to be changed here. */ fix?: Fix | null }) {
   const library = useAssetLibrary(initial, initialGroups);
   const { groups, error, dismissError } = library;
   const [naming, setNaming] = useState(false);
-  const [casting, setCasting] = useState<string | null>(null);
+  const [fixGroup] = useState(() => (fix ? (fixCard(cardsOf(initialGroups, initial), fix)?.group.id ?? null) : null));
+  const [instead, setInstead] = useState<string | null>(null);
+  const [casting, setCasting] = useState<{ readonly group: string; readonly kind: "face" | "voice" } | null>(fix && fixGroup && fix.fix !== "place" ? { group: fixGroup, kind: fix.fix } : null);
+  useOnMount(() => {
+    if (fixGroup) document.getElementById(`group-${fixGroup}`)?.scrollIntoView({ block: "start" });
+  });
   const [problem, setProblem] = useState<string | null>(null);
 
   const files = [...library.assets].reverse();
   const cards = cardsOf(groups, files);
+  const setup = groups.find((group) => group.kind === "person");
+  const myVoice = sharedPerson(groups, files).some((file) => file.kind === "voice");
   const known = new Set(groups.map((group) => group.id));
   const loose = files.filter((file) => !file.group_id || !known.has(file.group_id));
   const labelsOf = (kind: AssetKind, except?: string): string[] => files.filter((file) => file.kind === kind && file.id !== except).map((file) => file.label);
+  const replacement = instead ? files.find((file) => file.media_id === instead) : undefined;
+
+  /** The new file takes the refused one's place when the video is tried again. */
+  function swapped(kind: "voice" | "face" | "place", groupId: string | null, mediaId: string | null): void {
+    if (!fix || !mediaId || kind !== fix.fix || groupId !== fixGroup) return;
+    rememberSwap(fix.project, fix.media, mediaId);
+    setInstead(mediaId);
+  }
   const shownError = problem ?? error;
 
   const tile = (file: ShownAsset, group?: LibraryGroup): ReactNode => (
     <AssetTile
       key={file.id}
       asset={file}
+      refused={fix !== null && !instead && group?.id === fixGroup && file.media_id === fix.media}
       groups={groups.filter((other) => other.kind !== "person")}
       everywhere={group !== undefined && file.group_id !== group.id}
       onRelabel={(label) => void library.relabel(file, freeLabel(label, labelsOf(file.kind, file.id)))}
       onConsent={() => void library.consent(file)}
       onMove={(groupId) => void library.move(file, groupId)}
       onRemove={() => library.remove(file)}
+      {...(group && file.kind === "voice"
+        ? {
+            onTakeOff: () => (file.group_id === group.id ? library.remove(file) : void library.shareVoice(group, false)),
+            ...(file.group_id === group.id ? {} : { onAnother: () => setCasting({ group: group.id, kind: "voice" }) }),
+          }
+        : {})}
     />
   );
 
@@ -64,7 +93,7 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
       }
       const label = freeLabel(file.type.startsWith("video/") ? "Video" : "Photo", taken);
       taken.push(label);
-      void library.add("environment", label, file, groupId);
+      void library.add("environment", label, file, groupId).then((mediaId) => swapped("place", groupId, mediaId));
     }
   }
 
@@ -95,6 +124,8 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
         </div>
       ) : null}
 
+      {fix ? <FixBar fix={fix} replacement={replacement} /> : null}
+
       {naming ? (
         <GroupNameForm
           initial={freeLabel(`Asset ${cards.length + 1}`, groups.map((group) => group.name))}
@@ -116,23 +147,33 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
               tile={(file) => tile(file, group)}
               onRename={(name) => void library.renameGroup(group, name)}
               onNote={(about) => void library.noteGroup(group, about)}
-              onCast={() => setCasting(group.id)}
+              onFace={() => setCasting({ group: group.id, kind: "face" })}
+              onVoice={() => setCasting({ group: group.id, kind: "voice" })}
+              onMyVoice={myVoice && !group.shared_voice ? () => void library.shareVoice(group, true) : null}
+              reference={referenceOf(groups, group.id)}
+              onReference={(reference) => library.saveReference(group.id, reference)}
+              onReferenceOff={(shared) => void (shared ? library.shareReference(group, false) : library.removeReference(group))}
+              onReferenceDelete={(shared) => void library.removeReference(shared && setup ? setup : group)}
+              onMyReference={setup?.reference && !group.shared_reference && group !== setup ? () => void library.shareReference(group, true) : null}
               onDelete={() => library.removeGroup(group)}
               onAdd={(chosen) => addPlaces(group.id, chosen)}
               panel={
-                casting === group.id ? (
+                casting?.group === group.id ? (
                   <AddAssetPanel
-                    initialKind="face"
-                    kinds={PERSON_KINDS}
+                    key={casting.kind}
+                    initialKind={casting.kind}
+                    lockKind
                     initialGroupId={group.id}
                     onClose={() => setCasting(null)}
                     onPhoneSaved={() => {
                       setCasting(null);
-                      void library.reload();
+                      void library.takePhoneVoice(group.id).then((mediaId) => swapped("voice", group.id, mediaId));
                     }}
                     onAdd={(kind, label, file, groupId) => {
                       setCasting(null);
-                      void library.add(kind, freeLabel(label, labelsOf(kind)), file, groupId);
+                      void library.add(kind, freeLabel(label, labelsOf(kind)), file, groupId).then((mediaId) => {
+                        if (kind === "face" || kind === "voice") swapped(kind, groupId, mediaId);
+                      });
                     }}
                   />
                 ) : null
@@ -157,7 +198,7 @@ export function AssetLibrary({ initial, initialGroups = [] }: { initial: readonl
 }
 
 /** Pictures side by side with the add button next to the last one, and sounds under them. */
-function Tiles({ items, tile, add }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode }): ReactNode {
+function Tiles({ items, tile, add, reference }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode; reference?: ReactNode }): ReactNode {
   const sounds = items.filter((asset) => asset.file_kind === "audio");
   const pictures = items.filter((asset) => asset.file_kind !== "audio").sort((a, b) => Number(b.kind === "face") - Number(a.kind === "face"));
   return (
@@ -168,7 +209,12 @@ function Tiles({ items, tile, add }: { items: readonly ShownAsset[]; tile: (asse
           {add}
         </div>
       ) : null}
-      {sounds.length > 0 ? <ul className="flex flex-wrap gap-2">{sounds.map(tile)}</ul> : null}
+      {sounds.length > 0 || reference ? (
+        <ul className="flex flex-wrap gap-2">
+          {sounds.map(tile)}
+          {reference}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -182,7 +228,14 @@ function GroupSection({
   onAdd,
   onRename,
   onNote,
-  onCast,
+  onFace,
+  onVoice,
+  onMyVoice,
+  reference,
+  onReference,
+  onReferenceOff,
+  onReferenceDelete,
+  onMyReference,
   onDelete,
 }: {
   group: LibraryGroup;
@@ -193,13 +246,35 @@ function GroupSection({
   onAdd: (files: readonly File[]) => void;
   onRename: (name: string) => void;
   onNote: (about: string) => void;
-  onCast: () => void;
+  onFace: () => void;
+  onVoice: () => void;
+  /** Puts the voice from setup back on. Null when it is on already, or there is none. */
+  onMyVoice: (() => void) | null;
+  /** The video its movement follows, its own or the shared one. */
+  reference: ReturnType<typeof referenceOf>;
+  onReference: (reference: SavedReference) => Promise<void>;
+  onReferenceOff: (shared: boolean) => void;
+  onReferenceDelete: (shared: boolean) => void;
+  /** Puts the shared reference back on. Null when it is on already, or there is none. */
+  onMyReference: (() => void) | null;
   onDelete: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [noting, setNoting] = useState(false);
   const saved = items.filter((asset) => !asset.pending);
   const headingId = `group-${group.id}`;
+  const [sheet, setSheet] = useState<"watch" | "add" | null>(null);
+  const adding = useReference(({ key, url, mediaId }) => {
+    void onReference({ key, url, ...(mediaId ? { media_id: mediaId } : {}) }).then(() => {
+      adding.clear();
+      setSheet(null);
+    });
+  });
+  const mediaId = sheet === "watch" ? (reference?.reference.media_id ?? null) : null;
+  const playable = useLoad(() => referenceVideoUrl(mediaId ?? ""), mediaId);
+  const saving = adding.reference ? { ...adding.reference, loading: true } : null;
+  const follows = saving ?? (reference ? savedReference(reference.reference, playable.status === "done" ? playable.value : null) : null);
+  const voiceless = !items.some((item) => item.kind === "voice");
 
   return (
     <article aria-labelledby={renaming ? undefined : headingId} aria-label={renaming ? group.name : undefined} className={cn("flex min-w-0 flex-col gap-4 rounded-3xl bg-cloud p-4 sm:p-5", panel && "lg:col-span-2")}>
@@ -216,7 +291,7 @@ function GroupSection({
           />
         ) : (
           <>
-            <h2 id={headingId} className="min-w-0 truncate text-base font-semibold text-ink">
+            <h2 id={headingId} className="min-w-0 scroll-mt-40 truncate text-base font-semibold text-ink">
               {group.name}
             </h2>
             <div className="flex shrink-0 items-center gap-1">
@@ -234,9 +309,9 @@ function GroupSection({
                       <Pencil className="size-4 text-ink-soft" aria-hidden />
                       Rename
                     </DropdownMenu.Item>
-                    <DropdownMenu.Item onSelect={onCast} className={ITEM}>
+                    <DropdownMenu.Item onSelect={onFace} className={ITEM}>
                       <Plus className="size-4 text-ink-soft" aria-hidden />
-                      Another face or voice
+                      Another face
                     </DropdownMenu.Item>
                     <DropdownMenu.Item onSelect={onDelete} className={`${ITEM} text-destructive`}>
                       <Trash2 className="size-4" aria-hidden />
@@ -252,6 +327,18 @@ function GroupSection({
       <Tiles
         items={items}
         tile={tile}
+        reference={
+          follows ? (
+            <ReferenceTile
+              reference={follows}
+              shared={reference?.shared ?? false}
+              onWatch={() => setSheet(saving ? "add" : "watch")}
+              onAnother={() => setSheet("add")}
+              onTakeOff={() => onReferenceOff(reference?.shared ?? false)}
+              onDelete={() => onReferenceDelete(reference?.shared ?? false)}
+            />
+          ) : null
+        }
         add={
           <label className={ADD}>
             <Plus className="size-5" aria-hidden />
@@ -270,6 +357,40 @@ function GroupSection({
           </label>
         }
       />
+      <ReferenceSheet open={sheet !== null} reference={sheet === "add" ? saving : follows} onLink={adding.addLink} onClose={() => setSheet(null)} />
+      {adding.problem ? (
+        <p role="alert" className="text-sm text-destructive">
+          {adding.problem}
+        </p>
+      ) : null}
+      {panel || (!voiceless && follows) ? null : (
+        <div className="flex flex-wrap gap-2">
+          {voiceless && onMyVoice ? (
+            <button type="button" onClick={onMyVoice} className="btn btn-secondary btn-md">
+              <Mic aria-hidden />
+              Use my voice
+            </button>
+          ) : null}
+          {voiceless ? (
+            <button type="button" onClick={onVoice} className="btn btn-secondary btn-md">
+              <Plus aria-hidden />
+              Add a voice
+            </button>
+          ) : null}
+          {!follows && onMyReference ? (
+            <button type="button" onClick={onMyReference} className="btn btn-secondary btn-md">
+              <Film aria-hidden />
+              Use my reference
+            </button>
+          ) : null}
+          {follows ? null : (
+            <button type="button" onClick={() => setSheet("add")} className="btn btn-secondary btn-md">
+              <Plus aria-hidden />
+              Add a reference
+            </button>
+          )}
+        </div>
+      )}
       {panel}
       {noting ? (
         <GroupNotesForm name={group.name} initial={group.about} onSave={onNote} onClose={() => setNoting(false)} />

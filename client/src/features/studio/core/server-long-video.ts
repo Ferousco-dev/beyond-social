@@ -8,11 +8,15 @@ export const serverLongVideoSchema = z.object({
   state: z.enum(["running", "paused", "completed", "failed"]),
   progress: z.number().int().min(0).max(100),
   message: z.string().max(300).optional(),
+  /** A part failed while the rest is still being made. */
+  trouble: z.string().max(300).optional(),
   parts: z
     .array(
       z.object({
         state: z.enum(["pending", "running", "completed", "failed"]),
         seconds: z.number().int().min(3).max(15),
+        /** The upload the part was refused for. */
+        fault: z.enum(["voice", "photo"]).optional().catch(undefined),
         media_id: z.string().uuid().optional(),
         voice_media_id: z.string().uuid().optional(),
         in_take: z.boolean().optional(),

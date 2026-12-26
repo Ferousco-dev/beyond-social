@@ -15,6 +15,8 @@ export interface DraftPart {
   readonly mediaId?: string;
   /** Where in the reference video this part's camera move was seen, in seconds, to show beside its photo. The video itself is never sent. */
   readonly copyFrom?: number;
+  /** The person is filmed inside the place in this part's picture. */
+  readonly inRoom?: boolean;
 }
 
 /** The same limits the server holds a plan to (server/internal/scenes and longplan). */
@@ -33,9 +35,9 @@ export function shotOf(part: Pick<DraftPart, "shows">): string {
   return part.shows.trim().replace(/\s+/gu, " ") || PLAIN_SHOT;
 }
 
-/** A part on the person's own photo shows them talking. Any other picture is shown as it is, with their voice over it. */
-export function onScreenOf(part: Pick<DraftPart, "mediaId">, personMediaId: string): "person" | "place" {
-  return part.mediaId === personMediaId ? "person" : "place";
+/** A part shows the person on their own photo, or filmed inside its room. Any other picture is shown as it is, with their voice over it. */
+export function onScreenOf(part: Pick<DraftPart, "mediaId" | "inRoom">, personMediaId: string): "person" | "place" {
+  return part.mediaId === personMediaId || part.inRoom === true ? "person" : "place";
 }
 
 /** The most words that can be said in this many seconds. */

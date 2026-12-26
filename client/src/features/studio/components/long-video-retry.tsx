@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { readSwaps } from "@/features/asset-library/fix";
 import { useBalance } from "@/features/billing/live-balance";
 import { mostPartsCost } from "@/features/generate-form/part-cost";
 import { cachedSceneQuote } from "@/features/generate-form/scene-quotes";
@@ -10,6 +11,7 @@ import { readPrices } from "@/lib/parallel-calls/calls";
 
 import { missingParts, retryLongVideo, retryQuestion, shortOfCredits } from "../core/long-retry.ts";
 import { type LongPart } from "../core/types.ts";
+import { withSwaps } from "../core/part-fix.ts";
 import { mediaRef } from "../lib/media-ref";
 import { useStudio } from "../store/editor-store";
 
@@ -34,7 +36,7 @@ async function retryCost(parts: readonly LongPart[], sound: boolean): Promise<nu
 function beginRetry(): boolean {
   const store = useStudio.getState();
   const generation = store.history.present.generation;
-  const retry = generation ? retryLongVideo(generation, () => crypto.randomUUID(), Date.now()) : null;
+  const retry = generation ? retryLongVideo({ ...generation, ...(generation.parts && store.projectId ? { parts: withSwaps(generation.parts, readSwaps(store.projectId)) } : {}) }, () => crypto.randomUUID(), Date.now()) : null;
   if (!retry) return false;
   const gone = new Set(retry.dropped.map(mediaRef));
   store.edit((project) => ({

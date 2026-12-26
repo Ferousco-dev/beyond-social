@@ -114,12 +114,14 @@ func (s *PurgeStore) PruneLogs(ctx context.Context, before time.Time) (int64, er
 // It matches analysis.FetchJobType; a test keeps the two equal.
 const fetchJobType = "video_fetch"
 
-// ExpiredCopies lists stored copies of linked videos made before the cut-off.
+// ExpiredCopies lists stored copies of linked videos made before the cut-off,
+// leaving out those saved as the reference of an asset.
 func (s *PurgeStore) ExpiredCopies(ctx context.Context, before time.Time, limit int) ([]purge.Copy, error) {
 	rows, err := s.pool.Query(ctx, `
 		select m.id::text, m.path from public.media m
 		join public.jobs j on j.id = m.source_job_id
 		where j.job_type = $1 and m.created_at < $2
+		and not exists (select 1 from public.library_groups g where g.reference_media_id = m.id)
 		order by m.created_at limit $3`, fetchJobType, before, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list expired copies: %w", err)

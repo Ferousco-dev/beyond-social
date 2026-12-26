@@ -49,15 +49,18 @@ func (a *App) recentLongVideos(w http.ResponseWriter, r *http.Request) {
 // longVideoView is what the browser sees: progress and the files that are in,
 // never the jobs or keys behind them.
 type longVideoView struct {
-	ID       string         `json:"id"`
-	State    string         `json:"state"`
-	Progress int            `json:"progress"`
-	Message  string         `json:"message,omitempty"`
-	Parts    []longPartView `json:"parts"`
+	ID       string `json:"id"`
+	State    string `json:"state"`
+	Progress int    `json:"progress"`
+	Message  string `json:"message,omitempty"`
+	// Trouble says a part failed while the rest is still being made.
+	Trouble string         `json:"trouble,omitempty"`
+	Parts   []longPartView `json:"parts"`
 }
 
 type longPartView struct {
 	State         string  `json:"state"`
+	Fault         string  `json:"fault,omitempty"`
 	Seconds       int     `json:"seconds"`
 	MediaID       string  `json:"media_id,omitempty"`
 	VoiceMediaID  string  `json:"voice_media_id,omitempty"`
@@ -69,9 +72,9 @@ type longPartView struct {
 func viewLongVideo(v longvideo.Video) longVideoView {
 	parts := make([]longPartView, len(v.Parts))
 	for i, p := range v.Parts {
-		parts[i] = longPartView{State: string(p.State), Seconds: p.Seconds, MediaID: p.MediaID, VoiceMediaID: p.VoiceMediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
+		parts[i] = longPartView{State: string(p.State), Fault: string(p.Fault()), Seconds: p.Seconds, MediaID: p.MediaID, VoiceMediaID: p.VoiceMediaID, InTake: p.InTake, SourceSeconds: p.SourceSeconds, TrimIn: p.TrimIn}
 	}
-	return longVideoView{ID: v.ID, State: string(v.State), Progress: v.Progress(), Message: v.Message, Parts: parts}
+	return longVideoView{ID: v.ID, State: string(v.State), Progress: v.Progress(), Message: v.Message, Trouble: v.Trouble(), Parts: parts}
 }
 
 func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {

@@ -114,7 +114,8 @@ func engineFromName(name string) string {
 // choose is the model this clip is made with. Only an allowed model is ever
 // used: an unknown answer, a failed pick or no picker falls back to the first
 // Seedance model that is allowed, then Kling 3.0. A clip too short for
-// Seedance is made by Kling 3.0.
+// Seedance is made by Kling 3.0. A checked clip never asks: the person was
+// shown what is sent, and a second answer could be another model.
 func (s *Service) choose(ctx context.Context, r Request) string {
 	real := s.realModels(ctx, r)
 	if len(real) == 0 && r.Look != "" && s.Engine(ctx) == EngineAuto {
@@ -139,7 +140,7 @@ func (s *Service) choose(ctx context.Context, r Request) string {
 	if len(real) > 0 {
 		allowed, fallback = real, real[0]
 	}
-	if len(allowed) == 1 || s.picker == nil {
+	if len(allowed) == 1 || s.picker == nil || r.OnScreen != "" {
 		return fallback
 	}
 	picked, err := s.picker.Pick(ctx, r, allowed)

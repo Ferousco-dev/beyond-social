@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { handoverBody } from "../studio/core/server-long-video.ts";
+import { checkedLongParts, checkedScenes } from "./sent-scene.ts";
+
+const FACE = "00000000-0000-4000-8000-000000000001";
+const VOICE = "00000000-0000-4000-8000-000000000002";
+const ROOM = "00000000-0000-4000-8000-000000000003";
+const YARD = "00000000-0000-4000-8000-000000000004";
+
+const values = {
+  aspectRatio: "9:16" as const,
+  firstFrameId: FACE,
+  personMediaId: FACE,
+  personVoiceMediaId: VOICE,
+  continuity: "The same person",
+  assetShots: [{ mediaId: ROOM }, { mediaId: YARD }],
+};
+const lines = [
+  { seconds: 8, shows: " She walks\n in. ", says: "Come  and see this.", talk: true, mediaId: ROOM, inRoom: true },
+  { seconds: 6, shows: "", says: "", talk: false, mediaId: YARD },
+];
+
+test("a line asks for its own shot, words and pictures", () => {
+  const [room, yard] = checkedScenes(values, lines, false);
+  assert.deepEqual(room, {
+    look: "The same person",
+    prompt: "She walks in.\nSays: Come and see this.",
+    seconds: 8,
+    aspectRatio: "9:16",
+    sound: true,
+    imageMediaId: ROOM,
+    personMediaId: FACE,
+    voiceMediaId: VOICE,
+    onScreen: "person",
+  });
+  assert.equal(yard?.onScreen, "place");
+  assert.equal(yard?.voiceMediaId, undefined);
+  assert.equal(yard?.imageMediaId, YARD);
+});
+
+test("the clips the server starts later carry the same things the page showed", () => {
+  const shown = checkedScenes(values, lines, false);
+  const parts = checkedLongParts(values, lines, (index) => `key-${index}`);
+  const body = handoverBody("p", { jobId: "j", script: "x", state: "running", generator: "long", aspectRatio: "9:16", sound: false, look: "The same person", parts }, () => "new");
+  body.parts.forEach((part, index) => {
+    const scene = shown[index];
+    assert.ok(scene);
+    assert.equal(part.says ? `${part.prompt}\nSays: ${part.says.split(/\s+/u).join(" ")}` : part.prompt, scene.prompt);
+    assert.equal(part.seconds, scene.seconds);
+    assert.equal(part.image_media_id, scene.imageMediaId);
+    assert.equal(part.person_media_id, scene.personMediaId);
+    assert.equal(part.person_voice_media_id, scene.voiceMediaId);
+    assert.equal(part.on_screen, scene.onScreen);
+    assert.deepEqual(part.place_media_ids, scene.placeMediaIds);
+  });
+  assert.equal(body.look, shown[0]?.look);
+  assert.equal(body.aspect_ratio, shown[0]?.aspectRatio);
+});

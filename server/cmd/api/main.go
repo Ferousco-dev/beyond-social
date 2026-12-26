@@ -134,6 +134,9 @@ func run() error {
 		geminiBase = fake + "/gemini"
 		fetcher = fetcher.WithTestMedia(fake).WithTestStorage(cfg.SupabaseURL)
 	}
+	if local := cfg.LocalStorageURL(); local != "" {
+		fetcher = fetcher.WithTestStorage(local)
+	}
 	actors := apify.Actors{TikTok: cfg.APIFYTikTokActor, Instagram: cfg.APIFYInstagramActor, YouTube: cfg.APIFYYouTubeActor}
 	discoveryProcessor := discovery.NewProcessor(discoveryStore, apifyClient, actors, hub).WithAlerts(alertService).WithBiller(searchBiller)
 	// Hosting a file at KIE sends it out of this server, which Render meters. The same
@@ -227,6 +230,7 @@ func run() error {
 		kietools.JobTalk:       clipChecker.CheckTalk,
 		kietools.JobLiveAvatar: clipChecker.CheckTalk,
 	}
+	transformProcessor.SaveFaults = database.NewJobStore(pool).SaveFaults
 	mediaBuilders[videoedit.JobType] = videoedit.Builder{Files: mediaService}.Build
 	// ffmpeg puts the person's own sound back on an edit. Without it edits stay silent.
 	editFinisher := videoedit.Finisher{Files: mediaService}
@@ -281,7 +285,7 @@ func run() error {
 		func(p social.Platform) string { return cfg.SocialRedirectURL(string(p)) }, socialProviders...)
 	postStore := database.NewPostStore(pool)
 	postService := publish.NewService(postStore, jobService, socialService)
-	analysisService := analysis.NewService(jobService).WithLinks(linkResolver)
+	analysisService := analysis.NewService(jobService).WithLinks(linkResolver).WithWatched(database.NewJobStore(pool))
 	analysisProcessor := &analysis.Processor{
 		Jobs: jobService, Watcher: geminiClient, Resolver: transformProcessor.Resolver,
 		Fetcher: transformProcessor.Fetcher, Uploads: mediaService, Stored: mediaService, Alerts: alertService, Crashes: alertService,
@@ -307,7 +311,7 @@ func run() error {
 	editorStore := database.NewEditorStore(pool)
 	longVideos := &longvideo.Service{
 		Store:    database.NewLongVideoStore(pool),
-		Scenes:   editorScenes{generate: generateService, credits: creditService},
+		Scenes:   editorScenes{generate: generateService, credits: creditService, builder: clipBuilder},
 		Voices:   kietools.NewService(jobService),
 		Talking:  kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		Jobs:     jobService,
@@ -375,7 +379,7 @@ func run() error {
 		WeekPlanBiller:         credits.NewActionBiller(creditService, "week_plan"),
 		CaptionWriteBiller:     credits.NewActionBiller(creditService, credits.ActionPostCaption),
 		ScriptBiller:           credits.NewActionBiller(creditService, credits.ActionScriptWrite),
-		Scenes:                 editorScenes{generate: generateService, credits: creditService},
+		Scenes:                 editorScenes{generate: generateService, credits: creditService, builder: clipBuilder},
 		LongPlans:              longplan.New(geminiClient),
 		TalkingScenes:          kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		LongVideos:             longVideos,

@@ -282,6 +282,25 @@ func TestTheWritersWriteForAPropertyAgentShowingAHome(t *testing.T) {
 	}
 }
 
+type twoHomes struct{}
+
+func (twoHomes) List(context.Context, string) ([]assetlib.Asset, error) {
+	flat, villa := "flat", "villa"
+	return []assetlib.Asset{{ID: "a1", Kind: "environment", Label: "Flat kitchen", GroupID: &flat}, {ID: "a2", Kind: "environment", Label: "Villa pool", GroupID: &villa}}, nil
+}
+
+func (twoHomes) ListGroups(context.Context, string) ([]assetlib.Group, error) {
+	return []assetlib.Group{{ID: "flat", Name: "Flat", About: "Asking 900k"}, {ID: "villa", Name: "Villa", About: "Asking 4 million"}}, nil
+}
+
+func TestAVideoReadsOnlyTheNotesOfTheAssetItShows(t *testing.T) {
+	m := &stubModel{}
+	_, _ = NewService(m, twoHomes{}).Fill(WithPicked(context.Background(), []string{"a1"}), "u1", "show this home", 0, nil, "")
+	if !strings.Contains(m.prompt, "Asking 900k") || strings.Contains(m.prompt, "Asking 4 million") || strings.Contains(m.prompt, "Villa pool") {
+		t.Fatalf("the writer must read the picked asset's note and no other: %q", m.prompt)
+	}
+}
+
 func TestTheScriptWriterReadsTheNotesOnAProperty(t *testing.T) {
 	m := &stubModel{reply: `{"title":"Viewing"}`}
 	if _, err := NewService(m, stubLibrary{notes: "High floor, 5 minutes to the MRT"}).Fill(context.Background(), "u1", "show this home", 0, nil, ""); err != nil {

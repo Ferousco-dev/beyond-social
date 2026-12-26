@@ -423,6 +423,11 @@ func (s *Service) check(ctx context.Context, v Video, p *Part) {
 		case job.Status == jobs.StatusFailed:
 			slog.Warn("long video: clip failed", "id", v.ID, "part", p.Position, "attempt", p.Attempts+1, "job_id", job.ID, "reason", job.Error)
 			p.Why = job.Error
+			if jobs.Refused(job.Error) {
+				p.Attempts++
+				giveUp(p)
+				return
+			}
 			retryClip(p, s.newKey)
 			return
 		case job.Status == jobs.StatusCompleted:
@@ -552,6 +557,36 @@ func giveUp(p *Part) {
 	if why := firstSentence(p.Why); why != "" {
 		p.Message = why + " Its credits were returned."
 	}
+}
+
+// Trouble is what to tell the person while the video is still being made: which
+// part failed, why when that is known, and whether it is being made again.
+func (v Video) Trouble() string {
+	if v.State != StateRunning {
+		return ""
+	}
+	for i, p := range v.Parts {
+		if p.State == PartCompleted || p.Attempts == 0 {
+			continue
+		}
+		text := fmt.Sprintf("Part %d failed.", i+1)
+		if jobs.Refused(p.Why) {
+			text += " " + firstSentence(p.Why)
+		}
+		if p.State != PartFailed {
+			text += " Trying again."
+		}
+		return text
+	}
+	return ""
+}
+
+// Fault is the upload to change before this part can be made, if that is why it failed.
+func (p Part) Fault() jobs.Fault {
+	if p.State != PartFailed {
+		return ""
+	}
+	return jobs.FaultOf(p.Why)
 }
 
 // firstSentence keeps what went wrong and drops the advice after it, which

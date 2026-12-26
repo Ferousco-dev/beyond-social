@@ -8,6 +8,9 @@ import { EMPTY_AUDIENCE, type AudienceChoice } from "./audience.ts";
 import { DEFAULT_VOICE } from "./voices.ts";
 
 /** One line of a conversation: who says it, in which saved voice, and the words. */
+/** The most the script writer reads: what the person typed, plus how their reference video is built. The server holds the same limit. */
+export const MAX_IDEA = 4000;
+
 export interface ConversationTurn {
   id: string;
   faceAssetId: string;

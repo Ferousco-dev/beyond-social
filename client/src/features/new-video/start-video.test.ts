@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { boxStart, lengthText, togglePick, wholeAsset, type BoxFile } from "./start-video.ts";
+import { assetReference, boxStart, followAsset, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, wholeAsset, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -46,4 +46,39 @@ test("a video has one face, never one without consent, and no more places than f
   const whole = wholeAsset([face, other, voice, ...many]);
   assert.equal(whole.filter((item) => item.kind === "environment").length, MAX_GROUP_PLACES);
   assert.deepEqual(whole.filter((item) => item.kind === "face"), [face]);
+});
+
+test("a video speaks in the voice of the asset it starts with", () => {
+  const own = file("Bola voice", "voice", "audio");
+  const flat = file("Flat", "environment");
+  const shop = file("Shop", "environment");
+  const cards = [{ items: [face, voice, room] }, { items: [face, own, flat] }, { items: [face, shop] }];
+  const ids = (picked: readonly BoxFile[]) => picked.map((item) => item.id).sort();
+  const start = [face, voice, room];
+  assert.deepEqual(ids(followAsset([face, voice], [face, voice, flat], cards)), ["Ada", "Bola voice", "Flat"]);
+  assert.deepEqual(ids(followAsset([face, voice], [face, voice, shop], cards)), ["Ada", "Shop"]);
+  assert.deepEqual(ids(followAsset(start, [...start, flat], cards)), ["Ada", "Ada voice", "Flat", "Kitchen"]);
+  assert.deepEqual(ids(followAsset([...start, flat], [face, voice, flat], cards)), ["Ada", "Bola voice", "Flat"]);
+  assert.deepEqual(ids(followAsset(start, [face, room], cards)), ["Ada", "Kitchen"]);
+});
+
+test("a video follows the reference of the asset it starts with, unless its own footage plays as filmed", () => {
+  const flat = file("Flat", "environment");
+  const clip = file("Clip", "environment", "video");
+  const cards = [{ group: { id: "home" }, items: [face, room, clip] }, { group: { id: "flat" }, items: [face, flat] }];
+  const saved = (key: string) => ({ url: "https://www.tiktok.com/@a/video/1", key });
+  const groups = [{ id: "home", kind: "", reference: saved("home"), shared_reference: true }, { id: "flat", kind: "", reference: null, shared_reference: false }];
+  assert.equal(assetReference([face, room, flat], cards, groups)?.key, "home");
+  assert.equal(assetReference([face, flat, room], cards, groups), null);
+  assert.equal(assetReference([face, room, clip], cards, groups), null);
+});
+
+test("a length left on Auto is not sent as a number", () => {
+  const made = boxStart({ wish: "Hi", picked: [face, room], names: [], seconds: null, ratio: "9:16", reference: null });
+  assert.ok("idea" in made && !("seconds" in made.idea));
+});
+
+test("the slider reaches every length it shows", () => {
+  assert.deepEqual([LENGTH_STOPS[0], LENGTH_STOPS.at(-1)], [5, LONGEST]);
+  assert.ok(LENGTH_STOPS.every((length, index) => stopFor(length) === index));
 });

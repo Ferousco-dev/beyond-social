@@ -933,3 +933,39 @@ func TestMorePhotosOfARoomGoWithItsPartAndOnlyWithAPickedPerson(t *testing.T) {
 		t.Fatal("a place photo that is not a media id was accepted")
 	}
 }
+
+func TestARefusedClipIsNotTriedAgainAndSaysWhatToChange(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(2)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := w.jobs[created.Parts[0].JobID]
+	refused.Status, refused.Error = jobs.StatusFailed, jobs.RefusedVoice
+	w.jobs[refused.ID] = refused
+	tries := len(w.keysUsed)
+	s.Handle(context.Background(), store.videos[created.ID])
+	now := store.videos[created.ID]
+	if now.Parts[0].State != PartFailed || now.Parts[0].Fault() != jobs.FaultVoice || len(w.keysUsed) != tries {
+		t.Fatalf("part %s, fault %q, %d new tries", now.Parts[0].State, now.Parts[0].Fault(), len(w.keysUsed)-tries)
+	}
+	if got := now.Trouble(); got != "Part 1 failed. The voice recording was not accepted." {
+		t.Fatalf("told while the other part is still being made: %q", got)
+	}
+}
+
+func TestAClipBeingMadeAgainSaysSo(t *testing.T) {
+	s, store, w := setup()
+	created, _, err := s.Create(context.Background(), video(silent(1)...), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Trouble() != "" {
+		t.Fatalf("trouble before anything failed: %q", created.Trouble())
+	}
+	w.finish(created.Parts[0].JobID, jobs.StatusFailed)
+	s.Handle(context.Background(), store.videos[created.ID])
+	if got := store.videos[created.ID].Trouble(); got != "Part 1 failed. Trying again." {
+		t.Fatalf("a part being made again: %q", got)
+	}
+}

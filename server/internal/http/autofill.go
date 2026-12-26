@@ -22,6 +22,9 @@ type Autofill interface {
 // autofillsPerHour caps the free form filling, which costs a model call.
 const autofillsPerHour = 30
 
+// maxPickedAssets is more files than any one video holds.
+const maxPickedAssets = 50
+
 func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 	identity, ok := auth.IdentityFromContext(r.Context())
 	if !ok {
@@ -42,6 +45,8 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		HookKind string `json:"hook_kind"`
 		// SeriesID makes this the next episode of one of the person's series.
 		SeriesID string `json:"series_id"`
+		// AssetIDs are the saved files already picked for this video.
+		AssetIDs []string `json:"asset_ids"`
 	}
 	if !decodeJSONLimit(w, r, &req, 16<<10) {
 		return
@@ -55,6 +60,10 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid_request", "one of the attached files is not one of yours")
 			return
 		}
+	}
+	if len(req.AssetIDs) > maxPickedAssets {
+		writeError(w, http.StatusBadRequest, "invalid_request", "pick fewer files for this video")
+		return
 	}
 	key := r.Header.Get("Idempotency-Key")
 	if len(key) > maxBriefKey {
@@ -81,7 +90,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have filled the form many times this hour; fill it in yourself or try again later")
 		return
 	}
-	ctx := r.Context()
+	ctx := autofill.WithPicked(r.Context(), req.AssetIDs)
 	if req.SeriesID != "" {
 		episode, found := a.episodeOf(w, r, identity.UserID, req.SeriesID)
 		if !found {

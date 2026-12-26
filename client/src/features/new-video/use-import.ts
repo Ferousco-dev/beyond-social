@@ -3,12 +3,15 @@
 import { useRef, useState } from "react";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
-import { createLibraryAsset, createLibraryGroup, deleteLibraryAsset, noteLibraryGroup, relabelLibraryAsset, renameLibraryGroup } from "@/features/asset-library/actions";
+import { createLibraryAsset, createLibraryGroup, deleteLibraryAsset, noteLibraryGroup, relabelLibraryAsset, renameLibraryGroup, saveLibraryReference } from "@/features/asset-library/actions";
 import { freeLabel } from "@/features/asset-library/labels";
 import { fileProblem, type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
 import { invalidateLibrary } from "@/features/asset-library/use-library";
 import { MAX_FILES, propertyProblem, type HomeKind } from "@/features/onboarding/setup";
 import { inTurns } from "@/lib/in-turns";
+
+import { type BoxReference } from "./start-video";
+import { useReference } from "./use-reference";
 
 const AT_ONCE = 3;
 const NO_SERVICE = "The service is not available right now. Try again in a few minutes.";
@@ -36,11 +39,21 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
   const group = useRef<Promise<LibraryGroup | null> | null>(null);
   const labels = useRef<string[]>([]);
   const typed = useRef(new Map<string, string>());
+  const wanted = useRef<BoxReference | null>(null);
+  const closed = useRef(false);
+  const following = useReference((reference) => {
+    wanted.current = reference;
+    if (closed.current) void keepReference();
+  });
+  const busy = sending > 0 || (following.reference?.loading ?? false);
 
   /** A fresh asset each time the sheet opens, unless files are still going into the last one. */
   function begin(): void {
     setProblem(null);
-    if (sending > 0) return;
+    closed.current = false;
+    if (busy) return;
+    wanted.current = null;
+    following.clear();
     for (const file of files) URL.revokeObjectURL(file.url);
     group.current = null;
     typed.current.clear();
@@ -86,6 +99,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     }
   }
 
+  const shared = taken.groups.some((other) => other.kind === "person" && other.reference !== null);
   const filesOf = (kind: HomeKind): readonly ImportedFile[] => files.filter((file) => file.video === (kind === "video"));
 
   function add(kind: HomeKind, dropped: readonly File[]): void {
@@ -124,14 +138,44 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     return missing === null;
   }
 
-  /** Saves the names and notes when the sheet closes. */
+  /** Saves the reference on the new asset. Like the asset itself, it is only kept once there is a file. */
+  async function keepReference(): Promise<void> {
+    const reference = wanted.current;
+    if (!reference || !group.current) return;
+    wanted.current = null;
+    setSending((count) => count + 1);
+    try {
+      const home = await group.current;
+      if (!home) return;
+      const { key, url, mediaId } = reference;
+      const kept = await saveLibraryReference({ id: home.id, url, key, ...(mediaId ? { mediaId } : {}) });
+      if (kept.status !== "ok") setProblem(messageOf(kept));
+      invalidateLibrary();
+    } catch {
+      setProblem("The reference video did not save. Add it again.");
+    } finally {
+      setSending((count) => count - 1);
+    }
+  }
+
+  function removeReference(): void {
+    wanted.current = null;
+    following.clear();
+  }
+
+  /** Saves the names, the notes and the reference when the sheet closes. */
+  async function keep(): Promise<void> {
+    closed.current = true;
+    await Promise.all([keepNames(), keepReference()]);
+  }
+
   async function keepNames(): Promise<void> {
     const home = await group.current;
     if (!home) return;
-    const wanted = name.trim();
+    const called = name.trim();
     const jobs: Promise<{ readonly status: string; readonly message?: string }>[] = [];
     const renamed = new Map<string, string>();
-    if (wanted !== "" && wanted !== home.name) jobs.push(renameLibraryGroup(home.id, wanted));
+    if (called !== "" && called !== home.name) jobs.push(renameLibraryGroup(home.id, called));
     if (about.trim() !== home.about) jobs.push(noteLibraryGroup(home.id, about.trim()));
     for (const file of files) {
       const label = file.name.trim();
@@ -143,7 +187,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
       }
     }
     if (jobs.length === 0) return;
-    group.current = Promise.resolve({ ...home, name: wanted || home.name, about: about.trim() });
+    group.current = Promise.resolve({ ...home, name: called || home.name, about: about.trim() });
     setFiles((current) => current.map((file) => (file.saved && renamed.has(file.key) ? { ...file, name: renamed.get(file.key) ?? file.name, saved: { ...file.saved, label: renamed.get(file.key) ?? file.saved.label } } : file)));
     const failed = (await Promise.all(jobs)).find((result) => result.status !== "ok");
     if (failed) setProblem(messageOf(failed));
@@ -164,5 +208,5 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     invalidateLibrary();
   }
 
-  return { name, setName, about, setAbout, filesOf, sending: sending > 0, problem, begin, add, type, keepNames, complete, remove };
+  return { name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
 }

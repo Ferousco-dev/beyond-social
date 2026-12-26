@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -184,8 +185,51 @@ func (f *fakeScenes) Submit(_ context.Context, _ string, r generate.Request, _ s
 	f.last = r
 	return jobs.Job{ID: postID, Type: generate.JobType}, true, f.err
 }
+func (f *fakeScenes) Preview(_ context.Context, _ string, r generate.Request) (generate.Preview, error) {
+	f.last = r
+	return generate.Preview{Model: "seedance", Prompt: "Image 1 is real"}, f.err
+}
 func (f *fakeScenes) Quote(_ context.Context, seconds int, _ bool) (int, error) {
 	return seconds * 4, nil
+}
+
+func TestAPreviewShowsWhatIsSentAndMakesNothing(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	scenes := &previewOnly{}
+	h.deps.Scenes = scenes
+	h.rebuild()
+	a := h.token(t, alice)
+	const path = "/api/v1/editor/scenes/preview"
+	clip := `{"prompt":"She walks in","seconds":4,"aspect_ratio":"9:16","on_screen":"place"%s}`
+
+	if res := send(h, http.MethodPost, path, a, fmt.Sprintf(clip, "")); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "Image 1 is real") {
+		t.Fatalf("preview: %d %s", res.Code, res.Body)
+	}
+	scenes.asked = false
+	if res := send(h, http.MethodPost, path, a, fmt.Sprintf(clip, `,"image_media_id":"not-one-of-theirs"`)); res.Code != http.StatusBadRequest || scenes.asked {
+		t.Fatalf("a file that is not theirs was read: %d %s", res.Code, res.Body)
+	}
+	if res := send(h, http.MethodPost, path, "", fmt.Sprintf(clip, "")); res.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", res.Code)
+	}
+	if scenes.made {
+		t.Fatal("showing a clip started one")
+	}
+}
+
+type previewOnly struct {
+	fakeScenes
+	asked, made bool
+}
+
+func (p *previewOnly) Submit(ctx context.Context, userID string, r generate.Request, key string) (jobs.Job, bool, error) {
+	p.made = true
+	return p.fakeScenes.Submit(ctx, userID, r, key)
+}
+
+func (p *previewOnly) Preview(ctx context.Context, userID string, r generate.Request) (generate.Preview, error) {
+	p.asked = true
+	return p.fakeScenes.Preview(ctx, userID, r)
 }
 
 func TestEditorWatchAndScenes(t *testing.T) {

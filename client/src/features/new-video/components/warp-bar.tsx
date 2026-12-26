@@ -4,14 +4,15 @@ import { useState, type ReactNode } from "react";
 
 import { useAttached } from "@/lib/hooks/use-attached";
 
+import { calmLight } from "../calm-light";
 import { warpLight } from "../warp-light";
 
-/** Fills the length slider with moving light. With reduced motion on, one still picture of it. */
-export function WarpBar(): ReactNode {
+/** Fills the length slider with moving light: a sprint at three minutes, a slow drift on Auto. With reduced motion on, one still picture of it. */
+export function WarpBar({ calm = false }: { calm?: boolean }): ReactNode {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
 
   useAttached(canvas, (element) => {
-    const draw = warpLight(element, element.clientWidth, element.clientHeight, Math.min(window.devicePixelRatio || 1, 2));
+    const draw = (calm ? calmLight : warpLight)(element, element.clientWidth, element.clientHeight, Math.min(window.devicePixelRatio || 1, 2));
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       draw(0);
       return;

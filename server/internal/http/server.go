@@ -143,13 +143,15 @@ type App struct {
 	blogDeliveries *rewriteGate
 	// longPlans caps free long video plans.
 	longPlans *rewriteGate
+	// lineAdjusts caps free adjusting of hand edits.
+	lineAdjusts *rewriteGate
 	// pageErrors caps page error reports per person, allPageErrors for everyone together.
 	pageErrors    *rewriteGate
 	allPageErrors *rewriteGate
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), longPlans: newHourlyGate(longPlansPerHour), lineAdjusts: newHourlyGate(lineAdjustsPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -188,6 +190,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/me", protected(http.HandlerFunc(a.me)))
 	if a.deps.LongPlans != nil {
 		mux.Handle("POST /api/v1/editor/long-plan", protected(http.HandlerFunc(a.planLongVideo)))
+		mux.Handle("POST /api/v1/editor/lines/adjust", protected(http.HandlerFunc(a.adjustLines)))
 	}
 	if a.deps.TalkingScenes != nil {
 		mux.Handle("POST /api/v1/editor/talking-scenes", making(a.createTalkingScene))
@@ -244,6 +247,10 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("POST /api/v1/assets/groups", protected(http.HandlerFunc(a.createLibraryGroup)))
 	mux.Handle("PATCH /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.renameLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/notes", protected(http.HandlerFunc(a.noteLibraryGroup)))
+	mux.Handle("PUT /api/v1/assets/groups/{id}/voice", protected(http.HandlerFunc(a.shareLibraryGroupVoice)))
+	mux.Handle("PUT /api/v1/assets/groups/{id}/reference", protected(http.HandlerFunc(a.saveLibraryGroupReference)))
+	mux.Handle("DELETE /api/v1/assets/groups/{id}/reference", protected(http.HandlerFunc(a.removeLibraryGroupReference)))
+	mux.Handle("PUT /api/v1/assets/groups/{id}/reference/shared", protected(http.HandlerFunc(a.shareLibraryGroupReference)))
 	mux.Handle("DELETE /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.deleteLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/{id}/group", protected(http.HandlerFunc(a.assignLibraryGroup)))
 	mux.Handle("POST /api/v1/assets", protected(http.HandlerFunc(a.createLibraryAsset)))
@@ -259,6 +266,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/assets/{id}", protected(http.HandlerFunc(a.deleteLibraryAsset)))
 	mux.Handle("POST /api/v1/editor/watch", protected(http.HandlerFunc(a.editorWatch)))
 	mux.Handle("POST /api/v1/editor/scenes", making(a.createScene))
+	mux.Handle("POST /api/v1/editor/scenes/preview", protected(http.HandlerFunc(a.previewScene)))
 	mux.Handle("GET /api/v1/editor/scenes/quote", protected(http.HandlerFunc(a.sceneQuote)))
 	mux.Handle("POST /api/v1/editor/transcribe", protected(http.HandlerFunc(a.editorTranscribe)))
 	mux.Handle("POST /api/v1/editor/assist", protected(http.HandlerFunc(a.editorAssist)))

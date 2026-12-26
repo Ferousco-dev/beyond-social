@@ -9,10 +9,13 @@ import "strings"
 
 const (
 	checkedPersonTail = "Phone footage, natural movement, in the light of the picture."
-	checkedPlaceTail  = "The camera moves as described, smoothly, in the light of the picture. No person comes into view."
-	// checkedPersonFraming replaces the fixed distance: the photo sets how the
-	// clip opens, and only a move the person read changes it.
-	checkedPersonFraming = "Framing: opens as in Picture 1. It changes only when the shot says the camera moves."
+	checkedPlaceTail  = "The camera moves as described, smoothly, in the light of the picture, and stays inside what the picture already shows. Nothing new comes into view and nothing in the room changes or moves. No person comes into view."
+	// checkedPersonFraming replaces the fixed distance: the photo says who the
+	// person is, and the shot, which follows the reference video, says how they
+	// are filmed.
+	checkedPersonFraming = "Framing: how the clip opens, how close the camera is and how it moves come from the shot, never from the pose or crop of Image 1. If the shot does not say, show the person from the waist up at eye level."
+	// realOnly keeps out what a video model likes to add on its own.
+	realOnly = "Real footage only: no subtitles, written words, logos or watermarks, and nobody and nothing that is not in the images or the shot."
 )
 
 // checkedShot is one shot of a checked clip: what happens, then who says the
@@ -27,20 +30,24 @@ func (b Builder) checkedShot(brief string, maxRunes int) string {
 	if len(said) > len("says:") {
 		words := strings.TrimSpace(said[len("says:"):])
 		if b.onScreen == OnScreenPlace {
-			tail += "\nHeard over the picture, from someone who is never seen, word for word: " + words
+			tail += "\nHeard over the picture, from someone who is never seen, word for word: " + quoted(words)
 		} else {
-			tail += "\nThe person says to the camera, word for word: " + words
+			tail += "\nThe person says to the camera, word for word: " + quoted(words)
 		}
-	}
-	if len(b.avoid) > 0 {
-		tail += "\nThe last clip had these faults, so avoid them: " + strings.Join(b.avoid, "; ")
 	}
 	return strings.TrimSpace(clip(seen, max(0, maxRunes-len([]rune(tail))-1)) + "\n" + tail)
 }
 
-// checkedPicture is the one saved picture a checked clip shows.
+// quoted puts spoken words in double quotes, which Seedance reads as dialogue.
+func quoted(words string) string {
+	return `"` + strings.ReplaceAll(strings.Trim(words, `"`), `"`, "'") + `"`
+}
+
+// checkedPicture is the one saved picture a checked clip opens on, for a model
+// that takes a single picture. A person filmed in a room opens on their own
+// photo: from the room alone the model would invent a stranger.
 func checkedPicture(req Request) string {
-	if req.OnScreen == OnScreenPlace || req.ImageMediaID != "" {
+	if req.OnScreen == OnScreenPlace {
 		return req.ImageMediaID
 	}
 	return req.PersonMediaID

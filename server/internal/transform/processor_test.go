@@ -102,6 +102,17 @@ func TestProviderFailureIsGenericAndTerminal(t *testing.T) {
 	}
 }
 
+func TestARefusedVoiceIsNamedWithoutTheProvidersWords(t *testing.T) {
+	r := newRig(t)
+	job := r.queued()
+	r.proc.Handle(ctx, job)
+	r.provider.task = kie.Task{State: kie.StateFailed, FailMsg: "the parameter audio format specified in the request is not valid for model x"}
+	r.proc.Handle(ctx, r.jobs.get(job.ID))
+	if got := r.jobs.get(job.ID); got.Status != jobs.StatusFailed || got.Error != jobs.RefusedVoice {
+		t.Fatalf("the person is told their voice recording was refused, got %q", got.Error)
+	}
+}
+
 func TestRejectedMediaFailsPermanentlyWithoutBilling(t *testing.T) {
 	cases := map[string]struct {
 		fetchErr error

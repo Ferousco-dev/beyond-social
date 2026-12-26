@@ -99,19 +99,21 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	first := 1
 	if req.ShowsPerson() {
 		first = 2
-		prompt.WriteString("Picture 1 is the person on camera. Keep their face, hair and build exactly as in that picture in every shot.\n")
+		prompt.WriteString("Image 1 is who the person on camera is. Keep their face, hair and build exactly as in that image in every shot.\n")
 	}
 	if last := len(pictures); last == first {
-		fmt.Fprintf(&prompt, "Picture %d is real and is what the clip shows. Keep it exactly as it is: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first)
+		fmt.Fprintf(&prompt, "Image %d is real and is what the clip shows. Keep it exactly as it is: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first)
 	} else if last > first {
-		fmt.Fprintf(&prompt, "Pictures %d to %d are real and are what the clip shows. Keep them exactly as they are: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first, last)
+		fmt.Fprintf(&prompt, "Images %d to %d are real and are what the clip shows. Keep them exactly as they are: the walls, floor, windows, furniture, objects and light, with nothing added or removed.\n", first, last)
 	}
 	framing := sameFraming
 	switch req.OnScreen {
 	case OnScreenPerson:
 		framing = checkedPersonFraming
 		if len(pictures) == 1 {
-			prompt.WriteString("They stay in the place and the light of that picture.\n")
+			prompt.WriteString("They stay in the place and the light of that image.\n")
+		} else {
+			prompt.WriteString("The person is really there, filmed inside the place in Image 2: at their true size beside its furniture, feet on its floor, lit by its light. Only the person comes from Image 1, never its background.\n")
 		}
 	case OnScreenPlace:
 		framing = ""
@@ -121,7 +123,7 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	}
 	if voice := b.voiceSample(ctx, job, req, seedanceMinVoice, m.maxVoice); voice != "" {
 		input["reference_audio_urls"] = []string{voice}
-		prompt.WriteString("The audio clip is the speaker's own voice. Every word is said in that voice.\n")
+		prompt.WriteString("Audio 1 is the speaker's own voice. Every word is said in that voice.\n")
 	}
 	if len(req.Scenes) == 1 {
 		prompt.WriteString(b.castShot(ctx, req.Scenes[0].Prompt, req.Scenes[0].Seconds, MaxSingleRunes, framing))
@@ -130,7 +132,7 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 			fmt.Fprintf(&prompt, "Shot %d, %d seconds: %s\n", i+1, s.Seconds, b.castShot(ctx, s.Prompt, s.Seconds, MaxShotRunes, framing))
 		}
 	}
-	input["prompt"] = strings.TrimSpace(prompt.String())
+	input["prompt"] = strings.TrimSpace(prompt.String()) + "\n" + realOnly
 	return transform.Prepared{Model: m.model, Input: input}, nil
 }
 

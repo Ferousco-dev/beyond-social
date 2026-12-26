@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -87,9 +88,10 @@ func (r Runner) WithSound(ctx context.Context, video, source []byte) ([]byte, er
 const VoiceLevel = "-18"
 
 // Leveled returns a voice recording at one steady speech loudness, with the
-// low rumble under a voice removed, as an AAC file. Quiet recordings come up
-// and loud ones come down; the words and their length are untouched.
-func (r Runner) Leveled(ctx context.Context, sound []byte) ([]byte, error) {
+// low rumble under a voice removed, as a WAV file. Quiet recordings come up
+// and loud ones come down. A recording is cut after longest seconds; 0 keeps
+// all of it.
+func (r Runner) Leveled(ctx context.Context, sound []byte, longest float64) ([]byte, error) {
 	if !r.Available() {
 		return nil, ErrUnavailable
 	}
@@ -99,16 +101,19 @@ func (r Runner) Leveled(ctx context.Context, sound []byte) ([]byte, error) {
 	}
 	defer os.RemoveAll(dir)
 
-	in, out := filepath.Join(dir, "voice.in"), filepath.Join(dir, "voice.m4a")
+	in, out := filepath.Join(dir, "voice.in"), filepath.Join(dir, "voice.wav")
 	if err := os.WriteFile(in, sound, 0o600); err != nil {
 		return nil, err
 	}
-	err = r.run(ctx,
-		"-i", in, "-vn",
+	args := []string{"-i", in, "-vn"}
+	if longest > 0 {
+		args = append(args, "-t", strconv.FormatFloat(longest, 'f', 2, 64))
+	}
+	err = r.run(ctx, append(args,
 		"-af", "highpass=f=70,loudnorm=I="+VoiceLevel+":TP=-2:LRA=11",
-		"-ac", "1", "-ar", "44100", "-c:a", "aac", "-b:a", "160k",
+		"-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
 		out,
-	)
+	)...)
 	if err != nil {
 		return nil, err
 	}

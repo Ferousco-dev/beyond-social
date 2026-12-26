@@ -47,9 +47,16 @@ type LinkResolver interface {
 	Resolve(ctx context.Context, raw string) (string, error)
 }
 
+// Watched finds what Gemini already wrote about a video for the same person.
+// It returns jobs.ErrNotFound when that video has not been watched.
+type Watched interface {
+	LastWatched(ctx context.Context, userID, link, mediaID string) (jobs.Job, error)
+}
+
 type Service struct {
-	jobs  Jobs
-	links LinkResolver
+	jobs    Jobs
+	links   LinkResolver
+	watched Watched
 }
 
 func NewService(j Jobs) *Service { return &Service{jobs: j} }
@@ -60,9 +67,18 @@ func (s *Service) WithLinks(r LinkResolver) *Service {
 	return s
 }
 
+// WithWatched lets a video watched before be used again instead of being
+// watched, and paid for, a second time.
+func (s *Service) WithWatched(w Watched) *Service {
+	s.watched = w
+	return s
+}
+
 // Request is one analysis to queue: a link or a stored file, plus anything the
 // person wants the analysis to pay attention to.
 type Request struct {
+	// Link is where the video came from. With a MediaID the stored file is
+	// watched, and the link only says which video it is.
 	Link           Link
 	MediaID        string
 	Notes          string
@@ -110,12 +126,24 @@ func (s *Service) Queue(ctx context.Context, userID string, req Request, key str
 	if !req.Clip.Valid() {
 		return jobs.Job{}, false, ErrBadClip
 	}
+	if s.watched != nil && notes == "" && req.Clip == (Clip{}) && req.ConversationID == "" {
+		job, err := s.watched.LastWatched(ctx, userID, req.Link.URL, req.MediaID)
+		if err == nil {
+			return job, false, nil
+		}
+		if !errors.Is(err, jobs.ErrNotFound) {
+			return jobs.Job{}, false, fmt.Errorf("analysis: find watched: %w", err)
+		}
+	}
 	input := map[string]any{}
 	if req.Clip != (Clip{}) {
 		input["clip_start"], input["clip_end"] = req.Clip.Start, req.Clip.End
 	}
 	if req.MediaID != "" {
 		input["media_id"], input["kind"] = req.MediaID, "upload"
+		if req.Link.URL != "" {
+			input["link"] = req.Link.URL
+		}
 	} else {
 		input["url"], input["kind"] = req.Link.URL, string(req.Link.Kind)
 	}

@@ -5,10 +5,11 @@ import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
-import { partsFromPlan, planLongVideo, planShots, shareOut, spokenPrompt, wordsOf, type LongPart as PlanPart, type ShotPart } from "./long-video";
-import { onScreenOf, shotOf, type DraftPart } from "./review-plan";
+import { partsFromPlan, planLongVideo, planShots, shareOut, wordsOf, type LongPart as PlanPart, type ShotPart } from "./long-video";
+import { type DraftPart } from "./review-plan";
 import { fitWords, roomsFor, tourOf, tourParts, type Tour } from "./tour";
 import { watchTour } from "./tour-watch";
+import { checkedLongParts, lookOf, sceneFor } from "./sent-scene";
 import { shotBriefs, usableShots } from "./shot-plan";
 import { hasSound } from "./pacing";
 import { clipQuote, splitsIntoParts } from "./scene-quotes";
@@ -116,21 +117,7 @@ async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound
     if (!started.ok) return started;
     return { ok: true, jobId: started.jobId, change: part.talk === true ? { state: "running", voiceJobId: started.jobId } : { state: "pending", voiceJobId: started.jobId } };
   }
-  const started = await startScene({
-    ...sharedLook,
-    prompt: filmedSpeaking ? spokenPrompt(part.prompt, says) : part.prompt,
-    seconds: part.seconds,
-    key: part.key,
-    aspectRatio: values.aspectRatio,
-    sound: filmedSpeaking || sound,
-    notifyEmail: false,
-    ...(part.shots && !filmedSpeaking ? { shots: [...part.shots] } : {}),
-    ...(part.imageMediaId ? { imageMediaId: part.imageMediaId } : values.firstFrameId !== "" ? { imageMediaId: values.firstFrameId } : {}),
-    ...(part.personMediaId ? { personMediaId: part.personMediaId } : {}),
-    ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
-    ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
-    ...(part.personMediaId && part.onScreen ? { onScreen: part.onScreen } : {}),
-  });
+  const started = await startScene({ ...sceneFor(part, values, sound, sharedLook), key: part.key, notifyEmail: false });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
 }
@@ -283,13 +270,12 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
       const checked = checkedParts(reviewed);
       if (tour) return startTour(values, key, tour, script, checked ?? undefined);
       if (checked || splitsIntoParts(values.seconds, shots)) {
-        const look = values.continuity.trim().slice(0, 300);
-        const sharedLook = look !== "" ? { look } : {};
+        const sharedLook = lookOf(values);
+        const look = sharedLook.look ?? "";
         const layout: readonly ShotPart[] = checked ? checked.map((part) => ({ seconds: part.seconds, mediaId: part.mediaId, footage: false })) : planShots(values.seconds, shots);
         const ownPictures = checked ? checked.length > 1 : shots.filter((shot) => shot.footageSeconds === undefined).length > 1;
         const seconds = layout.filter((slot) => !slot.footage).map((slot) => slot.seconds);
         const planned = fitsStill(reviewed, seconds) ? reviewed.parts : look !== "" ? await planLong({ setting: longSetting(values), story: longStory(values), seconds }) : null;
-        const seen = checked && values.personMediaId !== "" ? checked.map((part) => ({ prompt: shotOf(part), onScreen: onScreenOf(part, values.personMediaId) })) : null;
         const plan: readonly (PlanPart & { says?: string; talk?: boolean; shots?: readonly { prompt: string; seconds: number }[] })[] = planned
           ? partsFromPlan(longSetting(values), planned, seconds, ownPictures)
           : planLongVideo({
@@ -305,14 +291,13 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           seconds: part.seconds,
           state: "pending" as const,
           ...wordsOf(part),
-          ...(part.shots && !seen && (part.says ?? "").trim() === "" ? { shots: [...part.shots] } : {}),
+          ...(part.shots && (part.says ?? "").trim() === "" ? { shots: [...part.shots] } : {}),
           ...keptPerson(values),
           ...keptVoice(values, (part.says ?? "").trim() !== ""),
-          ...seen?.[index],
         }));
         const aiSlots = layout.filter((slot) => !slot.footage);
         let nextMade = 0;
-        const parts: LongPart[] = layout.flatMap((slot): LongPart[] => {
+        const parts: LongPart[] = checked && values.personMediaId !== "" ? checkedLongParts(values, checked, (index) => (index === 0 ? key : crypto.randomUUID())) : layout.flatMap((slot): LongPart[] => {
           if (slot.footage && slot.mediaId !== undefined) {
             return [
               {
@@ -331,7 +316,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
           nextMade += 1;
           return part ? [{ ...part, ...(picture !== undefined ? { imageMediaId: picture } : {}), ...roomPhotos(shots, picture, values.personMediaId) }] : [];
         });
-                const firstPart = parts.find((part) => part.state === "pending");
+        const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
         // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
         const first = await startFirstPart(firstPart, values, sound, sharedLook);

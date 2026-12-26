@@ -1,16 +1,19 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useId, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
-import { Play, Video, X } from "@/components/icons";
+import { ChevronDown, Play, Video, X } from "@/components/icons";
+import { Spinner } from "@/components/ui/spinner";
 import { type LibraryAsset } from "@/features/asset-library/types";
-import { MAX_SAYS_CHARS } from "@/features/generate-form/review-plan";
+import { MAX_SAYS_CHARS, shotOf } from "@/features/generate-form/review-plan";
+import { type SentScene } from "@/features/generate-form/sent-scene";
 import { type Shape } from "@/features/new-video/components/shape-pick";
 import { PickedMedia } from "@/features/new-video/components/picked-media";
 import { cn } from "@/lib/utils";
 
 import { tooLong, type CheckLine } from "../lines";
 import { ReferencePiece } from "./reference-piece";
+import { SentPanel } from "./sent-panel";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
@@ -25,31 +28,61 @@ export function LineRow({
   line,
   number,
   asset,
+  person,
+  sent,
+  assets,
   shape,
   copied,
   disabled,
+  adjusting,
   onSays,
   onShows,
+  onDone,
   onSwap,
   onRemove,
 }: {
   line: CheckLine;
   number: number;
   asset: LibraryAsset | undefined;
+  /** Who is filmed inside the place in this picture. */
+  person: LibraryAsset | undefined;
+  /** What this line asks the video model for. Null when it plays the person's own video. */
+  sent: SentScene | null;
+  assets: readonly LibraryAsset[];
   shape: Shape;
   /** The reference video to show beside the photo, once it can play. */
   copied: string | null;
   disabled: boolean;
+  /** The video is being fitted to an edit made here. */
+  adjusting: boolean;
   onSays: (says: string) => void;
   /** Null when the line is the person's own video, which plays as it was filmed. */
   onShows: ((shows: string) => void) | null;
+  /** Typing on this line has finished. Going from its words to its shot is still typing. */
+  onDone: () => void;
   /** Null when the picture is the person's own video, which plays whole. */
   onSwap: (() => void) | null;
   onRemove: (() => void) | null;
 }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  const typing = {
+    onBlur: (event: FocusEvent<HTMLTextAreaElement>): void => {
+      const next = event.relatedTarget;
+      const row = event.currentTarget.closest("li");
+      if (document.activeElement === event.currentTarget || (next instanceof HTMLTextAreaElement && row?.contains(next))) return;
+      onDone();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.currentTarget.blur();
+    },
+  };
   const most = tooLong(line);
-  const name = asset?.label ?? "Photo";
-  const picture =
+  const place = asset?.label ?? "Photo";
+  const name = person ? `${place}, with ${person.label} in it` : place;
+  const photo =
     asset?.file_kind === "video" && asset.url ? (
       <>
         <video src={`${asset.url}#t=${line.trimIn ?? 0}`} muted playsInline preload="metadata" className="size-full object-cover" />
@@ -60,10 +93,21 @@ export function LineRow({
     ) : asset ? (
       <PickedMedia asset={asset} />
     ) : null;
+  const picture = (
+    <>
+      {photo}
+      {person ? (
+        <span className="absolute bottom-1 right-1 size-6 overflow-hidden rounded-full ring-2 ring-canvas">
+          <PickedMedia asset={person} />
+        </span>
+      ) : null}
+    </>
+  );
   const frame = cn("relative block shrink-0 overflow-hidden rounded-xl bg-ink/10", FRAMES[shape]);
 
   return (
-    <li className="group/line flex gap-4 p-4">
+    <li className="group/line p-4">
+      <div className="flex gap-4">
       <div className="flex shrink-0 items-start gap-1.5">
         {copied !== null && line.copyFrom !== undefined ? <ReferencePiece src={copied} from={line.copyFrom} seconds={line.seconds} number={number} className={PIECES[shape]} /> : null}
       {onSwap ? (
@@ -80,6 +124,7 @@ export function LineRow({
         <textarea
           value={line.says}
           onChange={(event) => onSays(event.target.value)}
+          {...typing}
           disabled={disabled}
           rows={1}
           maxLength={MAX_SAYS_CHARS}
@@ -96,12 +141,24 @@ export function LineRow({
         {onShows ? (
           <div className="mt-2 flex gap-2 text-ink-soft">
             <Video className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <textarea value={line.shows} onChange={(event) => onShows(event.target.value.replace(/\n/gu, " "))} disabled={disabled} rows={1} maxLength={MAX_SHOT} aria-label={`What happens on line ${number}`} placeholder="A slow camera move." className={cn(FIELD, "text-sm leading-5 text-ink-soft focus:text-ink")} />
+            <textarea value={line.shows} onChange={(event) => onShows(event.target.value.replace(/\n/gu, " "))} {...typing} disabled={disabled} rows={1} maxLength={MAX_SHOT} aria-label={`What happens on line ${number}`} placeholder="A slow camera move." className={cn(FIELD, "text-sm leading-5 text-ink-soft focus:text-ink")} />
           </div>
+        ) : null}
+        {sent ? (
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={panel} className={cn("mt-2 inline-flex h-8 cursor-pointer items-center gap-1 rounded-full text-sm font-medium text-ink-soft transition-colors hover:text-ink", FOCUS)}>
+            Sent to the video AI
+            <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+          </button>
         ) : null}
       </div>
       <div className="flex w-8 shrink-0 flex-col items-center gap-1">
-        <span className="text-sm leading-6 tabular-nums text-ink-soft">{line.seconds}s</span>
+        {adjusting ? (
+          <span role="status" aria-label={`Adjusting the video to line ${number}`} className="grid h-6 place-items-center">
+            <Spinner className="size-4 text-primary" />
+          </span>
+        ) : (
+          <span className="text-sm leading-6 tabular-nums text-ink-soft">{line.seconds}s</span>
+        )}
         {onRemove ? (
           <button
             type="button"
@@ -114,6 +171,8 @@ export function LineRow({
           </button>
         ) : null}
       </div>
+      </div>
+      {sent && open ? <SentPanel id={panel} scene={sent} assets={assets} own={[shotOf(line), line.says]} number={number} /> : null}
     </li>
   );
 }

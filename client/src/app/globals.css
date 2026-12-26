@@ -788,7 +788,19 @@ textarea:not([aria-invalid="true"]):focus {
     background-position: 0 0;
   }
 }
+.bs-auto-track {
+  animation: bs-auto-glow 4.5s ease-in-out infinite alternate;
+}
+@keyframes bs-auto-glow {
+  from {
+    box-shadow: 0 0 6px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  }
+  to {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 38%, transparent);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .bs-auto-track,
   .bs-full-track,
   .bs-full-text {
     animation: none;

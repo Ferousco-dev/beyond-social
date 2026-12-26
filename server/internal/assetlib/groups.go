@@ -32,8 +32,25 @@ type Group struct {
 	// group shares, "place" for the home added there, and empty otherwise.
 	Kind string `json:"kind"`
 	// About is what the person noted about it: the facts a script may use.
-	About     string    `json:"about"`
-	CreatedAt time.Time `json:"created_at"`
+	About string `json:"about"`
+	// SharedVoice says it speaks in the voice saved at setup, unless it has its own.
+	SharedVoice bool `json:"shared_voice"`
+	// Reference is a video whose camera and movement its videos follow. The one
+	// on the "person" group is shared by every group without its own.
+	Reference *Reference `json:"reference"`
+	// SharedReference says it follows the shared reference, unless it has its own.
+	SharedReference bool      `json:"shared_reference"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+// Reference is a saved link to a video. It is watched and put into words; the
+// video itself is never sent to a video model.
+type Reference struct {
+	URL string `json:"url"`
+	// Key names the watch, so using it again pays nothing more.
+	Key string `json:"key"`
+	// MediaID is our copy, for playing it. Empty for YouTube, which gives no file.
+	MediaID string `json:"media_id,omitempty"`
 }
 
 // GroupStore persists groups and which group each asset is in. Every method
@@ -43,6 +60,13 @@ type GroupStore interface {
 	CreateGroup(ctx context.Context, userID, name string) (Group, error)
 	RenameGroup(ctx context.Context, userID, id, name string) (Group, error)
 	NoteGroup(ctx context.Context, userID, id, about string) (Group, error)
+	ShareVoice(ctx context.Context, userID, id string, shared bool) (Group, error)
+	// SaveReference puts a reference on a group and returns every group, since
+	// the first one saved is shared by all of them.
+	SaveReference(ctx context.Context, userID, id string, ref Reference) ([]Group, error)
+	// RemoveReference takes away the reference saved on this group itself.
+	RemoveReference(ctx context.Context, userID, id string) (Group, error)
+	ShareReference(ctx context.Context, userID, id string, shared bool) (Group, error)
 	DeleteGroup(ctx context.Context, userID, id string) error
 	// Assign puts an asset in a group, or takes it out of any when groupID is empty.
 	Assign(ctx context.Context, userID, assetID, groupID string) (Asset, error)
@@ -100,6 +124,42 @@ func (s *Service) NoteGroup(ctx context.Context, userID, id, about string) (Grou
 		return Group{}, fmt.Errorf("%w: notes run up to %d characters", ErrInvalid, MaxGroupNotes)
 	}
 	return s.groups.NoteGroup(ctx, userID, id, about)
+}
+
+// ShareVoice puts the voice saved at setup on one group, or takes it off that group only.
+func (s *Service) ShareVoice(ctx context.Context, userID, id string, shared bool) (Group, error) {
+	if s.groups == nil {
+		return Group{}, ErrGroupNotFound
+	}
+	return s.groups.ShareVoice(ctx, userID, id, shared)
+}
+
+// SaveReference puts a reference on one group. The first one anyone saves is
+// shared by every group; after that a group is given its own.
+func (s *Service) SaveReference(ctx context.Context, userID, id string, ref Reference) ([]Group, error) {
+	if s.groups == nil {
+		return nil, ErrGroupNotFound
+	}
+	if n := len(ref.Key); n < 8 || n > 128 || ref.URL == "" || len(ref.URL) > 2000 {
+		return nil, fmt.Errorf("%w: that video could not be saved", ErrInvalid)
+	}
+	return s.groups.SaveReference(ctx, userID, id, ref)
+}
+
+// RemoveReference takes away the reference saved on this group itself.
+func (s *Service) RemoveReference(ctx context.Context, userID, id string) (Group, error) {
+	if s.groups == nil {
+		return Group{}, ErrGroupNotFound
+	}
+	return s.groups.RemoveReference(ctx, userID, id)
+}
+
+// ShareReference puts the shared reference on one group, or takes it off that group only.
+func (s *Service) ShareReference(ctx context.Context, userID, id string, shared bool) (Group, error) {
+	if s.groups == nil {
+		return Group{}, ErrGroupNotFound
+	}
+	return s.groups.ShareReference(ctx, userID, id, shared)
 }
 
 // DeleteGroup removes the group only; its assets stay in the library, ungrouped.

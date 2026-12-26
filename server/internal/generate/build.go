@@ -43,10 +43,7 @@ type Builder struct {
 	// Level brings a person's voice sample to one steady speech loudness
 	// before a model copies it. Optional: without it, or when it fails, the
 	// recording is sent as it was saved.
-	Level func(ctx context.Context, sound []byte) ([]byte, error)
-	// avoid is what the check found wrong with this job's first clip, set
-	// while a remake is being built.
-	avoid []string
+	Level func(ctx context.Context, sound []byte, longest float64) ([]byte, error)
 	// shared is the look and light every shot of this video carries.
 	shared string
 	// light is the one light source every shot of this video is lit by.
@@ -62,7 +59,6 @@ const mode = "pro"
 func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, error) {
 	// Workers carry no signed-in user, so the job names who the direction is for.
 	ctx = gemini.TagJob(ctx, "video_direction", job.UserID, job.ID)
-	b.avoid = transform.RemakeProblems(job)
 	req, err := ParseArgs(job.Input)
 	if err != nil {
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
@@ -138,7 +134,8 @@ func (b Builder) personVoice(ctx context.Context, job jobs.Job, req Request) str
 }
 
 // voiceSample is personVoice for a model that takes a recording of shortest
-// to longest seconds.
+// to longest seconds. A longer recording is cut: dropping it would let a
+// stranger speak for the person.
 func (b Builder) voiceSample(ctx context.Context, job jobs.Job, req Request, shortest, longest float64) string {
 	if req.VoiceMediaID == "" || !req.Sound {
 		return ""
@@ -149,16 +146,28 @@ func (b Builder) voiceSample(ctx context.Context, job jobs.Job, req Request, sho
 		return ""
 	}
 	seconds, ok := mediatime.Seconds(data, mime)
-	if !ok || seconds < shortest || seconds > longest {
+	tooLong := seconds > longest
+	if !ok || seconds < shortest || longest == 0 || (tooLong && b.Level == nil) {
 		slog.Warn("person's voice is not a length the model takes, the model picks a voice", "job_id", job.ID, "seconds", seconds, "read", ok, "shortest", shortest, "longest", longest)
 		return ""
 	}
 	if b.Level != nil {
-		if leveled, err := b.Level(ctx, data); err != nil {
+		keep := 0.0
+		if tooLong {
+			keep = longest - voiceCutMargin
+		}
+		if leveled, err := b.Level(ctx, data, keep); err != nil && tooLong {
+			slog.Warn("person's voice could not be cut to a length the model takes, the model picks a voice", "job_id", job.ID, "error", err)
+			return ""
+		} else if err != nil {
 			slog.Warn("person's voice could not be leveled, it is sent as saved", "job_id", job.ID, "error", err)
 		} else {
 			data, mime = leveled, leveledVoiceMime
 		}
+	}
+	if !voiceTaken(mime) {
+		slog.Warn("person's voice is not a kind the model takes, the model picks a voice", "job_id", job.ID, "mime", mime)
+		return ""
 	}
 	url, err := b.Uploader.Upload(ctx, req.VoiceMediaID+soundExtension(mime), mime, data)
 	if err != nil {
@@ -168,8 +177,19 @@ func (b Builder) voiceSample(ctx context.Context, job jobs.Job, req Request, sho
 	return url
 }
 
-// leveledVoiceMime is what a leveled voice sample is: AAC in an MP4 file.
-const leveledVoiceMime = "audio/mp4"
+// voiceCutMargin keeps a cut recording under the limit, since an encoded file
+// runs a little longer than the sound in it.
+const voiceCutMargin = 0.5
+
+// leveledVoiceMime is what a leveled voice sample is.
+const leveledVoiceMime = "audio/wav"
+
+// voiceTaken says whether a model takes a recording of this kind. Anything
+// else, such as a phone's M4A, makes it refuse the whole clip.
+func voiceTaken(mime string) bool {
+	ext := soundExtension(mime)
+	return ext == ".wav" || (ext == ".mp3" && strings.HasPrefix(strings.ToLower(mime), "audio/mpeg"))
+}
 
 func soundExtension(mime string) string {
 	base, _, _ := strings.Cut(mime, ";")

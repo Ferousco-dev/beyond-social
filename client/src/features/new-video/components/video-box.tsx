@@ -5,19 +5,22 @@ import { useRouter } from "next/navigation";
 import { Suspense, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
-import { cardsOf } from "@/features/asset-library/cards";
+import { cardsOf, sharedPerson } from "@/features/asset-library/cards";
 import { MAX_WISH, usable } from "@/features/asset-library/group-video";
 import { type SavedLibrary } from "@/features/asset-library/actions";
 import { type LibraryAsset } from "@/features/asset-library/types";
 import { invalidateLibrary, startLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { clearDraft } from "@/features/generate-form/draft";
+import { useLoad } from "@/lib/hooks/use-load";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
+import { cn } from "@/lib/utils";
 
 import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
-import { boxStart, DEFAULT_LENGTH, togglePick, wholeAsset } from "../start-video";
+import { assetReference, boxStart, followAsset, togglePick, wholeAsset } from "../start-video";
 import { type BoxIdea } from "../ideas";
 import { useImport } from "../use-import";
-import { useReference } from "../use-reference";
+import { referenceVideoUrl } from "../copy-actions";
+import { savedReference, useReference } from "../use-reference";
 import { type WeekPlan } from "../week-plan-actions";
 import { AddMenu } from "./add-menu";
 import { AssetPicker } from "./asset-picker";
@@ -42,12 +45,13 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   const library = useLibrary();
   const [opening, startOpening] = useTransition();
   const [wish, setWish] = useState("");
-  const [seconds, setSeconds] = useState<number>(DEFAULT_LENGTH);
+  const [seconds, setSeconds] = useState<number | null>(null);
   const [shape, setShape] = useState<Shape>("9:16");
   const [chosen, setChosen] = useState<LibraryAsset[] | null>(null);
   const [sheet, setSheet] = useState<"assets" | "reference" | "import" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const { reference, problem: referenceProblem, addLink, clear } = useReference();
+  const { reference: added, problem: referenceProblem, addLink, clear } = useReference();
+  const [leftOut, setLeftOut] = useState<string | null>(null);
 
   useOnMount(() => {
     router.prefetch(MAKE_VIDEO);
@@ -58,22 +62,28 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   const first = cards.find((card) => card.group.id === initialAsset) ?? (cards.length === 1 ? cards[0] : undefined);
   const files = library.status === "ready" ? library.assets : [];
   const picked = chosen ? chosen.flatMap((item) => files.find((file) => file.id === item.id) ?? []) : first ? wholeAsset(first.items) : [];
+  const onAsset = library.status === "ready" ? assetReference(picked, cards, library.groups) : null;
+  const follows = added || onAsset?.key === leftOut ? null : onAsset;
+  const savedUrl = useLoad(() => referenceVideoUrl(follows?.media_id ?? ""), follows?.media_id ?? null);
+  const reference = added ?? (follows ? savedReference(follows, savedUrl.status === "done" ? savedUrl.value : null) : null);
   const names = cards.filter((card) => card.items.some((item) => item.kind === "environment" && picked.some((other) => other.id === item.id))).map((card) => card.group.name);
   const shownItems = picked.some((item) => item.kind === "environment") ? picked : (first ?? cards[0])?.items ?? [];
   const shownPlaces = usable(shownItems).filter((item) => item.kind === "environment");
-  const person = usable(cards[0]?.items ?? []).filter((item) => item.kind === "face" || item.kind === "voice");
+  const mine = library.status === "ready" ? sharedPerson(library.groups, library.assets) : [];
+  const person = usable(mine.length > 0 ? mine : cards[0]?.items ?? []).filter((item) => item.kind === "face" || item.kind === "voice");
   const own = useImport(
     { assets: files, groups: library.status === "ready" ? library.groups : [] },
     (asset) => setChosen((current) => togglePick(current ?? [], asset)),
     (id) => setChosen((current) => current?.filter((item) => item.id !== id) ?? null),
   );
   const uploading = own.sending || (reference !== null && reference.url === "" && reference.loading);
-  const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || reference !== null);
+  const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || added !== null);
+  const hasPicks = picked.length > 0 || reference !== null;
   const shownProblem = problem ?? referenceProblem;
 
   function pick(next: LibraryAsset[]): void {
     setProblem(null);
-    setChosen(next);
+    setChosen(followAsset(picked, next, cards));
   }
 
   /** A video of what is being imported: nothing picked by hand is lost, but the asset ticked for them makes way. */
@@ -126,9 +136,12 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
           event.preventDefault();
           send();
         }}
-        className="rounded-3xl border border-hairline bg-cloud"
+        className="relative rounded-3xl border border-hairline bg-cloud"
       >
-        {picked.length > 0 || reference ? (
+        <span id="wish-limit" aria-label={`${wish.length} of ${MAX_WISH} characters used`} className={cn("pointer-events-none absolute right-5 top-3.5 text-xs font-medium tabular-nums", wish.length >= MAX_WISH ? "text-destructive" : "text-ink-soft")}>
+          {wish.length} / {MAX_WISH}
+        </span>
+        {hasPicks ? (
           <PickedStrip
             picked={picked}
             title={names.join(", ") || "Your photos"}
@@ -136,7 +149,10 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
             onOpen={() => setSheet("assets")}
             onOpenReference={() => setSheet("reference")}
             onRemove={(item) => pick(picked.filter((other) => other.id !== item.id))}
-            onRemoveReference={() => clear()}
+            onRemoveReference={() => {
+              clear();
+              if (onAsset) setLeftOut(onAsset.key);
+            }}
           />
         ) : library.status === "loading" ? (
           <PickedWaiting />
@@ -157,14 +173,15 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
           rows={2}
           maxLength={MAX_WISH}
           aria-label="What is the video about?"
+          aria-describedby="wish-limit"
           placeholder={`Show ${names[0] ?? "my property"} to young families`}
-          className="field-sizing-content block max-h-60 min-h-20 w-full resize-none bg-transparent px-5 pt-4 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none"
+          className={cn("field-sizing-content block max-h-60 min-h-20 w-full resize-none bg-transparent px-5 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none", hasPicks || library.status === "loading" ? "pt-4" : "pt-10")}
         />
         <div className="relative flex items-center gap-2 p-3">
           <AddMenu places={shownPlaces} onAssets={() => setSheet("assets")} onReference={() => setSheet("reference")} onImport={openImport} />
           <div className="ml-auto flex items-center">
             <ShapePick value={shape} photo={shownPlaces.find((item) => item.file_kind === "image") ?? shownPlaces[0]} onChange={setShape} />
-            <LengthDial value={seconds} onChange={setSeconds} />
+            <LengthDial value={seconds} onChange={setSeconds} onAuto={() => setSeconds(null)} />
           </div>
           <button
             type="submit"

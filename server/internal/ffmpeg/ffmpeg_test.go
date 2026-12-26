@@ -1,6 +1,7 @@
 package ffmpeg
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -131,9 +132,12 @@ func TestAQuietVoiceIsBroughtUpToSpeechLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := meanVolume(t, r, data)
-	leveled, err := r.Leveled(context.Background(), data)
+	leveled, err := r.Leveled(context.Background(), data, 0)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(leveled, []byte("RIFF")) || !bytes.Equal(leveled[8:12], []byte("WAVE")) {
+		t.Fatalf("a leveled voice must be a WAV file, the video model refuses AAC; it starts %q", leveled[:12])
 	}
 	after := meanVolume(t, r, leveled)
 	if before > -40 {
@@ -145,7 +149,7 @@ func TestAQuietVoiceIsBroughtUpToSpeechLevel(t *testing.T) {
 }
 
 func TestLevelingWithoutFfmpegSaysSo(t *testing.T) {
-	if _, err := (Runner{}).Leveled(context.Background(), []byte("x")); !errors.Is(err, ErrUnavailable) {
+	if _, err := (Runner{}).Leveled(context.Background(), []byte("x"), 0); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("want ErrUnavailable, got %v", err)
 	}
 }
