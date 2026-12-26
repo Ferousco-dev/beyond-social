@@ -9,14 +9,15 @@ import { cardsOf, sharedPerson } from "@/features/asset-library/cards";
 import { MAX_WISH, usable } from "@/features/asset-library/group-video";
 import { type SavedLibrary } from "@/features/asset-library/actions";
 import { type LibraryAsset } from "@/features/asset-library/types";
-import { invalidateLibrary, startLibrary, useLibrary } from "@/features/asset-library/use-library";
+import { invalidateLibrary, readyLibrary, startLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { clearDraft } from "@/features/generate-form/draft";
+import { VideoSetup } from "@/features/onboarding/components/video-setup";
 import { useLoad } from "@/lib/hooks/use-load";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
 import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
-import { assetReference, boxStart, followAsset, togglePick, wholeAsset } from "../start-video";
+import { assetReference, boxStart, followAsset, goesOnAfterSetup, togglePick, wholeAsset, type BoxReference } from "../start-video";
 import { type BoxIdea } from "../ideas";
 import { useImport } from "../use-import";
 import { referenceVideoUrl } from "../copy-actions";
@@ -48,7 +49,8 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
   const [seconds, setSeconds] = useState<number | null>(null);
   const [shape, setShape] = useState<Shape>("9:16");
   const [chosen, setChosen] = useState<LibraryAsset[] | null>(null);
-  const [sheet, setSheet] = useState<"assets" | "reference" | "import" | null>(null);
+  const [sheet, setSheet] = useState<"assets" | "reference" | "import" | "setup" | "property" | null>(null);
+  const [skipped, setSkipped] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { reference: added, problem: referenceProblem, addLink, clear } = useReference();
   const [leftOut, setLeftOut] = useState<string | null>(null);
@@ -76,6 +78,9 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
     (asset) => setChosen((current) => togglePick(current ?? [], asset)),
     (id) => setChosen((current) => current?.filter((item) => item.id !== id) ?? null),
   );
+  const hasFace = usable(files).some((item) => item.kind === "face");
+  const hasPlaces = usable(files).some((item) => item.kind === "environment");
+  const needsProperty = library.status === "ready" && !hasPlaces;
   const uploading = own.sending || (reference !== null && reference.url === "" && reference.loading);
   const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || added !== null);
   const hasPicks = picked.length > 0 || reference !== null;
@@ -105,13 +110,45 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
     words.current?.focus();
   }
 
+  /** Puts what was just saved in the video, next to any photos already picked. Someone who had pressed Make video goes straight on to it. */
+  async function afterSetup(leftProperty: boolean): Promise<void> {
+    const openedBy = sheet;
+    setSkipped(leftProperty);
+    setSheet(null);
+    invalidateLibrary();
+    const now = await readyLibrary();
+    if (now.status !== "ready") return;
+    const fresh = cardsOf(now.groups, [...now.assets].reverse());
+    const places = picked.filter((item) => item.kind === "environment");
+    const home = fresh.find((card) => usable(card.items).some((item) => item.kind === "environment"));
+    const cast = sharedPerson(now.groups, now.assets);
+    const next = wholeAsset(places.length > 0 ? [...places, ...cast] : (home?.items ?? cast));
+    setChosen(next);
+    const shown = next.filter((item) => item.kind === "environment");
+    if (!goesOnAfterSetup(openedBy, next)) return;
+    const onNext = assetReference(next, fresh, now.groups);
+    make(next, fresh.filter((card) => card.items.some((item) => shown.some((other) => other.id === item.id))).map((card) => card.group.name), added ?? (onNext ? savedReference(onNext, null) : null));
+  }
+
   function send(): void {
     if (!ready) return;
+    if (library.status === "ready" && (!hasFace || (needsProperty && !skipped))) {
+      setSheet("setup");
+      return;
+    }
+    if (needsProperty) {
+      openImport();
+      return;
+    }
     if (picked.length === 0) {
       setSheet("assets");
       return;
     }
-    const made = boxStart({ wish, picked, names, seconds, ratio: shape, reference });
+    make(picked, names, reference);
+  }
+
+  function make(items: readonly LibraryAsset[], from: readonly string[], follow: BoxReference | null): void {
+    const made = boxStart({ wish, picked: items, names: from, seconds, ratio: shape, reference: follow });
     if ("problem" in made) {
       setProblem(made.problem);
       return;
@@ -208,7 +245,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
         </p>
       ) : null}
 
-      <StartButtons places={shownPlaces} onAssets={() => setSheet("assets")} onReference={() => setSheet("reference")} onImport={openImport} />
+      <StartButtons places={shownPlaces} first={needsProperty} onAssets={() => setSheet(needsProperty ? "property" : "assets")} onReference={() => setSheet("reference")} onImport={openImport} />
 
       <Suspense fallback={null}>
         <WeekIdeas plan={week} onUse={fillIn} />
@@ -223,6 +260,7 @@ export function VideoBox({ initialAsset, initialLink, week, saved }: { initialAs
         onChange={pick}
         onClose={() => setSheet(null)}
       />
+      {sheet === "setup" || sheet === "property" ? <VideoSetup start={sheet === "property" ? "property" : null} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
       <ImportSheet open={sheet === "import"} work={own} onClose={() => setSheet(null)} />
       <ReferenceSheet
         open={sheet === "reference"}

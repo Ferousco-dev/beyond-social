@@ -121,7 +121,8 @@ func run() error {
 	// Alerts go to the chat webhook and to the admin's alert email; the email
 	// sender is given its address and mailer below, once those exist.
 	alertEmail := &alerts.EmailSender{}
-	alertService := alerts.NewService(database.NewAlertStore(pool), alerts.Senders{alerts.NewWebhook(vault.Key(secrets.NameAlertWebhook)), alertEmail})
+	alertSenders := alerts.Senders{alerts.NewWebhook(vault.Key(secrets.NameAlertWebhook)), alertEmail}
+	alertService := alerts.NewService(database.NewAlertStore(pool), alertSenders)
 
 	apifyClient := apify.NewClientWithKey(vault.Key(secrets.NameApify))
 	fetcher := safenet.NewFetcher(45 * time.Second)
@@ -311,7 +312,7 @@ func run() error {
 	memoryStore := database.NewMemoryStore(pool)
 	memoryService := memory.NewService(memoryStore)
 	spendStore := database.NewSpendStore(pool)
-	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore))
+	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore)).WithObserver(alerts.NewJobWatch(alertSenders))
 
 	editorStore := database.NewEditorStore(pool)
 	longVideos := &longvideo.Service{
@@ -340,6 +341,8 @@ func run() error {
 		Blog:                   blog.NewService(database.NewBlogStore(pool)),
 		BlogImages:             footage,
 		BlogWebhookSecret:      vault.Optional(secrets.NameBlogWebhook),
+		Monitor:                database.NewMonitorStore(pool),
+		MonitorKey:             vault.Optional(secrets.NameMonitorKey),
 		Insights:               insightsService,
 		AssetGroups:            assetService,
 		AssetLibrary:           assetLibrary,

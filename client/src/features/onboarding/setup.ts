@@ -28,14 +28,18 @@ export type Setup = z.infer<typeof setupSchema>;
 export type HomeFile = z.infer<typeof fileSchema>;
 
 
-export type Screen = "you" | "property" | "ready";
+/** Whether the account still needs its name or phone. A face, a voice and a property wait until a video is made. */
+export function needsAccount(missing: readonly string[]): boolean {
+  return missing.includes("name") || missing.includes("phone");
+}
 
-const ABOUT_YOU = ["name", "phone", "face", "voice"];
+export type VideoNeed = "you" | "property";
 
-/** The screen to open on: the first one with something missing, so coming back never starts over. */
-export function screenFor(setup: Pick<Setup, "done" | "missing">): Screen {
-  if (setup.done) return "ready";
-  return setup.missing.some((part) => ABOUT_YOU.includes(part)) ? "you" : "property";
+/** What to ask for before a video, in order. Someone who already picked photos is not asked for a property. */
+export function videoNeeds(setup: Pick<Setup, "face" | "voice" | "photos" | "videos">, hasPlaces: boolean): VideoNeed[] {
+  const person = setup.face === null || setup.voice === null;
+  const property = !hasPlaces && setup.photos.length + setup.videos.length === 0;
+  return [...(person ? (["you"] as const) : []), ...(property ? (["property"] as const) : [])];
 }
 
 export function groupsOf<T>(items: readonly T[], size: number): T[][] {
@@ -58,7 +62,7 @@ export function propertyProblem(input: { readonly name: string; readonly photos:
 
 const ADMIN_PAGES = "/dashboard/admin";
 
-/** Whether this page waits for setup. Only the admin pages open without it. */
+/** Whether this page waits for the account to have a name and phone. Only the admin pages open without it. */
 export function needsSetupFirst(path: string): boolean {
   return path !== ADMIN_PAGES && !path.startsWith(`${ADMIN_PAGES}/`);
 }

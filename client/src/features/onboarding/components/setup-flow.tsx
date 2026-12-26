@@ -4,61 +4,54 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
-import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { AuthHeader } from "@/features/auth/components/auth-header";
+import { TextField } from "@/features/auth/components/text-field";
 
-import { screenFor, type Screen, type Setup } from "../setup";
-import { SetupProgress } from "./setup-parts";
-import { StepProperty } from "./step-property";
-import { StepYou } from "./step-you";
+import { finishSetup, savePerson } from "../actions";
+import { type Setup } from "../setup";
+import { FieldError } from "./setup-parts";
 
+/** The name and phone of someone whose account has none yet, such as one made before sign-up asked. */
 export function SetupFlow({ initial }: { readonly initial: Setup }): ReactNode {
-  const [setup, setSetup] = useState(initial);
-  const [screen, setScreen] = useState<Screen>(() => screenFor(initial));
-
-  function open(next: Screen): void {
-    setScreen(next);
-    window.scrollTo({ top: 0 });
-  }
-
-  switch (screen) {
-    case "you":
-      return <StepYou setup={setup} onSaved={setSetup} onNext={() => open("property")} />;
-    case "property":
-      return <StepProperty setup={setup} onSaved={setSetup} onBack={() => open("you")} onNext={() => open("ready")} />;
-    case "ready":
-      return <Ready setup={setup} />;
-  }
-}
-
-const NEW_VIDEO = "/dashboard/new";
-
-function Ready({ setup }: { readonly setup: Setup }): ReactNode {
-  const [cover] = setup.photos;
   const router = useRouter();
-  const [opening, startOpening] = useTransition();
-  useOnMount(() => router.prefetch(NEW_VIDEO));
+  const [name, setName] = useState(initial.name);
+  const [phone, setPhone] = useState(initial.phone);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  function submit(): void {
+    setProblem(null);
+    startSaving(async () => {
+      try {
+        const saved = await savePerson({ name, phone });
+        const finished = saved.ok ? await finishSetup() : saved;
+        if (!finished.ok) return setProblem(finished.message);
+        router.push("/dashboard/new");
+      } catch {
+        setProblem("We could not save that. Check your connection and try again.");
+      }
+    });
+  }
 
   return (
     <>
-      <SetupProgress at={4} />
-      <AuthHeader title="You're ready" subtitle="Your face and your property are saved." />
-      <div className="bs-ready">
-        {cover ? <img src={cover.url} alt={setup.home_name} className="bs-ready-place" /> : null}
-        <div className="bs-ready-line">
-          {setup.face ? <img src={setup.face.url} alt={setup.name} className="bs-ready-face" /> : null}
-          <p>
-            <strong>{setup.name}</strong>
-            <span>
-              {setup.home_name}, {setup.photos.length} photos
-            </span>
-          </p>
-        </div>
-      </div>
-      <button type="button" className="bs-setup-next mt-6" disabled={opening} aria-busy={opening} onClick={() => startOpening(() => router.push(NEW_VIDEO))}>
-        {opening ? <Spinner className="size-4" /> : null}
-        {opening ? "Opening" : "Make my first video"}
-      </button>
+      <AuthHeader title="Your details" />
+      <form
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <TextField id="name" label="Name" autoComplete="name" maxLength={40} placeholder="Alvin Tan" value={name} onChange={(event) => setName(event.target.value)} />
+        <TextField id="phone" label="Phone" type="tel" autoComplete="tel" maxLength={20} placeholder="+65 8123 4567" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <FieldError>{problem}</FieldError>
+        <button type="submit" disabled={saving} aria-busy={saving} className="bs-setup-next">
+          {saving ? <Spinner className="size-4" /> : null}
+          {saving ? "Saving" : "Continue"}
+        </button>
+      </form>
     </>
   );
 }

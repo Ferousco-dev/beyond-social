@@ -9,17 +9,14 @@ import { VOICE_SCRIPT_PARTS } from "@/features/asset-library/components/voice-sc
 import { VoiceRecorder } from "@/features/asset-library/components/voice-recorder";
 import { toVoiceWav } from "@/features/asset-library/media/to-voice-wav";
 import { AuthHeader } from "@/features/auth/components/auth-header";
-import { TextField } from "@/features/auth/components/text-field";
 
-import { addFile, savePerson, type SetupResult } from "../actions";
+import { addFile, type SetupResult } from "../actions";
 import { type Setup } from "../setup";
-import { FieldError, PHOTO_TYPES, SetupProgress } from "./setup-parts";
+import { FieldError, PHOTO_TYPES } from "./setup-parts";
 
 interface Problems {
   readonly face?: string;
   readonly voice?: string;
-  readonly name?: string;
-  readonly phone?: string;
   readonly permission?: string;
   readonly form?: string;
 }
@@ -27,8 +24,6 @@ interface Problems {
 const UNREACHABLE = "We could not save that. Check your connection and try again.";
 
 export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; readonly onSaved: (setup: Setup) => void; readonly onNext: () => void }): ReactNode {
-  const [name, setName] = useState(setup.name);
-  const [phone, setPhone] = useState(setup.phone);
   const [face, setFace] = useState<{ readonly file: File; readonly url: string } | null>(null);
   const [voice, setVoice] = useState<File | null>(null);
   const [recording, setRecording] = useState(false);
@@ -63,8 +58,6 @@ export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; rea
   async function submit(): Promise<void> {
     const found: Problems = {
       ...(picture ? {} : { face: "Add a photo of your face." }),
-      ...(name.trim() === "" ? { name: "Type your name." } : {}),
-      ...(phone.trim().length < 7 ? { phone: "Type your phone number." } : {}),
       ...(voice || setup.voice ? {} : { voice: "Record your voice." }),
       ...(permission ? {} : { permission: "Tick this to continue." }),
     };
@@ -72,9 +65,6 @@ export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; rea
     if (Object.keys(found).length > 0) return;
     setSaving(true);
     try {
-      const person = await savePerson({ name, phone });
-      if (!person.ok) return setProblems({ form: person.message });
-      onSaved(person.setup);
       if (face) {
         const saved = await save("face", face.file);
         if (!saved.ok) return setProblems({ face: saved.message });
@@ -115,7 +105,6 @@ export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; rea
 
   return (
     <>
-      <SetupProgress at={2} />
       <AuthHeader title="Add yourself" subtitle="You are the person in your videos." />
       <form
         noValidate
@@ -155,16 +144,11 @@ export function StepYou({ setup, onSaved, onNext }: { readonly setup: Setup; rea
           <FieldError>{problems.face}</FieldError>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField id="name" label="Name" autoComplete="name" maxLength={40} placeholder="Alvin Tan" value={name} error={problems.name} onChange={(event) => setName(event.target.value)} />
-          <TextField id="phone" label="Phone" type="tel" autoComplete="tel" maxLength={20} placeholder="+65 8123 4567" value={phone} error={problems.phone} onChange={(event) => setPhone(event.target.value)} />
-        </div>
-
         {recording ? (
           <div className="flex flex-col gap-3">
             <div className="bs-script" tabIndex={0} role="region" aria-label="Words to read">
               {VOICE_SCRIPT_PARTS.map((part) => (
-                <p key={part.tone}>{part.text.replace("[your name]", name.trim() || "[your name]")}</p>
+                <p key={part.tone}>{part.text.replace("[your name]", setup.name || "[your name]")}</p>
               ))}
             </div>
             <VoiceRecorder onRecorded={keepVoice} action={upload} />

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, followAsset, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, wholeAsset, type BoxFile } from "./start-video.ts";
+import { assetReference, boxStart, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, wholeAsset, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -81,4 +81,10 @@ test("a length left on Auto is not sent as a number", () => {
 test("the slider reaches every length it shows", () => {
   assert.deepEqual([LENGTH_STOPS[0], LENGTH_STOPS.at(-1)], [5, LONGEST]);
   assert.ok(LENGTH_STOPS.every((length, index) => stopFor(length) === index));
+});
+
+test("after the setup pages the video carries on for someone who pressed Make video, and only then", () => {
+  assert.equal(goesOnAfterSetup("setup", [{ kind: "face" }, { kind: "environment" }]), true);
+  assert.equal(goesOnAfterSetup("setup", [{ kind: "face" }]), false);
+  assert.equal(goesOnAfterSetup("property", [{ kind: "environment" }]), false);
 });

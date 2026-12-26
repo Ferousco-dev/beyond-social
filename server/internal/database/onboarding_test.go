@@ -48,7 +48,25 @@ func setupFixture(t *testing.T) (*pgxpool.Pool, *onboarding.Service, string, fun
 	return pool, svc, user, upload
 }
 
-func TestSetupFinishesOnlyWhenEveryRequiredPartIsSaved(t *testing.T) {
+func TestAnAccountIsReadyWithANameAndAPhoneOnly(t *testing.T) {
+	_, svc, user, _ := setupFixture(t)
+	ctx := t.Context()
+	if err := svc.Finish(ctx, user); err != onboarding.ErrUnfinished {
+		t.Fatalf("an account with no name or phone was finished: %v", err)
+	}
+	if err := svc.SavePerson(ctx, user, "Alvin", "+65 8123 4567"); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Finish(ctx, user); err != nil {
+		t.Fatalf("a face, a voice or a property was asked for at sign-up: %v", err)
+	}
+	state, err := svc.State(ctx, user)
+	if err != nil || !state.Done || !slices.Equal(state.Missing, []string{"face", "voice", "photos", "about"}) {
+		t.Fatalf("what a video still needs is not said: %+v %v", state, err)
+	}
+}
+
+func TestWhatAVideoNeedsIsNamedUntilItIsSaved(t *testing.T) {
 	pool, svc, user, upload := setupFixture(t)
 	ctx := t.Context()
 	photo := func() string { return upload(media.KindImage, "image/jpeg") }
@@ -63,9 +81,6 @@ func TestSetupFinishesOnlyWhenEveryRequiredPartIsSaved(t *testing.T) {
 		state, err := svc.State(ctx, user)
 		if err != nil || !slices.Equal(state.Missing, want) || state.Done {
 			t.Fatalf("missing = %v done=%v (%v), want %v", state.Missing, state.Done, err, want)
-		}
-		if err := svc.Finish(ctx, user); err != onboarding.ErrUnfinished {
-			t.Fatalf("setup finished with %v missing: %v", want, err)
 		}
 	}
 

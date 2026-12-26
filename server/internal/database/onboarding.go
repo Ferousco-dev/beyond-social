@@ -102,11 +102,8 @@ func (s *OnboardingStore) SaveHome(ctx context.Context, userID, name, about stri
 
 func (s *OnboardingStore) Finish(ctx context.Context, userID string) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `
-		with home as (`+setupHome+`)
-		update public.profiles p set setup_done_at = coalesce(p.setup_done_at, now())
-		from home
-		where p.id = $1 and p.display_name <> '' and p.phone <> '' and home.photos >= $2 and home.about <> '' and `+setupFace+` and `+setupVoice,
-		userID, onboarding.MinPhotos)
+		update public.profiles set setup_done_at = coalesce(setup_done_at, now())
+		where id = $1 and display_name <> '' and phone <> ''`, userID)
 	return tag.RowsAffected() == 1, err
 }
 

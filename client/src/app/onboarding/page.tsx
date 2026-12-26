@@ -7,16 +7,17 @@ import { Logo } from "@/components/brand/logo";
 import { FormStatus } from "@/features/auth/components/form-status";
 import { signOutToHomeAction } from "@/features/auth/actions";
 import { finishSetup, getSetup } from "@/features/onboarding/actions";
+import { needsAccount } from "@/features/onboarding/setup";
 import { SetupFlow } from "@/features/onboarding/components/setup-flow";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 
 import "@/features/auth/auth.css";
 
-export const metadata: Metadata = { title: "Set up", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your details", robots: { index: false, follow: false } };
 
 export default async function OnboardingPage(): Promise<ReactNode> {
   const [user, result] = await Promise.all([getCurrentUser(), getSetup()]);
-  if (result.ok && !result.setup.done && result.setup.missing.length === 0) {
+  if (result.ok && !result.setup.done && !needsAccount(result.setup.missing)) {
     const finished = await finishSetup();
     if (finished.ok) redirect("/dashboard");
   }

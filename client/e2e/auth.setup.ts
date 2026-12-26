@@ -20,13 +20,10 @@ async function removeLeftover(email: string): Promise<void> {
  */
 async function signUp(page: Page, email: string, name: string): Promise<void> {
   await page.goto("/signup");
-  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio").first().click();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Phone").fill("+65 8123 4567");
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /create account|sign up/iu }).click();
 
   await page.waitForURL(/\/(dashboard|welcome)/u);

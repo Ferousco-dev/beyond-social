@@ -13,7 +13,7 @@ const START =
 const at = (index: number): CSSProperties => ({ "--at": index }) as CSSProperties;
 
 /** What a video can start from, always in view and each shown happening. */
-export function StartButtons({ places, onAssets, onReference, onImport }: { places: readonly LibraryAsset[]; onAssets: () => void; onReference: () => void; onImport: () => void }): ReactNode {
+export function StartButtons({ places, first, onAssets, onReference, onImport }: { places: readonly LibraryAsset[]; /** They have no property yet, so the first button adds one. */ first: boolean; onAssets: () => void; onReference: () => void; onImport: () => void }): ReactNode {
   const cover = places[0];
   return (
     <div role="group" aria-label="Start from" className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -28,7 +28,7 @@ export function StartButtons({ places, onAssets, onReference, onImport }: { plac
             );
           })}
         </span>
-        Use assets
+        {first ? "Add your property" : "Use assets"}
       </button>
       <button type="button" onClick={onReference} className={START}>
         <span aria-hidden className={STAGE}>

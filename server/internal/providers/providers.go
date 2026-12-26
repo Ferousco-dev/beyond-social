@@ -66,6 +66,11 @@ func (c *Checker) Verify(ctx context.Context, name, value string) error {
 			return errors.New("the webhook must be an https address")
 		}
 		return alerts.PostText(ctx, c.Hook, value, "Beyond Social: alerts are connected. You will be told here when a provider runs low or a key breaks.")
+	case secrets.NameMonitorKey:
+		if len(value) < 32 {
+			return errors.New("use a key of at least 32 characters")
+		}
+		return nil
 	case secrets.NameStripeKey:
 		// A restricted or secret key can read the balance; a publishable one cannot, which is the mistake to catch.
 		_, err := c.get(ctx, c.StripeBase+"/balance", bearer(value))
