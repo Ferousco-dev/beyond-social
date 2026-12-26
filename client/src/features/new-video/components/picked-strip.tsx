@@ -3,7 +3,7 @@
 import { type CSSProperties, type ReactNode } from "react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
-import { Play, X } from "@/components/icons";
+import { Play, Plus, X } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { type LibraryAsset } from "@/features/asset-library/types";
 import { cn } from "@/lib/utils";
@@ -42,6 +42,7 @@ export function PickedStrip({
   title,
   reference,
   onOpen,
+  onPerson,
   onOpenReference,
   onRemove,
   onRemoveReference,
@@ -51,6 +52,8 @@ export function PickedStrip({
   title: string;
   reference: ShownReference | null;
   onOpen: () => void;
+  /** Opens the choice of who is in it, shown while nobody is. */
+  onPerson: () => void;
   onOpenReference: () => void;
   onRemove: (item: LibraryAsset) => void;
   onRemoveReference: () => void;
@@ -63,28 +66,33 @@ export function PickedStrip({
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 pt-5 pr-24">
-      {face || voice ? (
-        <div className="flex h-16 items-center rounded-full bg-paper p-1.5">
-          {face ? (
-            <span className="group/face relative">
-              <button type="button" onClick={onOpen} aria-label={face.label} title={face.label} className={cn("relative block size-[52px] cursor-pointer overflow-hidden rounded-full", FOCUS)}>
-                <PickedMedia asset={face} />
-              </button>
-              <button type="button" onClick={() => onRemove(face)} aria-label={`Remove ${face.label}`} className={cn(REMOVE, "-left-1 -top-1 group-hover/face:opacity-100")}>
-                <X aria-hidden />
-              </button>
+      <div className="flex h-16 items-center rounded-full bg-paper p-1.5">
+        {face ? (
+          <span className="group/face relative">
+            <button type="button" onClick={onOpen} aria-label={face.label} title={face.label} className={cn("relative block size-[52px] cursor-pointer overflow-hidden rounded-full", FOCUS)}>
+              <PickedMedia asset={face} />
+            </button>
+            <button type="button" onClick={() => onRemove(face)} aria-label={`Remove ${face.label}`} className={cn(REMOVE, "-left-1 -top-1 group-hover/face:opacity-100")}>
+              <X aria-hidden />
+            </button>
+          </span>
+        ) : (
+          <button type="button" onClick={onPerson} className={cn("flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full pr-4 text-sm font-semibold text-ink", FOCUS)}>
+            <span aria-hidden className="grid size-[52px] place-items-center rounded-full bg-primary text-primary-foreground">
+              <Plus className="size-5" />
             </span>
-          ) : null}
-          {voice ? (
-            <span className="group/voice relative">
-              <PlayVoice asset={voice} />
-              <button type="button" onClick={() => onRemove(voice)} aria-label="Remove the voice" className={cn(REMOVE, "-right-1.5 -top-2 group-hover/voice:opacity-100")}>
-                <X aria-hidden />
-              </button>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+            Pick a person
+          </button>
+        )}
+        {voice ? (
+          <span className="group/voice relative">
+            <PlayVoice asset={voice} />
+            <button type="button" onClick={() => onRemove(voice)} aria-label="Remove the voice" className={cn(REMOVE, "-right-1.5 -top-2 group-hover/voice:opacity-100")}>
+              <X aria-hidden />
+            </button>
+          </span>
+        ) : null}
+      </div>
 
       {places.length > 0 ? (
         <div className="flex items-center gap-4">

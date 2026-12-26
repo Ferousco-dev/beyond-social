@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, wholeAsset, type BoxFile } from "./start-video.ts";
+import { assetReference, boxStart, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, stopFor, togglePick, peopleIn, wholeAsset, withOnlyPerson, withPerson, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -87,4 +87,17 @@ test("after the setup pages the video carries on for someone who pressed Make vi
   assert.equal(goesOnAfterSetup("setup", [{ kind: "face" }, { kind: "environment" }]), true);
   assert.equal(goesOnAfterSetup("setup", [{ kind: "face" }]), false);
   assert.equal(goesOnAfterSetup("property", [{ kind: "environment" }]), false);
+});
+
+test("an asset with nobody in it never loses the person, and can always be given one", () => {
+  const flat = file("Flat", "environment");
+  const bola = file("Bola", "face");
+  const cards = [{ items: [face, voice, room] }, { items: [flat] }];
+  const ids = (picked: readonly BoxFile[]) => picked.map((item) => item.id).sort();
+  assert.deepEqual(ids(followAsset([face, voice, room], [face, voice, flat], cards)), ["Ada", "Ada voice", "Flat"]);
+  assert.deepEqual(ids(withOnlyPerson([flat], [face, room, flat])), ["Ada", "Flat"]);
+  assert.deepEqual(ids(withOnlyPerson([flat], [face, bola, flat])), ["Flat"]);
+  assert.deepEqual(ids(peopleIn([face, bola, flat, file("No", "face", "image", false)])), ["Ada", "Bola"]);
+  const saved = [{ ...face, group_id: "a" }, { ...voice, group_id: "a" }, { ...flat, group_id: "b" }];
+  assert.deepEqual(ids(withPerson([saved[2]!], saved[0]!, saved)), ["Ada", "Ada voice", "Flat"]);
 });
