@@ -15,6 +15,7 @@ const LABELS: Readonly<Record<string, string>> = {
   kie: "KIE",
   kie_webhook_hmac: "KIE webhook key",
   gemini: "Gemini",
+  elevenlabs: "ElevenLabs (own voice)",
   alert_webhook: "Alert webhook",
   monitor_key: "Assistant key (Muse)",
   resend_api_key: "Resend",

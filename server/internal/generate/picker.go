@@ -115,9 +115,14 @@ func engineFromName(name string) string {
 // used: an unknown answer, a failed pick or no picker falls back to the first
 // Seedance model that is allowed, then Kling 3.0. A clip too short for
 // Seedance is made by Kling 3.0. A checked clip never asks: the person was
-// shown what is sent, and a second answer could be another model.
+// shown what is sent, and a second answer could be another model. A checked
+// clip is made from the person's own photos, and only Seedance follows a photo
+// without opening on it, so it is made by Seedance even when none is switched on.
 func (s *Service) choose(ctx context.Context, r Request) string {
 	real := s.realModels(ctx, r)
+	if len(real) == 0 && r.OnScreen != "" && fits(DefaultEngine, r) {
+		return DefaultEngine
+	}
 	if len(real) == 0 && r.Look != "" && s.Engine(ctx) == EngineAuto {
 		return s.oneModelPerVideo(ctx)
 	}

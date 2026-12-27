@@ -188,3 +188,42 @@ func TestGeminiChoosesTheSeedanceModelForEachShotOfARealPerson(t *testing.T) {
 		t.Fatalf("with no Seedance model switched on a long video keeps its one model: %v %v", repo.input, picker.asked)
 	}
 }
+
+func TestACheckedClipIsNeverMadeByAModelThatOpensOnThePhoto(t *testing.T) {
+	checked := Request{PersonMediaID: adaPhoto, ImageMediaID: livingRoom, OnScreen: OnScreenPerson, Scenes: []Scene{{Prompt: "Ada walks in", Seconds: 4}}}
+	services := map[string]func(*recordJobs) *Service{
+		"an admin fixed Kling 4.0": func(repo *recordJobs) *Service {
+			return NewService(repo).WithEngine(func(context.Context) string { return EngineKling4 })
+		},
+		"no Seedance switched on": func(repo *recordJobs) *Service {
+			return autoService(repo, []string{EngineKling3, EngineHappyWan}, &stubPicker{pick: EngineHappyWan})
+		},
+	}
+	for name, service := range services {
+		for _, shown := range []string{OnScreenPerson, OnScreenPlace} {
+			repo := &recordJobs{}
+			clip := checked
+			clip.OnScreen = shown
+			if _, _, err := service(repo).Submit(context.Background(), "u1", clip, ""); err != nil {
+				t.Fatal(err)
+			}
+			engine, _ := repo.input["engine"].(string)
+			if !IsSeedance(engine) {
+				t.Fatalf("%s, %s: made with %q, which opens the clip on the saved photo", name, shown, engine)
+			}
+		}
+	}
+}
+
+func TestThePriceShownCoversSeedanceWhenACheckedClipWouldBeSentToIt(t *testing.T) {
+	kling := NewService(&recordJobs{}).WithEngine(func(context.Context) string { return EngineKling3 })
+	if got := kling.Priced(context.Background(), 8); len(got) != 2 || got[0] != EngineKling3 || got[1] != DefaultEngine {
+		t.Fatalf("a checked clip is made by Seedance, so its price must be among those shown: %v", got)
+	}
+	if got := kling.Priced(context.Background(), 3); len(got) != 1 || got[0] != EngineKling3 {
+		t.Fatalf("a clip too short for Seedance is never charged as one: %v", got)
+	}
+	if got := NewService(&recordJobs{}).Priced(context.Background(), 8); len(got) != 1 || got[0] != DefaultEngine {
+		t.Fatalf("with Seedance already on nothing is added: %v", got)
+	}
+}

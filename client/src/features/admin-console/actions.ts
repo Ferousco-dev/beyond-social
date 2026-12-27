@@ -6,7 +6,7 @@ import { z } from "zod";
 import { goApi } from "@/lib/go-api/client";
 import { emptyResponse } from "@/lib/go-api/admin-schemas";
 
-import { AUTO_ENGINES, VIDEO_ENGINES, type VideoSettings } from "./video-settings";
+import { type VideoSettings } from "./video-settings";
 
 export type AdminResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
@@ -134,11 +134,10 @@ export async function saveAlertEmail(email: string): Promise<AdminResult & { rea
 }
 
 export async function saveVideoSettings(settings: VideoSettings): Promise<AdminResult> {
-  if (!VIDEO_ENGINES.includes(settings.engine) || !settings.autoEngines.every((engine) => AUTO_ENGINES.includes(engine))) return invalid;
   return send(
     "/api/v1/admin/video-settings",
     "PUT",
-    { engine: settings.engine, auto_engines: settings.autoEngines, hero_photos: settings.heroPhotos, lip_sync: settings.lipSync, voice_model: settings.voiceModel },
+    { hero_photos: settings.heroPhotos, lip_sync: settings.lipSync, voice_model: settings.voiceModel },
     "/dashboard/admin/pricing",
   );
 }

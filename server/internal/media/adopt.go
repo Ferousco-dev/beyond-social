@@ -82,6 +82,39 @@ func (s *Service) adopt(ctx context.Context, userID, jobID, sourceURL, name stri
 	return s.StoreVideo(ctx, userID, jobID, name, data)
 }
 
+// ReplaceVideo puts new video bytes in place of a job's stored copy, keeping
+// its id, so everything that already points at the clip plays the new one. A
+// job with no stored copy yet gets one, and a later copy of that job finds it.
+func (s *Service) ReplaceVideo(ctx context.Context, userID, jobID, name string, data []byte) (Descriptor, error) {
+	mime, err := safenet.SniffVideo(data)
+	if err != nil {
+		return Descriptor{}, ErrUnsupported
+	}
+	existing, found, err := s.store.FindByJob(ctx, userID, jobID)
+	if err != nil {
+		return Descriptor{}, err
+	}
+	if !found {
+		if _, err := s.StoreVideo(ctx, userID, jobID, name, data); err != nil {
+			return Descriptor{}, err
+		}
+		if existing, found, err = s.store.FindByJob(ctx, userID, jobID); err != nil || !found {
+			return Descriptor{}, ErrNotFound
+		}
+		if existing.Size == int64(len(data)) {
+			return existing.Descriptor(), nil
+		}
+	}
+	if err := s.storage.Upload(ctx, Bucket, existing.Path, mime, data); err != nil {
+		return Descriptor{}, err
+	}
+	if err := s.store.MarkReady(ctx, existing.ID, int64(len(data))); err != nil {
+		return Descriptor{}, err
+	}
+	existing.Size = int64(len(data))
+	return existing.Descriptor(), nil
+}
+
 // StoreVideo saves video bytes already in hand as the user's own file. Storing
 // the same job twice returns the first copy.
 func (s *Service) StoreVideo(ctx context.Context, userID, jobID, name string, data []byte) (Descriptor, error) {

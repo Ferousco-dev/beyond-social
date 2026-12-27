@@ -6,7 +6,7 @@ import { resolveMediaUrls } from "@/lib/parallel-calls/calls";
 import { isPendingId } from "../core/pending-media.ts";
 import { mediaId } from "../lib/media-ref";
 import { soundId, soundUrl } from "../lib/sounds";
-import { heldVideoUrl, localVideoUrl, pruneVideoCache } from "../lib/video-cache";
+import { forgetVideo, heldVideoUrl, holdsOwnVoice, localVideoUrl, markOwnVoice, pruneVideoCache } from "../lib/video-cache";
 import { useStudio } from "../store/editor-store";
 
 /** How often links are checked, and how close to expiring one must be to be renewed. */
@@ -26,6 +26,31 @@ export function rememberLinks(links: Readonly<Record<string, { url: string; expi
     urls[id] = heldVideoUrl(id) ?? link.url;
   }
   if (Object.keys(urls).length > 0) useStudio.getState().setMediaUrls(urls);
+}
+
+const reloading = new Set<string>();
+
+/**
+ * Loads a clip again once its own voice is on it. The file keeps its id, so
+ * the copy on this device and the link in use are both dropped and fetched
+ * fresh. Each clip is loaded again once, however often this is called.
+ */
+export async function loadOwnVoice(id: string): Promise<void> {
+  if (reloading.has(id) || (await holdsOwnVoice(id))) return;
+  reloading.add(id);
+  try {
+    await forgetVideo(id);
+    expiries.delete(id);
+    const link = (await resolveMediaUrls([id]))[id];
+    if (!link) return;
+    expiries.set(id, link.expiresAt);
+    useStudio.getState().setMediaUrls({ [id]: link.url });
+    await markOwnVoice(id);
+    const local = await localVideoUrl(id, link.url);
+    if (local) useStudio.getState().setMediaUrls({ [id]: local });
+  } finally {
+    reloading.delete(id);
+  }
 }
 
 const needsLink = (id: string): boolean => {

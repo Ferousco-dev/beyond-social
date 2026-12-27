@@ -1,5 +1,5 @@
 import { type LongPart } from "../studio/core/types.ts";
-import { keptPerson, keptVoice, roomPhotos, videoShots } from "./asset-use.ts";
+import { keptPerson, keptVoice, roomAround, roomPhotos, videoShots } from "./asset-use.ts";
 import { spokenPrompt, wordsOf } from "./long-video.ts";
 import { onScreenOf, shotOf, type DraftPart } from "./review-plan.ts";
 import { type GenerateFormValues } from "./types.ts";
@@ -65,6 +65,7 @@ function movesLike(values: CheckedValues, line: DraftPart): Pick<LongPart, "refe
 /** The parts of a checked video: each line's own shot, words and pictures, with nothing added. */
 export function checkedLongParts(values: CheckedValues, lines: readonly DraftPart[], keyFor: (index: number) => string): LongPart[] {
   const shots = videoShots(values);
+  const pictures = lines.map((line) => line.mediaId);
   return lines.map((line, index) => ({
     key: keyFor(index),
     prompt: shotOf(line),
@@ -77,6 +78,7 @@ export function checkedLongParts(values: CheckedValues, lines: readonly DraftPar
     ...movesLike(values, line),
     ...(line.mediaId === undefined ? {} : { imageMediaId: line.mediaId }),
     ...roomPhotos(shots, line.mediaId, values.personMediaId),
+    ...roomAround(pictures, index, shots, values.personMediaId),
   }));
 }
 

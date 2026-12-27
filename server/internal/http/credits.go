@@ -134,14 +134,8 @@ func (a *App) enginesInUse(ctx context.Context) map[string]bool {
 	if a.deps.EmailSettings == nil {
 		return out
 	}
-	engines := []string{VideoEngine(a.deps.EmailSettings)(ctx)}
-	if engines[0] == generate.EngineAuto {
-		engines = a.savedAutoEngines(ctx)
-	}
-	for _, engine := range engines {
-		if action := credits.EngineAction(engine); action != "" {
-			out[action] = true
-		}
+	if action := credits.EngineAction(VideoEngine(a.deps.EmailSettings)(ctx)); action != "" {
+		out[action] = true
 	}
 	return out
 }

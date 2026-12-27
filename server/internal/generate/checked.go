@@ -7,26 +7,42 @@ import "strings"
 // rewrites it, no light is named, and nothing is drawn: the light, the room
 // and the face are the ones in their photo.
 
+// The wording follows the model's own guide: files are named @Image 1 and
+// @Audio 1, spoken words sit in braces, sounds in angle brackets, and the few
+// things to leave out come once, at the end. It says what to show in plain
+// sentences. A long list of "never" made stiff clips with a silent room.
 const (
-	checkedPersonTail = "They really move as described while they talk, relaxed and alive, and never stand frozen. While they speak they are close enough to see their lips clearly and their face stays towards the camera. Their lips shape every word as it is heard, and their mouth rests closed before the first word and after the last. Phone footage in the light of the picture."
-	checkedPlaceTail  = "The camera moves as described, smoothly, in the light of the picture, and stays inside what the picture already shows. Nothing new comes into view and nothing in the room changes or moves. No person comes into view."
+	checkedPersonTail = "They talk as if to a friend: natural blinks, small movements, a slight smile that comes late, face to the camera, mouth closed before the first word and after the last. Ordinary phone footage in the light of the picture, natural skin texture."
+	checkedPlaceTail  = "The camera moves as described, handheld and steady, and stays inside what the picture already shows. The place stays as it is, in its own light, with nobody in view."
 	// checkedPersonFraming replaces the fixed distance: the photo says who the
 	// person is, and the shot, which follows the reference video, says how they
-	// are filmed.
-	checkedPersonFraming = "Framing: how the clip opens, how close the camera is and how it moves come from the shot, never from the pose or crop of Image 1. If the shot does not say, show the person from the waist up at eye level."
+	// are filmed. Chest up is close enough for lips to be read.
+	checkedPersonFraming = "Handheld phone, slight natural sway. The shot, not the pose or crop of @Image 1, sets the framing; if it does not, show them from the chest up at eye level."
 	// A photo of the place says how the place looks. It is never the frame a
 	// clip opens on: a clip that starts as the still photo and then moves
 	// reads as a slideshow, not as footage.
-	placeLookOne  = "Image %d is real: a photo of the place, taken earlier. It says what the place looks like: the walls, floor, windows, furniture, objects and light stay exactly as they are, with nothing added or removed. It is a guide to the place, never the first frame of the clip."
-	placeLookMany = "Images %d to %d are real: photos of the place, taken earlier. They say what the place looks like: the walls, floor, windows, furniture, objects and light stay exactly as they are, with nothing added or removed. They are a guide to the place, never the first frame of the clip."
+	placeLookOne  = "Use the place in @Image %d as the location, with nothing added or removed. It is a guide to the place, never the first frame of the clip."
+	placeLookMany = "Use the place in @Image %d to @Image %d as the location, with nothing added or removed. They are a guide to the place, never the first frame of the clip."
+	// personLook says who is on camera.
+	personLook = "Use the person in @Image 1 as the speaker: the same face, hair and build."
 	// personInPlace is new footage of the person in that room, from where
 	// someone holding a phone would stand and not from where the photo was taken.
-	personInPlace = "This is new footage of the person, filmed inside the place in Image 2: at their true size beside its furniture, feet on its floor, lit by its light. The clip opens the way the shot says, from where someone holding a phone would stand today, never on the exact view of an image. Only the person comes from Image 1, never its background."
+	personInPlace = "This is new footage of them inside the place in @Image 2, at their true size, filmed where someone holding a phone would stand today, not from where the photo was taken."
+	// personGuide keeps the person's photo a guide to who they are. A clip
+	// that starts as their photo and then moves reads as a selfie brought to
+	// life, not as footage of them.
+	personGuide = "@Image 1 is a guide to who they are, never the first frame of the clip."
+	// personAlone is a person filmed with no photo of a place: new footage,
+	// not their photo set moving.
+	personAlone = "This is new footage of them, not their photo brought to life: another pose, the camera somewhere else, in a place like the one behind them in @Image 1."
 	// placeOpening keeps a room with nobody in it inside what its photo shows,
 	// without starting on the photo as it was taken.
-	placeOpening = "The clip opens already moving, closer in on one part of the place, never on the whole photo as it was taken."
+	placeOpening = "The clip opens already moving, close on one part of the place, not on the whole photo."
+	// roomSound gives the clip the quiet sound of a real room. Without a sound
+	// line the room comes back dead silent, which gives the clip away.
+	roomSound = "<quiet room tone of a lived-in home, soft sounds of movement>"
 
-	realOnly = "Real footage only: no subtitles, written words, logos or watermarks, and nobody and nothing that is not in the images or the shot."
+	realOnly = "Subtitle-free, no written words, logos, watermarks or background music, and nothing that is not in the images or the shot."
 )
 
 // checkedShot is one shot of a checked clip: what happens, then who says the
@@ -41,22 +57,25 @@ func (b Builder) checkedShot(brief string, maxRunes int) string {
 	if len(said) > len("says:") {
 		words := strings.TrimSpace(said[len("says:"):])
 		if b.onScreen == OnScreenPlace {
-			tail += "\nHeard over the picture, from someone who is never seen, word for word: " + quoted(words)
+			tail += "\nHeard over the picture, from someone out of view, word for word: " + quoted(words)
 		} else {
-			tail += "\nThe person says to the camera, word for word: " + quoted(words)
+			tail += "\nThey say to the camera, word for word: " + quoted(words)
 		}
 	}
 	return strings.TrimSpace(clip(seen, max(0, maxRunes-len([]rune(tail))-1)) + "\n" + tail)
 }
 
-// quoted puts spoken words in double quotes, which Seedance reads as dialogue.
+// quoted puts spoken words in braces, which the model's own guide reads as
+// dialogue to be said and lip-synced.
 func quoted(words string) string {
-	return `"` + strings.ReplaceAll(strings.Trim(words, `"`), `"`, "'") + `"`
+	return "{" + strings.NewReplacer("{", "", "}", "").Replace(strings.Trim(words, `"`)) + "}"
 }
 
 // checkedPicture is the one saved picture a checked clip opens on, for a model
 // that takes a single picture. A person filmed in a room opens on their own
-// photo: from the room alone the model would invent a stranger.
+// photo: from the room alone the model would invent a stranger. It is the last
+// resort, for a clip too short for Seedance: choose sends every other checked
+// clip to a model that follows the photos without opening on them.
 func checkedPicture(req Request) string {
 	if req.OnScreen == OnScreenPlace {
 		return req.ImageMediaID

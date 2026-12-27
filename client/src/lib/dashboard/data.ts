@@ -17,6 +17,8 @@ export interface DashboardUser {
   readonly emailVerified: boolean;
   /** They added themselves and a property. The product stays closed until then. */
   readonly setupDone: boolean;
+  /** A voice recording should be the whole passage, about a minute. */
+  readonly longVoice?: boolean;
 }
 
 export interface SidebarProject {

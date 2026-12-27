@@ -7,6 +7,22 @@ export const MAX_VOICE_SECONDS = 4 * 60;
 /** The voice hint asks for this much speech; shorter still saves, with a note. */
 export const GOOD_VOICE_SECONDS = 30;
 
+/** A voice that will be cloned needs the whole passage: about a minute of speech. */
+export const LONG_VOICE_SECONDS = 60;
+
+/**
+ * The one line under the recorder. `seconds` is null before anything is
+ * recorded. A long voice is asked for up front; a short one only gets a note
+ * once the recording turns out brief. Nothing here stops a save.
+ */
+export function voiceNote(seconds: number | null, long: boolean): string | null {
+  if (long) {
+    if (seconds === null) return "Read all of it in one go, in a quiet, closed room. It takes about a minute.";
+    return seconds < LONG_VOICE_SECONDS ? "That was short. Read the whole passage, in a quiet, closed room, to sound like you." : null;
+  }
+  return seconds !== null && seconds < GOOD_VOICE_SECONDS ? `${GOOD_VOICE_SECONDS} seconds or more sounds more like you.` : null;
+}
+
 /** All channels averaged into one, so a stereo phone recording is not twice as loud on one side. */
 export function mixToMono(channels: readonly Float32Array[]): Float32Array {
   const first = channels[0];

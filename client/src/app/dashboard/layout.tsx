@@ -5,6 +5,7 @@ import { ConnectionBanner } from "@/components/connection-banner";
 import { WhatsAppButton } from "@/components/landing/whatsapp-button";
 import { ServiceBanner } from "@/components/service-banner";
 import { EmailCodeBanner } from "@/features/auth/components/email-code-banner";
+import { LongVoiceProvider } from "@/features/asset-library/long-voice";
 import { PaymentBanner } from "@/features/billing/payment-banner";
 import { UsageBanner } from "@/features/billing/usage-banner";
 import { DashboardShell } from "@/features/dashboard/components/dashboard-shell";
@@ -31,7 +32,7 @@ export default async function DashboardLayout({
     user.credits === null ? null : { balance: user.credits, plan: user.plan };
 
   return (
-    <>
+    <LongVoiceProvider on={user.longVoice === true}>
       <BrowserOwner userId={user.id} />
       {user.setupDone ? null : <SetupGate />}
       <DashboardShell user={user} credits={summary} projects={projects}>
@@ -44,6 +45,6 @@ export default async function DashboardLayout({
         {children}
       </DashboardShell>
       <WhatsAppButton className="z-30" />
-    </>
+    </LongVoiceProvider>
   );
 }

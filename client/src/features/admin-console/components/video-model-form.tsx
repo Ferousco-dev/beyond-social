@@ -8,27 +8,6 @@ import { saveVideoSettings } from "../actions";
 import { sameChoice, settle } from "../save-choice";
 import { type VideoSettings } from "../video-settings";
 
-const ENGINES = [
-  { value: "", label: "Kling 3.0" },
-  { value: "kling-4.0", label: "Kling 4.0" },
-  { value: "seedance-2.5", label: "Seedance 2.5" },
-  { value: "seedance-2.0", label: "Seedance 2.0" },
-  { value: "seedance-2.0-fast", label: "Seedance 2.0 Fast" },
-  { value: "seedance-2.0-mini", label: "Seedance 2.0 Mini" },
-  { value: "happywan", label: "HappyWan" },
-  { value: "auto", label: "Gemini picks" },
-] as const;
-
-const AUTO_CHOICES = [
-  { value: "kling-3.0", label: "Kling 3.0" },
-  { value: "kling-4.0", label: "Kling 4.0" },
-  { value: "seedance-2.5", label: "Seedance 2.5" },
-  { value: "seedance-2.0", label: "Seedance 2.0" },
-  { value: "seedance-2.0-fast", label: "Seedance 2.0 Fast" },
-  { value: "seedance-2.0-mini", label: "Seedance 2.0 Mini" },
-  { value: "happywan", label: "HappyWan" },
-] as const;
-
 const LIP_SYNCS = [
   { value: "", label: "Kling avatar (current)" },
   { value: "omnihuman-1-5", label: "OmniHuman 1.5" },
@@ -41,9 +20,10 @@ const VOICES = [
 ] as const;
 
 /**
- * Which models make new videos: the video model, the hidden first picture,
- * the model that makes faces talk, and the voice. The talking choices exist
- * so a paid comparison's winner can be switched on without a release.
+ * What an admin switches for new videos: the hidden first picture, the model
+ * that makes faces talk, and the voice. The video model is not here. It is
+ * Seedance, and only the database can name another Seedance model, so nobody
+ * picks by mistake a model that opens every clip on the person's photo.
  */
 export function VideoModelForm({ settings }: { readonly settings: VideoSettings }): ReactNode {
   const [current, setCurrent] = useState<VideoSettings>(settings);
@@ -66,60 +46,8 @@ export function VideoModelForm({ settings }: { readonly settings: VideoSettings 
 
   return (
     <section className="rounded-xl border border-hairline bg-paper p-4">
-      <h2 className="text-sm font-semibold text-ink">Which model makes new videos</h2>
-      <fieldset className="mt-3">
-        <legend className="sr-only">Which model makes new videos</legend>
-        <div className="flex flex-wrap gap-4">
-          {ENGINES.map((option) => (
-            <label key={option.label} className="flex items-center gap-2 text-sm text-ink">
-              <input
-                type="radio"
-                name="video-engine"
-                value={option.value}
-                checked={current.engine === option.value}
-                onChange={() => {
-                  if (option.value === "auto") {
-                    setCurrent({ ...current, engine: "auto" });
-                    if (current.autoEngines.length >= 2) void save({ ...current, engine: "auto" });
-                    return;
-                  }
-                  if (option.value !== "" && !window.confirm(`Make every new video with ${option.label}? Each second may cost more, and a long video being made right now may mix models.`)) return;
-                  void save({ ...current, engine: option.value });
-                }}
-                className="size-4"
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {current.engine === "auto" ? (
-        <fieldset className="mt-3 rounded-lg border border-hairline p-3">
-          <legend className="px-1 text-xs text-ink-soft">Gemini chooses from</legend>
-          <div className="flex flex-wrap gap-4">
-            {AUTO_CHOICES.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={current.autoEngines.includes(option.value)}
-                  onChange={(event) => {
-                    const autoEngines = event.target.checked
-                      ? [...current.autoEngines, option.value]
-                      : current.autoEngines.filter((engine) => engine !== option.value);
-                    const next = { ...current, autoEngines };
-                    setCurrent(next);
-                    if (autoEngines.length >= 2) void save(next);
-                  }}
-                  className="size-4"
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-          {current.autoEngines.length < 2 ? <p className="mt-2 text-xs text-ink-soft">Tick at least two.</p> : null}
-        </fieldset>
-      ) : null}
-      <label className="mt-4 flex items-start gap-2 text-sm text-ink">
+      <h2 className="text-sm font-semibold text-ink">New videos</h2>
+      <label className="mt-3 flex items-start gap-2 text-sm text-ink">
         <input
           type="checkbox"
           checked={current.heroPhotos}

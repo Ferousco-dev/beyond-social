@@ -19,6 +19,7 @@ export const serverLongVideoSchema = z.object({
         fault: z.enum(["voice", "photo"]).optional().catch(undefined),
         media_id: z.string().uuid().optional(),
         voice_media_id: z.string().uuid().optional(),
+      voice: z.enum(["cloning", "done"]).optional().catch(undefined),
         in_take: z.boolean().optional(),
       }),
     )

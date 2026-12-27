@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSavedVoice, type BoxFile } from "./start-video.ts";
+import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -142,4 +142,15 @@ test("with two people and two voices saved, nobody is given another person's voi
 test("one person with one voice still fills the box by itself", () => {
   const saved = [face, voice, room];
   assert.deepEqual(filledFrom(saved, saved).map((item) => item.id).sort(), ["Ada", "Ada voice", "Kitchen"]);
+});
+
+test("a saved photo or voice picked in Import takes the place of the one in the video", () => {
+  const ben = file("Ben", "face");
+  const deep = file("Deep voice", "voice", "audio");
+  const files = [face, voice, ben, deep, room];
+  assert.deepEqual(withSaved([room], face, [face, voice, room]).map((item) => item.id), ["Kitchen", "Ada", "Ada voice"], "one person and one voice: the person brings the voice");
+  assert.deepEqual(withSaved([room, face, voice], deep, files).map((item) => item.id), ["Kitchen", "Ada", "Deep voice"], "a picked voice replaces the voice and keeps the person");
+  assert.deepEqual(withSaved([room, face, deep], ben, files).filter((item) => item.kind === "face").map((item) => item.id), ["Ben"], "there is only ever one person");
+  assert.deepEqual(withSaved([room], file("No tick", "face", "image", false), files), [room], "a photo nobody agreed to is never put in");
+  assert.deepEqual(withSaved([room, face], room, files), [room, face], "only a photo of a person or a voice is picked here");
 });

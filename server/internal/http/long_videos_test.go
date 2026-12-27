@@ -131,3 +131,30 @@ func TestALongVideoCannotUseAFaceNobodyGavePermissionFor(t *testing.T) {
 		t.Fatalf("a face with permission was refused: %d %s", res.Code, res.Body)
 	}
 }
+
+func TestTheEditorIsToldWhichClipsAreGettingThePersonsOwnVoice(t *testing.T) {
+	h, fake := longVideoHarness(t, nil)
+	var askedFor string
+	var asked []string
+	h.deps.VoiceStates = func(_ context.Context, userID string, jobIDs []string) (map[string]string, error) {
+		askedFor, asked = userID, jobIDs
+		return map[string]string{"secret-job": "cloning"}, nil
+	}
+	h.rebuild()
+	token := h.token(t, alice)
+	h.post("/api/v1/editor/long-videos", token, longVideoBody, "Idempotency-Key", "k-1")
+	const path = "/api/v1/editor/long-videos/20000000-0000-4000-8000-000000000002"
+	if waiting := h.get(path, token); strings.Contains(waiting.Body.String(), `"voice"`) || len(asked) != 0 {
+		t.Fatalf("a clip not on the timeline yet has no voice bar: %s", waiting.Body)
+	}
+	v := fake.saved["20000000-0000-4000-8000-000000000002"]
+	v.Parts[0].MediaID = "50000000-0000-4000-8000-000000000005"
+	fake.saved[v.ID] = v
+	read := h.get(path, token)
+	if !strings.Contains(read.Body.String(), `"voice":"cloning"`) || askedFor != alice || len(asked) != 1 {
+		t.Fatalf("the clip's voice state is read for its owner only: %s (%s %v)", read.Body, askedFor, asked)
+	}
+	if strings.Contains(read.Body.String(), "secret") {
+		t.Fatalf("the browser saw a job id: %s", read.Body)
+	}
+}

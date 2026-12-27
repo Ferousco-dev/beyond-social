@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -401,6 +403,18 @@ func (s *Service) Candidates(ctx context.Context) []string {
 	return out
 }
 
+// Priced are the models a clip of this length may be charged for: the ones it
+// may be made with, and Seedance when none of them is one, since a checked
+// clip is made by Seedance whatever is switched on. A price shown from these
+// is never lower than the price taken.
+func (s *Service) Priced(ctx context.Context, seconds int) []string {
+	out := s.Candidates(ctx)
+	if seconds < seedanceMinSeconds || slices.ContainsFunc(out, IsSeedance) {
+		return out
+	}
+	return append(slices.Clone(out), DefaultEngine)
+}
+
 // Submit queues one clip. Credits are held by the job service before anything
 // runs, so a short balance fails here and nothing is queued.
 func (s *Service) Submit(ctx context.Context, userID string, r Request, key string) (jobs.Job, bool, error) {
@@ -415,5 +429,6 @@ func (s *Service) Submit(ctx context.Context, userID string, r Request, key stri
 		return jobs.Job{}, false, ErrTooManyBusy
 	}
 	r.Engine = s.choose(ctx, r)
+	slog.Info("clip queued", "model", engineName(r.Engine), "seconds", r.TotalSeconds(), "on_screen", r.OnScreen, "person", r.PersonMediaID != "", "place_photos", len(r.PlaceMediaIDs))
 	return s.jobs.Create(ctx, userID, JobType, r.Args(), key)
 }

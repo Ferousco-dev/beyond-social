@@ -27,7 +27,7 @@ func TestACheckedRoomIsMadeFromItsRealPhotoWithThePersonHeardAndNotSeen(t *testi
 		t.Fatalf("the words are still in the person's own voice: %v", voices)
 	}
 	prompt, _ := got.Input["prompt"].(string)
-	for _, want := range []string{"Image 1 is real", "The camera glides to the window.", "never seen", "This is the living room."} {
+	for _, want := range []string{"Use the place in @Image 1", "The camera glides to the window.", "out of view", "This is the living room."} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("missing %q: %s", want, prompt)
 		}
@@ -97,7 +97,7 @@ func TestACheckedPersonIsFilmedTheWayTheShotSaysAndNotTheWayTheirPhotoIsCropped(
 	if strings.Contains(strings.ToLower(prompt), "opens as in") {
 		t.Fatalf("the photo must not decide how the clip opens: %s", prompt)
 	}
-	for _, want := range []string{shot, "never from the pose or crop of Image 1", `word for word: "This is the living room."`, "no subtitles"} {
+	for _, want := range []string{shot, "not the pose or crop of @Image 1", `word for word: {This is the living room.}`, "Subtitle-free"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("missing %q: %s", want, prompt)
 		}

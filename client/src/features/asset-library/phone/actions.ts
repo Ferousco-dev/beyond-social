@@ -18,7 +18,7 @@ const linkResponse = z.object({ data: z.object({ id: z.string().uuid(), secret: 
 const stateResponse = z.object({
   data: z.object({ state: z.enum(["waiting", "saving", "done", "expired"]), expires_at: z.string(), asset_id: z.string().optional() }),
 });
-const openResponse = z.object({ data: z.object({ label: z.string(), expires_at: z.string() }) });
+const openResponse = z.object({ data: z.object({ label: z.string(), expires_at: z.string(), long_voice: z.boolean().optional() }) });
 const finishResponse = z.object({ data: z.object({ label: z.string() }) });
 
 export type PhoneLink = { readonly status: "ok"; readonly id: string; readonly secret: string; readonly expiresAt: string } | Failure;
@@ -42,7 +42,7 @@ export async function phoneLinkState(id: string): Promise<PhoneLinkState> {
   return result.ok ? { status: "ok", state: result.data.data.state } : { status: "error", message: result.message };
 }
 
-export type PhoneOpen = { readonly status: "ok"; readonly label: string; readonly expiresAt: string } | Failure;
+export type PhoneOpen = { readonly status: "ok"; readonly label: string; readonly expiresAt: string; readonly longVoice: boolean } | Failure;
 
 /** What the phone shows: the voice's label. Nothing about whose account it is. */
 export async function openPhoneLink(secret: string): Promise<PhoneOpen> {
@@ -50,7 +50,7 @@ export async function openPhoneLink(secret: string): Promise<PhoneOpen> {
   if (!isGoApiConfigured()) return offline;
   const result = await goApi("/api/v1/voice-capture/open", openResponse, { method: "POST", anonymous: true, body: { secret } });
   if (!result.ok) return result.status === 410 ? gone : { status: "error", message: result.message };
-  return { status: "ok", label: result.data.data.label, expiresAt: result.data.data.expires_at };
+  return { status: "ok", label: result.data.data.label, expiresAt: result.data.data.expires_at, longVoice: result.data.data.long_voice === true };
 }
 
 export type PhoneSlot = { readonly status: "ok"; readonly id: string; readonly path: string; readonly token: string } | Failure;

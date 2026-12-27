@@ -58,6 +58,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/transform"
 	"github.com/Ferousco-dev/beyond-social/server/internal/videoedit"
 	"github.com/Ferousco-dev/beyond-social/server/internal/voicelink"
+	"github.com/Ferousco-dev/beyond-social/server/internal/voiceswap"
 	"github.com/Ferousco-dev/beyond-social/server/internal/weekplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/worker"
 	"github.com/Ferousco-dev/beyond-social/server/migrations"
@@ -190,14 +191,6 @@ func run() error {
 		return err
 	}
 	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
-	generateService.WithAutomatic(httpserver.AutoEngines(settingsStore, func(ctx context.Context, engine string) bool {
-		action := credits.EngineAction(engine)
-		if action == "" {
-			return true
-		}
-		price, err := creditService.Quote(ctx, action)
-		return err == nil && price > 0
-	}), generate.GeminiPicker{Client: geminiClient})
 	mixer := ffmpeg.Find()
 	var drawMoves func(context.Context, moves.Track) ([]byte, error)
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
@@ -246,6 +239,18 @@ func run() error {
 		slog.Warn("ffmpeg not found; edited videos will be silent")
 	}
 	transformProcessor.Finishers = map[string]transform.Finisher{videoedit.JobType: editFinisher.Finish}
+	// With an ElevenLabs key saved and ffmpeg here, each clip gets the person's
+	// own voice after it is delivered. Without either it keeps the voice the
+	// video model gave it.
+	ownVoices := voiceswap.Client{Key: vault.Key(secrets.NameElevenLabs)}
+	if mixer.Available() {
+		transformProcessor.Voice = voiceswap.Swapper{
+			Voices: ownVoices,
+			Files:  mediaService, Fetch: fetcher,
+			SoundOf: mixer.SoundOf, Level: mixer.Leveled, Mix: mixer.WithSound,
+		}
+		transformProcessor.SaveVoice = database.NewJobStore(pool).SaveVoice
+	}
 	profileStore := database.NewProfileStore(pool).WithAdminEmails(cfg.AdminEmails)
 	emails := mailer.NewNotifier(mailer.NewResend(vault.Key(secrets.NameResend), func(ctx context.Context) string {
 		from, _, _ := settingsStore.Get(ctx, httpserver.EmailFromKey)
@@ -392,6 +397,8 @@ func run() error {
 		LongPlans:              longplan.New(geminiClient).WithPictures(geminiClient, mediaService),
 		TalkingScenes:          kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		LongVideos:             longVideos,
+		VoiceStates:            database.NewJobStore(pool).VoiceStates,
+		LongVoice:              func(ctx context.Context) bool { return mixer.Available() && ownVoices.On(ctx) },
 		Audit:                  database.NewAuditStore(pool),
 		Jobs:                   jobService,
 		Discovery:              discoveryService,

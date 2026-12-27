@@ -286,6 +286,14 @@ export const RULES = [
     line: (text) => /\/brand\/logo-mark/u.test(text),
   },
   {
+    id: "no-video-model-chooser",
+    fix: "27 Dec 2026: the Admin page was left on Kling 3.0, which opens every clip on the person's photo, so a client's whole video was their selfie.",
+    message: "The Admin page does not choose the video model. It is Seedance, and only the database changes it.",
+    files: /\.tsx?$/u,
+    scope: /(app\/dashboard\/admin|features\/admin|lib\/go-api\/admin)/u,
+    line: (text) => /video-engine|auto_engines|autoEngines|VIDEO_ENGINES|"kling-[34]\.0"/u.test(text),
+  },
+  {
     id: "admin-compact",
     fix: "26 Nov 2026: admin inputs and rows were too tall.",
     message: "Admin controls are 28 to 36 px tall: use h-7 to h-9, never h-10 or taller.",

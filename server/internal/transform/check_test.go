@@ -118,3 +118,59 @@ func TestABuilderThatIsNotReadyIsLookedAtAgainWithoutCountingAFailure(t *testing
 		t.Fatalf("waiting on a hero photo is not a failure: %+v", got)
 	}
 }
+
+type voiceSwap struct {
+	wanted bool
+	wait   chan struct{}
+	err    error
+	swaps  int
+}
+
+func (v *voiceSwap) Wanted(context.Context, jobs.Job) bool { return v.wanted }
+func (v *voiceSwap) Swap(context.Context, jobs.Job, string) error {
+	<-v.wait
+	v.swaps++
+	return v.err
+}
+
+func TestTheClipPlaysAtOnceAndItsOwnVoiceArrivesBehindIt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{"swapped": {nil, VoiceDone}, "failed": {errors.New("no credits left"), VoiceFailed}} {
+		r := newRig(t)
+		swap := &voiceSwap{wanted: true, wait: make(chan struct{}), err: tc.err}
+		r.proc.Voice = swap
+		var states []string
+		r.proc.SaveVoice = func(_ context.Context, _ string, state string) error {
+			states = append(states, state)
+			return nil
+		}
+		got := r.finishWith(r.queued(), "https://cdn.kie/clip.mp4")
+		if got.Status != jobs.StatusCompleted || got.Result["video_url"] != "https://cdn.kie/clip.mp4" || got.Result["voice"] != VoiceCloning {
+			t.Fatalf("%s: the clip is handed over at once and says its voice is being cloned: %+v", name, got.Result)
+		}
+		if at, _ := got.Result["voice_at"].(string); at == "" {
+			t.Fatalf("%s: when the swap began is kept, so a swap lost to a restart stops showing: %+v", name, got.Result)
+		}
+		close(swap.wait)
+		r.proc.checking.Wait()
+		if swap.swaps != 1 || len(states) != 1 || states[0] != tc.want {
+			t.Fatalf("%s: swapped %d times, states %v", name, swap.swaps, states)
+		}
+		if r.provider.creates != 1 || r.jobs.get(got.ID).Status != jobs.StatusCompleted {
+			t.Fatalf("%s: a swap never makes or fails the clip again", name)
+		}
+	}
+}
+
+func TestAClipThatIsNotSwappedSaysNothingAboutItsVoice(t *testing.T) {
+	r := newRig(t)
+	swap := &voiceSwap{wanted: false, wait: make(chan struct{})}
+	r.proc.Voice = swap
+	got := r.finishWith(r.queued(), "https://cdn.kie/clip.mp4")
+	r.proc.checking.Wait()
+	if _, said := got.Result["voice"]; said || swap.swaps != 0 {
+		t.Fatalf("no bar is shown for a clip that keeps its voice: %+v", got.Result)
+	}
+}

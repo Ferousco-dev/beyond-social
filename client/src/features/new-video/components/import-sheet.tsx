@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { type useImport } from "../use-import";
 import { OptionSheet } from "./option-sheet";
+import { PickedMedia } from "./picked-media";
 import { PlayVoice } from "./play-voice";
 import { ReferenceField } from "./reference-field";
 import { VoiceStep } from "./voice-step";
@@ -30,7 +31,7 @@ const TITLE = "text-sm font-semibold text-ink";
 const ROW = "flex h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/20 text-sm font-medium text-ink transition-colors hover:bg-cloud focus-visible:border-primary focus-visible:outline-none";
 
 /** A new asset, asked for the same things setup asks of a property, and the voice that speaks over it. Each file saves as soon as it is added. */
-export function ImportSheet({ open, work, voice, face, name, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; /** The photo of the person already in the video. */ face: LibraryAsset | null; onClose: () => void }): ReactNode {
+export function ImportSheet({ open, work, voice, face, faces, voices, name, onPick, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; /** The photo of the person already in the video. */ face: LibraryAsset | null; /** Every photo of a person saved in Assets. */ faces: readonly LibraryAsset[]; /** Every voice saved in Assets. */ voices: readonly LibraryAsset[]; /** Puts a saved photo or voice in the video. */ onPick: (asset: LibraryAsset) => void; onClose: () => void }): ReactNode {
   const [voicing, setVoicing] = useState(false);
   const [unticked, setUnticked] = useState(false);
   const heard = work.voice ?? voice;
@@ -38,6 +39,12 @@ export function ImportSheet({ open, work, voice, face, name, onClose }: { open: 
   const seen = work.face ?? face;
   const unagreed = work.face !== null && work.face.consent_at === null;
   const picture = work.facePreview ?? seen?.url ?? "";
+
+  function pick(asset: LibraryAsset): void {
+    setUnticked(false);
+    work.leave(asset.kind === "voice" ? "voice" : "face");
+    onPick(asset);
+  }
 
   function close(): void {
     setVoicing(false);
@@ -81,7 +88,29 @@ export function ImportSheet({ open, work, voice, face, name, onClose }: { open: 
         <Files kind="video" work={work} />
         <fieldset className="min-w-0">
           <legend className={cn(TITLE, "mb-2")}>Your photo</legend>
-          {seen ? (
+          {faces.length > 0 && !unagreed ? (
+            <ul className="flex flex-wrap gap-3">
+              {faces.map((saved) => (
+                <li key={saved.id} className="w-16">
+                  <button type="button" aria-pressed={saved.id === seen?.id} onClick={() => pick(saved)} className="group/face block w-full cursor-pointer rounded-2xl text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                    <span className="relative block aspect-square overflow-hidden rounded-full bg-cloud ring-offset-2 ring-offset-paper group-aria-pressed/face:ring-2 group-aria-pressed/face:ring-primary">
+                      <PickedMedia asset={saved} />
+                    </span>
+                    <span className="mt-1.5 block truncate text-[13px] font-medium text-ink">{saved.label}</span>
+                  </button>
+                </li>
+              ))}
+              <li className="w-16">
+                <label className="block cursor-pointer text-center text-[13px] font-medium text-ink">
+                  <span className="grid aspect-square place-items-center rounded-full border-[1.5px] border-dashed border-ink/20 transition-colors hover:bg-cloud">
+                    <Plus className="size-5" aria-hidden />
+                  </span>
+                  <span className="mt-1.5 block">Add</span>
+                  <FaceInput label="Add your photo" onFile={(file) => void work.addFace(file)} />
+                </label>
+              </li>
+            </ul>
+          ) : seen ? (
             <div className="flex h-16 items-center gap-3 rounded-2xl bg-cloud pl-2 pr-2">
               {picture ? <img src={picture} alt="" className="size-12 shrink-0 rounded-full object-cover" /> : <span className="size-12 shrink-0 rounded-full bg-hairline" />}
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{seen.label}</span>
@@ -106,7 +135,24 @@ export function ImportSheet({ open, work, voice, face, name, onClose }: { open: 
         </fieldset>
         <fieldset className="min-w-0">
           <legend className={cn(TITLE, "mb-2")}>Voice</legend>
-          {heard ? (
+          {voices.length > 0 && !waiting ? (
+            <ul className="flex flex-col gap-2">
+              {voices.map((saved) => (
+                <li key={saved.id} data-picked={saved.id === heard?.id} className="flex h-14 items-center gap-1 rounded-2xl border-[1.5px] border-transparent bg-cloud pl-1.5 pr-2 data-[picked=true]:border-primary">
+                  <PlayVoice asset={saved} />
+                  <button type="button" aria-pressed={saved.id === heard?.id} onClick={() => pick(saved)} className="h-full min-w-0 flex-1 cursor-pointer truncate rounded-xl text-left text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-primary">
+                    {saved.label}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button type="button" onClick={() => setVoicing(true)} className={cn(ROW, "h-14")}>
+                  <Plus className="size-5" aria-hidden />
+                  Add a voice
+                </button>
+              </li>
+            </ul>
+          ) : heard ? (
             <div className="flex h-16 items-center gap-2 rounded-2xl bg-cloud pl-1.5 pr-2">
               <PlayVoice asset={heard} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{heard.label}</span>
@@ -123,7 +169,7 @@ export function ImportSheet({ open, work, voice, face, name, onClose }: { open: 
               Tick the box to use this voice.
             </p>
           ) : null}
-          {heard ? null : (
+          {heard || voices.length > 0 ? null : (
             <button type="button" onClick={() => setVoicing(true)} className={ROW}>
               <Plus className="size-5" aria-hidden />
               Add a voice

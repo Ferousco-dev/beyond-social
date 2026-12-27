@@ -33,8 +33,8 @@ type Balance struct {
 var ErrNoBalance = errors.New("providers: no balance endpoint")
 
 type Checker struct {
-	HTTP                                   *http.Client
-	ApifyBase, KIEBase, Gemini, StripeBase string
+	HTTP                                               *http.Client
+	ApifyBase, KIEBase, Gemini, StripeBase, ElevenBase string
 	// Hook posts to the admin's alert webhook, and refuses private addresses.
 	Hook *http.Client
 }
@@ -46,6 +46,7 @@ func NewChecker() *Checker {
 		KIEBase:    "https://api.kie.ai",
 		Gemini:     "https://generativelanguage.googleapis.com/v1beta",
 		StripeBase: "https://api.stripe.com/v1",
+		ElevenBase: "https://api.elevenlabs.io",
 		Hook:       safenet.NewClient(10 * time.Second),
 	}
 }
@@ -59,6 +60,11 @@ func (c *Checker) Verify(ctx context.Context, name, value string) error {
 		return err
 	case secrets.NameKIE:
 		_, err := c.kieCredits(ctx, value)
+		return err
+	case secrets.NameElevenLabs:
+		// Listing voices is the first call a voice swap makes, so a key that
+		// passes here can clone and swap.
+		_, err := c.get(ctx, c.ElevenBase+"/v2/voices?page_size=1", header("xi-api-key", value))
 		return err
 	case secrets.NameAlertWebhook:
 		// Posting a test line is the only way to know the address reaches someone.

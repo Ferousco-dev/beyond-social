@@ -7,7 +7,7 @@ import { emailFromResponse, providersResponse } from "@/lib/go-api/admin-schemas
 import { goApi } from "@/lib/go-api/client";
 
 const PROVIDER_GROUPS: ReadonlyArray<{ title: string; names: readonly string[] }> = [
-  { title: "Video and AI", names: ["kie", "kie_webhook_hmac", "gemini"] },
+  { title: "Video and AI", names: ["kie", "kie_webhook_hmac", "gemini", "elevenlabs"] },
   { title: "Trends", names: ["apify"] },
   { title: "Payments and email", names: ["stripe_secret_key", "stripe_webhook_secret", "resend_api_key"] },
   { title: "Social accounts", names: ["youtube_client_id", "youtube_client_secret", "tiktok_client_key", "tiktok_client_secret", "meta_app_id", "meta_app_secret"] },

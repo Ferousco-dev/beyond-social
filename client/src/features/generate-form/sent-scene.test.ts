@@ -74,3 +74,28 @@ test("the clips the server starts later carry the same things the page showed", 
   assert.equal(body.look, shown[0]?.look);
   assert.equal(body.aspect_ratio, shown[0]?.aspectRatio);
 });
+
+test("a line on the person's own photo is filmed in the nearest room, never from their photo alone", () => {
+  const KITCHEN = "00000000-0000-4000-8000-000000000006";
+  const home = { ...values, assetShots: [{ mediaId: ROOM, also: [KITCHEN] }, { mediaId: YARD }] };
+  const own = { seconds: 5, shows: "Talking to the camera.", says: "Welcome in.", talk: true, mediaId: FACE };
+  const room = { seconds: 6, shows: "", says: "", talk: false, mediaId: ROOM };
+  const yard = { seconds: 6, shows: "", says: "", talk: false, mediaId: YARD };
+
+  const [opening] = checkedScenes(home, [own, room, yard], false);
+  assert.equal(opening?.onScreen, "person");
+  assert.deepEqual(opening?.placeMediaIds, [ROOM, KITCHEN], "the room after it, with that room's other pictures");
+
+  const closing = checkedScenes(home, [room, yard, own], false)[2];
+  assert.deepEqual(closing?.placeMediaIds, [YARD], "with no line after it, the room before it");
+
+  const [, shown] = checkedScenes(home, [own, room], false);
+  assert.deepEqual(shown?.placeMediaIds, [KITCHEN], "a room's own line is unchanged");
+
+  const parts = checkedLongParts(home, [own, room], String);
+  const body = handoverBody("p", { jobId: "j", script: "x", state: "running", generator: "long", parts }, () => "new");
+  assert.deepEqual(body.parts[0]?.place_media_ids, [ROOM, KITCHEN], "the server is handed the same room");
+
+  const filmed = { ...values, assetShots: [{ mediaId: ROOM, footageSeconds: 9 }] };
+  assert.equal(checkedScenes(filmed, [own, { ...room }], false)[0]?.placeMediaIds, undefined, "a video of a place is not a photo to follow");
+});

@@ -25,7 +25,7 @@ const (
 
 // referenceMoves says what the piece is for. It is a stick figure our own
 // server drew, so no face, words or room can be copied out of it.
-const referenceMoves = "Video 1 shows only movement: a coloured stick figure on black that stands for the person here. Follow the actions of the stick figure in Video 1 in the same order and at the same pace: how the body sways, turns and walks, how the head tilts, and how the arms, hands and fingers move. Take only the movement. No line, stick, dot or black background may appear in the new video, and the person keeps their own build, face and clothes from the pictures. The person's mouth follows only the words below."
+const referenceMoves = "@Video 1 shows only movement: a coloured stick figure on black that stands for the person here. Follow the actions of the stick figure in @Video 1 in the same order and at the same pace: how the body sways, turns and walks, how the head tilts, and how the arms, hands and fingers move. Take only the movement. No line, stick, dot or black background may appear in the new video, and the person keeps their own build, face and clothes from the pictures. The person's mouth follows only the words below."
 
 func (r Request) checkReference() error {
 	if r.ReferenceMediaID == "" {

@@ -5,6 +5,13 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## Daily credit limit off (27 Dec 2026, live setting changed, code not deployed)
+
+- A member with over 12,000 credits had a 51 second video stop for 54 minutes at the 1,000 credits a day limit. The owner turned the limit off: `daily_user_limit` is 0 on the live database (changed by hand, 12:32 UTC) and in `077_daily_limit_off.sql`.
+- Next: a number of videos a day for each plan, once the client names it. A check of the kie.ai balance before a video starts. Credit packs sized to whole videos.
+- Still open: a part that cannot be paid for makes a new failed job every minute (52 in one hour that day). It will happen again when someone runs out of credits.
+- Checked: `go test ./internal/credits ./migrations`, and the new test shown failing with "0 means off" removed. Not run: the full Go suite and the client checks (no client file changed).
+
 ## One box for New Video (25 Dec 2026, local only, not tested on screen)
 
 - Setup, Assets and New Video are being rebuilt on `feat/onboarding`. Assets is one card per asset, each with a face, voice, photos, videos and notes.
@@ -950,3 +957,27 @@ Why: a property client picked a person, their own home video and a reference vid
 - Not checked: the whole journey on the local stack with fake providers (the Supabase images are not downloaded), the form note on the live form, and a real talking clip from kie.ai.
 - Now: owner review, then an end to end test in `client/e2e` once the local stack can run.
 - Next: use a short selfie video instead of a photo (needs a video lip-sync model checked on kie.ai). A cut-out with the background removed instead of a bubble (needs a background-removal model checked). One paid 30 second talking test, only after the owner says yes. Later and optional: true AI insertion of the person into the footage.
+
+## Photo is a guide, not the first frame (27 Dec 2026)
+
+Why: the client's long video opened every part on his saved selfie, and his room photos were not in it. He will not launch until one video is up to standard.
+
+- Found: the line where the person talks was sent with their photo alone, and the model was told to "stay in the place and the light of that image". That is the selfie brought to life. Any model other than Seedance was also handed the photo as the opening frame.
+- Done: that line is now filmed in the nearest room of the home (the room photos go with it). The words to the model say the photo is a guide to who they are and never the first frame, pose or crop.
+- Done: a checked clip is always made by Seedance, even when an admin picked another model. The server now logs the model of every clip ("clip queued").
+- Done: Import your own shows the photos and voices saved in Assets to pick from, with Add beside them.
+- Found in the live job records: the Admin model was saved as Kling 3.0 on 16 Dec, so every clip opened on the selfie and the room photos and reference were dropped.
+- Done: the clip prompt rewritten to the clean form from the research: `@Image 1` names, words in braces, a room sound line, chest-up framing, a late smile, one closing line of things to leave out.
+- Done: ElevenLabs voice swap, off until its key is pasted in Admin, Providers. Seedance makes the clip with its own voice and lips; its sound is said again in the person's cloned voice and laid back under the picture.
+- Not checked: no real clip made with the new prompt, and the voice swap has only met a fake ElevenLabs. The swap replaces the whole sound, so the room sound under the voice goes with it until one room sound is laid under the whole video in the edit.
+- Done: the voice swap now runs after the clip is delivered (RULE VIDEO-64). The clip plays at once; the server swaps the voice in the background and replaces the saved clip under the same id. The long video strip in the editor shows a small "Cloning your voice" bar, keeps checking after the video is complete, and loads each clip again when its voice is ready. Leaving the page does not stop it.
+- Done: with the voice key saved, every voice recorder (onboarding, Assets, import pop-up, phone) asks for the whole passage in a quiet, closed room (RULE VIDEO-65). With no key nothing changes. Users are never told which service is used.
+- Not checked: none of this was opened in a browser or run against the real voice service. The bar and reload are only on long videos, not a single clip made on its own. A swap in progress when the server restarts is lost (the clip keeps its first voice). Not known yet: whether storage serves the replaced file straight away or an older cached copy for a while. A short recording is not refused, only asked to be longer.
+- Done: Kling retired for new videos. The Admin model chooser and "Gemini picks" are gone from the page and the API; the server reads only a Seedance name from the database.
+- Left: a clip under 4 seconds still goes to Kling 3.0, as Seedance cannot make one that short.
+- Done: the price shown before a clip covers Seedance when the clip would be sent to it (13 credits a second against 8), so the charge is never above the price shown.
+- Checked: server and app tests, lint, guards, type check. Each new test was shown failing with the fix taken out.
+- Not checked: no paid render, so the look of the new clips has not been seen. The import pop-up was not opened in a browser. The model the client's video used could not be read from the logs.
+- Now: owner review, then one paid test video.
+- Next: decide whether room lines with nobody in them should also show the person.
+

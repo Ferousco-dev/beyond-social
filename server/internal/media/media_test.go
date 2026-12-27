@@ -394,3 +394,48 @@ func TestAdoptPictureKeepsOnlyRealPicturesAsTheUsersOwn(t *testing.T) {
 		t.Fatalf("a page was kept as a picture: %v", err)
 	}
 }
+
+type keptStorage struct {
+	fakeStorage
+	at map[string][]byte
+}
+
+func (k keptStorage) Upload(_ context.Context, _, path, _ string, data []byte) error {
+	k.at[path] = data
+	return nil
+}
+
+func TestANewVoiceTakesThePlaceOfTheClipAlreadySavedAndKeepsItsID(t *testing.T) {
+	first := testMP4
+	swapped := append(append([]byte{}, testMP4...), []byte("their-own-voice")...)
+	st := &memStore{items: map[string]Item{}}
+	kept := keptStorage{at: map[string][]byte{}}
+	svc := NewService(st, kept, fakeFetcher{data: first})
+	ctx := context.Background()
+
+	saved, err := svc.AdoptVideo(ctx, "u1", "job-1", "https://cdn.example/v.mp4", "Part 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := svc.ReplaceVideo(ctx, "u1", "job-1", "Video clip", swapped)
+	if err != nil || after.ID != saved.ID || len(st.items) != 1 {
+		t.Fatalf("the clip keeps its id so the timeline still points at it: %+v %v (%d files)", after, err, len(st.items))
+	}
+	if got := kept.at[st.items[saved.ID].Path]; string(got) != string(swapped) || after.Size != int64(len(swapped)) {
+		t.Fatalf("the saved file still has the first voice: %d bytes, size %d", len(got), after.Size)
+	}
+
+	early, err := svc.ReplaceVideo(ctx, "u1", "job-2", "Video clip", swapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later, err := svc.AdoptVideo(ctx, "u1", "job-2", "https://cdn.example/v.mp4", "Part 2"); err != nil || later.ID != early.ID {
+		t.Fatalf("a clip copied after its swap must be the swapped one: %+v %v", later, err)
+	}
+	if string(kept.at[st.items[early.ID].Path]) != string(swapped) {
+		t.Fatal("the later copy put the first voice back")
+	}
+	if _, err := svc.ReplaceVideo(ctx, "u1", "job-3", "x", []byte("<html>")); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("only a real video replaces a clip: %v", err)
+	}
+}

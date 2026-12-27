@@ -16,7 +16,7 @@ test("a save that answers is passed through as it is", async () => {
 });
 
 test("picking what is already chosen is not a change", () => {
-  const now = { engine: "", autoEngines: ["a"], heroPhotos: true, lipSync: "", voiceModel: "" };
-  assert.equal(sameChoice(now, { ...now, autoEngines: ["a"] }), true);
+  const now = { heroPhotos: true, lipSync: "", voiceModel: "" };
+  assert.equal(sameChoice(now, { ...now, heroPhotos: true }), true);
   assert.equal(sameChoice(now, { ...now, lipSync: "omnihuman-2-0" }), false);
 });

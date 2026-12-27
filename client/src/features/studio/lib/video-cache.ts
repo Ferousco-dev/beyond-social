@@ -74,6 +74,46 @@ export function localVideoUrl(id: string, signedUrl: string): Promise<string | n
 
 const inflight = new Map<string, Promise<string | null>>();
 
+/** Drops the copy of a video held on this device, so the next read fetches the file as it is now. */
+export async function forgetVideo(id: string): Promise<void> {
+  objectUrls.delete(id);
+  inflight.delete(id);
+  const cache = await open();
+  try {
+    await cache?.delete(keyFor(id));
+  } catch {
+    return;
+  }
+}
+
+const VOICE_CACHE = "bs-editor-voice-v1";
+const ownVoice = new Set<string>();
+const voiceKey = (id: string): string => `https://editor-cache.invalid/voice/${encodeURIComponent(id)}`;
+
+/** Whether the copy of a clip this device holds already has the person's own voice. */
+export async function holdsOwnVoice(id: string): Promise<boolean> {
+  if (ownVoice.has(id)) return true;
+  if (!available()) return false;
+  try {
+    const held = await (await caches.open(VOICE_CACHE)).match(voiceKey(id));
+    if (held) ownVoice.add(id);
+    return held !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers that a clip was loaded again with the person's own voice, so it is fetched once and not on every visit. */
+export async function markOwnVoice(id: string): Promise<void> {
+  ownVoice.add(id);
+  if (!available()) return;
+  try {
+    await (await caches.open(VOICE_CACHE)).put(voiceKey(id), new Response("", { headers: { [STAMP]: String(Date.now()) } }));
+  } catch {
+    return;
+  }
+}
+
 /** At most two downloads at once, so the background copy never starves the preview's own streaming. */
 const MAX_PARALLEL = 2;
 let running = 0;

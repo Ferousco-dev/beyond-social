@@ -91,7 +91,14 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) {
 		"role": profile.Role, "industry": profile.Industry, "credits": balance, "plan": plan, "created_at": profile.CreatedAt,
 		"payment_failing": paymentFailing,
 		"email_verified":  profile.EmailVerifiedAt != nil, "setup_done": setupDone(profile),
+		"long_voice": a.longVoice(r.Context()),
 	})
+}
+
+// longVoice says whether the recorder asks for a long passage. It names no
+// provider and says nothing else about how a voice is made.
+func (a *App) longVoice(ctx context.Context) bool {
+	return a.deps.LongVoice != nil && a.deps.LongVoice(ctx)
 }
 
 func (a *App) accountError(w http.ResponseWriter, r *http.Request, err error) {
