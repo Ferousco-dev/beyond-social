@@ -102,6 +102,56 @@ func (s *JobStore) Advance(ctx context.Context, jobID string, u jobs.Update) (jo
 	return updated, nil
 }
 
+// voiceSwapLife is how long a swap may say it is still cloning. One that began
+// longer ago was lost, to a restart say, and its clip keeps the voice it has.
+const voiceSwapLife = 10 * time.Minute
+
+// VoiceStates reads how far the voice swap of each of a user's clips has got:
+// "cloning" or "done". A clip that is not being swapped, whose swap failed or
+// was lost, is left out.
+func (s *JobStore) VoiceStates(ctx context.Context, userID string, jobIDs []string) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, `
+		select id::text, result->>'voice', coalesce(result->>'voice_at', '')
+		from public.jobs
+		where user_id = $1 and id = any($2::uuid[]) and result->>'voice' in ('cloning', 'done')`, userID, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, state, at string
+		if err := rows.Scan(&id, &state, &at); err != nil {
+			return nil, err
+		}
+		if state := LiveVoiceState(state, at, time.Now()); state != "" {
+			out[id] = state
+		}
+	}
+	return out, rows.Err()
+}
+
+// LiveVoiceState is the state to show for a swap that began at: a swap still
+// cloning after voiceSwapLife was lost and shows nothing.
+func LiveVoiceState(state, at string, now time.Time) string {
+	if state != "cloning" {
+		return state
+	}
+	began, err := time.Parse(time.RFC3339, at)
+	if err != nil || now.Sub(began) > voiceSwapLife {
+		return ""
+	}
+	return state
+}
+
+// SaveVoice keeps how far a delivered clip's voice swap has got.
+func (s *JobStore) SaveVoice(ctx context.Context, jobID, state string) error {
+	_, err := s.pool.Exec(ctx, `
+		update public.jobs set result = coalesce(result, '{}'::jsonb) || jsonb_build_object('voice', $2::text)
+		where id = $1 and status = 'completed'`, jobID, state)
+	return err
+}
+
 // SaveFaults keeps what the check found wrong with a clip its owner already
 // has. Nothing else about the finished job changes.
 func (s *JobStore) SaveFaults(ctx context.Context, jobID string, problems []string) error {

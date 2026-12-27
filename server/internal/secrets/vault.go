@@ -16,6 +16,9 @@ const (
 	NameKIE        = "kie"
 	NameKIEWebhook = "kie_webhook_hmac"
 	NameGemini     = "gemini"
+	// NameElevenLabs puts a person's own voice on each clip. Without it a
+	// clip keeps the voice the video model gave it.
+	NameElevenLabs = "elevenlabs"
 	// Stripe takes payments for credit packs.
 	// Resend sends receipts and billing emails.
 	NameResend = "resend_api_key"
@@ -43,7 +46,7 @@ const (
 
 // Names lists every credential the product can use, in display order.
 var Names = []string{
-	NameApify, NameKIE, NameKIEWebhook, NameGemini, NameStripeKey, NameStripeWebhook, NameResend, NameAlertWebhook,
+	NameApify, NameKIE, NameKIEWebhook, NameGemini, NameElevenLabs, NameStripeKey, NameStripeWebhook, NameResend, NameAlertWebhook,
 	NameYouTubeClientID, NameYouTubeClientSecret, NameTikTokClientKey, NameTikTokClientSecret, NameMetaAppID, NameMetaAppSecret, NameBlogWebhook, NameMonitorKey,
 }
 

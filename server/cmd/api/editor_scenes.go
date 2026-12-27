@@ -24,7 +24,7 @@ func (e editorScenes) Submit(ctx context.Context, userID string, r generate.Requ
 }
 
 func (e editorScenes) Quote(ctx context.Context, seconds int, sound bool) (int, error) {
-	return quoteMost(ctx, e.credits, e.generate.Candidates(ctx), seconds, sound)
+	return quoteMost(ctx, e.credits, e.generate.Priced(ctx, seconds), seconds, sound)
 }
 
 // quoteMost is the price of the dearest model a clip may be made with, so a

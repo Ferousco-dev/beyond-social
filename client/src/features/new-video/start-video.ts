@@ -100,6 +100,18 @@ export function withPerson<T extends Filed>(picked: readonly T[], person: T, fil
   return [...others, person, ...(voice ? [voice] : [])];
 }
 
+/**
+ * Puts a saved photo or voice in the video, in place of the one there. A
+ * person brings their own voice only when the video has none, and a picked
+ * voice never changes who is in it.
+ */
+export function withSaved<T extends Filed>(picked: readonly T[], asset: T, files: readonly T[]): T[] {
+  if (usable([asset]).length === 0) return [...picked];
+  if (asset.kind === "face") return withPerson(picked, asset, files);
+  if (asset.kind !== "voice") return [...picked];
+  return [...picked.filter((item) => item.kind !== "voice"), asset];
+}
+
 /** The person already in a video gets the voice saved with them, when it has none. */
 export function withSavedVoice<T extends Filed>(picked: readonly T[], files: readonly T[]): T[] {
   const person = picked.find((item) => item.kind === "face");

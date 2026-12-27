@@ -50,7 +50,7 @@ func TestSeedanceFilmsTheRealPersonInTheirRealRoomsInTheirOwnVoice(t *testing.T)
 			t.Fatalf("%s is asked for 8 seconds at 720p with sound: %+v", engine, got.Input)
 		}
 		prompt, _ := got.Input["prompt"].(string)
-		if !strings.Contains(prompt, "Image 1 is who the person") || !strings.Contains(prompt, "Images 2 to 3 are real") || !strings.Contains(prompt, "This is the living room.") {
+		if !strings.Contains(prompt, "Use the person in @Image 1") || !strings.Contains(prompt, "Use the place in @Image 2 to @Image 3") || !strings.Contains(prompt, "This is the living room.") {
 			t.Fatalf("%s is told what each picture is and the exact words said: %q", engine, prompt)
 		}
 	}
@@ -152,11 +152,11 @@ func TestAPhotoSaysHowThePlaceLooksAndIsNeverTheOpeningFrame(t *testing.T) {
 		}
 	}
 	person, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")).Input["prompt"].(string)
-	if !strings.Contains(person, "never on the exact view of an image") {
+	if !strings.Contains(person, "not from where the photo was taken") {
 		t.Fatalf("a person is filmed from where the photo was taken: %q", person)
 	}
 	room, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPlace, livingRoom, "A slow push in.")).Input["prompt"].(string)
-	if !strings.Contains(room, "never on the whole photo as it was taken") || !strings.Contains(room, "stays inside what the picture already shows") {
+	if !strings.Contains(room, "not on the whole photo") || !strings.Contains(room, "stays inside what the picture already shows") {
 		t.Fatalf("a room with nobody in it opens on its photo, or leaves what the photo shows: %q", room)
 	}
 }
@@ -167,10 +167,55 @@ func TestAPersonInARoomIsSentAsTheirFaceAndThatRoom(t *testing.T) {
 	input := buildWhenReady(t, b, job).Input
 	pictures, _ := input["reference_image_urls"].([]string)
 	prompt, _ := input["prompt"].(string)
-	if len(pictures) != 2 || !strings.Contains(prompt, "filmed inside the place in Image 2") || strings.Contains(prompt, "No person comes into view") {
+	if len(pictures) != 2 || !strings.Contains(prompt, "inside the place in @Image 2") || strings.Contains(prompt, "nobody in view") {
 		t.Fatalf("pictures %v prompt %q", pictures, prompt)
 	}
 	if got := checkedPicture(Request{OnScreen: OnScreenPerson, PersonMediaID: adaPhoto, ImageMediaID: livingRoom}); got != adaPhoto {
 		t.Fatalf("a model that takes one picture opens on the person, never on an empty room with a stranger: %s", got)
+	}
+}
+
+func TestAPersonsPhotoIsAGuideToWhoTheyAreAndNeverWhereTheClipStarts(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	for name, picture := range map[string]string{"on their own photo": adaPhoto, "in a room": livingRoom} {
+		input := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, picture, "She waves.")).Input
+		prompt, _ := input["prompt"].(string)
+		if _, opens := input["first_frame_url"]; opens {
+			t.Fatalf("%s: the person's photo is sent as the opening picture", name)
+		}
+		if !strings.Contains(prompt, "Image 1 is a guide to who they are, never the first frame of the clip") {
+			t.Fatalf("%s: the photo may still be the frame the clip starts on: %q", name, prompt)
+		}
+		if strings.Contains(prompt, "stay in the place and the light of that image") {
+			t.Fatalf("%s: the clip is told to stay inside the photo, which brings the selfie to life: %q", name, prompt)
+		}
+	}
+	alone, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, adaPhoto, "She waves.")).Input["prompt"].(string)
+	if !strings.Contains(alone, "not their photo brought to life") {
+		t.Fatalf("a person with no room photo is still new footage: %q", alone)
+	}
+}
+
+func TestTheClipPromptIsCleanAndAsksForTheSoundOfARealRoom(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	prompt, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")).Input["prompt"].(string)
+	for _, want := range []string{roomSound, "@Image 1", "@Image 2", "the timbre of @Audio 1", "{This is the living room.}", "chest up", "a slight smile that comes late"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("missing %q: %s", want, prompt)
+		}
+	}
+	for _, gone := range []string{"no echo", `"This is the living room."`, "two metres", "never stand frozen"} {
+		if strings.Contains(prompt, gone) {
+			t.Fatalf("%q asks for a silent room, a far-off face or a stiff person: %s", gone, prompt)
+		}
+	}
+	fixed := len(strings.Fields(prompt)) - len(strings.Fields("She walks to the window. This is the living room."))
+	if fixed > 235 || strings.Count(prompt, "never") > 4 {
+		t.Fatalf("the wording around the shot grew to %d words with %d never: a long list of rules makes stiff clips\n%s", fixed, strings.Count(prompt, "never"), prompt)
+	}
+	silent := checkedJob(EngineSeedance2, OnScreenPlace, livingRoom, "A slow push in.")
+	silent.Input["sound"] = false
+	if quiet, _ := buildWhenReady(t, b, silent).Input["prompt"].(string); strings.Contains(quiet, roomSound) {
+		t.Fatalf("a clip made without sound is not asked for room sound: %s", quiet)
 	}
 }

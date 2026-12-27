@@ -97,6 +97,12 @@ type Deps struct {
 	TalkingScenes TalkingSceneSubmitter
 	// LongVideos makes long videos on the server; nil turns the routes off.
 	LongVideos LongVideoService
+	// LongVoice says whether a voice recording should be a long passage,
+	// because each clip is given the person's own voice. Nil means no.
+	LongVoice func(ctx context.Context) bool
+	// VoiceStates reads how far each clip's voice swap has got, by job id. Nil
+	// shows no clip as being swapped.
+	VoiceStates func(ctx context.Context, userID string, jobIDs []string) (map[string]string, error)
 	// AppURL is the web app the sign-in redirects back into.
 	AppURL string
 	// PublicBaseURL is this service's own address, reported by the admin setup check.

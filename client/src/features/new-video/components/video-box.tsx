@@ -17,7 +17,7 @@ import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
 import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
-import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, offered, peopleIn, startCard, togglePick, UNSORTED_ID, withOnlyPerson, withPerson, withSavedVoice, type BoxReference } from "../start-video";
+import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, offered, peopleIn, startCard, togglePick, UNSORTED_ID, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxReference } from "../start-video";
 import { type BoxIdea } from "../ideas";
 import { useImport } from "../use-import";
 import { referenceVideoUrl } from "../copy-actions";
@@ -284,7 +284,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
       />
       {sheet === "setup" || sheet === "property" || sheet === "you" ? <VideoSetup start={sheet === "setup" ? null : sheet} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
       <PersonSheet open={sheet === "person" || sheet === "person-then-make"} people={peopleIn(files)} onPick={pickPerson} onClose={() => setSheet(null)} />
-      <ImportSheet open={sheet === "import"} work={own} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} face={picked.find((item) => item.kind === "face") ?? null} onClose={() => setSheet(null)} />
+      <ImportSheet open={sheet === "import"} work={own} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} face={picked.find((item) => item.kind === "face") ?? null} faces={peopleIn(files)} voices={usable(files).filter((item) => item.kind === "voice")} onPick={(asset) => setChosen(withSaved(picked, asset, files))} onClose={() => setSheet(null)} />
       <ReferenceSheet
         open={sheet === "reference"}
         reference={reference}

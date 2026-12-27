@@ -25,3 +25,11 @@ test("a photo added there is saved as the person's face and waits for permission
 test("New Video shows the photo already in the video", () => {
   assert.match(read("./components/video-box.tsx"), /<ImportSheet [^\n]*face=\{picked\.find\(\(item\) => item\.kind === "face"\) \?\? null\}/u);
 });
+
+test("Import your own offers the photos and voices already saved in Assets", () => {
+  const sheet = read("./components/import-sheet.tsx");
+  assert.match(sheet, /faces\.map\(\(saved\) =>/u, "every saved photo of a person can be picked");
+  assert.match(sheet, /voices\.map\(\(saved\) =>/u, "every saved voice can be picked");
+  assert.match(sheet, /work\.leave\(/u, "a photo added a moment ago steps aside for the saved one");
+  assert.match(read("./components/video-box.tsx"), /<ImportSheet [^\n]*faces=\{peopleIn\(files\)\}[^\n]*onPick=\{\(asset\) => setChosen\(withSaved\(picked, asset, files\)\)\}/u);
+});

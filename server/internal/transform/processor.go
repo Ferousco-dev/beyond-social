@@ -102,6 +102,11 @@ type Processor struct {
 	// Checks watch a finished clip of their job type after its owner has it
 	// (see check.go). Types not listed are not checked.
 	Checks map[string]Checker
+	// Voice puts the person's own voice on a delivered clip, after its owner
+	// already has it (see voice.go). Nil leaves every clip as it was made.
+	Voice VoiceSwapper
+	// SaveVoice keeps how far a clip's voice swap has got.
+	SaveVoice func(ctx context.Context, jobID, state string) error
 	// SaveFaults keeps what a check found wrong with a delivered clip.
 	SaveFaults  func(ctx context.Context, jobID string, problems []string) error
 	checking    sync.WaitGroup
@@ -239,12 +244,19 @@ func (p *Processor) deliver(ctx context.Context, job jobs.Job, task kie.Task) {
 func (p *Processor) complete(ctx context.Context, job jobs.Job, urls []string) bool {
 	p.finish(ctx, job, urls)
 	result := p.result(job.Type, urls)
+	swapping := p.Voice != nil && p.Voice.Wanted(ctx, job)
+	if swapping {
+		result[voiceKey], result[voiceAtKey] = VoiceCloning, p.now().UTC().Format(time.RFC3339)
+	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	done := p.advance(saveCtx, job, jobs.Update{
 		Status: jobs.StatusCompleted, Stage: ptr(stageDone), Progress: ptr(100), Result: result,
 	})
 	p.notifyVideoReady(job)
+	if done && swapping {
+		p.swapVoice(ctx, job, urls[0])
+	}
 	return done
 }
 

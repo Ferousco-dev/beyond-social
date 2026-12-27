@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -141,5 +142,20 @@ func TestPhoneVoiceIsNumberedWhenTheLabelIsTaken(t *testing.T) {
 	asset, err := NewApp(h.deps).fileVoice(t.Context(), alice, "Taken", "a0000000-0000-4000-8000-000000000009")
 	if err != nil || asset.Label != "Taken 2" {
 		t.Fatalf("numbered: %+v %v", asset, err)
+	}
+}
+
+func TestTheRecorderIsToldToAskForALongPassageOnlyWhenVoicesAreCloned(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		h := newHarness(t, &fakeRepo{}, fakePinger{})
+		h.deps.LongVoice = func(context.Context) bool { return on }
+		h.rebuild()
+		me := h.get("/api/v1/me", h.token(t, alice))
+		if want := `"long_voice":` + strconv.FormatBool(on); me.Code != http.StatusOK || !strings.Contains(me.Body.String(), want) {
+			t.Fatalf("me: %d, want %s in %s", me.Code, want, me.Body)
+		}
+		if strings.Contains(strings.ToLower(me.Body.String()), "eleven") {
+			t.Fatalf("the provider is never named to the browser: %s", me.Body)
+		}
 	}
 }

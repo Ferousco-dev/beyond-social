@@ -95,6 +95,15 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     }
   }
 
+  /** A saved photo or voice was picked, so the one added here steps aside. It stays in Assets. */
+  function leave(kind: "face" | "voice"): void {
+    setProblem(null);
+    if (kind === "voice") return setVoice(null);
+    setFace(null);
+    if (facePreview) URL.revokeObjectURL(facePreview);
+    setFacePreview(null);
+  }
+
   /** The photo goes in the video only once the person in it has agreed to it. */
   async function agreeFace(): Promise<void> {
     if (!face) return;
@@ -292,5 +301,5 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     invalidateLibrary();
   }
 
-  return { voice, addVoice, takePhoneVoice, agreeVoice, face, facePreview, addFace, agreeFace, name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
+  return { voice, addVoice, takePhoneVoice, agreeVoice, face, facePreview, addFace, agreeFace, leave, name, setName, about, setAbout, filesOf, sending: busy, problem, begin, add, type, keep, complete, remove, reference: following.reference, referenceProblem: following.problem, addReference: following.addLink, removeReference, shared };
 }

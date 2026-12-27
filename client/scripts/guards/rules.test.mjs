@@ -89,6 +89,15 @@ test("no-letter-platform-logo catches a letter standing in for a platform logo",
   assert.equal(rule("no-letter-platform-logo").line('<span className="rounded-full px-2">Today</span>'), false);
 });
 
+test("no-video-model-chooser catches a way to pick the video model on the Admin page", () => {
+  assert.equal(rule("no-video-model-chooser").line('<input type="radio" name="video-engine" value="" />'), true);
+  assert.equal(rule("no-video-model-chooser").line('{ value: "kling-4.0", label: "Kling 4.0" },'), true);
+  assert.equal(rule("no-video-model-chooser").line("{ engine: settings.engine, auto_engines: settings.autoEngines }"), true);
+  assert.equal(rule("no-video-model-chooser").line('{ value: "", label: "Kling avatar (current)" },'), false);
+  assert.equal(rule("no-video-model-chooser").scope.test("src/features/admin-console/components/video-model-form.tsx"), true);
+  assert.equal(rule("no-video-model-chooser").scope.test("src/features/new-video/components/video-box.tsx"), false);
+});
+
 test("no-old-logo catches the old logo files", () => {
   assert.equal(rule("no-old-logo").line('<img src="/brand/logo-mark-light.png" />'), true);
   assert.equal(rule("no-old-logo").line('<Image src="/brand/logo-b-navy.png" />'), false);

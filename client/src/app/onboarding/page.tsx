@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { FormStatus } from "@/features/auth/components/form-status";
 import { signOutToHomeAction } from "@/features/auth/actions";
 import { finishSetup, getSetup } from "@/features/onboarding/actions";
+import { LongVoiceProvider } from "@/features/asset-library/long-voice";
 import { needsAccount } from "@/features/onboarding/setup";
 import { SetupFlow } from "@/features/onboarding/components/setup-flow";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
@@ -44,7 +45,9 @@ export default async function OnboardingPage(): Promise<ReactNode> {
       <main id="main" className="bs-auth-main">
         <div className="bs-auth-column bs-setup">
           {result.ok ? (
-            <SetupFlow initial={result.setup} />
+            <LongVoiceProvider on={user.longVoice === true}>
+              <SetupFlow initial={result.setup} />
+            </LongVoiceProvider>
           ) : (
             <>
               <FormStatus status="error" message={result.message} />

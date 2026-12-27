@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/Ferousco-dev/beyond-social/server/internal/assetlib"
+	"log/slog"
 	"net/http"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
@@ -60,11 +61,14 @@ type longVideoView struct {
 }
 
 type longPartView struct {
-	State         string  `json:"state"`
-	Fault         string  `json:"fault,omitempty"`
-	Seconds       int     `json:"seconds"`
-	MediaID       string  `json:"media_id,omitempty"`
-	VoiceMediaID  string  `json:"voice_media_id,omitempty"`
+	State        string `json:"state"`
+	Fault        string `json:"fault,omitempty"`
+	Seconds      int    `json:"seconds"`
+	MediaID      string `json:"media_id,omitempty"`
+	VoiceMediaID string `json:"voice_media_id,omitempty"`
+	// Voice is "cloning" while the person's own voice is being put on the
+	// clip and "done" once it is there. Empty for a clip that keeps its voice.
+	Voice         string  `json:"voice,omitempty"`
 	InTake        bool    `json:"in_take,omitempty"`
 	SourceSeconds float64 `json:"source_seconds,omitempty"`
 	TrimIn        float64 `json:"trim_in,omitempty"`
@@ -235,5 +239,34 @@ func (a *App) getLongVideo(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	writeData(w, http.StatusOK, viewLongVideo(v))
+	view := viewLongVideo(v)
+	a.voicesOf(r.Context(), identity.UserID, v, view.Parts)
+	writeData(w, http.StatusOK, view)
+}
+
+// voicesOf says which clips are getting the person's own voice. It is one
+// read for the whole video, and a failure only leaves the bar unshown.
+func (a *App) voicesOf(ctx context.Context, userID string, v longvideo.Video, parts []longPartView) {
+	if a.deps.VoiceStates == nil {
+		return
+	}
+	var ids []string
+	for _, p := range v.Parts {
+		if p.JobID != "" && p.MediaID != "" {
+			ids = append(ids, p.JobID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	states, err := a.deps.VoiceStates(ctx, userID, ids)
+	if err != nil {
+		slog.Warn("long video: read voice states", "id", v.ID, "error", err)
+		return
+	}
+	for i, p := range v.Parts {
+		if i < len(parts) && p.MediaID != "" {
+			parts[i].Voice = states[p.JobID]
+		}
+	}
 }

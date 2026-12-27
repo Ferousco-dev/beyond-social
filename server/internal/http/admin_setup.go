@@ -25,6 +25,7 @@ var credentialChecks = []struct {
 	{secrets.NameGemini, "Gemini key", "Providers", true, "Chat, scripts and link analysis"},
 	{secrets.NameApify, "Apify token", "Providers", true, "Discover and link lookup"},
 	{secrets.NameKIE, "KIE key", "Providers", true, "Video generation"},
+	{secrets.NameElevenLabs, "ElevenLabs key", "Providers", false, "Puts the person's own voice on each clip. Without it a clip keeps the voice the video model gave it"},
 	{secrets.NameStripeKey, "Stripe secret key", "Payments", false, "Selling credit packs"},
 	{secrets.NameStripeWebhook, "Stripe webhook secret", "Payments", false, "Confirms payments. In Stripe add the endpoint PUBLIC_BASE_URL/api/v1/callbacks/stripe for checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded and customer.subscription.created, updated and deleted"},
 	{secrets.NameStripeWebhook, "Stripe webhook secret", "Payments", false, "Confirms payments. In Stripe add the endpoint PUBLIC_BASE_URL/api/v1/callbacks/stripe for checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded, customer.subscription.created/updated/deleted, invoice.paid, and invoice.payment_failed"},

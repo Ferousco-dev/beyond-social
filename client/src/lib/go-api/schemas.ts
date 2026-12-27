@@ -58,6 +58,8 @@ export const meResponse = z.object({
     payment_failing: z.boolean().optional(),
     email_verified: z.boolean().optional(),
     setup_done: z.boolean().optional(),
+    /** True when a voice recording should be the whole passage, about a minute. */
+    long_voice: z.boolean().optional(),
   }),
 });
 

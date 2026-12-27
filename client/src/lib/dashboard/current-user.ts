@@ -74,5 +74,6 @@ export const getCurrentUser = cache(async (): Promise<DashboardUser> => {
     paymentFailing: me.data.data.payment_failing === true,
     emailVerified: me.data.data.email_verified !== false,
     setupDone: me.data.data.setup_done !== false,
+    longVoice: me.data.data.long_voice === true,
   };
 });

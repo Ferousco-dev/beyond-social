@@ -109,7 +109,7 @@ func (a *App) phoneOpen(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeData(w, http.StatusOK, map[string]any{"label": link.Label, "expires_at": link.ExpiresAt})
+	writeData(w, http.StatusOK, map[string]any{"label": link.Label, "expires_at": link.ExpiresAt, "long_voice": a.longVoice(r.Context())})
 }
 
 // phoneUpload gives the phone an upload slot in the owner's storage, for one WAV recording.

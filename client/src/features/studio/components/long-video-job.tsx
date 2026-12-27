@@ -9,6 +9,7 @@ import { usePolling } from "@/lib/hooks/use-timers";
 import { longVideoStatus } from "@/lib/parallel-calls/calls";
 import { handOverLongVideo } from "../assist-actions";
 import { mergeServerParts, partsChanged, type ServerLongVideo } from "../core/server-long-video.ts";
+import { ownVoiceClips, voiceProgress } from "../core/voice-swap.ts";
 import { type LongPart, type ProjectGeneration } from "../core/types.ts";
 import { allReady, partReady, partStarts, takeSeconds, videoSeconds } from "../lib/long-schedule.ts";
 import { DEFAULT_BUBBLE } from "../core/bubble.ts";
@@ -16,8 +17,10 @@ import { endOf } from "../core/find.ts";
 import { arrangeParts, captionArrivals, type PartPlacement, type SpokenClip } from "../core/long-layout.ts";
 import { makeId } from "../lib/format";
 import { mediaRef } from "../lib/media-ref";
+import { loadOwnVoice } from "../hooks/use-media-urls";
 import { useStudio } from "../store/editor-store";
 import { outcomeUnknown } from "@/features/generate-form/attempt";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { GenerationProgress } from "./generation-progress";
 import { LongVideoFix } from "./long-video-fix";
 import { LongVideoRetry } from "./long-video-retry";
@@ -104,6 +107,11 @@ function applyServer(video: ServerLongVideo): void {
   if (video.state === "failed") saveParts((current) => current, "failed", video.message ?? "The video could not be made. You were not charged.");
 }
 
+/** Loads again each clip whose own voice has arrived, so it plays with it without a refresh. */
+function takeOwnVoices(video: ServerLongVideo): void {
+  for (const id of ownVoiceClips(video)) void loadOwnVoice(id);
+}
+
 /** A video started before start times were saved gets one now, so the next visit carries on from here. */
 function rememberStart(): void {
   useStudio.getState().edit((project) => {
@@ -154,17 +162,30 @@ export function LongVideoJob() {
       setProblem(null);
       setVideo(result.video);
       applyServer(result.video);
+      takeOwnVoices(result.video);
     } finally {
       busy.current = false;
     }
   }, []);
 
+  const followVoices = useCallback(async (): Promise<void> => {
+    const id = useStudio.getState().history.present.generation?.longVideoId;
+    if (!id) return;
+    const result = await longVideoStatus(id);
+    if (!result.ok) return;
+    setVideo(result.video);
+    takeOwnVoices(result.video);
+  }, []);
+  const voices = voiceProgress(video && video.id === generation?.longVideoId ? video : null);
+
   usePolling(() => void follow(), running ? 5_000 : null, generation?.longVideoId);
+  usePolling(() => void followVoices(), !running && voices.cloning > 0 ? 5_000 : null, generation?.longVideoId);
   useOnMount(() => {
     rememberStart();
     placeArrivedParts();
     void follow();
     const stopped = useStudio.getState().history.present.generation;
+    if (stopped?.state === "completed") void followVoices();
     if (stopped?.state === "failed" && stopped.longVideoId) {
       void longVideoStatus(stopped.longVideoId).then((result) => {
         if (result.ok) setVideo(result.video);
@@ -203,6 +224,12 @@ export function LongVideoJob() {
           <p role="alert" className="mt-1 text-sm font-medium text-destructive">
             {current.trouble}
           </p>
+        ) : null}
+        {voices.cloning > 0 ? (
+          <div className="mt-2 max-w-56">
+            <p className="text-xs text-ink-soft">Cloning your voice</p>
+            <ProgressBar value={voices.percent} label="Cloning your voice" className="mt-1 h-1" />
+          </div>
         ) : null}
         {!complete && current ? <LongVideoFix parts={parts} video={current} /> : null}
         {failed ? (

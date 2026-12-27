@@ -19,14 +19,14 @@ const remix = (seconds: string, quality: string): Entry => ({
 
 /** Every priced action in plain words: where it sits, its name, and what the customer gets for it. */
 export const PRICE_CATALOG: Readonly<Record<string, Entry>> = {
-  video_generate_second: { group: "Making videos", name: "Video, no sound", gets: "A new AI video clip" },
-  video_generate_sound_second: { group: "Making videos", name: "Video with sound", gets: "A new AI video clip with its own sound" },
-  video_generate_k4_second: { group: "Making videos", name: "Video, Kling 4.0", gets: "Used only while Kling 4.0 is on, above" },
-  video_generate_seedance_second: { group: "Making videos", name: "Video, Seedance 2.5", gets: "Used only while Seedance 2.5 is on, above" },
-  video_generate_seedance2_second: { group: "Making videos", name: "Video, Seedance 2.0", gets: "Used only while Seedance 2.0 is on, above" },
-  video_generate_seedance2_fast_second: { group: "Making videos", name: "Video, Seedance 2.0 Fast", gets: "Used only while Seedance 2.0 Fast is on, above" },
-  video_generate_seedance2_mini_second: { group: "Making videos", name: "Video, Seedance 2.0 Mini", gets: "Used only while Seedance 2.0 Mini is on, above" },
-  video_generate_happywan_second: { group: "Making videos", name: "Video, HappyWan", gets: "Used only while HappyWan is on, above" },
+  video_generate_second: { group: "Making videos", name: "Video, no sound", gets: "Only a clip under 4 seconds" },
+  video_generate_sound_second: { group: "Making videos", name: "Video with sound", gets: "Only a clip under 4 seconds" },
+  video_generate_k4_second: { group: "Making videos", name: "Video, Kling 4.0", gets: "Not in use" },
+  video_generate_seedance_second: { group: "Making videos", name: "Video, Seedance 2.5", gets: "Not in use" },
+  video_generate_seedance2_second: { group: "Making videos", name: "Video, Seedance 2.0", gets: "A new AI video clip. Every new video uses this" },
+  video_generate_seedance2_fast_second: { group: "Making videos", name: "Video, Seedance 2.0 Fast", gets: "Not in use" },
+  video_generate_seedance2_mini_second: { group: "Making videos", name: "Video, Seedance 2.0 Mini", gets: "Not in use" },
+  video_generate_happywan_second: { group: "Making videos", name: "Video, HappyWan", gets: "Not in use" },
   talking_photo_second: { group: "Making videos", name: "Talking photo", gets: "A photo of a person speaking the script" },
   speech_thousand_chars: { group: "Making videos", name: "Voiceover", gets: "Typed words turned into a spoken voice" },
   video_edit_second: { group: "Making videos", name: "Edit your own video", gets: "Changes a video the customer uploaded" },

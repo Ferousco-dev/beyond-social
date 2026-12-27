@@ -119,6 +119,21 @@ export function roomPhotos(shots: readonly Shot[], imageMediaId: string | undefi
   return also.length > 0 ? { placeMediaIds: [...also] } : {};
 }
 
+/**
+ * The room a line on the person's own photo is filmed in: the picture of the
+ * line after it, or else the one before, with the other pictures of that room.
+ * Their photo says who they are. Sent alone, the clip is that photo brought to
+ * life and nothing of the place is in it.
+ */
+export function roomAround(pictures: readonly (string | undefined)[], at: number, shots: readonly Shot[], personMediaId: string): { placeMediaIds?: string[] } {
+  if (personMediaId === "" || pictures[at] !== personMediaId) return {};
+  const isRoom = (mediaId: string | undefined): mediaId is string => mediaId !== undefined && mediaId !== personMediaId && shots.find((shot) => shot.mediaId === mediaId)?.footageSeconds === undefined;
+  const room = [...pictures.slice(at + 1), ...pictures.slice(0, at).reverse()].find(isRoom);
+  if (room === undefined) return {};
+  const also = shots.find((shot) => shot.mediaId === room)?.also ?? [];
+  return { placeMediaIds: [room, ...also].slice(0, MAX_ROOM_EXTRAS + 1) };
+}
+
 /** Place videos that cannot play: too short, or their length could not be read. */
 export function footageNotes(videos: readonly { readonly label: string; readonly seconds: number | null }[]): string[] {
   return videos.flatMap((video) =>

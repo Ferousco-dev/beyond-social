@@ -6,7 +6,8 @@ import { Loader2, Mic, RotateCcw } from "@/components/icons";
 import { useAttached } from "@/lib/hooks/use-attached";
 
 import { toVoiceWav } from "../media/to-voice-wav";
-import { GOOD_VOICE_SECONDS, MAX_VOICE_SECONDS, clock } from "../media/voice-audio";
+import { useLongVoice } from "../long-voice";
+import { MAX_VOICE_SECONDS, clock, voiceNote } from "../media/voice-audio";
 import { WAVE_BARS, WAVE_EVERY_MS } from "../media/voice-wave";
 import { LiveWave, VoicePlayer, drawLiveWave } from "./voice-wave";
 
@@ -35,6 +36,7 @@ const MIC_REFUSED = "The browser did not let us use your microphone. Allow it in
  * keep it or record again. The recording is saved as a WAV the lip-sync reads.
  */
 export function VoiceRecorder({ onRecorded, action }: { readonly onRecorded: (file: File | null) => void; readonly action?: ReactNode }) {
+  const long = useLongVoice();
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const wave = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function VoiceRecorder({ onRecorded, action }: { readonly onRecorded: (fi
   };
 
   const problem = step.kind === "failed" ? step.message : null;
-  const short = step.kind === "recorded" && step.seconds < GOOD_VOICE_SECONDS;
+  const note = step.kind === "recorded" ? voiceNote(step.seconds, long) : step.kind === "idle" ? voiceNote(null, long) : null;
 
   return (
     <div ref={setRoot} className="flex flex-col gap-2 rounded-2xl bg-cloud px-4 py-3.5">
@@ -153,7 +155,7 @@ export function VoiceRecorder({ onRecorded, action }: { readonly onRecorded: (fi
           {problem}
         </p>
       ) : null}
-      {short ? <p className="text-xs text-ink-soft">{GOOD_VOICE_SECONDS} seconds or more sounds more like you.</p> : null}
+      {note ? <p className="text-xs text-ink-soft">{note}</p> : null}
       {step.kind === "recorded" || (action && step.kind !== "recording") ? (
         <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2">
           {step.kind === "recorded" ? (

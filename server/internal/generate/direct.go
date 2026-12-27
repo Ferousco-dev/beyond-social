@@ -211,6 +211,22 @@ func castTail(light string, framed bool) string {
 	return "Lit by " + light + ". " + filmed
 }
 
+// Heard says whether the clip has words spoken in it, by someone seen or by
+// someone out of view.
+func (r Request) Heard() bool {
+	if !r.Sound {
+		return false
+	}
+	for _, s := range r.Scenes {
+		for _, line := range strings.Split(spokenLines(s.Prompt), "\n") {
+			if len(strings.Fields(line)) > 1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Speaks says whether the person in the clip is seen saying words out loud.
 func (r Request) Speaks() bool {
 	if !r.Sound || r.OnScreen == OnScreenPlace {

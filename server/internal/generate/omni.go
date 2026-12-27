@@ -63,7 +63,7 @@ const sameFraming = "Framing: the person is seen from the waist up, at eye level
 
 // voiceOfAudio asks for the sound of the person's voice and not the words they
 // happened to say in the recording.
-const voiceOfAudio = "Refer to the timbre in Audio 1 for the voice: the same person speaking, with the same pitch, accent, warmth and pace. Say only the words in this prompt, never the words heard in Audio 1, and keep the voice close and clear with no echo and no music."
+const voiceOfAudio = "Reference the timbre of @Audio 1 for their voice. They say only the words in braces, never the words heard in @Audio 1."
 
 // buildReal makes a Seedance clip from the real things a person saved: their
 // own photo, their photos of the place, and a recording of their voice. No
@@ -105,7 +105,7 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	first := 1
 	if req.ShowsPerson() {
 		first = 2
-		prompt.WriteString("Image 1 is who the person on camera is. Keep their face, hair and build exactly as in that image in every shot.\n")
+		prompt.WriteString(personLook + " " + personGuide + "\n")
 	}
 	if last := len(pictures); last == first {
 		fmt.Fprintf(&prompt, placeLookOne+"\n", first)
@@ -117,7 +117,7 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	case OnScreenPerson:
 		framing = checkedPersonFraming
 		if len(pictures) == 1 {
-			prompt.WriteString("They stay in the place and the light of that image.\n")
+			prompt.WriteString(personAlone + "\n")
 		} else {
 			prompt.WriteString(personInPlace + "\n")
 		}
@@ -143,7 +143,11 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 			fmt.Fprintf(&prompt, "Shot %d, %d seconds: %s\n", i+1, s.Seconds, b.castShot(ctx, s.Prompt, s.Seconds, MaxShotRunes, framing))
 		}
 	}
-	input["prompt"] = strings.TrimSpace(prompt.String()) + "\n" + realOnly
+	closing := realOnly
+	if req.Sound {
+		closing = roomSound + "\n" + realOnly
+	}
+	input["prompt"] = strings.TrimSpace(prompt.String()) + "\n" + closing
 	return transform.Prepared{Model: m.model, Input: input}, nil
 }
 

@@ -86,6 +86,26 @@ func (r Runner) WithSound(ctx context.Context, video, source []byte) ([]byte, er
 	return os.ReadFile(out)
 }
 
+// SoundOf returns the sound of a video on its own, as a mono WAV file.
+func (r Runner) SoundOf(ctx context.Context, video []byte) ([]byte, error) {
+	if !r.Available() {
+		return nil, ErrUnavailable
+	}
+	dir, err := os.MkdirTemp("", "bs-sound-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	in, out := filepath.Join(dir, "video.mp4"), filepath.Join(dir, "sound.wav")
+	if err := os.WriteFile(in, video, 0o600); err != nil {
+		return nil, err
+	}
+	if err := r.run(ctx, "-i", in, "-vn", "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", out); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(out)
+}
+
 // VoiceLevel is how loud a voice sample is made before a model copies it:
 // speech loudness in LUFS. A phone held far away records far quieter than this,
 // and a model copying a quiet sample copies a weak, noisy voice.

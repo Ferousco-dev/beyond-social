@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { CircleCheck, Loader2 } from "@/components/icons";
 
 import { VoiceRecorder } from "../components/voice-recorder";
+import { LongVoiceProvider } from "../long-voice";
 import { VoiceScript } from "../components/voice-script";
 import { openPhoneLink, type PhoneOpen } from "./actions";
 import { secretFromHash } from "./link";
@@ -67,7 +68,9 @@ export function PhoneRecorder() {
     <div className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold text-ink">{link.result.label}</h1>
       <VoiceScript />
-      <VoiceRecorder onRecorded={setFile} />
+      <LongVoiceProvider on={link.result.longVoice}>
+        <VoiceRecorder onRecorded={setFile} />
+      </LongVoiceProvider>
       {sending.kind === "failed" ? (
         <p className="text-sm text-destructive" role="alert">
           {sending.message}

@@ -274,3 +274,28 @@ func TestOnePieceIsCutAtATimeAndAStoppedJobDoesNotWaitItsTurn(t *testing.T) {
 		t.Fatalf("a second piece did not wait for the first: %v", err)
 	}
 }
+
+func TestTheSoundOfAClipComesOutAloneAndGoesBackAsItsOnlySound(t *testing.T) {
+	r := Find()
+	if !r.Available() {
+		t.Skip("ffmpeg not installed")
+	}
+	clip := makeClip(t, r, "clip.mp4", true)
+	sound, err := r.SoundOf(context.Background(), clip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := streams(t, r, sound); got != "audio" {
+		t.Fatalf("the sound alone has streams %q", got)
+	}
+	swapped, err := r.WithSound(context.Background(), clip, sound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := streams(t, r, swapped); got != "video,audio" {
+		t.Fatalf("the old sound must be dropped, not kept beside the new one: %q", got)
+	}
+	if _, err := (Runner{}).SoundOf(context.Background(), clip); err != ErrUnavailable {
+		t.Fatalf("without ffmpeg it says so: %v", err)
+	}
+}
