@@ -12,7 +12,7 @@ import "strings"
 // things to leave out come once, at the end. It says what to show in plain
 // sentences. A long list of "never" made stiff clips with a silent room.
 const (
-	checkedPersonTail = "They talk as if to a friend: natural blinks, small movements, a slight smile that comes late, face to the camera, mouth closed before the first word and after the last. Ordinary phone footage in the light of the picture, natural skin texture."
+	checkedPersonTail = "They talk as if to a friend: natural blinks, small movements, a slight smile that comes late, face to the camera, mouth closed before the first word and after the last. Ordinary phone footage, natural unretouched skin."
 	checkedPlaceTail  = "The camera moves as described, handheld and steady, and stays inside what the picture already shows. The place stays as it is, in its own light, with nobody in view."
 	// checkedPersonFraming replaces the fixed distance: the photo says who the
 	// person is, and the shot, which follows the reference video, says how they
@@ -27,7 +27,10 @@ const (
 	personLook = "Use the person in @Image 1 as the speaker: the same face, hair and build."
 	// personInPlace is new footage of the person in that room, from where
 	// someone holding a phone would stand and not from where the photo was taken.
-	personInPlace = "This is new footage of them inside the place in @Image 2, at their true size, filmed where someone holding a phone would stand today, not from where the photo was taken."
+	// Each picture has one job: the photo of them says who they are, and the
+	// room lights them. A face that keeps the light of its selfie looks pasted
+	// into the room and shiny.
+	personInPlace = "This is new footage of them inside the place in @Image 2, at their true size, filmed where someone holding a phone would stand today, not from where the photo was taken. Only their looks come from @Image 1; the place lights them."
 	// personGuide keeps the person's photo a guide to who they are. A clip
 	// that starts as their photo and then moves reads as a selfie brought to
 	// life, not as footage of them.
