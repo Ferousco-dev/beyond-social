@@ -219,3 +219,23 @@ func TestTheClipPromptIsCleanAndAsksForTheSoundOfARealRoom(t *testing.T) {
 		t.Fatalf("a clip made without sound is not asked for room sound: %s", quiet)
 	}
 }
+
+func TestAPersonInARoomTakesOnlyTheirLooksFromTheirPhotoAndTheirLightFromTheRoom(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	inRoom, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")).Input["prompt"].(string)
+	for _, want := range []string{
+		"Only their looks come from @Image 1; the place lights them.",
+		"unretouched skin",
+	} {
+		if !strings.Contains(inRoom, want) {
+			t.Fatalf("a face lit by its selfie looks pasted into the room; missing %q: %s", want, inRoom)
+		}
+	}
+	if strings.Contains(inRoom, "the light of the picture") {
+		t.Fatalf("with two pictures, \"the picture\" does not say whose light to use: %s", inRoom)
+	}
+	alone, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, adaPhoto, "She waves.")).Input["prompt"].(string)
+	if strings.Contains(alone, "@Image 2") || strings.Contains(alone, "the place lights them") {
+		t.Fatalf("a person with no room photo has only their own photo to take the place from: %s", alone)
+	}
+}

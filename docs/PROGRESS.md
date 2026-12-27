@@ -5,6 +5,13 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## The room lights the person, 27 Dec 2026 (local only, no clip made)
+
+- Done: a person filmed in a room is asked for with one job per picture. Their photo gives only their looks, the room's photo lights them, and skin is asked for unretouched (RULE VIDEO-66).
+- Why: guides for the video model name a selfie's own light as a cause of a shiny, pasted-in face. Our wording said "the light of the picture" with two pictures sent.
+- Not checked: no clip was made with the new wording, so whether it looks better is unknown.
+- Not done: asking for three photos of the person (front, three-quarter, waist up) and refusing small or filtered photos at upload. Both change screens and saved data and wait for the owner.
+
 ## Daily credit limit off (27 Dec 2026, live setting changed, code not deployed)
 
 - A member with over 12,000 credits had a 51 second video stop for 54 minutes at the 1,000 credits a day limit. The owner turned the limit off: `daily_user_limit` is 0 on the live database (changed by hand, 12:32 UTC) and in `077_daily_limit_off.sql`.
