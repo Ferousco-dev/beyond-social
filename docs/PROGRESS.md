@@ -5,6 +5,22 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## Filmed by someone else, 27 Dec 2026 (local only)
+
+- Why: the client asked for a clip that looks filmed by another person. A first try put that in the shot text only; the clip started wide and cut to a close selfie when he spoke.
+- Done: the server takes `filmed_by: other` on a clip that shows the person and writes its own framing and talking lines (RULE VIDEO-68). With nothing set, clips are filmed as before.
+- Checked: the new test failed on the old wording and passes now; gofmt, vet and all server tests pass; a dry run with the client's own files built the new prompt.
+- Not checked: no clip has been made with the new wording. Lips may be harder to read from three metres.
+- Not done: the choice on the New Video screen and in the editor (Selfie or Someone else filming); the long-video and editor routes do not pass the field yet. Ready-made prompt ideas so nobody starts from an empty box.
+
+## Caption fonts, key words and animations in the editor, 27 Dec 2026 (local only)
+
+- Done: ten caption fonts (rounded, heavy, tall, poster, comic, cartoon, marker, script, hand, serif), six arrival animations (pop, bounce, slide, fade, type, none), an outline colour, capitals, and key words with their own font, size and capitals. Captions panel sets them for every caption; the inspector sets the font and picks key words for one caption by pressing its words (RULE VIDEO-67).
+- Fonts: 256 KB in all, latin letters only, SIL Open Font Licence, from the Fontsource copies of Google Fonts.
+- Checked: unit tests, typecheck, lint, guards. The real drawing code was run in a browser on a test page: all ten fonts loaded and eight looks drew as meant.
+- Not checked: the new controls inside the signed-in editor, and an export with the new fonts. Letters outside latin (Chinese, Tamil) fall back to the system font.
+- Not done: a saved template of looks, the drawn arrow, the title pill.
+
 ## The room lights the person, 27 Dec 2026 (local only, no clip made)
 
 - Done: a person filmed in a room is asked for with one job per picture. Their photo gives only their looks, the room's photo lights them, and skin is asked for unretouched (RULE VIDEO-66).

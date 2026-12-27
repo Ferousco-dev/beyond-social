@@ -239,3 +239,36 @@ func TestAPersonInARoomTakesOnlyTheirLooksFromTheirPhotoAndTheirLightFromTheRoom
 		t.Fatalf("a person with no room photo has only their own photo to take the place from: %s", alone)
 	}
 }
+
+func TestAClipFilmedBySomeoneElseStaysWideWhileThePersonSpeaks(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")
+	job.Input["filmed_by"] = FilmedByOther
+	prompt, _ := buildWhenReady(t, b, job).Input["prompt"].(string)
+	for _, want := range []string{"Someone else holds the phone", "one continuous take with no cut", "whole body", "They say to the person filming, word for word: {This is the living room.}"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("missing %q: %s", want, prompt)
+		}
+	}
+	for _, close := range []string{"chest up", "face to the camera", "They say to the camera"} {
+		if strings.Contains(prompt, close) {
+			t.Fatalf("%q pulls the camera in to a selfie when they speak: %s", close, prompt)
+		}
+	}
+	fixed := len(strings.Fields(prompt)) - len(strings.Fields("She walks to the window. This is the living room."))
+	if fixed > 235 || strings.Count(prompt, "never") > 4 {
+		t.Fatalf("the wording grew to %d words with %d never: %s", fixed, strings.Count(prompt, "never"), prompt)
+	}
+	selfie, _ := buildWhenReady(t, b, checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")).Input["prompt"].(string)
+	if !strings.Contains(selfie, "chest up") || strings.Contains(selfie, "Someone else holds the phone") {
+		t.Fatalf("a clip with no choice made is filmed as before: %s", selfie)
+	}
+	if _, err := ParseArgs(map[string]any{"scenes": []any{}, "filmed_by": "drone"}); err == nil {
+		t.Fatal("an unknown way of filming is refused")
+	}
+	place := checkedJob(EngineSeedance2, OnScreenPlace, livingRoom, "A slow push in.")
+	place.Input["filmed_by"] = FilmedByOther
+	if _, err := ParseArgs(place.Input); err == nil {
+		t.Fatal("a clip with nobody in view has nobody to film")
+	}
+}

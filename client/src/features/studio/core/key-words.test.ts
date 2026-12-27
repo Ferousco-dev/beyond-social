@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { colourWords, keyOf, pickKeyWords } from "./key-words.ts";
+import { colourWords, isKeyWord, keyOf, pickKeyWords, toggleKeyWord } from "./key-words.ts";
 
 test("numbers, mid-sentence names and home features are picked as key words, each idea in its own colour", () => {
   const words = "I usually pick the East side, but this home has a pool and is 5 minutes from Yew Tee MRT.".split(" ");
@@ -31,4 +31,13 @@ test("a name of several words and a number with its unit are coloured together, 
   assert.equal(picked["mrt"], picked["yew"]);
   assert.notEqual(picked["yew"], picked["5"]);
   assert.equal("honestly" in picked, false);
+});
+
+test("pressing a word makes it a key word, and pressing it again makes it ordinary, whatever its punctuation", () => {
+  const on = toggleKeyWord({ pool: "#3ddc84" }, "HUGE,", "#ffd400");
+  assert.deepEqual(on, { pool: "#3ddc84", huge: "#ffd400" });
+  assert.equal(isKeyWord(on, "huge"), "#ffd400");
+  assert.deepEqual(toggleKeyWord(on, "Huge", "#ffd400"), { pool: "#3ddc84" });
+  assert.equal(isKeyWord(undefined, "pool"), null);
+  assert.deepEqual(toggleKeyWord(undefined, "...", "#ffd400"), {});
 });

@@ -116,6 +116,9 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	switch req.OnScreen {
 	case OnScreenPerson:
 		framing = checkedPersonFraming
+		if req.FilmedBy == FilmedByOther {
+			framing = filmedByOtherFraming
+		}
 		if len(pictures) == 1 {
 			prompt.WriteString(personAlone + "\n")
 		} else {

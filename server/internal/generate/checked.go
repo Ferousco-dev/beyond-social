@@ -18,6 +18,11 @@ const (
 	// person is, and the shot, which follows the reference video, says how they
 	// are filmed. Chest up is close enough for lips to be read.
 	checkedPersonFraming = "Handheld phone, slight natural sway. The shot, not the pose or crop of @Image 1, sets the framing; if it does not, show them from the chest up at eye level."
+	// A clip filmed by someone else keeps its distance for the whole clip. The
+	// close wording above pulled the camera in to a selfie the moment the
+	// person spoke, so this one has its own framing and its own way of talking.
+	filmedByOtherFraming = "Someone else holds the phone, three metres away, in one continuous take with no cut. Their whole body stays in view, hands free, and the camera keeps that distance."
+	filmedByOtherTail    = "They talk to the person filming: natural blinks, small movements, a slight smile that comes late, mouth closed before the first word and after the last. Ordinary phone footage, natural unretouched skin."
 	// A photo of the place says how the place looks. It is never the frame a
 	// clip opens on: a clip that starts as the still photo and then moves
 	// reads as a slideshow, not as footage.
@@ -53,7 +58,10 @@ const (
 func (b Builder) checkedShot(brief string, maxRunes int) string {
 	said := strings.TrimSpace(spokenLines(brief))
 	seen := strings.Join(strings.Fields(SceneText(brief)), " ")
-	tail := checkedPersonTail
+	tail, saidTo := checkedPersonTail, "They say to the camera, word for word: "
+	if b.filmedBy == FilmedByOther {
+		tail, saidTo = filmedByOtherTail, "They say to the person filming, word for word: "
+	}
 	if b.onScreen == OnScreenPlace {
 		tail = checkedPlaceTail
 	}
@@ -62,7 +70,7 @@ func (b Builder) checkedShot(brief string, maxRunes int) string {
 		if b.onScreen == OnScreenPlace {
 			tail += "\nHeard over the picture, from someone out of view, word for word: " + quoted(words)
 		} else {
-			tail += "\nThey say to the camera, word for word: " + quoted(words)
+			tail += "\n" + saidTo + quoted(words)
 		}
 	}
 	return strings.TrimSpace(clip(seen, max(0, maxRunes-len([]rune(tail))-1)) + "\n" + tail)

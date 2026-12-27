@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CAPTION_ANIMATIONS, CAPTION_FONT_IDS } from "./caption-look.ts";
 
 /** The shortest an item may be, in seconds. Anything shorter is unselectable on a timeline. */
 export const MIN_DURATION = 0.1;
@@ -70,6 +71,20 @@ const captionStyleSchema = z.object({
   y: z.number().min(0).max(1),
   /** Words drawn in their own colour, keyed by the word in lower case without punctuation. */
   keywords: z.record(z.string().max(40), hex).optional(),
+  /** The font every word is set in. Absent means the default. */
+  font: z.enum(CAPTION_FONT_IDS).optional(),
+  /** The font key words are set in, so they stand apart from the words around them. Absent means the caption's own. */
+  keyFont: z.enum(CAPTION_FONT_IDS).optional(),
+  /** How much bigger key words are than the words around them. */
+  keyScale: z.number().min(1).max(2).optional(),
+  /** Key words in capital letters. */
+  keyCaps: z.boolean().optional(),
+  /** Every word in capital letters. */
+  uppercase: z.boolean().optional(),
+  /** A line drawn around every letter, in this colour. */
+  outline: hex.optional(),
+  /** How the words arrive. Absent means they pop in. */
+  animation: z.enum(CAPTION_ANIMATIONS).optional(),
 });
 export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 
