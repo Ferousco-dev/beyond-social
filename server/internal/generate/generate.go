@@ -81,7 +81,14 @@ type Request struct {
 	// ReferenceStart is where in it, in seconds, this clip's short piece begins.
 	ReferenceMediaID string
 	ReferenceStart   float64
+	// FilmedBy is who holds the phone in a checked clip of the person. Empty is
+	// the person themself, close up; FilmedByOther is someone standing back.
+	FilmedBy string
 }
+
+// FilmedByOther is a clip filmed by someone else: the person is seen whole,
+// from a few steps away, for the whole clip.
+const FilmedByOther = "other"
 
 const (
 	// OnScreenPerson is the person talking to the camera in their own photo.
@@ -224,6 +231,9 @@ func (r Request) Validate() error {
 	if r.VoiceMediaID != "" && r.PersonMediaID == "" {
 		return fmt.Errorf("%w: a voice goes with a picked person", ErrInvalid)
 	}
+	if r.FilmedBy != "" && (r.FilmedBy != FilmedByOther || r.OnScreen != OnScreenPerson) {
+		return fmt.Errorf("%w: who films does not match what is on screen", ErrInvalid)
+	}
 	return r.checkOnScreen()
 }
 
@@ -233,7 +243,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start", "on_screen":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start", "on_screen", "filmed_by":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -266,6 +276,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
 	r.OnScreen, _ = args["on_screen"].(string)
+	r.FilmedBy, _ = args["filmed_by"].(string)
 	r.ReferenceMediaID, _ = args["reference_media_id"].(string)
 	r.ReferenceStart, _ = args["reference_start"].(float64)
 	if places, given := args["place_media_ids"]; given {
@@ -336,6 +347,9 @@ func (r Request) Args() map[string]any {
 	}
 	if r.OnScreen != "" {
 		args["on_screen"] = r.OnScreen
+	}
+	if r.FilmedBy != "" {
+		args["filmed_by"] = r.FilmedBy
 	}
 	if r.ReferenceMediaID != "" {
 		args["reference_media_id"], args["reference_start"] = r.ReferenceMediaID, r.ReferenceStart

@@ -62,3 +62,16 @@ export function colourWords(current: Record<string, string> | undefined, phrases
   }
   return next;
 }
+
+/** The colour a word is drawn in as a key word, or null when it is an ordinary word. */
+export function isKeyWord(keywords: Readonly<Record<string, string>> | undefined, word: string): string | null {
+  return keywords?.[keyOf(word)] ?? null;
+}
+
+/** Makes a word a key word in the colour given, or an ordinary word again if it already was one. */
+export function toggleKeyWord(keywords: Readonly<Record<string, string>> | undefined, word: string, colour: string): Record<string, string> {
+  const key = keyOf(word);
+  if (key === "") return { ...keywords };
+  if (keywords && key in keywords) return Object.fromEntries(Object.entries(keywords).filter(([k]) => k !== key));
+  return { ...keywords, [key]: colour };
+}

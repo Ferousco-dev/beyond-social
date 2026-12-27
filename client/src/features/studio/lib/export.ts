@@ -13,6 +13,7 @@ import {
   UrlSource,
 } from "mediabunny";
 
+import { loadCaptionFonts } from "./caption-fonts";
 import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { boosts, type Heard, levelOf, listen, nothingHeard, softLimit, speakers } from "../core/loudness.ts";
 import { hasRoom, roomLine, roomTone } from "../core/room-tone.ts";
@@ -250,6 +251,7 @@ export async function exportProject(project: Project, { urls, onProgress, signal
   const cancelled = (): void => {
     if (signal.aborted) throw new ExportCancelled();
   };
+  await loadCaptionFonts();
 
   const canvas = document.createElement("canvas");
   canvas.width = project.width;

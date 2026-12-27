@@ -16,12 +16,17 @@ import { projectDuration } from "../../core/find.ts";
 import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
 import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
 import { hasZooms, removeZooms, zoomOnSpeech } from "../../core/speech-zooms.ts";
+import { CAPTION_ANIMATIONS, KEY_SCALES, type CaptionAnimation } from "../../core/caption-look.ts";
 import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/types.ts";
 import { makeId } from "../../lib/format";
 import { selectProject, useStudio } from "../../store/editor-store";
+import { FontGrid } from "./caption-look-fields";
 import { Field } from "./field";
 
 const PRESET_LABEL: Record<CaptionPreset, string> = { pop: "Pop", karaoke: "Karaoke", pill: "Pill", classic: "Classic", box: "Box", minimal: "Minimal" };
+const ANIMATION_LABEL: Record<CaptionAnimation, string> = { pop: "Pop", bounce: "Bounce", slide: "Slide", fade: "Fade", type: "Type", none: "None" };
+const KEY_SIZES = [{ label: "Same", value: KEY_SCALES[0] }, { label: "Big", value: KEY_SCALES[1] }, { label: "Huge", value: KEY_SCALES[2] }] as const;
+const ON_OFF = [{ label: "Off", value: 0 }, { label: "On", value: 1 }] as const;
 const SIZES = [{ label: "Small", value: 48 }, { label: "Medium", value: 64 }, { label: "Large", value: 84 }] as const;
 const POSITIONS = [{ label: "Top", value: 0.15 }, { label: "Middle", value: 0.5 }, { label: "Bottom", value: 0.8 }] as const;
 
@@ -69,6 +74,8 @@ export function CaptionsPanel() {
   const project = useStudio(selectProject);
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const style = currentStyle(project);
+  const preset = style.preset ?? "classic";
+  const shownAnimation = style.animation ?? (preset === "pop" ? "pop" : "none");
   const busy = step.kind === "busy";
 
   const generate = async (): Promise<void> => {
@@ -119,7 +126,27 @@ export function CaptionsPanel() {
         </div>
       </Field>
 
-      <div className="flex items-center gap-4 text-xs text-ink-soft">
+      <Field label="Font">
+        <FontGrid label="Caption font" value={style.font ?? (preset === "pop" ? "rounded" : undefined)} onPick={(font) => restyle({ font })} />
+      </Field>
+
+      <Field label="Animation">
+        <div role="group" aria-label="Caption animation" className="grid grid-cols-3 gap-1.5">
+          {CAPTION_ANIMATIONS.map((animation) => (
+            <button
+              key={animation}
+              type="button"
+              aria-pressed={shownAnimation === animation}
+              onClick={() => restyle({ animation })}
+              className={cn("h-8 cursor-pointer rounded-full border text-xs focus-visible:outline-2 focus-visible:outline-primary", shownAnimation === animation ? "border-primary bg-primary/10 font-medium text-primary" : "border-hairline text-ink-soft hover:text-ink")}
+            >
+              {ANIMATION_LABEL[animation]}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-soft">
         <label className="flex cursor-pointer items-center gap-2">
           Text
           <input type="color" aria-label="Caption text colour" value={style.color} onChange={(e) => restyle({ color: e.target.value })} className={SWATCH} />
@@ -128,10 +155,25 @@ export function CaptionsPanel() {
           Highlight
           <input type="color" aria-label="Caption highlight colour" value={style.highlight ?? "#ffd400"} onChange={(e) => restyle({ highlight: e.target.value })} className={SWATCH} />
         </label>
+        {style.outline ? (
+          <label className="flex cursor-pointer items-center gap-2">
+            Outline
+            <input type="color" aria-label="Caption outline colour" value={style.outline} onChange={(e) => restyle({ outline: e.target.value })} className={SWATCH} />
+          </label>
+        ) : null}
       </div>
+
+      <Segmented label="Outline" options={ON_OFF} value={style.outline ? 1 : 0} onPick={(on) => restyle({ outline: on ? "#000000" : undefined })} />
+      <Segmented label="Capitals" options={ON_OFF} value={style.uppercase ? 1 : 0} onPick={(on) => restyle({ uppercase: on === 1 })} />
 
       <Segmented label="Size" options={SIZES} value={style.size} onPick={(size) => restyle({ size })} />
       <Segmented label="Position" options={POSITIONS} value={style.y} onPick={(y) => restyle({ y })} />
+
+      <Field label="Key words">
+        <FontGrid label="Key word font" value={style.keyFont} none="Same" onPick={(keyFont) => restyle({ keyFont })} />
+      </Field>
+      <Segmented label="Key word size" options={KEY_SIZES} value={style.keyScale ?? 1} onPick={(keyScale) => restyle({ keyScale })} />
+      <Segmented label="Key word capitals" options={ON_OFF} value={style.keyCaps ? 1 : 0} onPick={(on) => restyle({ keyCaps: on === 1 })} />
     </div>
   );
 }

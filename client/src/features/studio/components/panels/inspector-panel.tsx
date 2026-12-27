@@ -7,11 +7,13 @@ import { useState } from "react";
 import { MAX_BUBBLE_SIZE, MIN_BUBBLE_SIZE, bubbleOf, setBubbles, withBubble, type Bubble } from "../../core/bubble.ts";
 import { locate } from "../../core/find.ts";
 import { setSpeed, updateItem } from "../../core/ops.ts";
+import { KEY_WORD_COLOURS, toggleKeyWord } from "../../core/key-words.ts";
 import { sayRequest } from "../../core/say-this.ts";
 import { type Item } from "../../core/types.ts";
 import { formatTimecode } from "../../lib/format";
 import { askToSay } from "../../lib/say-this-bus";
 import { selectProject, useStudio } from "../../store/editor-store";
+import { FontGrid, KeyWordPills } from "./caption-look-fields";
 import { INPUT } from "./field";
 import { Section, SliderRow } from "./slider-row";
 import { SpeedField } from "./speed-field";
@@ -96,6 +98,16 @@ function Fields({ item, bubble }: { item: Item; bubble: Bubble | undefined }) {
               <input type="color" aria-label="Caption colour" value={item.style.color} onChange={(e) => change(item.id, { style: { ...item.style, color: e.target.value } })} className={SWATCH} />
               <span className="font-mono text-xs uppercase text-ink">{item.style.color}</span>
             </label>
+          </Section>
+          <Section title="Key words">
+            <KeyWordPills
+              text={item.text}
+              keywords={item.style.keywords}
+              onToggle={(word) => change(item.id, { style: { ...item.style, keywords: toggleKeyWord(item.style.keywords, word, item.style.highlight ?? KEY_WORD_COLOURS[3]) } })}
+            />
+          </Section>
+          <Section title="Font">
+            <FontGrid label="Font" value={item.style.font} onPick={(font) => change(item.id, { style: { ...item.style, font } })} />
           </Section>
           <Section title="Layout">
             <SliderRow label="Size" Icon={Type} min={24} max={160} value={item.style.size} onChange={(v) => change(item.id, { style: { ...item.style, size: v } })} />

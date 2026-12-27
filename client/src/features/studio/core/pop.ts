@@ -22,10 +22,10 @@ export function popGroups(words: readonly SpokenWord[]): { readonly from: number
  * Which words show at a moment of the caption and how far they have popped in (0 to 1). Before
  * the first word is said the first group shows, so a paused frame is never empty.
  */
-export function popAt(words: readonly SpokenWord[], local: number): { readonly from: number; readonly to: number; readonly grow: number } | null {
+export function popAt(words: readonly SpokenWord[], local: number): { readonly from: number; readonly to: number; readonly grow: number; readonly since: number } | null {
   const groups = popGroups(words);
   if (groups.length === 0) return null;
   const current = groups.filter((group) => group.start <= local).at(-1) ?? groups[0]!;
-  const grow = Math.min(1, Math.max(0, (local - current.start) / POP_IN));
-  return { from: current.from, to: current.to, grow };
+  const since = Math.max(0, local - current.start);
+  return { from: current.from, to: current.to, grow: Math.min(1, since / POP_IN), since };
 }

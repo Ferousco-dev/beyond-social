@@ -11,6 +11,7 @@ import { playLevel } from "../core/voices.ts";
 import { drawFrame, type FrameSources } from "../lib/compose";
 import { firstGap, stopsAt } from "../lib/long-schedule.ts";
 import { FrameDecoder } from "../lib/frame-decoder";
+import { whenCaptionFontsLoad } from "../lib/caption-fonts";
 import { retryWithoutCors } from "../lib/cors-retry";
 import { resolveSrc } from "../lib/media-ref";
 import { driftAllowed, holdsClock } from "../lib/playback-rules.ts";
@@ -68,6 +69,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
     const redraw = (): void => {
       dirty.current = true;
     };
+    const forgetFonts = whenCaptionFontsLoad(redraw);
 
     const sync = (project: Project): void => {
       const wanted = new Set<string>();
@@ -288,6 +290,7 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      forgetFonts();
       unsubscribe();
       decoder.dispose();
       for (const element of playing.values()) element.pause();
