@@ -92,6 +92,8 @@ const sceneSchema = z.object({
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
   /** What a clip the person checked shows: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
+  /** Who holds the phone for the whole clip: the person, or someone standing back. */
+  filmedBy: z.enum(["self", "other"]).optional(),
   /** The video whose movement the clip follows, and where its short piece begins, in seconds. */
   referenceMediaId: z.string().uuid().optional(),
   referenceStart: z.number().min(0).max(600).optional(),
@@ -107,7 +109,7 @@ const sceneSchema = z.object({
 
 const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true });
 
-function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
+function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, filmedBy, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
   return {
     ...body,
     aspect_ratio: aspectRatio,
@@ -117,6 +119,7 @@ function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMedia
     ...(personMediaId && voiceMediaId ? { voice_media_id: voiceMediaId } : {}),
     ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
     ...(personMediaId && onScreen ? { on_screen: onScreen } : {}),
+    ...(personMediaId && onScreen === "person" && filmedBy ? { filmed_by: filmedBy } : {}),
     ...(referenceMediaId ? { reference_media_id: referenceMediaId, reference_start: referenceStart ?? 0 } : {}),
   };
 }

@@ -116,7 +116,10 @@ func (b Builder) buildReal(ctx context.Context, job jobs.Job, req Request, m omn
 	switch req.OnScreen {
 	case OnScreenPerson:
 		framing = checkedPersonFraming
-		if req.FilmedBy == FilmedByOther {
+		switch req.FilmedBy {
+		case FilmedBySelf:
+			framing = filmedBySelfFraming
+		case FilmedByOther:
 			framing = filmedByOtherFraming
 		}
 		if len(pictures) == 1 {

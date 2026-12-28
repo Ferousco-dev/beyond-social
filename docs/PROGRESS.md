@@ -5,6 +5,15 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## Who is filming, and ideas to start from, 28 Dec 2026 (local only)
+
+- Done: the check page asks who is filming (Selfie, Friend filming, or Like the video when one is copied). The choice goes to every line the person is seen in, through both server routes, and is kept when a clip is made again in the editor. A selfie now holds for the whole clip too (RULE VIDEO-68).
+- Done: six ideas under the New Video box (Home tour, One room, New listing, For families, First-time buyers, Open house). One press writes a full request with the property's name (RULE VIDEO-69).
+- Changed: a video that copies nothing is now asked for as a selfie by default; before, the framing was left to the shot.
+- Checked: new tests failed first and pass now; all server and client tests, typecheck, lint and guards pass. Both controls were pressed in a browser on a test page, desktop and phone width.
+- Not checked: the controls inside the signed-in app, and any clip made with either wording.
+- Next: sharper clips (client says 720p looks a little blurry); needs the owner's decision on cost.
+
 ## Filmed by someone else, 27 Dec 2026 (local only)
 
 - Why: the client asked for a clip that looks filmed by another person. A first try put that in the shot text only; the clip started wide and cut to a close selfie when he spoke.

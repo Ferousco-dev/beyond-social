@@ -1,5 +1,6 @@
 import { type LongPart } from "../studio/core/types.ts";
 import { keptPerson, keptVoice, roomAround, roomPhotos, videoShots } from "./asset-use.ts";
+import { filmedByOf } from "./camera-kinds.ts";
 import { spokenPrompt, wordsOf } from "./long-video.ts";
 import { onScreenOf, shotOf, type DraftPart } from "./review-plan.ts";
 import { type GenerateFormValues } from "./types.ts";
@@ -17,17 +18,18 @@ export interface SentScene {
   readonly voiceMediaId?: string;
   readonly placeMediaIds?: string[];
   readonly onScreen?: "person" | "place";
+  readonly filmedBy?: "self" | "other";
   readonly referenceMediaId?: string;
   readonly referenceStart?: number;
 }
 
-export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen" | "referenceMediaId" | "referenceStart"> & {
+export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen" | "filmedBy" | "referenceMediaId" | "referenceStart"> & {
   readonly placeMediaIds?: readonly string[];
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
 type SceneValues = Pick<GenerateFormValues, "aspectRatio" | "firstFrameId">;
-type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity"> & Partial<Pick<GenerateFormValues, "referenceMediaId">>;
+type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity"> & Partial<Pick<GenerateFormValues, "referenceMediaId" | "camera">>;
 
 /** What is on camera and where, the same for every part. */
 export function lookOf(values: Pick<GenerateFormValues, "continuity">): { look?: string } {
@@ -52,6 +54,7 @@ export function sceneFor(part: ScenePart, values: SceneValues, sound: boolean, s
     ...(filmedSpeaking && part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
     ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
     ...(part.personMediaId && part.onScreen ? { onScreen: part.onScreen } : {}),
+    ...(part.personMediaId && part.filmedBy ? { filmedBy: part.filmedBy } : {}),
     ...(part.referenceMediaId ? { referenceMediaId: part.referenceMediaId, referenceStart: part.referenceStart ?? 0 } : {}),
   };
 }
@@ -60,6 +63,12 @@ export function sceneFor(part: ScenePart, values: SceneValues, sound: boolean, s
 function movesLike(values: CheckedValues, line: DraftPart): Pick<LongPart, "referenceMediaId" | "referenceStart"> {
   if (!values.referenceMediaId || line.copyFrom === undefined || onScreenOf(line, values.personMediaId) !== "person") return {};
   return { referenceMediaId: values.referenceMediaId, referenceStart: line.copyFrom };
+}
+
+/** Every line the person is seen in is filmed the same way, so the phone never changes hands part way. */
+function filmedIn(values: CheckedValues, line: DraftPart): Pick<LongPart, "filmedBy"> {
+  const filmedBy = filmedByOf(values.camera);
+  return filmedBy && onScreenOf(line, values.personMediaId) === "person" ? { filmedBy } : {};
 }
 
 /** The parts of a checked video: each line's own shot, words and pictures, with nothing added. */
@@ -75,6 +84,7 @@ export function checkedLongParts(values: CheckedValues, lines: readonly DraftPar
     ...keptPerson(values),
     ...keptVoice(values, line.says.trim() !== ""),
     onScreen: onScreenOf(line, values.personMediaId),
+    ...filmedIn(values, line),
     ...movesLike(values, line),
     ...(line.mediaId === undefined ? {} : { imageMediaId: line.mediaId }),
     ...roomPhotos(shots, line.mediaId, values.personMediaId),

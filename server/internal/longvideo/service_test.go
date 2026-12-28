@@ -1052,3 +1052,25 @@ func TestAClipThatCanNeverBeSavedStopsTheVideoAndNeverSaysItWasFree(t *testing.T
 		t.Fatalf("a paid clip was called free: %q", done.Message)
 	}
 }
+
+func TestAPartFilmedBySomeoneElseIsAskedForThatWayAndOnlyWhereThePersonIsSeen(t *testing.T) {
+	ada, room := "8a0c3a49-2f4e-4c1a-9c0e-3b6f5d1e2a10", "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c21"
+	s, _, w := setup()
+	created, _, err := s.Create(context.Background(), video(
+		Part{Prompt: "Ada walks", Seconds: 8, Says: "Come in.", Spoken: true, PersonMediaID: ada, OnScreen: generate.OnScreenPerson, FilmedBy: generate.FilmedByOther},
+		Part{Prompt: "The room", Seconds: 5, PersonMediaID: ada, ImageMediaID: room, OnScreen: generate.OnScreenPlace, FilmedBy: generate.FilmedByOther},
+	), "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first := w.scenes[0]; first.FilmedBy != generate.FilmedByOther {
+		t.Fatalf("the person's part is not asked for as filmed by someone else: %+v", first)
+	}
+	if p := created.Parts[1]; p.FilmedBy != "" {
+		t.Fatalf("a part with nobody in it has nobody to film: %+v", p)
+	}
+	drone := Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, OnScreen: generate.OnScreenPerson, FilmedBy: "drone"}
+	if _, _, err := s.Create(context.Background(), video(drone), "k2"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an unknown way of filming was accepted: %v", err)
+	}
+}

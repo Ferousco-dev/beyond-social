@@ -11,6 +11,7 @@ import { creditsChanged } from "@/features/billing/live-balance";
 import { CreditShortfallDialog } from "@/features/generate-form/credit-shortfall-dialog";
 import { DRAFT_KEY } from "@/features/generate-form/draft";
 import { linesQuote } from "@/features/generate-form/scene-quotes";
+import { onScreenOf } from "@/features/generate-form/review-plan";
 import { checkedScenes } from "@/features/generate-form/sent-scene";
 import { clipSound } from "@/features/generate-form/start-generation";
 import { tourOf } from "@/features/generate-form/tour";
@@ -34,6 +35,7 @@ import { takeCheck, type AskReference, type CheckAsk } from "../saved";
 import { useStartVideo } from "../use-start-video";
 import { adjust, rewrite, writeVideo } from "../write-script";
 import { CheckShapes } from "./check-shapes";
+import { FilmingPick } from "./filming-pick";
 import { LineRow } from "./line-row";
 import { PictureSheet } from "./picture-sheet";
 import { ReferenceStep } from "./reference-step";
@@ -133,7 +135,9 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const tour = tourOf(values.assetShots) !== null;
   const sound = clipSound(values);
   useLoad(() => movesOf(copied?.mediaId ?? ""), copied?.mediaId ?? null);
-  const sent = tour ? [] : checkedScenes({ ...values, referenceMediaId: "" }, shown, sound);
+  const camera = values.camera === "" && copied === null ? "selfie" : values.camera;
+  const seen = !tour && shown.some((line) => onScreenOf(line, values.personMediaId) === "person");
+  const sent = tour ? [] : checkedScenes({ ...values, camera, referenceMediaId: "" }, shown, sound);
   const priceKey = lines ? `${tour}:${sound}:${shown.map((line) => `${line.seconds}${line.says.trim() === "" ? "" : "s"}`).join(",")}` : null;
   const quote = useLoad(() => linesQuote(shown, sound, tour), priceKey);
   const referenceUrl = useLoad(() => referenceVideoUrl(copied?.mediaId ?? ""), copied?.mediaId ?? null);
@@ -212,7 +216,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     setReading(true);
     const referenceMediaId = copied?.mediaId ? ((await movesWithin(copied.mediaId, MOVES_WAIT_MS)) ?? "") : "";
     setReading(false);
-    await start({ ...values, referenceMediaId }, shown);
+    await start({ ...values, camera, referenceMediaId }, shown);
   }
 
   if (choosing) return <ReferenceStep onUse={chooseReference} onSkip={() => chooseReference(null)} />;
@@ -291,6 +295,12 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
           {tour ? null : <LengthDial value={length} onChange={setWanted} onDone={() => void applyChange()} />}
         </div>
       </div>
+
+      {seen ? (
+        <div className="mb-4" inert={busy}>
+          <FilmingPick value={camera} copying={copied !== null} onChange={(next) => setValues({ ...values, camera: next })} />
+        </div>
+      ) : null}
 
       <ol aria-label="The video, line by line" aria-busy={changing} data-tour="video-script" className={cn("divide-y divide-hairline rounded-3xl border border-hairline transition-opacity", changing && "opacity-50")}>
         {shown.map((line, index) => (

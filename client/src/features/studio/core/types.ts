@@ -195,6 +195,8 @@ export const longPartSchema = z.object({
   placeMediaIds: z.array(z.string().uuid()).max(8).optional(),
   /** What this part shows, once the person has checked it: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
+  /** Who holds the phone for the whole part: the person, or someone standing back. */
+  filmedBy: z.enum(["self", "other"]).optional(),
   /** The video whose movement this part follows, and where its short piece begins, in seconds. */
   referenceMediaId: z.string().uuid().optional(),
   referenceStart: z.number().min(0).max(600).optional(),
