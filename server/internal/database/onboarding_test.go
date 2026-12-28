@@ -2,7 +2,9 @@ package database
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -198,5 +200,28 @@ func TestAnAdminAddressMeansNothingUntilItIsProven(t *testing.T) {
 	}
 	if p, err := store.MarkEmailVerified(t.Context(), id); err != nil || p.Role != accounts.RoleAdmin {
 		t.Fatalf("the proven admin was not made one: %v %v", p.Role, err)
+	}
+}
+
+func TestTheIndustryAPersonPicksIsKeptOverTheOneFromSignUp(t *testing.T) {
+	pool, svc, user, _ := setupFixture(t)
+	ctx, profiles := t.Context(), NewProfileStore(pool)
+	atSignUp := accounts.RegistrationDetails{Industry: "Technology & SaaS"}
+	if err := profiles.SetRegistrationDetails(ctx, user, atSignUp); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SaveIndustry(ctx, user, "  Hospitality & food "); err != nil {
+		t.Fatal(err)
+	}
+	if err := profiles.SetRegistrationDetails(ctx, user, atSignUp); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := profiles.Ensure(ctx, user, user+"@example.com", ""); err != nil || p.Industry != "Hospitality & food" {
+		t.Fatalf("the picked industry was not kept: %q %v", p.Industry, err)
+	}
+	for _, bad := range []string{"", "   ", "a\x07b", strings.Repeat("a", 81)} {
+		if err := svc.SaveIndustry(ctx, user, bad); !errors.Is(err, onboarding.ErrInvalid) {
+			t.Errorf("industry %q was accepted: %v", bad, err)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import { planLong, startScene, startVoice } from "@/features/studio/assist-actio
 import type { LongPart, ProjectGeneration } from "@/features/studio/core/types";
 
 import { outcomeUnknown } from "./attempt";
+import { secondsLeft } from "./seconds-left";
 import { avatarDirection, buildAvatarScript, buildPrompt } from "./brief";
 import { partsFromPlan, planLongVideo, planShots, shareOut, wordsOf, type LongPart as PlanPart, type ShotPart } from "./long-video";
 import { type DraftPart } from "./review-plan";
@@ -112,15 +113,15 @@ type FirstStart =
  * a talking part with its voice, a part with words over pictures with its
  * voice (the editor starts its clip), and a silent part with its clip.
  */
-async function startFirstPart(part: FirstPart, values: GenerateFormValues, sound: boolean, sharedLook: { look?: string }): Promise<FirstStart> {
+async function startFirstPart(part: FirstPart, parts: readonly LongPart[], values: GenerateFormValues, sound: boolean, sharedLook: { look?: string }): Promise<FirstStart> {
   const says = part.says ?? "";
   const filmedSpeaking = part.spoken === true && says !== "";
   if (says !== "" && !filmedSpeaking) {
-    const started = await startVoice({ text: says, key: part.voiceKey ?? crypto.randomUUID(), voice: values.voice });
+    const started = await startVoice({ text: says, key: part.voiceKey ?? crypto.randomUUID(), voice: values.voice, rest: secondsLeft(parts) });
     if (!started.ok) return started;
     return { ok: true, jobId: started.jobId, change: part.talk === true ? { state: "running", voiceJobId: started.jobId } : { state: "pending", voiceJobId: started.jobId } };
   }
-  const started = await startScene({ ...sceneFor(part, values, sound, sharedLook), key: part.key, notifyEmail: false });
+  const started = await startScene({ ...sceneFor(part, values, sound, sharedLook), key: part.key, notifyEmail: false, rest: secondsLeft(parts, part.key) });
   if (!started.ok) return started;
   return { ok: true, jobId: started.jobId, change: { state: "running", jobId: started.jobId } };
 }
@@ -205,7 +206,7 @@ async function startTour(values: GenerateFormValues, key: string, tour: Tour, sc
   const [opening, ...later] = talking;
   if (!opening) return { ok: false, message: "Write what the person says first, then try again." };
   const firstPart = { ...opening, key };
-  const first = await startFirstPart(firstPart, values, false, {});
+  const first = await startFirstPart(firstPart, [firstPart, ...later], values, false, {});
   if (!first.ok) return { ok: false, message: first.message, unsure: outcomeUnknown(first.code), code: first.code };
   return {
     ok: true,
@@ -322,7 +323,7 @@ async function start(values: GenerateFormValues, key: string, reviewed?: LongDra
         const firstPart = parts.find((part) => part.state === "pending");
         if (!firstPart) return { ok: false, message: "That video could not be planned. Try again." };
         // The first part starts now, which checks the credits and the server before anything is saved; the editor starts the rest as slots free up.
-        const first = await startFirstPart(firstPart, values, sound, sharedLook);
+        const first = await startFirstPart(firstPart, parts, values, sound, sharedLook);
         if (!first.ok) return { ok: false, message: first.message, unsure: outcomeUnknown(first.code), code: first.code };
         return {
           ok: true,

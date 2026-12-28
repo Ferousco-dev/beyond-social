@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/funds"
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
@@ -40,7 +41,9 @@ type Service struct {
 	Jobs     Jobs
 	Media    Media
 	Notifier Notifier
-	NewKey   func() string
+	// Funds refuses a video the provider account cannot pay for in full. Optional.
+	Funds  Funds
+	NewKey func() string
 	// Now is the clock; tests fix it.
 	Now func() time.Time
 }
@@ -70,6 +73,14 @@ func (s *Service) Create(ctx context.Context, v Video, key string) (Video, bool,
 	if err != nil || !isNew {
 		return saved, false, err
 	}
+	if s.Funds != nil {
+		if err := s.Funds.Check(ctx, fundsFor(saved)); err != nil {
+			if delErr := s.Store.Delete(ctx, saved.UserID, saved.ID); delErr != nil {
+				slog.Error("long video: remove unfunded video", "id", saved.ID, "error", delErr)
+			}
+			return Video{}, false, err
+		}
+	}
 	stepped, next, startErr := s.step(ctx, saved)
 	if startErr != nil && !started(stepped) && kind(startErr) != refusalBusy && kind(startErr) != refusalOther {
 		if delErr := s.Store.Delete(ctx, saved.UserID, saved.ID); delErr != nil {
@@ -81,6 +92,27 @@ func (s *Service) Create(ctx context.Context, v Video, key string) (Video, bool,
 		return Video{}, false, err
 	}
 	return stepped, true, nil
+}
+
+// fundsFor is what a new video still has to pay for: every part with no file yet.
+func fundsFor(v Video) funds.Request {
+	r := funds.Request{UserID: v.UserID, VideoID: v.ID, Need: funds.Need{Sound: v.Sound}}
+	for _, p := range v.Parts {
+		if p.Done() || p.MediaID != "" {
+			continue
+		}
+		if p.Talk && !p.Spoken {
+			r.Need.TalkSeconds += p.Seconds
+		} else {
+			r.Need.ClipSeconds += p.Seconds
+		}
+		for _, key := range []string{p.Key, p.VoiceKey} {
+			if key != "" {
+				r.Keys = append(r.Keys, key)
+			}
+		}
+	}
+	return r
 }
 
 // Get reads one of the person's own long videos.

@@ -15,6 +15,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
 	"github.com/Ferousco-dev/beyond-social/server/internal/library"
+	"github.com/Ferousco-dev/beyond-social/server/internal/longvideo"
 	"github.com/Ferousco-dev/beyond-social/server/internal/monitor"
 	"github.com/Ferousco-dev/beyond-social/server/internal/moves"
 	"github.com/Ferousco-dev/beyond-social/server/internal/realtime"
@@ -95,6 +96,8 @@ type Deps struct {
 	LongPlans LongPlanner
 	// TalkingScenes lip-syncs long video parts said to the camera; nil turns the route off.
 	TalkingScenes TalkingSceneSubmitter
+	// Funds refuses a video the provider account cannot pay for in full; nil checks nothing.
+	Funds longvideo.Funds
 	// LongVideos makes long videos on the server; nil turns the routes off.
 	LongVideos LongVideoService
 	// LongVoice says whether a voice recording should be a long passage,

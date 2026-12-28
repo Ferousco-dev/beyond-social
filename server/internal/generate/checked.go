@@ -61,9 +61,9 @@ const (
 func (b Builder) checkedShot(brief string, maxRunes int) string {
 	said := strings.TrimSpace(spokenLines(brief))
 	seen := strings.Join(strings.Fields(SceneText(brief)), " ")
-	tail, saidTo := checkedPersonTail, "They say to the camera, word for word: "
+	tail, saidTo := checkedPersonTail, "They say to the camera, "
 	if b.filmedBy == FilmedByOther {
-		tail, saidTo = filmedByOtherTail, "They say to the person filming, word for word: "
+		tail, saidTo = filmedByOtherTail, "They say to the person filming, "
 	}
 	if b.onScreen == OnScreenPlace {
 		tail = checkedPlaceTail
@@ -71,9 +71,9 @@ func (b Builder) checkedShot(brief string, maxRunes int) string {
 	if len(said) > len("says:") {
 		words := strings.TrimSpace(said[len("says:"):])
 		if b.onScreen == OnScreenPlace {
-			tail += "\nHeard over the picture, from someone out of view, word for word: " + quoted(words)
+			tail += "\nHeard over the picture, from someone out of view, " + spokenIn(words) + " word for word: " + quoted(words)
 		} else {
-			tail += "\n" + saidTo + quoted(words)
+			tail += "\n" + saidTo + spokenIn(words) + " word for word: " + quoted(words)
 		}
 	}
 	return strings.TrimSpace(clip(seen, max(0, maxRunes-len([]rune(tail))-1)) + "\n" + tail)

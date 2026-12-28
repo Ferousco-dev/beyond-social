@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Ferousco-dev/beyond-social/server/internal/funds"
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
@@ -158,6 +159,11 @@ type Store interface {
 
 // RecentWindow is how long a finished video keeps its tick in the person's list.
 const RecentWindow = 24 * time.Hour
+
+// Funds says whether the provider account can pay for all of a video.
+type Funds interface {
+	Check(ctx context.Context, r funds.Request) error
+}
 
 // Scenes starts an AI clip.
 type Scenes interface {

@@ -173,6 +173,7 @@ func (a *App) createLongVideo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", plain(err))
 	case errors.Is(err, longvideo.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "we could not find that project; it may have been deleted, so refresh the page")
+	case a.writeFundsError(w, r, err):
 	case writeCreditError(w, err):
 	case err != nil:
 		writeInternal(w, r, err)

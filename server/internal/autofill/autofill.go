@@ -214,8 +214,9 @@ func (s *Service) Fill(ctx context.Context, userID, idea string, seconds int, at
 		return Brief{}, err
 	}
 	assets, groups := s.libraryFor(ctx, userID)
-	user := prompt(idea, assets, groups)
-	rules := system
+	industry := industryFrom(ctx)
+	user := businessLine(industry) + prompt(idea, assets, groups)
+	rules := scriptRules(industry)
 	if page := s.linkedPage(ctx, idea); page != "" {
 		user += "\n" + page
 		rules += pageRules

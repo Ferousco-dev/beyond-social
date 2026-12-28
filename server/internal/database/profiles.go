@@ -85,14 +85,14 @@ func (s *ProfileStore) SetSuspended(ctx context.Context, id string, suspended bo
 	return tag.RowsAffected() == 1, nil
 }
 
-// SetRegistrationDetails keeps what sign-up recorded. A phone or business name
-// the person has since changed in setup wins over the copy in their token.
+// SetRegistrationDetails keeps what sign-up recorded. A phone, business name or
+// industry the person has since changed wins over the copy in their token.
 func (s *ProfileStore) SetRegistrationDetails(ctx context.Context, id string, details accounts.RegistrationDetails) error {
 	_, err := s.pool.Exec(ctx, `
 		update public.profiles set
 			phone = case when phone = '' then $2 else phone end,
 			business_name = case when business_name = '' then $3 else business_name end,
-			industry = case when $4 <> '' then $4 else industry end
+			industry = case when industry = '' then $4 else industry end
 		where id = $1`, id, details.Phone, details.BusinessName, details.Industry)
 	return err
 }

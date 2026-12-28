@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode } from "react";
 
 import { Play } from "@/components/icons";
 import { type LibraryAsset } from "@/features/asset-library/types";
+import { useIndustry } from "@/features/industry/industry-context";
 
 import { PickedMedia } from "./picked-media";
 
@@ -14,6 +15,7 @@ const at = (index: number): CSSProperties => ({ "--at": index }) as CSSPropertie
 
 /** What a video can start from, always in view and each shown happening. */
 export function StartButtons({ places, first, onAssets, onReference, onImport }: { places: readonly LibraryAsset[]; /** They have no property yet, so the first button adds one. */ first: boolean; onAssets: () => void; onReference: () => void; onImport: () => void }): ReactNode {
+  const { words } = useIndustry();
   const cover = places[0];
   return (
     <div role="group" aria-label="Start from" className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -28,7 +30,7 @@ export function StartButtons({ places, first, onAssets, onReference, onImport }:
             );
           })}
         </span>
-        {first ? "Add your property" : "Use assets"}
+        {first ? `Add your ${words.one}` : "Use assets"}
       </button>
       <button type="button" onClick={onReference} className={START}>
         <span aria-hidden className={STAGE}>

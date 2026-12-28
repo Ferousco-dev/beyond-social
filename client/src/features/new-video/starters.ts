@@ -1,21 +1,14 @@
-import { TRUTH, VOICE, type BoxIdea } from "./ideas.ts";
-
-/** A ready-made request: the name on its button, and what pressing it puts in the box. */
-export interface Starter extends BoxIdea {
-  readonly label: string;
-}
+import { REAL_ESTATE } from "../industry/words.ts";
+import { businessStarters, type Starter } from "./business-starters.ts";
+import { TRUTH, VOICE } from "./ideas.ts";
 
 /** The three beats of a video, then how the person sounds and what they may claim. */
 function brief(opening: string, middle: string, ending: string): string {
   return [`Opening: ${opening}`, `Middle: ${middle}`, `Ending: ${ending}`, VOICE, TRUTH].join("\n\n");
 }
 
-/**
- * Ways to start a video of a property, each a full brief, so nobody faces an
- * empty box and the script is never left to guess. Who is filming is not said
- * here: that is chosen on the script page.
- */
-export function starters(property: string): Starter[] {
+/** Full briefs for a property agent. */
+function propertyStarters(property: string): Starter[] {
   return [
     {
       label: "Home tour",
@@ -74,7 +67,16 @@ export function starters(property: string): Starter[] {
   ];
 }
 
-/** Whether the box holds nothing the person wrote: it is empty, or still a starter as it was put there. */
-export function isStarter(wish: string, property: string): boolean {
-  return wish.trim() === "" || starters(property).some((starter) => starter.wish === wish);
+/**
+ * Ways to start a video, each a full brief in the words of the person's own
+ * industry, so nobody faces an empty box and the script is never left to
+ * guess. Who is filming is not said here: that is chosen on the script page.
+ */
+export function starters(industry: string, place: string): Starter[] {
+  return industry === "" || industry === REAL_ESTATE ? propertyStarters(place) : businessStarters(industry, place);
+}
+
+/** Whether the box holds nothing of the person's own, so the starters can be offered without costing them their words. */
+export function isStarter(wish: string, industry: string, place: string): boolean {
+  return wish.trim() === "" || starters(industry, place).some((starter) => starter.wish === wish);
 }

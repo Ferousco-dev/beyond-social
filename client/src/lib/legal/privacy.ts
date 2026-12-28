@@ -7,7 +7,7 @@ export const PRIVACY: LegalDocument = {
   summary: "What we collect, why, who helps us, how long we keep it, and how to have it erased.",
   body: `## What we collect
 
-Your account details: your name, your email address and a password, which is kept by our sign-in provider and never visible to us. If you add them at sign-up, also your phone number, business name and industry.
+Your account details: your name, your email address and a password, which is kept by our sign-in provider and never visible to us. If you tell us, also your phone number, business name and industry.
 
 What you give the service: the ideas, prompts and messages you write, files you upload such as pictures, sounds and videos, the projects you edit, and the accounts you connect for publishing.
 

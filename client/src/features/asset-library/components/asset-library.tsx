@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 
 import { Film, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
 import { EmptyScreen } from "@/components/ui/empty-art";
+import { useIndustry } from "@/features/industry/industry-context";
 import { ReferenceSheet } from "@/features/new-video/components/reference-sheet";
 import { referenceVideoUrl } from "@/features/new-video/copy-actions";
 import { savedReference, useReference } from "@/features/new-video/use-reference";
@@ -40,6 +41,7 @@ const UNSORTED = "unsorted-heading";
  */
 export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "" }: { initial: readonly LibraryAsset[]; initialGroups?: readonly LibraryGroup[]; /** The first name of whoever is signed in. */ name?: string; /** A file a video was refused for, to be changed here. */ fix?: Fix | null }) {
   const library = useAssetLibrary(initial, initialGroups);
+  const { words } = useIndustry();
   const { groups, error, dismissError } = library;
   const [naming, setNaming] = useState(false);
   const [fixHome] = useState(() => (fix?.fix === "place" ? (fixCard(shelvesOf(initialGroups, initial).properties, fix)?.group.id ?? null) : null));
@@ -103,7 +105,7 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
           <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">Assets</h1>
           <button type="button" onClick={() => setNaming(true)} data-tour="assets-add" className="btn btn-primary btn-md">
             <Plus aria-hidden />
-            Add property
+            Add {words.one}
           </button>
         </div>
 
@@ -182,11 +184,11 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
 
       <section aria-labelledby="properties-heading" className="flex flex-col gap-3">
         <h2 id="properties-heading" className={SECTION_TITLE}>
-          Properties
+          {words.many}
         </h2>
         {naming ? (
           <GroupNameForm
-            initial={freeLabel(`Property ${properties.length + 1}`, groups.map((group) => group.name))}
+            initial={freeLabel(`${words.title} ${properties.length + 1}`, groups.map((group) => group.name))}
             submitLabel="Add"
             onCancel={() => setNaming(false)}
             onSubmit={async (name) => {
@@ -218,7 +220,7 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
               <article aria-labelledby={UNSORTED} className={CARD}>
                 <div className="flex min-h-9 items-center justify-between gap-2">
                   <h3 id={UNSORTED} className={SECTION_TITLE}>
-                    Not in a property
+                    Not in a {words.one}
                   </h3>
                   <GroupVideoButton id={UNSORTED_ID} items={unsorted.filter((asset) => !asset.pending)} />
                 </div>
@@ -227,7 +229,7 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
             ) : null}
           </div>
         ) : naming ? null : (
-          <EmptyScreen art="assets" title="No property yet" body="Add one to make a video." />
+          <EmptyScreen art="assets" title={`No ${words.one} yet`} body="Add one to make a video." />
         )}
       </section>
     </div>

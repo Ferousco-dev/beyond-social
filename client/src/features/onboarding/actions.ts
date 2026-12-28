@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { INDUSTRY_MAX } from "@/features/auth/schemas";
 import { goApi } from "@/lib/go-api/client";
 
 import { FILES_AT_ONCE, setupSchema, type Setup } from "./setup";
@@ -26,6 +27,13 @@ const personSchema = z.object({ name: z.string().max(200), phone: z.string().max
 export async function savePerson(input: z.infer<typeof personSchema>): Promise<SetupResult> {
   const parsed = personSchema.safeParse(input);
   return parsed.success ? ask("/person", "PUT", parsed.data) : invalid;
+}
+
+const industrySchema = z.object({ industry: z.string().trim().min(1).max(INDUSTRY_MAX) });
+
+export async function saveIndustry(input: z.infer<typeof industrySchema>): Promise<SetupResult> {
+  const parsed = industrySchema.safeParse(input);
+  return parsed.success ? ask("/industry", "PUT", parsed.data) : invalid;
 }
 
 const homeSchema = z.object({ name: z.string().max(200), about: z.string().max(2000) });

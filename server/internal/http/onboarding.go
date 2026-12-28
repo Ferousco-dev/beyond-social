@@ -17,6 +17,7 @@ import (
 type Onboarding interface {
 	State(ctx context.Context, userID string) (onboarding.State, error)
 	SavePerson(ctx context.Context, userID, name, phone string) error
+	SaveIndustry(ctx context.Context, userID, industry string) error
 	SaveHome(ctx context.Context, userID, name, about string) error
 	AddFile(ctx context.Context, userID string, slot onboarding.Slot, mediaID string, permission bool) error
 	AddHomeFiles(ctx context.Context, userID, kind string, mediaIDs []string) error
@@ -54,6 +55,7 @@ func (a *App) onboardingRoutes(mux *http.ServeMux, protected func(http.Handler) 
 	}
 	mux.Handle("GET /api/v1/onboarding", protected(a.setupStep(func(http.ResponseWriter, *http.Request, string) (bool, error) { return true, nil })))
 	mux.Handle("PUT /api/v1/onboarding/person", protected(a.setupStep(a.saveSetupPerson)))
+	mux.Handle("PUT /api/v1/onboarding/industry", protected(a.setupStep(a.saveSetupIndustry)))
 	mux.Handle("PUT /api/v1/onboarding/home", protected(a.setupStep(a.saveSetupHome)))
 	mux.Handle("POST /api/v1/onboarding/files", protected(a.setupStep(a.addSetupFile)))
 	mux.Handle("POST /api/v1/onboarding/home/files", protected(a.setupStep(a.addSetupHomeFiles)))
@@ -96,6 +98,18 @@ func (a *App) saveSetupPerson(w http.ResponseWriter, r *http.Request, userID str
 		return false, nil
 	}
 	err := a.deps.Onboarding.SavePerson(r.Context(), userID, req.Name, req.Phone)
+	a.deps.Accounts.Forget(userID)
+	return true, err
+}
+
+func (a *App) saveSetupIndustry(w http.ResponseWriter, r *http.Request, userID string) (bool, error) {
+	var req struct {
+		Industry string `json:"industry"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return false, nil
+	}
+	err := a.deps.Onboarding.SaveIndustry(r.Context(), userID, req.Industry)
 	a.deps.Accounts.Forget(userID)
 	return true, err
 }

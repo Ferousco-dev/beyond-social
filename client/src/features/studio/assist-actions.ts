@@ -76,6 +76,13 @@ export async function quoteScene(seconds: number, sound = false): Promise<number
   return result.ok ? result.data.data.credits : null;
 }
 
+/** Seconds of the same video still to be made after this start, so the whole of it is checked before any of it is paid for. */
+const restSchema = z.object({ clipSeconds: z.number().int().min(0), talkSeconds: z.number().int().min(0) });
+
+function restBody(rest: z.output<typeof restSchema> | undefined): Record<string, number> {
+  return rest ? { rest_clip_seconds: rest.clipSeconds, rest_talk_seconds: rest.talkSeconds } : {};
+}
+
 const sceneSchema = z.object({
   prompt: z.string().trim().min(1).max(2500),
   seconds: z.number().int().min(3).max(15),
@@ -83,6 +90,7 @@ const sceneSchema = z.object({
   aspectRatio: z.enum(["9:16", "16:9", "1:1"]).default("9:16"),
   sound: z.boolean().default(false),
   notifyEmail: z.boolean().default(false),
+  rest: restSchema.optional(),
   imageMediaId: z.string().uuid().optional(),
   /** The picked person's photo, kept in every shot. */
   personMediaId: z.string().uuid().optional(),
@@ -107,7 +115,7 @@ const sceneSchema = z.object({
     .optional(),
 });
 
-const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true });
+const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true, rest: true });
 
 function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, filmedBy, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
   return {
@@ -156,11 +164,11 @@ export type SceneStart = { readonly ok: true; readonly jobId: string } | { reado
 export async function startScene(input: z.input<typeof sceneSchema>): Promise<SceneStart> {
   const parsed = sceneSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Describe the scene in a sentence or two." };
-  const { key, notifyEmail, ...scene } = parsed.data;
+  const { key, notifyEmail, rest, ...scene } = parsed.data;
   const result = await goApi("/api/v1/editor/scenes", jobResponse, {
     method: "POST",
     headers: { "Idempotency-Key": key },
-    body: { ...sceneBody(scene), notify_email: notifyEmail },
+    body: { ...sceneBody(scene), notify_email: notifyEmail, ...restBody(rest) },
   });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
@@ -198,14 +206,14 @@ export async function adoptVideo(jobId: string): Promise<AdoptResult> {
   return result.ok ? { ok: true, mediaId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 
-const voiceSchema = z.object({ text: z.string().trim().min(1).max(MAX_VOICE_CHARS), voice: z.string().max(40).optional(), key: z.string().min(8).max(64) });
+const voiceSchema = z.object({ text: z.string().trim().min(1).max(MAX_VOICE_CHARS), voice: z.string().max(40).optional(), key: z.string().min(8).max(64), rest: restSchema.optional() });
 
 /** Reads words aloud in one of the ready-made voices. Spends credits. */
 export async function startVoice(input: z.input<typeof voiceSchema>): Promise<SceneStart> {
   const parsed = voiceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "That part has no words to say." };
-  const { key, text, voice } = parsed.data;
-  const result = await goApi("/api/v1/voiceover", jobResponse, { method: "POST", headers: { "Idempotency-Key": key }, body: { text, ...(voice ? { voice } : {}) } });
+  const { key, text, voice, rest } = parsed.data;
+  const result = await goApi("/api/v1/voiceover", jobResponse, { method: "POST", headers: { "Idempotency-Key": key }, body: { text, ...(voice ? { voice } : {}), ...restBody(rest) } });
   return result.ok ? { ok: true, jobId: result.data.data.id } : { ok: false, message: result.message, code: result.code };
 }
 

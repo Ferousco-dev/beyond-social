@@ -17,7 +17,7 @@ import (
 )
 
 func TestTheRealKieClientFinishesAVideoAndASpeechTaskOnTheFake(t *testing.T) {
-	fake := httptest.NewServer(newHandler())
+	fake := httptest.NewServer(newHandler(1000))
 	defer fake.Close()
 	client := kie.NewClient("fake-key").WithBaseURLs(fake.URL+"/kie", fake.URL+"/kie-upload")
 	ctx := context.Background()
@@ -43,7 +43,7 @@ func TestTheRealKieClientFinishesAVideoAndASpeechTaskOnTheFake(t *testing.T) {
 }
 
 func TestTheRealApifyClientReadsPostsFromTheFake(t *testing.T) {
-	fake := httptest.NewServer(newHandler())
+	fake := httptest.NewServer(newHandler(1000))
 	defer fake.Close()
 	client := apify.NewClient("fake-token").WithBaseURL(fake.URL + "/apify")
 	ctx := context.Background()
@@ -58,7 +58,7 @@ func TestTheRealApifyClientReadsPostsFromTheFake(t *testing.T) {
 }
 
 func TestTheRealGeminiClientGetsJSONShapedLikeItsSchema(t *testing.T) {
-	fake := httptest.NewServer(newHandler())
+	fake := httptest.NewServer(newHandler(1000))
 	defer fake.Close()
 	client, err := gemini.NewClient(gemini.Config{APIKey: "fake-key", BaseURL: fake.URL + "/gemini", FallbackModel: gemini.DefaultModel})
 	if err != nil {
@@ -92,7 +92,7 @@ func TestTheRealGeminiClientGetsJSONShapedLikeItsSchema(t *testing.T) {
 }
 
 func TestTheFakeNeverReplacesWordsSomeoneTyped(t *testing.T) {
-	fake := httptest.NewServer(newHandler())
+	fake := httptest.NewServer(newHandler(1000))
 	defer fake.Close()
 	client, err := gemini.NewClient(gemini.Config{APIKey: "fake-key", BaseURL: fake.URL + "/gemini", FallbackModel: gemini.DefaultModel})
 	if err != nil {

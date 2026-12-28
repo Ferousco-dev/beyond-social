@@ -19,7 +19,7 @@ import { makeId } from "../lib/format";
 import { mediaRef } from "../lib/media-ref";
 import { loadOwnVoice } from "../hooks/use-media-urls";
 import { useStudio } from "../store/editor-store";
-import { outcomeUnknown } from "@/features/generate-form/attempt";
+import { outcomeUnknown, videosPaused } from "@/features/generate-form/attempt";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { GenerationProgress } from "./generation-progress";
 import { LongVideoFix } from "./long-video-fix";
@@ -150,7 +150,7 @@ export function LongVideoJob() {
           : null;
       if (!result) return;
       if (!result.ok) {
-        if (retried.current && !current.longVideoId && !outcomeUnknown(result.code)) {
+        if (!current.longVideoId && (videosPaused(result.code) || (retried.current && !outcomeUnknown(result.code)))) {
           retried.current = false;
           saveParts((kept) => kept, "failed", result.message);
           return;

@@ -26,8 +26,8 @@ const (
 	// MaxFilesAtOnce bounds the work of one request.
 	MaxFilesAtOnce = 4
 
-	maxName, maxAbout = 40, 500
-	labelTries        = 40
+	maxName, maxAbout, maxIndustry = 40, 500, 80
+	labelTries                     = 40
 )
 
 var (
@@ -56,6 +56,7 @@ type Record struct {
 type Store interface {
 	Load(ctx context.Context, userID string) (Record, error)
 	SavePerson(ctx context.Context, userID, name, phone string) (groupID string, err error)
+	SaveIndustry(ctx context.Context, userID, industry string) error
 	SaveHome(ctx context.Context, userID, name, about string) (groupID string, err error)
 	// Finish marks setup done in one statement that checks the name and phone itself.
 	Finish(ctx context.Context, userID string) (bool, error)
@@ -159,6 +160,16 @@ func (s *Service) SavePerson(ctx context.Context, userID, name, phone string) er
 	}
 	_, err = s.store.SavePerson(ctx, userID, name, phone)
 	return err
+}
+
+// SaveIndustry keeps what kind of business the person has. The ideas they are
+// offered and the scripts written for them follow it.
+func (s *Service) SaveIndustry(ctx context.Context, userID, industry string) error {
+	industry, err := line(industry, "industry", 1, maxIndustry)
+	if err != nil {
+		return err
+	}
+	return s.store.SaveIndustry(ctx, userID, industry)
 }
 
 func (s *Service) SaveHome(ctx context.Context, userID, name, about string) error {

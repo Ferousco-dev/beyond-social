@@ -7,6 +7,7 @@ import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { deleteLibraryAsset } from "@/features/asset-library/actions";
 import { AuthHeader } from "@/features/auth/components/auth-header";
 import { TextField } from "@/features/auth/components/text-field";
+import { useIndustry } from "@/features/industry/industry-context";
 import { ReferenceField } from "@/features/new-video/components/reference-field";
 
 import { addHomeFiles, getSetup, nameFile, saveHome } from "../actions";
@@ -16,7 +17,6 @@ import { HomeFiles, type Waiting } from "./home-files";
 import { FieldError } from "./setup-parts";
 
 const UNREACHABLE = "We could not save that. Check your connection and try again.";
-const FIRST_NAME = "My property";
 
 export function StepProperty({
   setup,
@@ -29,6 +29,7 @@ export function StepProperty({
   readonly onSkip: () => void;
   readonly onNext: () => void;
 }): ReactNode {
+  const { words } = useIndustry();
   const [name, setName] = useState(setup.home_name);
   const [about, setAbout] = useState(setup.about);
   const [waiting, setWaiting] = useState<readonly Waiting[]>([]);
@@ -47,7 +48,7 @@ export function StepProperty({
 
   /** Files need a property to belong to, so the first one saves it under whatever name is there. */
   async function keepProperty(kind: HomeKind): Promise<boolean> {
-    const called = name.trim() || FIRST_NAME;
+    const called = name.trim() || `My ${words.one}`;
     if (name.trim() === "") setName(called);
     const saved = await saveHome({ name: called, about });
     if (saved.ok) onSaved(saved.setup);
@@ -123,7 +124,7 @@ export function StepProperty({
   }
 
   async function submit(): Promise<void> {
-    const found = propertyProblem({ name, about, photos: setup.photos.length, unnamed });
+    const found = propertyProblem({ one: words.one, name, about, photos: setup.photos.length, unnamed });
     setProblem(found);
     if (found) return;
     setSaving(true);
@@ -147,7 +148,7 @@ export function StepProperty({
 
   return (
     <>
-      <AuthHeader title="Add your property" subtitle="Your videos show these rooms, exactly as they are." />
+      <AuthHeader title={`Add your ${words.one}`} subtitle={words.promise} />
       <form
         noValidate
         className="flex flex-col gap-5"
@@ -156,7 +157,7 @@ export function StepProperty({
           void submit();
         }}
       >
-        <TextField id="property" label="Property name" maxLength={40} placeholder="YX home" value={name} error={says("name")} onChange={(event) => setName(event.target.value)} />
+        <TextField id="property" label={`${words.title} name`} maxLength={40} placeholder={words.sampleName} value={name} error={says("name")} onChange={(event) => setName(event.target.value)} />
 
         {(["photo", "video"] as const).map((kind) => (
           <HomeFiles
@@ -184,15 +185,15 @@ export function StepProperty({
         </fieldset>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="about">Notes about this property</label>
-          <textarea id="about" rows={3} maxLength={500} placeholder="4 rooms, high floor, 5 minutes to Yew Tee MRT, $780k" value={about} aria-invalid={says("about") ? true : undefined} onChange={(event) => setAbout(event.target.value)} />
+          <label htmlFor="about">Notes about this {words.one}</label>
+          <textarea id="about" rows={3} maxLength={500} placeholder={words.sampleNotes} value={about} aria-invalid={says("about") ? true : undefined} onChange={(event) => setAbout(event.target.value)} />
           <FieldError>{says("about")}</FieldError>
         </div>
 
         <FieldError>{says("form")}</FieldError>
         <button type="submit" disabled={saving || busy} aria-busy={saving || busy} className="bs-setup-next">
           {saving || busy ? <Spinner className="size-4" /> : null}
-          {saving ? "Saving" : busy ? "Adding your files" : "Save property"}
+          {saving ? "Saving" : busy ? "Adding your files" : `Save ${words.one}`}
         </button>
         <button type="button" className="bs-setup-skip" disabled={saving || busy} onClick={onSkip}>
           Skip

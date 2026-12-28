@@ -31,9 +31,10 @@ const mediaBase = "https://media.e2e.test/media/"
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8090", "address to listen on")
+	credits := flag.Float64("kie-credits", 1_000_000, "what is left on the video account, to try a short one")
 	flag.Parse()
 	slog.Info("fake providers listening", "addr", *addr)
-	server := &http.Server{Addr: *addr, Handler: newHandler(), ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Addr: *addr, Handler: newHandler(*credits), ReadHeaderTimeout: 10 * time.Second}
 	if err := server.ListenAndServe(); err != nil {
 		slog.Error("fake providers stopped", "error", err)
 		os.Exit(1)
@@ -41,14 +42,15 @@ func main() {
 }
 
 type fakes struct {
-	next  atomic.Int64
-	mu    sync.Mutex
-	tasks map[string]string
-	calls map[string]int
+	credits float64
+	next    atomic.Int64
+	mu      sync.Mutex
+	tasks   map[string]string
+	calls   map[string]int
 }
 
-func newHandler() http.Handler {
-	f := &fakes{tasks: map[string]string{}, calls: map[string]int{}}
+func newHandler(credits float64) http.Handler {
+	f := &fakes{credits: credits, tasks: map[string]string{}, calls: map[string]int{}}
 	// Task numbers carry on after a restart: the API refuses one it has seen.
 	f.next.Store(time.Now().UnixMilli())
 	mux := http.NewServeMux()
@@ -56,6 +58,7 @@ func newHandler() http.Handler {
 	mux.HandleFunc("GET /calls", f.listCalls)
 	mux.Handle("GET /media/", http.FileServerFS(media))
 	mux.HandleFunc("POST /kie-upload/api/file-stream-upload", f.kieUpload)
+	mux.HandleFunc("GET /kie/api/v1/chat/credit", f.kieCredit)
 	mux.HandleFunc("POST /kie/api/v1/jobs/createTask", f.kieCreate)
 	mux.HandleFunc("GET /kie/api/v1/jobs/recordInfo", f.kieRecord)
 	mux.HandleFunc("POST /apify/actors/{actor}/runs", f.apifyRun)
@@ -84,6 +87,10 @@ func (f *fakes) kieUpload(w http.ResponseWriter, r *http.Request) {
 	f.count("kie.upload")
 	_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 64<<20))
 	writeJSON(w, map[string]any{"success": true, "code": 200, "msg": "ok", "data": map[string]any{"downloadUrl": mediaBase + "sample.jpg"}})
+}
+
+func (f *fakes) kieCredit(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, map[string]any{"code": 200, "msg": "success", "data": f.credits})
 }
 
 func (f *fakes) kieCreate(w http.ResponseWriter, r *http.Request) {

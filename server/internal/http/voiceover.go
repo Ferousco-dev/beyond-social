@@ -28,6 +28,7 @@ func (a *App) createVoiceover(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Text  string `json:"text"`
 		Voice string `json:"voice"`
+		videoRest
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -42,6 +43,9 @@ func (a *App) createVoiceover(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := kietools.ParseSpeech(args); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", strings.TrimPrefix(plain(err), kietools.ErrInvalid.Error()+": "))
+		return
+	}
+	if !a.canPayFor(w, r, identity.UserID, req.need()) {
 		return
 	}
 	job, isNew, err := a.deps.Voiceover.Submit(r.Context(), identity.UserID, kietools.JobSpeech, args, r.Header.Get("Idempotency-Key"))
