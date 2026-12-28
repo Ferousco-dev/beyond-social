@@ -16,8 +16,8 @@ export function boxIdea(idea: { readonly idea: string; readonly seconds?: number
   return { wish: directed(idea.idea), seconds: nearestLength(idea.seconds || 30) };
 }
 
-const VOICE = "How I sound: short sentences, warm and sure, like telling a friend. Never say stunning, dream home, nestled, must-see or hidden gem.";
-const TRUTH = "Use only what is in my notes and what the photos show. If a price, size or distance is not there, leave it out.";
+export const VOICE = "How I sound: short sentences, warm and sure, like telling a friend. Never say stunning, dream home, nestled, must-see or hidden gem.";
+export const TRUTH = "Use only what is in my notes and what the photos show. If a price, size or distance is not there, leave it out.";
 
 /** A short idea made into a full brief: how it opens, moves, sounds and ends. */
 function directed(idea: string): string {
