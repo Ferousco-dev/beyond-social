@@ -18,6 +18,9 @@ const (
 	// person is, and the shot, which follows the reference video, says how they
 	// are filmed. Chest up is close enough for lips to be read.
 	checkedPersonFraming = "Handheld phone, slight natural sway. The shot, not the pose or crop of @Image 1, sets the framing; if it does not, show them from the chest up at eye level."
+	// A selfie stays a selfie: without this line a clip could open filmed from
+	// across the room and end in the person's own hand.
+	filmedBySelfFraming = "They hold the phone themselves at arm's length, in one continuous take with no cut: chest up, at eye level, slight natural sway, the phone in their hand to the end."
 	// A clip filmed by someone else keeps its distance for the whole clip. The
 	// close wording above pulled the camera in to a selfie the moment the
 	// person spoke, so this one has its own framing and its own way of talking.

@@ -272,3 +272,22 @@ func TestAClipFilmedBySomeoneElseStaysWideWhileThePersonSpeaks(t *testing.T) {
 		t.Fatal("a clip with nobody in view has nobody to film")
 	}
 }
+
+func TestASelfieStaysInThePersonsOwnHandForTheWholeClip(t *testing.T) {
+	b := Builder{Hero: stillsOn(&heroTasks{}, nil), Pictures: voiced{10}, Uploader: namedUploads{}}
+	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")
+	job.Input["filmed_by"] = FilmedBySelf
+	prompt, _ := buildWhenReady(t, b, job).Input["prompt"].(string)
+	for _, want := range []string{"They hold the phone themselves", "one continuous take with no cut", "chest up", "They say to the camera, word for word: {This is the living room.}"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("missing %q: %s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "Someone else holds the phone") {
+		t.Fatalf("two people hold the phone in one clip: %s", prompt)
+	}
+	fixed := len(strings.Fields(prompt)) - len(strings.Fields("She walks to the window. This is the living room."))
+	if fixed > 235 || strings.Count(prompt, "never") > 4 {
+		t.Fatalf("the wording grew to %d words with %d never: %s", fixed, strings.Count(prompt, "never"), prompt)
+	}
+}

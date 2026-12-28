@@ -99,3 +99,15 @@ test("a line on the person's own photo is filmed in the nearest room, never from
   const filmed = { ...values, assetShots: [{ mediaId: ROOM, footageSeconds: 9 }] };
   assert.equal(checkedScenes(filmed, [own, { ...room }], false)[0]?.placeMediaIds, undefined, "a video of a place is not a photo to follow");
 });
+
+test("a video filmed by someone else says so for every line the person is seen in, now and when the server starts the rest", () => {
+  const friend = { ...values, camera: "friend" as const };
+  const [person, place] = checkedScenes(friend, lines, false);
+  assert.equal(person?.filmedBy, "other");
+  assert.equal(place?.filmedBy, undefined);
+  const parts = checkedLongParts(friend, lines, String);
+  const body = handoverBody("p", { jobId: "j", script: "x", state: "running", generator: "long", parts }, () => "new");
+  assert.equal(body.parts[0]?.filmed_by, "other");
+  assert.equal(body.parts[1]?.filmed_by, undefined);
+  assert.equal(checkedScenes({ ...values, camera: "" as const }, lines, false)[0]?.filmedBy, undefined);
+});

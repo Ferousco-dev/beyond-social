@@ -30,6 +30,7 @@ import { PersonSheet } from "./person-sheet";
 import { PickedStrip, PickedWaiting } from "./picked-strip";
 import { ReferenceSheet } from "./reference-sheet";
 import { ShapePick, type Shape } from "./shape-pick";
+import { StarterRow } from "./starter-row";
 import { StartButtons } from "./start-buttons";
 import { WeekIdeas } from "./week-plan";
 
@@ -265,6 +266,8 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
           </button>
         </p>
       ) : null}
+
+      <StarterRow wish={wish} property={names[0] ?? "my property"} onUse={fillIn} />
 
       <StartButtons places={shownPlaces} first={needsProperty} onAssets={() => setSheet(needsProperty ? "property" : "assets")} onReference={() => setSheet("reference")} onImport={() => openImport()} />
 

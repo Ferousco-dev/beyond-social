@@ -303,6 +303,7 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
+		FilmedBy:      p.FilmedBy,
 
 		ReferenceMediaID: p.ReferenceMediaID,
 		ReferenceStart:   p.ReferenceStart,
@@ -335,6 +336,7 @@ func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
 		PlaceMediaIDs: p.PlaceMediaIDs,
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
+		FilmedBy:      p.FilmedBy,
 
 		ReferenceMediaID: p.ReferenceMediaID,
 		ReferenceStart:   p.ReferenceStart,
@@ -754,7 +756,10 @@ func validate(v *Video) error {
 			p.OnScreen = ""
 		}
 		if p.OnScreen != generate.OnScreenPerson {
-			p.ReferenceMediaID = ""
+			p.ReferenceMediaID, p.FilmedBy = "", ""
+		}
+		if !generate.KnownFilmedBy(p.FilmedBy) {
+			return fmt.Errorf("%w: a part is filmed by the person or by someone else", ErrInvalid)
 		}
 		if p.ReferenceMediaID == "" {
 			p.ReferenceStart = 0

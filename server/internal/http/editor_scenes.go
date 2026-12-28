@@ -37,6 +37,8 @@ type sceneBody struct {
 	PlaceMediaIDs []string `json:"place_media_ids"`
 	// OnScreen is what a clip the person checked shows: "person" or "place".
 	OnScreen string `json:"on_screen"`
+	// FilmedBy is who holds the phone for the whole clip: "self", "other", or empty.
+	FilmedBy string `json:"filmed_by"`
 	// ReferenceMediaID is the video whose movement the clip follows, from ReferenceStart seconds in.
 	ReferenceMediaID string  `json:"reference_media_id"`
 	ReferenceStart   float64 `json:"reference_start"`
@@ -67,6 +69,7 @@ func (b sceneBody) request() generate.Request {
 		Look:          strings.TrimSpace(b.Look),
 		PlaceMediaIDs: b.PlaceMediaIDs,
 		OnScreen:      b.OnScreen,
+		FilmedBy:      b.FilmedBy,
 
 		ReferenceMediaID: b.ReferenceMediaID,
 		ReferenceStart:   b.ReferenceStart,

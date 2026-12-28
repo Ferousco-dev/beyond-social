@@ -19,6 +19,8 @@ export interface SceneLook {
   readonly placeMediaIds?: readonly string[];
   /** What the clip shows when it was checked before it was made. */
   readonly onScreen?: "person" | "place";
+  /** Who held the phone in it, kept when it is made again. */
+  readonly filmedBy?: "self" | "other";
 }
 
 /** The picture this video was made from: the video's own, or else its first part's. */
@@ -129,5 +131,6 @@ export function remakeLook(project: Project | null | undefined, itemId: string |
     ...(part.personVoiceMediaId ? { voiceMediaId: part.personVoiceMediaId } : {}),
     ...(part.placeMediaIds && part.placeMediaIds.length > 0 ? { placeMediaIds: part.placeMediaIds } : {}),
     ...(part.onScreen ? { onScreen: part.onScreen } : {}),
+    ...(part.filmedBy ? { filmedBy: part.filmedBy } : {}),
   };
 }

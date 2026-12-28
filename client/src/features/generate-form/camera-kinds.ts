@@ -18,6 +18,12 @@ export function cameraKindOf(value: unknown): CameraKind {
   return CAMERA_KINDS.find((kind) => kind.value === value)?.value ?? "";
 }
 
+/** Who holds the phone from the first frame to the last, as the server is told it. Undefined leaves it to the shot. */
+export function filmedByOf(camera: CameraKind | undefined): "self" | "other" | undefined {
+  if (camera === "selfie") return "self";
+  return camera === "friend" ? "other" : undefined;
+}
+
 /** The brief line the server turns into camera words, or nothing for the usual phone. */
 export function cameraLine(camera: CameraKind): string {
   return camera === "" ? "" : `Camera: ${camera}`;

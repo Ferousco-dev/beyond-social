@@ -81,14 +81,23 @@ type Request struct {
 	// ReferenceStart is where in it, in seconds, this clip's short piece begins.
 	ReferenceMediaID string
 	ReferenceStart   float64
-	// FilmedBy is who holds the phone in a checked clip of the person. Empty is
-	// the person themself, close up; FilmedByOther is someone standing back.
+	// FilmedBy is who holds the phone in a checked clip of the person, from the
+	// first frame to the last. Empty leaves it to the shot.
 	FilmedBy string
 }
 
-// FilmedByOther is a clip filmed by someone else: the person is seen whole,
-// from a few steps away, for the whole clip.
-const FilmedByOther = "other"
+const (
+	// FilmedBySelf is a selfie: the phone is in the person's own hand throughout.
+	FilmedBySelf = "self"
+	// FilmedByOther is a clip filmed by someone else: the person is seen whole,
+	// from a few steps away, for the whole clip.
+	FilmedByOther = "other"
+)
+
+// KnownFilmedBy says whether this is a way of filming a clip can ask for.
+func KnownFilmedBy(by string) bool {
+	return by == "" || by == FilmedBySelf || by == FilmedByOther
+}
 
 const (
 	// OnScreenPerson is the person talking to the camera in their own photo.
@@ -231,7 +240,7 @@ func (r Request) Validate() error {
 	if r.VoiceMediaID != "" && r.PersonMediaID == "" {
 		return fmt.Errorf("%w: a voice goes with a picked person", ErrInvalid)
 	}
-	if r.FilmedBy != "" && (r.FilmedBy != FilmedByOther || r.OnScreen != OnScreenPerson) {
+	if !KnownFilmedBy(r.FilmedBy) || (r.FilmedBy != "" && r.OnScreen != OnScreenPerson) {
 		return fmt.Errorf("%w: who films does not match what is on screen", ErrInvalid)
 	}
 	return r.checkOnScreen()

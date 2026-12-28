@@ -91,6 +91,9 @@ type Part struct {
 	PlaceMediaIDs []string `json:"place_media_ids,omitempty"`
 	// OnScreen is what a part the person checked shows: the person or a place.
 	OnScreen string `json:"on_screen,omitempty"`
+	// FilmedBy is who holds the phone where the person is seen: generate.FilmedBySelf,
+	// generate.FilmedByOther, or empty to leave it to the shot.
+	FilmedBy string `json:"filmed_by,omitempty"`
 	// ReferenceMediaID is the video whose movement this part follows, and
 	// ReferenceStart is where in it the part's short piece begins.
 	ReferenceMediaID string  `json:"reference_media_id,omitempty"`
