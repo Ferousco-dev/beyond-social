@@ -5,16 +5,27 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
-## Who is filming, and ideas to start from, 28 Dec 2026 (local only)
+## English stays English, no half videos, ideas by industry, 28 Dec 2026 (local only)
+
+- Why: the client's living room clip said our English line in Chinese; the request never named a language. The same video lost part 1 because kie.ai ran out of credits half way.
+- Done: every clip with words now says which language they are spoken in (RULE VIDEO-70).
+- Done: the kie.ai balance is checked against the whole video before its first part starts (RULE VIDEO-71).
+- Done: New Video asks what the person does and gives four full briefs for that industry; scripts and captions follow it (RULE VIDEO-72).
+- Checked: the client's clip was heard saying it in Chinese; new tests, server and client tests, typecheck and guards pass.
+- Not checked: no clip has been made with the new language line, and the industry question has not been clicked through in a browser.
+- Done: a saved voice no longer goes to whoever is picked (RULE VIDEO-73). His test put Alvin's voice on a woman: she was heard as a woman on camera and as a man over the kitchen.
+- Not done: two people's recordings are not compared with their photos, so a wrong voice picked by hand is still used.
+
+## Who is filming, and ideas to start from, 28 Dec 2026 (live)
 
 - Done: the check page asks who is filming (Selfie, Friend filming, or Like the video when one is copied). The choice goes to every line the person is seen in, through both server routes, and is kept when a clip is made again in the editor. A selfie now holds for the whole clip too (RULE VIDEO-68).
-- Done: six ideas under the New Video box (Home tour, One room, New listing, For families, First-time buyers, Open house). One press writes a full request with the property's name (RULE VIDEO-69). Later the same day the six became full briefs, because the owner found them too short (local only until deployed).
+- Done: six ideas under the New Video box (Home tour, One room, New listing, For families, First-time buyers, Open house). One press writes a full request with the property's name (RULE VIDEO-69). Later the same day the six became full briefs, because the owner found them too short.
 - Changed: a video that copies nothing is now asked for as a selfie by default; before, the framing was left to the shot.
 - Checked: new tests failed first and pass now; all server and client tests, typecheck, lint and guards pass. Both controls were pressed in a browser on a test page, desktop and phone width.
 - Not checked: the controls inside the signed-in app, and any clip made with either wording.
 - Next: sharper clips (client says 720p looks a little blurry); needs the owner's decision on cost.
 
-## Filmed by someone else, 27 Dec 2026 (local only)
+## Filmed by someone else, 27 Dec 2026 (live)
 
 - Why: the client asked for a clip that looks filmed by another person. A first try put that in the shot text only; the clip started wide and cut to a close selfie when he spoke.
 - Done: the server takes `filmed_by: other` on a clip that shows the person and writes its own framing and talking lines (RULE VIDEO-68). With nothing set, clips are filmed as before.
@@ -22,7 +33,7 @@ Chat-first creation is retired; structured forms are the interface.
 - Not checked: no clip has been made with the new wording. Lips may be harder to read from three metres.
 - Not done: the choice on the New Video screen and in the editor (Selfie or Someone else filming); the long-video and editor routes do not pass the field yet. Ready-made prompt ideas so nobody starts from an empty box.
 
-## Caption fonts, key words and animations in the editor, 27 Dec 2026 (local only)
+## Caption fonts, key words and animations in the editor, 27 Dec 2026 (live)
 
 - Done: ten caption fonts (rounded, heavy, tall, poster, comic, cartoon, marker, script, hand, serif), six arrival animations (pop, bounce, slide, fade, type, none), an outline colour, capitals, and key words with their own font, size and capitals. Captions panel sets them for every caption; the inspector sets the font and picks key words for one caption by pressing its words (RULE VIDEO-67).
 - Fonts: 256 KB in all, latin letters only, SIL Open Font Licence, from the Fontsource copies of Google Fonts.
@@ -30,7 +41,7 @@ Chat-first creation is retired; structured forms are the interface.
 - Not checked: the new controls inside the signed-in editor, and an export with the new fonts. Letters outside latin (Chinese, Tamil) fall back to the system font.
 - Not done: a saved template of looks, the drawn arrow, the title pill.
 
-## The room lights the person, 27 Dec 2026 (local only, no clip made)
+## The room lights the person, 27 Dec 2026 (live, no clip made)
 
 - Done: a person filmed in a room is asked for with one job per picture. Their photo gives only their looks, the room's photo lights them, and skin is asked for unretouched (RULE VIDEO-66).
 - Why: guides for the video model name a selfie's own light as a cause of a shiny, pasted-in face. Our wording said "the light of the picture" with two pictures sent.

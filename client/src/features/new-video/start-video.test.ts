@@ -122,8 +122,8 @@ test("everything saved can go in a video, and an empty asset is never offered", 
   assert.equal(startCard(offered([], [loose], { id: UNSORTED_ID }), null)?.group.id, UNSORTED_ID);
   assert.equal(startCard([...shown, { group: { id: "second" }, items: [loose] }], null), undefined);
   const ids = (picked: readonly BoxFile[]) => picked.map((item) => item.id).sort();
-  assert.deepEqual(ids(withPerson([living], alvin, files)), ["Living room", "alvin", "voice"]);
-  assert.deepEqual(ids(withSavedVoice([living, alvin], files)), ["Living room", "alvin", "voice"]);
+  assert.deepEqual(ids(withPerson([living], alvin, files)), ["Living room", "alvin"], "two people and one voice: nothing says whose it is");
+  assert.deepEqual(ids(withSavedVoice([living, alvin], files)), ["Living room", "alvin"]);
   assert.deepEqual(ids(withSavedVoice([living], files)), ["Living room"]);
   const two = [...files, filed(file("second voice", "voice", "audio"), "elsewhere")];
   assert.deepEqual(ids(withPerson([living], filed(file("Bola", "face"), "b"), two)), ["Bola", "Living room"]);

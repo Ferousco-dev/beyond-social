@@ -49,8 +49,8 @@ export function groupsOf<T>(items: readonly T[], size: number): T[][] {
 }
 
 /** What is still needed on the property screen, in the order it is asked, or null when nothing is. */
-export function propertyProblem(input: { readonly name: string; readonly photos: number; readonly unnamed?: HomeKind | null; readonly about: string }): { readonly field: "name" | HomeKind | "about"; readonly message: string } | null {
-  if (input.name.trim() === "") return { field: "name", message: "Give the property a name." };
+export function propertyProblem(input: { /** What it is called in their business. */ readonly one?: string; readonly name: string; readonly photos: number; readonly unnamed?: HomeKind | null; readonly about: string }): { readonly field: "name" | HomeKind | "about"; readonly message: string } | null {
+  if (input.name.trim() === "") return { field: "name", message: `Give the ${input.one ?? "property"} a name.` };
   if (input.photos < MIN_PHOTOS) {
     const more = MIN_PHOTOS - input.photos;
     return { field: "photo", message: `Add ${more} more ${more === 1 ? "photo" : "photos"}.` };

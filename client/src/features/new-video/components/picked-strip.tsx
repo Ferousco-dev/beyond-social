@@ -43,6 +43,7 @@ export function PickedStrip({
   reference,
   onOpen,
   onPerson,
+  onVoice,
   onOpenReference,
   onRemove,
   onRemoveReference,
@@ -54,6 +55,8 @@ export function PickedStrip({
   onOpen: () => void;
   /** Opens the choice of who is in it. */
   onPerson: () => void;
+  /** Opens the choice of their voice. */
+  onVoice: () => void;
   onOpenReference: () => void;
   onRemove: (item: LibraryAsset) => void;
   onRemoveReference: () => void;
@@ -91,6 +94,11 @@ export function PickedStrip({
               <X aria-hidden />
             </button>
           </span>
+        ) : face ? (
+          <button type="button" onClick={onVoice} className={cn("ml-1 flex h-[52px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink", FOCUS)}>
+            <Plus className="size-4" aria-hidden />
+            Add voice
+          </button>
         ) : null}
       </div>
 

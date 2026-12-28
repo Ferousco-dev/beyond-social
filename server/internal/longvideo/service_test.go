@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Ferousco-dev/beyond-social/server/internal/credits"
+	"github.com/Ferousco-dev/beyond-social/server/internal/funds"
 	"github.com/Ferousco-dev/beyond-social/server/internal/generate"
 	"github.com/Ferousco-dev/beyond-social/server/internal/jobs"
 	"github.com/Ferousco-dev/beyond-social/server/internal/kietools"
@@ -1072,5 +1073,37 @@ func TestAPartFilmedBySomeoneElseIsAskedForThatWayAndOnlyWhereThePersonIsSeen(t 
 	drone := Part{Prompt: "x", Seconds: 5, PersonMediaID: ada, OnScreen: generate.OnScreenPerson, FilmedBy: "drone"}
 	if _, _, err := s.Create(context.Background(), video(drone), "k2"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("an unknown way of filming was accepted: %v", err)
+	}
+}
+
+type shortFunds struct {
+	asked funds.Request
+	err   error
+}
+
+func (f *shortFunds) Check(_ context.Context, r funds.Request) error {
+	f.asked = r
+	return f.err
+}
+
+func TestAVideoThatCannotBeFinishedStartsNoPartAndIsNotKept(t *testing.T) {
+	s, store, w := setup()
+	account := &shortFunds{err: &funds.ShortError{Left: 510, Needed: 676}}
+	s.Funds = account
+	v := video(silent(3)...)
+	v.Parts[0].MediaID = uuid.NewString()
+
+	if _, _, err := s.Create(context.Background(), v, "k"); !errors.Is(err, funds.ErrShort) {
+		t.Fatalf("a video that cannot be finished was begun: %v", err)
+	}
+	if len(w.jobs) != 0 || len(store.videos) != 0 {
+		t.Fatalf("%d jobs and %d videos were left behind", len(w.jobs), len(store.videos))
+	}
+	if account.asked.Need.ClipSeconds != 10 || len(account.asked.Keys) == 0 || account.asked.VideoID == "" {
+		t.Fatalf("only the two missing parts should be asked for: %+v", account.asked)
+	}
+	account.err = nil
+	if _, isNew, err := s.Create(context.Background(), v, "k"); err != nil || !isNew || len(w.jobs) == 0 {
+		t.Fatalf("a video that can be finished did not start: %v", err)
 	}
 }

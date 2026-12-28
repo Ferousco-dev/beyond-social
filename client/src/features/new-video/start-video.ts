@@ -72,7 +72,7 @@ export function peopleIn<T extends BoxFile>(files: readonly T[]): T[] {
   return usable(files).filter((item) => item.kind === "face");
 }
 
-type Filed = BoxFile & { readonly group_id?: string | null };
+type Filed = BoxFile & { readonly group_id?: string | null; /** The voice this person was last given by hand. */ readonly own_voice?: string };
 
 /** Two or more people with two or more voices: nothing saved says whose voice is whose. */
 function unsure<T extends Filed>(files: readonly T[]): boolean {
@@ -80,21 +80,25 @@ function unsure<T extends Filed>(files: readonly T[]): boolean {
   return ready.filter((item) => item.kind === "face").length > 1 && ready.filter((item) => item.kind === "voice").length > 1;
 }
 
-/** The voice saved with a person: the one filed with them, else the only one there is. Never a guess between people. */
+/** The voice known to be a person's: the one last picked for them, the one saved in their asset, or the only voice of the only person. Never a guess between people. */
 function voiceOf<T extends Filed>(person: T, files: readonly T[]): T | undefined {
-  if (unsure(files)) return undefined;
   const voices = usable(files).filter((item) => item.kind === "voice");
-  return voices.find((item) => (item.group_id ?? null) === (person.group_id ?? null)) ?? (voices.length === 1 ? voices[0] : undefined);
+  const picked = voices.find((item) => item.id === person.own_voice);
+  if (picked) return picked;
+  if (unsure(files)) return undefined;
+  const filed = person.group_id ? voices.find((item) => item.group_id === person.group_id) : undefined;
+  if (filed || peopleIn(files).length > 1) return filed;
+  return voices.find((item) => (item.group_id ?? null) === null) ?? (voices.length === 1 ? voices[0] : undefined);
 }
 
 /**
  * Puts a person in the video. They bring the voice saved with them unless the
- * video has one. When they take another person's place and it is not known
- * whose voice is whose, the voice leaves with the person it came with.
+ * video has one. When they take another person's place, the voice leaves with
+ * the person it came with.
  */
 export function withPerson<T extends Filed>(picked: readonly T[], person: T, files: readonly T[]): T[] {
   const before = picked.find((item) => item.kind === "face");
-  const swapped = before !== undefined && before.id !== person.id && unsure(files);
+  const swapped = before !== undefined && before.id !== person.id;
   const others = picked.filter((item) => item.kind !== "face" && !(swapped && item.kind === "voice"));
   const voice = others.some((item) => item.kind === "voice") ? undefined : voiceOf(person, files);
   return [...others, person, ...(voice ? [voice] : [])];
@@ -117,6 +121,20 @@ export function withSavedVoice<T extends Filed>(picked: readonly T[], files: rea
   const person = picked.find((item) => item.kind === "face");
   const voice = person && !picked.some((item) => item.kind === "voice") ? voiceOf(person, files) : undefined;
   return voice ? [...picked, voice] : [...picked];
+}
+
+/**
+ * Takes off a voice that came along by itself with someone it is not known to
+ * belong to. One just ticked by hand stays, and so does a pair already in the video.
+ */
+export function onlyTheirVoice<T extends Filed>(before: readonly T[], ticked: readonly T[], after: readonly T[], files: readonly T[]): T[] {
+  const face = after.find((item) => item.kind === "face");
+  const voice = after.find((item) => item.kind === "voice");
+  if (!face || !voice) return [...after];
+  const had = (item: T): boolean => before.some((other) => other.id === item.id);
+  const byHand = ticked.some((item) => item.id === voice.id) && !had(voice);
+  if (byHand || (had(face) && had(voice)) || voiceOf(face, files)?.id === voice.id) return [...after];
+  return withSavedVoice(after.filter((item) => item.id !== voice.id), files);
 }
 
 export const UNSORTED_ID = "unsorted";
@@ -157,7 +175,10 @@ export function withOnlyPerson<T extends Filed>(picked: readonly T[], files: rea
  */
 export function filledFrom<T extends Filed>(items: readonly T[], files: readonly T[]): T[] {
   const whole = wholeAsset(items);
-  return withSavedVoice(withOnlyPerson(unsure(files) ? whole.filter((item) => item.kind === "environment") : whole, files), files);
+  const person = whole.find((item) => item.kind === "face");
+  const theirs = person && voiceOf(person, files);
+  const known = whole.filter((item) => item.kind !== "voice" || !person || item.id === theirs?.id);
+  return withSavedVoice(withOnlyPerson(unsure(files) ? whole.filter((item) => item.kind === "environment") : known, files), files);
 }
 
 /**

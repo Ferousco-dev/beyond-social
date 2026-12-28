@@ -31,6 +31,11 @@ export function outcomeUnknown(code: string | undefined): boolean {
   return code === "unavailable" || code === "bad_response" || code === "error";
 }
 
+/** Whether the server refused because no video can be made in full right now. Asking again by itself cannot help. */
+export function videosPaused(code: string | undefined): boolean {
+  return code === "videos_paused";
+}
+
 /** The attempt for these answers: the previous one when nothing changed, otherwise a new one. */
 export function attemptFor(previous: Attempt | null, values: unknown, newKey: () => string): Attempt {
   const fingerprint = JSON.stringify(stable(values));

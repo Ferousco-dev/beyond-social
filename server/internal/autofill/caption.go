@@ -94,8 +94,9 @@ func (s *Service) Captions(ctx context.Context, about string, platforms []string
 	if len(asked) == 0 {
 		return nil, fmt.Errorf("%w: choose a platform", ErrInvalid)
 	}
-	user := "Platforms: " + strings.Join(asked, ", ") + "\n\nWhat the video is about:\n" + about
-	raw, _, err := s.model.GenerateJSON(gemini.Tag(ctx, "caption"), captionSystem, user, captionSchema(asked))
+	industry := industryFrom(ctx)
+	user := businessLine(industry) + "Platforms: " + strings.Join(asked, ", ") + "\n\nWhat the video is about:\n" + about
+	raw, _, err := s.model.GenerateJSON(gemini.Tag(ctx, "caption"), captionRules(industry), user, captionSchema(asked))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}

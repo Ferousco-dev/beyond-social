@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Ferousco-dev/beyond-social/server/internal/accounts"
 	"github.com/Ferousco-dev/beyond-social/server/internal/auth"
 	"github.com/Ferousco-dev/beyond-social/server/internal/autofill"
 )
@@ -90,7 +91,7 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have filled the form many times this hour; fill it in yourself or try again later")
 		return
 	}
-	ctx := autofill.WithPicked(r.Context(), req.AssetIDs)
+	ctx := autofill.WithPicked(withIndustry(r), req.AssetIDs)
 	if req.SeriesID != "" {
 		episode, found := a.episodeOf(w, r, identity.UserID, req.SeriesID)
 		if !found {
@@ -117,6 +118,12 @@ func (a *App) composeBrief(w http.ResponseWriter, r *http.Request) {
 		work.brief, work.ok = brief, true
 		writeData(w, http.StatusOK, brief)
 	}
+}
+
+// withIndustry has the writers write for the business of whoever is asking.
+func withIndustry(r *http.Request) context.Context {
+	profile, _ := r.Context().Value(activeProfileKey{}).(accounts.Profile)
+	return autofill.WithIndustry(r.Context(), profile.Industry)
 }
 
 // composeCaption writes a post caption. It shares the hourly cap with filling the form.
@@ -150,7 +157,7 @@ func (a *App) composeCaption(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	posts, err := a.deps.Autofill.Captions(r.Context(), req.About, req.Platforms)
+	posts, err := a.deps.Autofill.Captions(withIndustry(r), req.About, req.Platforms)
 	a.settleFor(r, identity.UserID, a.deps.CaptionWriteBiller, charge, err == nil)
 	switch {
 	case errors.Is(err, autofill.ErrInvalid):

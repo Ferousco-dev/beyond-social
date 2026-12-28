@@ -10,6 +10,7 @@ import { PaymentBanner } from "@/features/billing/payment-banner";
 import { UsageBanner } from "@/features/billing/usage-banner";
 import { DashboardShell } from "@/features/dashboard/components/dashboard-shell";
 import { SetupGate } from "@/features/onboarding/components/setup-gate";
+import { IndustryProvider } from "@/features/industry/industry-context";
 import { BrowserOwner } from "@/lib/browser/browser-owner";
 import { getCurrentUser } from "@/lib/dashboard/current-user";
 import { getSidebarProjects } from "@/lib/dashboard/conversations";
@@ -42,7 +43,7 @@ export default async function DashboardLayout({
         <ConnectionBanner />
         <PaymentBanner failing={user.paymentFailing === true} />
         {user.emailVerified ? <UsageBanner credits={summary} /> : null}
-        {children}
+        <IndustryProvider initial={user.industry}>{children}</IndustryProvider>
       </DashboardShell>
       <WhatsAppButton className="z-30" />
     </LongVoiceProvider>

@@ -245,7 +245,7 @@ func TestAClipFilmedBySomeoneElseStaysWideWhileThePersonSpeaks(t *testing.T) {
 	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")
 	job.Input["filmed_by"] = FilmedByOther
 	prompt, _ := buildWhenReady(t, b, job).Input["prompt"].(string)
-	for _, want := range []string{"Someone else holds the phone", "one continuous take with no cut", "whole body", "They say to the person filming, word for word: {This is the living room.}"} {
+	for _, want := range []string{"Someone else holds the phone", "one continuous take with no cut", "whole body", "They say to the person filming, in English only, word for word: {This is the living room.}"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("missing %q: %s", want, prompt)
 		}
@@ -278,7 +278,7 @@ func TestASelfieStaysInThePersonsOwnHandForTheWholeClip(t *testing.T) {
 	job := checkedJob(EngineSeedance2, OnScreenPerson, livingRoom, "She walks to the window.")
 	job.Input["filmed_by"] = FilmedBySelf
 	prompt, _ := buildWhenReady(t, b, job).Input["prompt"].(string)
-	for _, want := range []string{"They hold the phone themselves", "one continuous take with no cut", "chest up", "They say to the camera, word for word: {This is the living room.}"} {
+	for _, want := range []string{"They hold the phone themselves", "one continuous take with no cut", "chest up", "They say to the camera, in English only, word for word: {This is the living room.}"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("missing %q: %s", want, prompt)
 		}

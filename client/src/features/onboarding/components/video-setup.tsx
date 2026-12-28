@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
 import { FormStatus } from "@/features/auth/components/form-status";
+import { useIndustry } from "@/features/industry/industry-context";
 import { OptionSheet } from "@/features/new-video/components/option-sheet";
 import { useLoad } from "@/lib/hooks/use-load";
 
@@ -20,6 +21,7 @@ import "@/features/auth/auth.css";
  * the words already typed are still there afterwards.
  */
 export function VideoSetup({ start, hasPlaces, onClose, onDone }: { /** The page to open on, or null for the first one still missing. */ readonly start: VideoNeed | null; readonly hasPlaces: boolean; readonly onClose: () => void; readonly onDone: (skipped: boolean) => void }): ReactNode {
+  const { words } = useIndustry();
   const read = useLoad(getSetup, "video-setup");
   const [saved, setSaved] = useState<Setup | null>(null);
   const [at, setAt] = useState<VideoNeed | null>(start);
@@ -34,7 +36,7 @@ export function VideoSetup({ start, hasPlaces, onClose, onDone }: { /** The page
   }
 
   return (
-    <OptionSheet open title={screen === "you" ? "Add yourself" : "Add your property"} onClose={onClose}>
+    <OptionSheet open title={screen === "you" ? "Add yourself" : `Add your ${words.one}`} onClose={onClose}>
       <div className="bs-auth bs-auth-sheet">
         <div key={screen} className="bs-auth-column bs-setup bs-onb-step">
           {failed ? (

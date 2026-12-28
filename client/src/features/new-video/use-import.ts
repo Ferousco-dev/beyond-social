@@ -7,6 +7,7 @@ import { consentLibraryAsset, createLibraryAsset, createLibraryGroup, deleteLibr
 import { freeLabel } from "@/features/asset-library/labels";
 import { fileProblem, type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
 import { invalidateLibrary, readyLibrary } from "@/features/asset-library/use-library";
+import { useIndustry } from "@/features/industry/industry-context";
 import { MAX_FILES, propertyProblem, type HomeKind } from "@/features/onboarding/setup";
 import { inTurns } from "@/lib/in-turns";
 
@@ -31,6 +32,7 @@ const messageOf = (result: { readonly status: string; readonly message?: string 
  * is a file to put in it, so opening and closing the sheet leaves nothing behind.
  */
 export function useImport(taken: { readonly assets: readonly LibraryAsset[]; readonly groups: readonly LibraryGroup[] }, onSaved: (asset: LibraryAsset) => void, onRemoved: (id: string) => void) {
+  const { words } = useIndustry();
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [files, setFiles] = useState<readonly ImportedFile[]>([]);
@@ -62,7 +64,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
     typed.current.clear();
     labels.current = taken.assets.filter((asset) => asset.kind === "environment").map((asset) => asset.label);
     const homes = taken.groups.filter((other) => other.kind !== "person").length;
-    setName(freeLabel(`Property ${homes + 1}`, taken.groups.map((other) => other.name)));
+    setName(freeLabel(`${words.title} ${homes + 1}`, taken.groups.map((other) => other.name)));
     setAbout("");
     setFiles([]);
     setVoice(null);
@@ -226,7 +228,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
   /** Whether the asset has all that setup asks of a property. Says what is missing when it does not. */
   function complete(): boolean {
     const unnamed = (["photo", "video"] as const).find((kind) => filesOf(kind).some((file) => file.name.trim() === ""));
-    const missing = propertyProblem({ name, about, photos: filesOf("photo").length, unnamed });
+    const missing = propertyProblem({ one: words.one, name, about, photos: filesOf("photo").length, unnamed });
     setProblem(missing?.message ?? null);
     return missing === null;
   }

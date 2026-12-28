@@ -21,11 +21,12 @@ type SceneService interface {
 
 // sceneBody is one clip as the site asks for it, to be made or only shown.
 type sceneBody struct {
-	Prompt       string `json:"prompt"`
-	Seconds      int    `json:"seconds"`
-	AspectRatio  string `json:"aspect_ratio"`
-	Sound        bool   `json:"sound"`
-	NotifyEmail  bool   `json:"notify_email"`
+	Prompt      string `json:"prompt"`
+	Seconds     int    `json:"seconds"`
+	AspectRatio string `json:"aspect_ratio"`
+	Sound       bool   `json:"sound"`
+	NotifyEmail bool   `json:"notify_email"`
+	videoRest
 	ImageMediaID string `json:"image_media_id"`
 	// PersonMediaID is a photo of the person the user picked, kept in every shot.
 	PersonMediaID string `json:"person_media_id"`
@@ -124,6 +125,14 @@ func (a *App) createScene(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.consented(w, r, identity.UserID, req.files()) {
+		return
+	}
+	need := req.need()
+	need.Sound = req.Sound
+	for _, shot := range req.request().Scenes {
+		need.ClipSeconds += max(shot.Seconds, 0)
+	}
+	if !a.canPayFor(w, r, identity.UserID, need) {
 		return
 	}
 	job, isNew, err := a.deps.Scenes.Submit(r.Context(), identity.UserID, req.request(), r.Header.Get("Idempotency-Key"))

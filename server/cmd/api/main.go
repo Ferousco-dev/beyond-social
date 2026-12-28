@@ -128,6 +128,7 @@ func run() error {
 	apifyClient := apify.NewClientWithKey(vault.Key(secrets.NameApify))
 	fetcher := safenet.NewFetcher(45 * time.Second)
 	kieClient := kie.NewClientWithKey(vault.Key(secrets.NameKIE))
+	checker := providers.NewChecker()
 	geminiBase := ""
 	if fake := cfg.E2EFakeProviders; fake != "" {
 		// The end-to-end test stack: kie.ai, Apify and Gemini are a local fake, so nothing is generated or paid for.
@@ -135,6 +136,7 @@ func run() error {
 		apifyClient = apifyClient.WithBaseURL(fake + "/apify")
 		kieClient = kieClient.WithBaseURLs(fake+"/kie", fake+"/kie-upload")
 		geminiBase = fake + "/gemini"
+		checker.KIEBase = fake + "/kie"
 		fetcher = fetcher.WithTestMedia(fake).WithTestStorage(cfg.SupabaseURL)
 	}
 	if local := cfg.LocalStorageURL(); local != "" {
@@ -320,7 +322,9 @@ func run() error {
 	jobService.WithObserver(credits.NewSpendRecorder(jobBiller, spendStore)).WithObserver(alerts.NewJobWatch(alertSenders))
 
 	editorStore := database.NewEditorStore(pool)
+	videoFunds := newVideoFunds(pool, checker, vault.Key(secrets.NameKIE), generateService, spendStore, alertService)
 	longVideos := &longvideo.Service{
+		Funds:    videoFunds,
 		Store:    database.NewLongVideoStore(pool),
 		Scenes:   editorScenes{generate: generateService, credits: creditService, builder: clipBuilder},
 		Voices:   kietools.NewService(jobService),
@@ -397,6 +401,7 @@ func run() error {
 		LongPlans:              longplan.New(geminiClient).WithPictures(geminiClient, mediaService),
 		TalkingScenes:          kietools.NewTalkingScenes(jobService, transformProcessor.Fetcher, kietools.NewService(jobService)),
 		LongVideos:             longVideos,
+		Funds:                  videoFunds,
 		VoiceStates:            database.NewJobStore(pool).VoiceStates,
 		LongVoice:              func(ctx context.Context) bool { return mixer.Available() && ownVoices.On(ctx) },
 		Audit:                  database.NewAuditStore(pool),
@@ -427,7 +432,7 @@ func run() error {
 
 	sweeper := &credits.Sweeper{Open: creditStore, Jobs: jobBiller, Searches: searchBiller, Requests: credits.NewActionBiller(creditService, credits.ActionEditorAssist)}
 	monitor := &providers.Monitor{
-		Checker: providers.NewChecker(), Key: vault.Key, Alerts: alertService,
+		Checker: checker, Key: vault.Key, Alerts: alertService,
 		Snapshot:  creditStore.SaveSnapshot,
 		Clear:     alertService.Clear,
 		Threshold: func(ctx context.Context, key string) (int, bool, error) { return creditStore.Setting(ctx, key) },

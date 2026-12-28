@@ -78,6 +78,11 @@ func (s *OnboardingStore) SavePerson(ctx context.Context, userID, name, phone st
 	return id, setupErr(err)
 }
 
+func (s *OnboardingStore) SaveIndustry(ctx context.Context, userID, industry string) error {
+	_, err := s.pool.Exec(ctx, `update public.profiles set industry = $2 where id = $1`, userID, industry)
+	return err
+}
+
 func (s *OnboardingStore) SaveHome(ctx context.Context, userID, name, about string) (string, error) {
 	var id string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
