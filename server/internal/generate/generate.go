@@ -99,10 +99,6 @@ func KnownFilmedBy(by string) bool {
 	return by == "" || by == FilmedBySelf || by == FilmedByOther
 }
 
-// FilmedByOther is a clip filmed by someone else: the person is seen whole,
-// from a few steps away, for the whole clip.
-const FilmedByOther = "other"
-
 const (
 	// OnScreenPerson is the person talking to the camera in their own photo.
 	OnScreenPerson = "person"
