@@ -5,7 +5,14 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
-## English stays English, no half videos, ideas by industry, 28 Dec 2026 (local only)
+## "Make it shorter" shortens the video, 30 Dec 2026 (live)
+
+- Why: the client asked for a shorter video twice. Each time only the words were rewritten; the seconds and the price stayed the same.
+- Done: a typed change about length now sets the video's seconds, and the length and price on the page follow (RULE VIDEO-74). Undo puts the old length back.
+- Not changed: a video made of the person's own footage plays whole, so its length still cannot be changed there.
+- Not checked: not clicked through in a signed-in browser.
+
+## English stays English, no half videos, ideas by industry, 28 Dec 2026 (live)
 
 - Why: the client's living room clip said our English line in Chinese; the request never named a language. The same video lost part 1 because kie.ai ran out of credits half way.
 - Done: every clip with words now says which language they are spoken in (RULE VIDEO-70).
