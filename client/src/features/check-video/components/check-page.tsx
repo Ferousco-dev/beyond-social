@@ -29,6 +29,7 @@ import { useSavedValue } from "@/lib/hooks/use-saved-value";
 import { cn } from "@/lib/utils";
 
 import { type Copied } from "../copy-reference";
+import { lengthAsked } from "../length-asked";
 import { outOfCredits } from "../out-of-credits";
 import { removeLine, swapPicture, tooLong, totalSeconds, typedEdit, type CheckLine, type HandEdit } from "../lines";
 import { takeCheck, type AskReference, type CheckAsk } from "../saved";
@@ -155,7 +156,9 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     rewriting.current = true;
     setChanging(true);
     setChangeProblem(null);
-    const next = await rewrite({ values, lines: shown, assets, change, seconds: length, copied }).catch(() => null);
+    const asked = tour || wanted !== null ? null : lengthAsked(change, seconds, new Set(shown.map((line) => line.mediaId)).size);
+    if (asked !== null) setWanted(asked);
+    const next = await rewrite({ values, lines: shown, assets, change, seconds: asked ?? length, copied }).catch(() => null);
     rewriting.current = false;
     setChanging(false);
     setWanted(null);
