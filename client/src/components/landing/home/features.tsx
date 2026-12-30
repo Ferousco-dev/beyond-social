@@ -12,9 +12,9 @@ import { PHOTO, Photo, RealScreen, SCREEN } from "./frames";
  */
 
 const IDEAS = [
-  { src: PHOTO.livingRoom, face: PHOTO.tunde, kind: "Home tour", when: "Mon, 0:30", title: "Walk through the new 3-bed with me", lift: "+31%", platform: "tiktok" },
-  { src: PHOTO.talking, face: null, kind: "Tips", when: "Wed, 0:20", title: "3 things buyers forget to ask", lift: "+19%", platform: "instagram" },
-  { src: PHOTO.ringLight, face: null, kind: "Q and A", when: "Fri, 0:25", title: "Rent or buy this year? My answer", lift: "+12%", platform: "youtube" },
+  { src: PHOTO.livingRoom, focus: "object-[50%_70%]", kind: "Home tour", when: "Mon, 0:30", title: "Walk through the living room with me", lift: "+31%", platform: "tiktok" },
+  { src: PHOTO.talking, focus: "object-[50%_30%]", kind: "Tips", when: "Wed, 0:20", title: "3 things buyers forget to ask", lift: "+19%", platform: "instagram" },
+  { src: PHOTO.tunde, focus: "object-[50%_30%]", kind: "Q and A", when: "Fri, 0:25", title: "Rent or buy this year? My answer", lift: "+12%", platform: "youtube" },
 ] as const;
 
 function IdeasArt(): ReactNode {
@@ -36,12 +36,7 @@ function IdeasArt(): ReactNode {
           {IDEAS.map((idea) => (
             <div key={idea.title} className="overflow-hidden rounded-[12px] shadow-[0_0_0_1px_#ececef,0_4px_12px_-6px_rgb(0_0_0/0.12)]">
               <span className="relative block">
-                <Photo src={idea.src} sizes="220px" className="aspect-[16/10] w-full" />
-                {idea.face ? (
-                  <span className="absolute bottom-2 right-2 block size-11 overflow-hidden rounded-full shadow-[0_0_0_2px_#fff]">
-                    <Photo src={idea.face} sizes="44px" className="!absolute inset-0" />
-                  </span>
-                ) : null}
+                <Photo src={idea.src} sizes="220px" className="aspect-[16/10] w-full" imgClassName={idea.focus} />
                 <span className="absolute left-2 top-2 rounded-[6px] bg-white px-1.5 py-0.5 text-[11px] font-semibold">{idea.kind}</span>
                 <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-white">
                   <PlatformLogo platform={idea.platform} className="size-3.5" />
@@ -68,7 +63,7 @@ function IdeasArt(): ReactNode {
 function ScriptArt(): ReactNode {
   return (
     <div className="bs-ft-art" aria-hidden>
-      <RealScreen url="dashboard/new" src={SCREEN.script} />
+      <RealScreen url="dashboard/new" src={SCREEN.lines} />
     </div>
   );
 }
@@ -79,7 +74,7 @@ function EditArt(): ReactNode {
       <div className="bs-crop flex w-[600px]">
         <div className="relative w-[200px] shrink-0 bg-[#f4f4f5]">
           <span className="absolute left-1/2 top-6 block h-[300px] w-[170px] -translate-x-1/2 overflow-hidden rounded-[10px] bg-black">
-            <Photo src={PHOTO.ringLight} sizes="170px" className="!absolute inset-0" />
+            <Photo src={PHOTO.talking} sizes="170px" className="!absolute inset-0" />
           </span>
           <span className="absolute inset-x-0 top-[300px] flex justify-center">
             <span className="grid size-8 place-items-center rounded-full bg-white shadow-[0_2px_8px_rgb(0_0_0/0.15)]">
@@ -136,7 +131,7 @@ function chartPath(width: number, height: number, close: boolean): string {
 const STATS = [
   { label: "Views", value: "12.4K", lift: "+28%" },
   { label: "Likes", value: "1,180", lift: "+19%" },
-  { label: "Shares", value: "214", lift: "+9%" },
+  { label: "Comments", value: "214", lift: "+9%" },
 ] as const;
 
 function ResultsArt(): ReactNode {
@@ -149,9 +144,7 @@ function ResultsArt(): ReactNode {
             Last 7 days <ChevronDown className="size-3.5" />
           </span>
           <span className="ml-2 flex items-center gap-2">
-            {(["tiktok", "instagram", "youtube"] as const).map((platform) => (
-              <PlatformLogo key={platform} platform={platform} className="size-4" />
-            ))}
+            <PlatformLogo platform="youtube" className="size-4" />
           </span>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-3">
@@ -165,8 +158,15 @@ function ResultsArt(): ReactNode {
             </div>
           ))}
         </div>
-        <div className="mt-4 rounded-[12px] p-3 shadow-[0_0_0_1px_#ececef]">
-          <svg viewBox="0 0 540 110" className="h-[110px] w-full" preserveAspectRatio="none">
+        <div className="mt-3 flex items-center gap-3 rounded-[12px] p-2 shadow-[0_0_0_1px_#ececef]">
+          <Photo src={PHOTO.livingRoom} sizes="80px" className="h-[52px] w-[46px] rounded-[8px]" imgClassName="object-[50%_80%]" />
+          <span className="text-[14px] font-semibold">
+            Walk through the living room with me
+            <span className="block text-[12.5px] font-normal text-[#71717a]">Your best video this week, 6.1K views</span>
+          </span>
+        </div>
+        <div className="mt-3 rounded-[12px] px-3 pb-3 pt-2 shadow-[0_0_0_1px_#ececef]">
+          <svg viewBox="0 0 540 110" className="h-[84px] w-full" preserveAspectRatio="none">
             <defs>
               <linearGradient id="bs-ft-views" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0" stopColor="#0066ff" stopOpacity="0.22" />
@@ -197,7 +197,7 @@ const FEATURES: readonly Feature[] = [
   { title: "Ideas made for your business", body: "Every week you get a fresh list of video ideas, each with a hook, a script and a length. They come from your own best videos and from what people in your field are watching now, so you never start from a blank page.", art: <IdeasArt /> },
   { title: "A real video in one press", body: "Type one sentence or add a photo. You get a finished video with a person on screen, a natural voice, captions and music. Use your own face and voice, so it looks and sounds like you.", art: <ScriptArt /> },
   { title: "Edit by asking", body: "Want a different scene, new captions or calmer music? Type it the way you would tell an editor, and it is done. It remembers what you change, so the next video starts closer to your style.", art: <EditArt /> },
-  { title: "Post and see what worked", body: "Schedule each video to TikTok, Instagram and YouTube from one screen. After it posts, see the views, likes and shares side by side, and make more of what your viewers watch.", art: <ResultsArt /> },
+  { title: "Post and see what worked", body: "Schedule each video to TikTok, Instagram and YouTube from one screen. For YouTube, see the views, likes and comments on each one, then make more of what your viewers watch.", art: <ResultsArt /> },
 ];
 
 export function HomeFeatures(): ReactNode {

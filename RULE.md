@@ -62,6 +62,10 @@ The rules for everyone who works on Beyond Social: teammates and coding agents a
 - **UI-28** A video that stops offers "Try again". It says the cost first, makes only what is missing, and is a new purchase with fresh keys, saved before it is sent so a reload cannot pay twice (`core/long-retry.test.ts`).
 - **UI-29** New Video starts with the box, then "Use assets", "Reference video" and "Import your own" always in view, then "Plan my week" (client, 26 Dec 2026). No ready-made ideas. Shapes are called Portrait, Landscape and Square.
 - **UI-30** "Plan my week" is open to everyone from day one and is written from the places and products the person saved. Every idea can be made from their photos, in plain words. Held by `TestANewPersonIsPlannedFromWhatTheySaved`, `TestAWeekIsPlannedFromOwnPlacesNeverPeopleOrStrangers` and `TestIdeasAreOnesWeCanMakeFromPhotos`.
+- **UI-31** The homepage says who it is for in a moving strip under "Free to try", property agents first (client, 30 Dec 2026). It names kinds of business, never customers we don't have. It stops under a pointer and stands still for people who ask for less motion (`home-css.test.ts`).
+- **UI-32** The two Solution cards on the homepage show home walkthroughs with a person in them, and the texts under them are the same length (client, 30 Dec 2026). Held by `why.test.ts`.
+- **UI-33** The homepage says which problems we take away, the usual way beside ours: time, money, camera nerves, knowing what works (client, 30 Dec 2026). It names no price, because plans change, and promises only what the app does. Held by `relief.test.ts`.
+- **UI-34** Pictures in "How it works" and the feature cards show a person, walking through a home or talking to camera, from real clips (client, 30 Dec 2026). A person is shown in public only with their yes. Results are shown for YouTube only until other platforms share numbers. Held by `people-led.test.ts`.
 
 ## TEXT: Writing
 

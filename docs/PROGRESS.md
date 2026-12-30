@@ -5,6 +5,19 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## Client comments 2, one at a time, started 30 Dec 2026 (not live)
+
+- Source: the client's PDF "Beyond Social comments 2": 7 homepage, 13 dashboard, 2 assets page, and overall notes.
+- Done: homepage 1, a moving strip of the businesses we suit, under "Free to try. No card needed" (RULE UI-31).
+- Done: homepage 2, a new hero video: a property agent goes from one sentence to a captioned home tour, the schedule and the views. Same 51.8 seconds, 1920 wide instead of 1280. Recorded on the practice stack, no credits spent.
+- Before it goes live: the client's yes to showing the test agent's face, and to the faint watermark letters on the living room curtain.
+- Done: homepage 3, the headline is now the client's: "Real-looking videos, from just a prompt."
+- Done: homepage 4, the name under "Why we built Beyond Social" is now "Beyond Web Solutions (Singapore)".
+- Done: homepage 5, both Solution cards play a home walkthrough with a person in it, with a fuller text under each, the same length (RULE UI-32). Same clips as the hero, no credits spent, and the same yes needed from the client.
+- Done: homepage 6, a section after "Why Beyond Social" with the usual way beside ours: time, money, camera nerves, knowing what works, and posting every week (RULE UI-33). Written for every kind of business.
+- Done: homepage 7, every picture in "How it works" and the feature cards has a person showing a home or talking to camera, from our own clips (RULE UI-34). Two pictures are new stills of today's app. Results wording now says YouTube, the only platform that shares numbers today.
+- Homepage list finished. Next: dashboard 1, "Your week" ideas from the person's industry, with an example of how the video looks.
+
 ## "Make it shorter" shortens the video, 30 Dec 2026 (live)
 
 - Why: the client asked for a shorter video twice. Each time only the words were rewritten; the seconds and the price stayed the same.

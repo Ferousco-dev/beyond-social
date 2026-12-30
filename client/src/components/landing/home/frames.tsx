@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 const DIR = "/images/landing";
 
-/** Unsplash photos; credits are in public/images/landing/CREDITS.md. */
+/** Unsplash photos, never one of our users; sources are in public/images/landing/CREDITS.md. */
 export const PHOTO = {
   founder: `${DIR}/founder-serum.jpg`,
   founderTwo: `${DIR}/founder-serum-2.jpg`,
@@ -112,10 +112,9 @@ const SCREEN_DIR = "/images/landing";
 
 /** Stills cut from a recording of the real app. */
 export const SCREEN = {
-  newVideo: `${SCREEN_DIR}/screen-new-video.jpg`,
-  configure: `${SCREEN_DIR}/screen-configure.jpg`,
-  review: `${SCREEN_DIR}/screen-review.jpg`,
-  script: `${SCREEN_DIR}/screen-script.jpg`,
+  describe: `${SCREEN_DIR}/home-prompt.jpg`,
+  editor: `${SCREEN_DIR}/home-editor.jpg`,
+  lines: `${SCREEN_DIR}/home-lines.jpg`,
 } as const;
 
 /** A real screen of the app, shown in the Safari window. */

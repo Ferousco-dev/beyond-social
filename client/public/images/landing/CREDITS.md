@@ -28,3 +28,5 @@ The three `founder-serum` files are three crops of one photo.
 | avatar-amara.jpg | Vitaly Gariev | https://unsplash.com/photos/qhrhmDZ6DTY |
 | avatar-tunde.jpg | Bailey Burton | https://unsplash.com/photos/CG2sGX5b3xI |
 | ../auth-creator.jpg | Harrison Chang | https://unsplash.com/photos/YSWo1WzIlVg |
+
+The home-*.jpg pictures are screens of the app with stock photos in them. `brand/tour-kitchen-1` was made with Beyond Social from an Unsplash photo of a kitchen. None of our users is shown.

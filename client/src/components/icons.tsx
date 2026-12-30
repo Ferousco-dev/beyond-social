@@ -129,6 +129,18 @@ import {
   ZoomOutIcon,
   CornerDownLeftIcon,
   UserCircleIcon,
+  RealEstate01Icon,
+  ShoppingBag01Icon,
+  Restaurant01Icon,
+  Dumbbell01Icon,
+  ChairBarberIcon,
+  StethoscopeIcon,
+  Mortarboard01Icon,
+  UmbrellaIcon,
+  Car01Icon,
+  Megaphone01Icon,
+  PaintRollerIcon,
+  Hotel01Icon,
 } from "@hugeicons/core-free-icons";
 import { type ReactNode, type SVGProps } from "react";
 
@@ -289,3 +301,16 @@ export const LinkIcon = hugeicon(Link01Icon, "LinkIcon");
 export const ListBullets = hugeicon(LeftToRightListBulletIcon, "ListBullets");
 export const ListNumbers = hugeicon(LeftToRightListNumberIcon, "ListNumbers");
 export const QuoteMark = hugeicon(QuoteDownIcon, "QuoteMark");
+
+export const RealEstate = hugeicon(RealEstate01Icon, "RealEstate");
+export const ShoppingBag = hugeicon(ShoppingBag01Icon, "ShoppingBag");
+export const Restaurant = hugeicon(Restaurant01Icon, "Restaurant");
+export const Dumbbell = hugeicon(Dumbbell01Icon, "Dumbbell");
+export const SalonChair = hugeicon(ChairBarberIcon, "SalonChair");
+export const Stethoscope = hugeicon(StethoscopeIcon, "Stethoscope");
+export const GraduationCap = hugeicon(Mortarboard01Icon, "GraduationCap");
+export const Umbrella = hugeicon(UmbrellaIcon, "Umbrella");
+export const Car = hugeicon(Car01Icon, "Car");
+export const Megaphone = hugeicon(Megaphone01Icon, "Megaphone");
+export const PaintRoller = hugeicon(PaintRollerIcon, "PaintRoller");
+export const Hotel = hugeicon(Hotel01Icon, "Hotel");

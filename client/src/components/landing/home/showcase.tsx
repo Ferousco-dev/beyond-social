@@ -9,8 +9,8 @@ import { EditorScreen, SafariToolbar } from "../safari-editor";
  * Browsers keep both for a year, so a new video gets the next number in its
  * name. While HERO_VIDEO is null the window shows the editor as a still screen.
  */
-const HERO_VIDEO: string | null = "/brand/hero-tour-1.mp4";
-const HERO_POSTER = "/brand/hero-tour-1.jpg";
+const HERO_VIDEO: string | null = "/brand/hero-tour-3.mp4";
+const HERO_POSTER = "/brand/hero-tour-3.jpg";
 
 export function HeroShowcase(): ReactNode {
   return (
@@ -27,7 +27,7 @@ export function HeroShowcase(): ReactNode {
               loop
               playsInline
               preload="metadata"
-              aria-label="Beyond Social finding a trending video, writing the script from it and opening the editor"
+              aria-label="A property agent making a home tour in Beyond Social: the script, the finished video, the posts, the schedule and the views"
               className="-mb-px block aspect-[16/10] w-full bg-white object-cover object-top"
             />
           </div>

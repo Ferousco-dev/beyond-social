@@ -4,6 +4,7 @@ import { type ReactNode } from "react";
 import { ArrowRight, PlayCircle } from "@/components/icons";
 import { HERO } from "@/lib/marketing/landing";
 
+import { AudienceStrip } from "./audience-strip";
 import { HeroShowcase } from "./showcase";
 
 /**
@@ -37,6 +38,8 @@ export function HomeHero(): ReactNode {
         </div>
         <p className="mt-5 text-[13px] font-medium text-white/65">{HERO.note}</p>
       </div>
+
+      <AudienceStrip />
 
       <HeroShowcase />
     </section>

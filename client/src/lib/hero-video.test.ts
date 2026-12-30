@@ -19,3 +19,15 @@ test("the hero video is kept by the browser, under a name that changes with the 
   assert.match(config, /source: "\/brand\/hero-tour-:version\(\\\\d\+\)\.:kind\(mp4\|jpg\)"/);
   assert.match(config, /max-age=31536000, immutable/);
 });
+
+function widthOf(mp4: Buffer): number {
+  const track = mp4.indexOf("tkhd");
+  const size = mp4.readUInt32BE(track - 4);
+  return mp4.readUInt32BE(track - 4 + size - 8) / 65536;
+}
+
+test("the hero video is wide enough to look sharp on a large screen", () => {
+  const named = /HERO_VIDEO: string \| null = "(\/[^"]+)"/.exec(showcase);
+  const width = widthOf(readFileSync(new URL(`../../public${named?.[1]}`, import.meta.url)));
+  assert.ok(width >= 1920, `the hero video is ${width} px wide and will look blurry; record it at 1920 or more`);
+});
