@@ -3,6 +3,8 @@ export interface Copied {
   /** Our stored copy, played beside the lines. Only short, blurred pieces of it are sent, for the movement. Absent for YouTube, which gives no file. */
   readonly mediaId?: string;
   readonly seconds: number;
+  /** Who films it: the person themselves, or someone else. Absent when nobody is seen. */
+  readonly filmedLike?: "self" | "reference";
   /** How it feels: the energy, the camera and how the person carries themselves. Absent on videos saved before it was kept. */
   readonly vibe?: string;
   readonly scenes: readonly { readonly start: number; readonly end: number; readonly moves: string; readonly presenter: string }[];
@@ -100,6 +102,16 @@ export function filmedLike(name: string, piece: Piece | undefined, talking: bool
   const moves = piece?.moves ? `${talking ? "The camera moves like this" : "The reference moves like this, so go the same way but small and slow, from where this photo was taken"}: ${piece.moves}.` : "";
   const acts = talking && piece?.presenter ? `The person moves like this: ${piece.presenter}.` : "";
   return [name, moves, acts].filter(Boolean).join(". ").replaceAll("..", ".");
+}
+
+const SELFIE = /\bselfie\b|arm['’]?s[ -]length|\b(?:holds?|holding) (?:the|a|their|her|his|own) (?:own )?(?:phone|camera|smartphone)\b/iu;
+
+/** Who films a reference. Videos watched before this was asked are read from how their camera was described. */
+export function filmedLikeOf(watched: { readonly filmedBy: "self" | "other" | ""; readonly cameraStyle: string; readonly scenes: readonly { readonly shot: string; readonly camera: string; readonly presenter: string }[] }): "self" | "reference" | undefined {
+  const seen = watched.scenes.filter((scene) => onCamera(scene.presenter) !== "");
+  if (watched.filmedBy !== "") return watched.filmedBy === "self" ? "self" : "reference";
+  if (seen.length === 0) return undefined;
+  return SELFIE.test([watched.cameraStyle, ...seen.flatMap((scene) => [scene.shot, scene.camera, scene.presenter])].join(". ")) ? "self" : "reference";
 }
 
 /** How a watched video feels, for whoever directs the new one. */

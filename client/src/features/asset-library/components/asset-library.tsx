@@ -3,20 +3,16 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState, type ReactNode } from "react";
 
-import { Film, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
+import { Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
 import { EmptyScreen } from "@/components/ui/empty-art";
 import { useIndustry } from "@/features/industry/industry-context";
-import { ReferenceSheet } from "@/features/new-video/components/reference-sheet";
-import { referenceVideoUrl } from "@/features/new-video/copy-actions";
-import { savedReference, useReference } from "@/features/new-video/use-reference";
-import { useLoad } from "@/lib/hooks/use-load";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
-import { referenceOf, shelvesOf } from "../cards";
+import { shelvesOf } from "../cards";
 import { fixCard, rememberSwap, type Fix, type FixKind } from "../fix";
 import { freeLabel } from "../labels";
-import { fileProblem, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAsset, type LibraryGroup, type SavedReference } from "../types";
+import { fileProblem, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAsset, type LibraryGroup } from "../types";
 import { useAssetLibrary, type ShownAsset } from "../use-asset-library";
 import { AddAssetPanel } from "./add-asset-panel";
 import { AssetTile } from "./asset-tile";
@@ -25,7 +21,6 @@ import { GroupNotesForm } from "./group-notes";
 import { ConsentCheck } from "./consent-check";
 import { GroupVideoButton } from "./group-video-start";
 import { UNSORTED_ID } from "@/features/new-video/start-video";
-import { ReferenceTile } from "./reference-tile";
 
 const ADD = "flex size-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-primary/10 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-cloud";
@@ -36,7 +31,7 @@ const UNSORTED = "unsorted-heading";
 
 /**
  * Everything saved, in two places. People holds every face and voice.
- * Properties holds one card each, with its photos, videos, reference and
+ * Properties holds one card each, with its photos, videos and
  * notes. A photo no property holds is shown beside them until it is moved.
  */
 export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "" }: { initial: readonly LibraryAsset[]; initialGroups?: readonly LibraryGroup[]; /** The first name of whoever is signed in. */ name?: string; /** A file a video was refused for, to be changed here. */ fix?: Fix | null }) {
@@ -207,11 +202,6 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
                 tile={tile}
                 onRename={(name) => void library.renameGroup(group, name)}
                 onNote={(about) => void library.noteGroup(group, about)}
-                reference={referenceOf(groups, group.id)}
-                onReference={(reference) => library.saveReference(group.id, reference)}
-                onReferenceOff={(shared) => void (shared ? library.shareReference(group, false) : library.removeReference(group))}
-                onReferenceDelete={(shared) => void library.removeReference(shared && setup ? setup : group)}
-                onMyReference={setup?.reference && !group.shared_reference ? () => void library.shareReference(group, true) : null}
                 onDelete={() => library.removeGroup(group)}
                 onAdd={(chosen) => addPlaces(group.id, chosen)}
               />
@@ -237,7 +227,7 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
 }
 
 /** Pictures side by side with the add button next to the last one, and sounds under them. */
-function Tiles({ items, tile, add, reference }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode; reference?: ReactNode }): ReactNode {
+function Tiles({ items, tile, add }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode }): ReactNode {
   const sounds = items.filter((asset) => asset.file_kind === "audio");
   const pictures = items.filter((asset) => asset.file_kind !== "audio").sort((a, b) => Number(b.kind === "face") - Number(a.kind === "face"));
   return (
@@ -248,17 +238,16 @@ function Tiles({ items, tile, add, reference }: { items: readonly ShownAsset[]; 
           {add}
         </div>
       ) : null}
-      {sounds.length > 0 || reference ? (
+      {sounds.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {sounds.map(tile)}
-          {reference}
         </ul>
       ) : null}
     </div>
   );
 }
 
-/** One property: its name, its photos and videos, the video it follows, and its notes. */
+/** One property: its name, its photos and videos, and its notes. */
 function GroupSection({
   group,
   items,
@@ -267,11 +256,6 @@ function GroupSection({
   onAdd,
   onRename,
   onNote,
-  reference,
-  onReference,
-  onReferenceOff,
-  onReferenceDelete,
-  onMyReference,
   onDelete,
 }: {
   group: LibraryGroup;
@@ -282,29 +266,11 @@ function GroupSection({
   onAdd: (files: readonly File[]) => void;
   onRename: (name: string) => void;
   onNote: (about: string) => void;
-  /** The video its movement follows, its own or the shared one. */
-  reference: ReturnType<typeof referenceOf>;
-  onReference: (reference: SavedReference) => Promise<void>;
-  onReferenceOff: (shared: boolean) => void;
-  onReferenceDelete: (shared: boolean) => void;
-  /** Puts the shared reference back on. Null when it is on already, or there is none. */
-  onMyReference: (() => void) | null;
   onDelete: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [noting, setNoting] = useState(false);
   const headingId = `group-${group.id}`;
-  const [sheet, setSheet] = useState<"watch" | "add" | null>(null);
-  const adding = useReference(({ key, url, mediaId }) => {
-    void onReference({ key, url, ...(mediaId ? { media_id: mediaId } : {}) }).then(() => {
-      adding.clear();
-      setSheet(null);
-    });
-  });
-  const mediaId = sheet === "watch" ? (reference?.reference.media_id ?? null) : null;
-  const playable = useLoad(() => referenceVideoUrl(mediaId ?? ""), mediaId);
-  const saving = adding.reference ? { ...adding.reference, loading: true } : null;
-  const follows = saving ?? (reference ? savedReference(reference.reference, playable.status === "done" ? playable.value : null) : null);
 
   return (
     <article aria-labelledby={renaming ? undefined : headingId} aria-label={renaming ? group.name : undefined} className={CARD}>
@@ -353,18 +319,6 @@ function GroupSection({
       <Tiles
         items={items}
         tile={tile}
-        reference={
-          follows ? (
-            <ReferenceTile
-              reference={follows}
-              shared={reference?.shared ?? false}
-              onWatch={() => setSheet(saving ? "add" : "watch")}
-              onAnother={() => setSheet("add")}
-              onTakeOff={() => onReferenceOff(reference?.shared ?? false)}
-              onDelete={() => onReferenceDelete(reference?.shared ?? false)}
-            />
-          ) : null
-        }
         add={
           <label className={ADD}>
             <Plus className="size-5" aria-hidden />
@@ -383,26 +337,6 @@ function GroupSection({
           </label>
         }
       />
-      <ReferenceSheet open={sheet !== null} reference={sheet === "add" ? saving : follows} onLink={adding.addLink} onClose={() => setSheet(null)} />
-      {adding.problem ? (
-        <p role="alert" className="text-sm text-destructive">
-          {adding.problem}
-        </p>
-      ) : null}
-      {follows ? null : (
-        <div className="flex flex-wrap gap-2">
-          {onMyReference ? (
-            <button type="button" onClick={onMyReference} className="btn btn-secondary btn-md">
-              <Film aria-hidden />
-              Use my reference
-            </button>
-          ) : null}
-          <button type="button" onClick={() => setSheet("add")} className="btn btn-secondary btn-md">
-            <Plus aria-hidden />
-            Add a reference
-          </button>
-        </div>
-      )}
       {noting ? (
         <GroupNotesForm name={group.name} initial={group.about} onSave={onNote} onClose={() => setNoting(false)} />
       ) : (

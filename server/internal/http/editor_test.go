@@ -139,8 +139,7 @@ func (f fakeTranscriber) Transcribe(context.Context, string) ([]editor.Word, err
 
 func TestEditorTranscribe(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
-	biller := &fakeBiller{}
-	h.deps.Transcriber, h.deps.CaptionBiller = fakeTranscriber{}, biller
+	h.deps.Transcriber = fakeTranscriber{}
 	h.rebuild()
 	a := h.token(t, alice)
 	body := `{"url":"https://cdn.example/v.mp4"}`
@@ -160,13 +159,24 @@ func TestEditorTranscribe(t *testing.T) {
 	for err, want := range map[error]int{editor.ErrUnusable: http.StatusUnprocessableEntity, editor.ErrTooLarge: http.StatusRequestEntityTooLarge} {
 		h.deps.Transcriber = fakeTranscriber{err: err}
 		h.rebuild()
-		before := len(biller.closed)
 		if res := send(h, http.MethodPost, "/api/v1/editor/transcribe", a, body); res.Code != want {
 			t.Errorf("%v: %d", err, res.Code)
 		}
-		if biller.closed[len(biller.closed)-1] || len(biller.closed) != before+1 {
-			t.Errorf("%v was charged", err)
+	}
+}
+
+func TestFreeCaptionsHaveAnHourlyLimit(t *testing.T) {
+	h := newHarness(t, &fakeRepo{}, fakePinger{})
+	h.deps.Transcriber = fakeTranscriber{}
+	h.rebuild()
+	a := h.token(t, alice)
+	for i := range captionsPerHour {
+		if res := send(h, http.MethodPost, "/api/v1/editor/transcribe", a, `{"url":"https://cdn.example/v.mp4"}`); res.Code != http.StatusOK {
+			t.Fatalf("captions %d: %d %s", i+1, res.Code, res.Body)
 		}
+	}
+	if res := send(h, http.MethodPost, "/api/v1/editor/transcribe", a, `{"url":"https://cdn.example/v.mp4"}`); res.Code != http.StatusTooManyRequests {
+		t.Fatalf("past the limit: %d", res.Code)
 	}
 }
 
@@ -355,16 +365,12 @@ func (silentTranscriber) Transcribe(context.Context, string) ([]editor.Word, err
 	return nil, nil
 }
 
-func TestCaptionsAreFreeWhenNobodySpeaks(t *testing.T) {
+func TestCaptionsSayWhenNobodySpeaks(t *testing.T) {
 	h := newHarness(t, &fakeRepo{}, fakePinger{})
-	biller := &fakeBiller{}
-	h.deps.Transcriber, h.deps.CaptionBiller = silentTranscriber{}, biller
+	h.deps.Transcriber = silentTranscriber{}
 	h.rebuild()
 	res := send(h, http.MethodPost, "/api/v1/editor/transcribe", h.token(t, alice), `{"url":"https://cdn.example/v.mp4"}`)
 	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"words":[]`) {
 		t.Fatalf("silence: %d %s", res.Code, res.Body)
-	}
-	if len(biller.closed) != 1 || biller.closed[0] {
-		t.Fatalf("a video with no speech was charged: %v", biller.closed)
 	}
 }

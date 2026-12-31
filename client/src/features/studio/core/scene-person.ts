@@ -20,7 +20,12 @@ export interface SceneLook {
   /** What the clip shows when it was checked before it was made. */
   readonly onScreen?: "person" | "place";
   /** Who held the phone in it, kept when it is made again. */
-  readonly filmedBy?: "self" | "other";
+  readonly filmedBy?: "self" | "other" | "reference";
+  /** What the words are said in, the same as in the rest of the video. */
+  readonly language?: string;
+  /** How it was filmed and how they talked, in the words the person typed for it. */
+  readonly camera?: string;
+  readonly manner?: string;
 }
 
 /** The picture this video was made from: the video's own, or else its first part's. */
@@ -58,6 +63,12 @@ export function personChoices(
   });
 }
 
+/** The language this video is spoken in, when it was picked. */
+function languageOfVideo(generation: Project["generation"]): { readonly language?: string } {
+  const language = generation?.parts?.find((part) => part.language)?.language;
+  return language ? { language } : {};
+}
+
 /**
  * What to send for the picked person. The video's description of its person
  * goes along unless someone else was picked: then it would describe the wrong face.
@@ -77,6 +88,7 @@ export function sceneLook(
     ...shown,
     ...(samePerson && look && !set ? { look } : {}),
     ...(generation?.aspectRatio ? { aspectRatio: generation.aspectRatio } : {}),
+    ...languageOfVideo(generation),
   };
 }
 
@@ -96,7 +108,7 @@ export function pictureChoices(
   });
 }
 
-type Part = NonNullable<NonNullable<Project["generation"]>["parts"]>[number];
+export type Part = NonNullable<NonNullable<Project["generation"]>["parts"]>[number];
 
 /** The part of the video a clip on the timeline was made as, found by the file it plays. */
 export function partBehind(project: Project | null | undefined, itemId: string | undefined): Part | undefined {
@@ -132,5 +144,72 @@ export function remakeLook(project: Project | null | undefined, itemId: string |
     ...(part.placeMediaIds && part.placeMediaIds.length > 0 ? { placeMediaIds: part.placeMediaIds } : {}),
     ...(part.onScreen ? { onScreen: part.onScreen } : {}),
     ...(part.filmedBy ? { filmedBy: part.filmedBy } : {}),
+    ...(part.camera ? { camera: part.camera } : {}),
+    ...(part.manner ? { manner: part.manner } : {}),
+  };
+}
+
+interface Saved {
+  readonly kind: string;
+  readonly file_kind: string;
+  readonly media_id: string;
+  readonly group_id?: string | null;
+  readonly consent_at?: string | null;
+}
+
+/** The saved recording of a person: the one kept with their photo, or else the one saved at setup. */
+export function savedVoice(assets: readonly Saved[], groups: readonly { readonly id: string; readonly kind: string }[], personMediaId: string): string | undefined {
+  const face = assets.find((asset) => asset.media_id === personMediaId && asset.kind === "face");
+  if (!face) return undefined;
+  const voices = assets.filter((asset) => asset.kind === "voice" && asset.file_kind === "audio" && Boolean(asset.consent_at));
+  const setup = groups.find((group) => group.kind === "person")?.id;
+  const theirs = voices.find((voice) => Boolean(face.group_id) && voice.group_id === face.group_id);
+  return (theirs ?? (face.group_id === setup || !face.group_id ? voices.find((voice) => voice.group_id === setup) : undefined))?.media_id;
+}
+
+/** The latest clip in this video where that person is seen, which a new clip of them matches. */
+function lastSeen(project: Project | null | undefined, personMediaId: string): Part | undefined {
+  return [...(project?.generation?.parts ?? [])].reverse().find((part) => part.personMediaId === personMediaId && part.onScreen !== "place" && part.sourceSeconds === undefined);
+}
+
+/** The picture of the place a talking clip is set in unless another is picked. */
+export function roomBehind(project: Project | null | undefined, itemId: string | undefined, personMediaId: string): string | undefined {
+  const part = partBehind(project, itemId) ?? lastSeen(project, personMediaId);
+  const room = part?.imageMediaId ?? part?.placeMediaIds?.[0];
+  return room === personMediaId ? undefined : room;
+}
+
+/**
+ * What to send for a clip in which someone talks. The person is sent as the
+ * person and never only as a picture, so they are the one speaking, in their
+ * own voice when one is saved, in the same place as before unless another is
+ * picked. Without this the clip came back silent, or in a stranger's voice.
+ */
+export function talkingLook(
+  project: Project | null | undefined,
+  scene: { readonly replaces?: string; readonly onCamera?: boolean },
+  personMediaId: string,
+  pictureMediaId: string,
+  voiceMediaId: string | undefined,
+): SceneLook {
+  const base = remakeLook(project, scene.replaces, personMediaId, pictureMediaId);
+  if (personMediaId === "") return base;
+  const before = partBehind(project, scene.replaces) ?? lastSeen(project, personMediaId);
+  const same = before?.personMediaId === personMediaId;
+  const place = pictureMediaId || roomBehind(project, scene.replaces, personMediaId);
+  const heardOnly = scene.onCamera !== true && before?.onScreen === "place" && place !== undefined && place !== "";
+  const voice = (same ? before?.personVoiceMediaId : undefined) ?? voiceMediaId;
+  const { camera, manner, filmedBy, placeMediaIds, ...rest } = base;
+  const keep = same && (before?.onScreen === "place") === heardOnly;
+  return {
+    ...rest,
+    imageMediaId: place || personMediaId,
+    personMediaId,
+    ...(placeMediaIds ? { placeMediaIds } : {}),
+    ...(voice ? { voiceMediaId: voice } : {}),
+    onScreen: heardOnly ? "place" : "person",
+    ...(keep && camera ? { camera } : {}),
+    ...(keep && !heardOnly && manner ? { manner } : {}),
+    ...(!heardOnly && (filmedBy ?? (same ? before?.filmedBy : undefined)) ? { filmedBy: filmedBy ?? before?.filmedBy } : {}),
   };
 }

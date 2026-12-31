@@ -13,16 +13,14 @@ import { type LibraryAsset, type LibraryGroup } from "@/features/asset-library/t
 import { invalidateLibrary, readyLibrary, startLibrary, useLibrary } from "@/features/asset-library/use-library";
 import { clearDraft } from "@/features/generate-form/draft";
 import { VideoSetup } from "@/features/onboarding/components/video-setup";
-import { useLoad } from "@/lib/hooks/use-load";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
 import { AVATAR_PACK_KEY, OWN_IDEA_KEY, QUICK_KEY } from "../handoff";
-import { assetReference, boxStart, filledFrom, followAsset, onlyTheirVoice, goesOnAfterSetup, offered, peopleIn, startCard, togglePick, UNSORTED_ID, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxReference } from "../start-video";
+import { boxStart, filledFrom, followAsset, onlyTheirVoice, goesOnAfterSetup, offered, peopleIn, startCard, togglePick, UNSORTED_ID, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxReference } from "../start-video";
 import { type BoxIdea } from "../ideas";
 import { useImport } from "../use-import";
-import { referenceVideoUrl } from "../copy-actions";
-import { savedReference, useReference } from "../use-reference";
+import { useReference } from "../use-reference";
 import { type WeekPlan } from "../week-plan-actions";
 import { AssetPicker } from "./asset-picker";
 import { ImportSheet } from "./import-sheet";
@@ -39,7 +37,7 @@ import { WeekIdeas } from "./week-plan";
 
 const MAKE_VIDEO = "/dashboard/videos/new" as Route;
 /** The photos no asset holds, offered like an asset so they can be ticked. */
-const UNSORTED: LibraryGroup = { id: UNSORTED_ID, name: "More photos", kind: "", about: "", shared_voice: false, reference: null, shared_reference: false, created_at: "" };
+const UNSORTED: LibraryGroup = { id: UNSORTED_ID, name: "More photos", kind: "", about: "", shared_voice: false, created_at: "" };
 const cardsFrom = (groups: readonly LibraryGroup[], assets: readonly LibraryAsset[]) => offered(cardsOf(groups, [...assets].reverse()), [...assets].reverse(), UNSORTED);
 const namesOf = (cards: ReturnType<typeof cardsFrom>, shown: readonly LibraryAsset[]): string[] =>
   cards.filter((card) => card.group.id !== UNSORTED_ID && card.items.some((item) => item.kind === "environment" && shown.some((other) => other.id === item.id))).map((card) => card.group.name);
@@ -64,8 +62,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
   const [askedVoice, setAskedVoice] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { reference: added, problem: referenceProblem, addLink, clear } = useReference();
-  const [leftOut, setLeftOut] = useState<string | null>(null);
+  const { reference, problem: referenceProblem, addLink, clear } = useReference();
 
   useOnMount(() => {
     router.prefetch(MAKE_VIDEO);
@@ -76,10 +73,6 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
   const first = startCard(cards, initialAsset);
   const files: LibraryAsset[] = library.status === "ready" ? withOwnVoices(library.assets) : [];
   const picked = chosen ? chosen.flatMap((item) => files.find((file) => file.id === item.id) ?? []) : first ? filledFrom(first.items, files) : [];
-  const onAsset = library.status === "ready" ? assetReference(picked, cards, library.groups) : null;
-  const follows = added || onAsset?.key === leftOut ? null : onAsset;
-  const savedUrl = useLoad(() => referenceVideoUrl(follows?.media_id ?? ""), follows?.media_id ?? null);
-  const reference = added ?? (follows ? savedReference(follows, savedUrl.status === "done" ? savedUrl.value : null) : null);
   const names = namesOf(cards, picked);
   const shownItems = picked.some((item) => item.kind === "environment") ? picked : (first ?? cards[0])?.items ?? [];
   const shownPlaces = usable(shownItems).filter((item) => item.kind === "environment");
@@ -94,7 +87,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
   const hasPlaces = usable(files).some((item) => item.kind === "environment");
   const needsProperty = library.status === "ready" && !hasPlaces;
   const uploading = own.sending || (reference !== null && reference.url === "" && reference.loading);
-  const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || added !== null);
+  const ready = !opening && !uploading && library.status !== "loading" && (wish.trim() !== "" || reference !== null);
   const hasPicks = picked.length > 0 || reference !== null;
   const shownProblem = problem ?? referenceProblem;
 
@@ -157,8 +150,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
     setChosen(next);
     const shown = next.filter((item) => item.kind === "environment");
     if (!goesOnAfterSetup(openedBy, next)) return;
-    const onNext = assetReference(next, fresh, now.groups);
-    make(next, namesOf(fresh, shown), added ?? (onNext ? savedReference(onNext, null) : null));
+    make(next, namesOf(fresh, shown), reference);
   }
 
   function send(): void {
@@ -230,10 +222,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
             onVoice={() => setSheet("voice")}
             onOpenReference={() => setSheet("reference")}
             onRemove={(item) => pick(picked.filter((other) => other.id !== item.id))}
-            onRemoveReference={() => {
-              clear();
-              if (onAsset) setLeftOut(onAsset.key);
-            }}
+            onRemoveReference={() => clear()}
           />
         ) : library.status === "loading" ? (
           <PickedWaiting />
@@ -310,7 +299,7 @@ export function VideoBox({ name = "", initialAsset, initialLink, week, saved }: 
       {sheet === "setup" || sheet === "property" || sheet === "you" ? <VideoSetup start={sheet === "setup" ? null : sheet} hasPlaces={hasPlaces} onClose={() => setSheet(null)} onDone={(left) => void afterSetup(left)} /> : null}
       <PersonSheet open={sheet === "person" || sheet === "person-then-make"} people={peopleIn(files)} onPick={pickPerson} onClose={() => setSheet(null)} />
       <VoiceSheet open={sheet === "voice" || sheet === "voice-then-make"} voices={usable(files).filter((item) => item.kind === "voice")} onPick={pickVoice} onAdd={() => openImport(true)} onClose={() => setSheet(null)} />
-      <ImportSheet open={sheet === "import"} work={own} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} face={picked.find((item) => item.kind === "face") ?? null} faces={peopleIn(files)} voices={usable(files).filter((item) => item.kind === "voice")} onPick={(asset) => setChosen(withSaved(picked, asset, files))} onClose={() => setSheet(null)} />
+      <ImportSheet open={sheet === "import"} work={own} reference={reference} referenceProblem={referenceProblem} onLink={addLink} onRemoveReference={() => clear()} name={name} voice={picked.find((item) => item.kind === "voice") ?? null} face={picked.find((item) => item.kind === "face") ?? null} faces={peopleIn(files)} voices={usable(files).filter((item) => item.kind === "voice")} onPick={(asset) => setChosen(withSaved(picked, asset, files))} onClose={() => setSheet(null)} />
       <ReferenceSheet
         open={sheet === "reference"}
         reference={reference}

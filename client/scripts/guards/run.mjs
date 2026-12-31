@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BANNED, countBanned, initialBaseline, overBaseline, tighten } from "./ratchet.mjs";
-import { RULES, appPaths, clientValueImports, routeExists, secretFormsWithoutPost } from "./rules.mjs";
+import { RULES, appPaths, clientValueImports, fieldsBesidePills, routeExists, secretFormsWithoutPost } from "./rules.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 
@@ -42,6 +42,9 @@ for (const [file, source] of sources) {
   const lines = source.split("\n");
   for (const line of secretFormsWithoutPost(source)) {
     if (!allowed(lines, line - 1, "secret-forms-post")) findings.push(`${rel(file)}:${line}  secret-forms-post: a form with a password or key needs method="post", or the browser can put it in the address.`);
+  }
+  for (const line of fieldsBesidePills(source)) {
+    if (!allowed(lines, line - 1, "field-beside-pill")) findings.push(`${rel(file)}:${line}  field-beside-pill: the field and its button do not line up. Hold both in one pill, as in starter-row.tsx.`);
   }
 }
 

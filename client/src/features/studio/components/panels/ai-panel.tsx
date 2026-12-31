@@ -18,16 +18,16 @@ import { SceneCard } from "./scene-card";
 const SUGGESTIONS = [
   "Watch my clip and tell me what happens",
   "Add the next scene",
+  "Add a clip of me talking to the camera",
   "Add a title at the start",
   "Cut the clip in half at the playhead",
-  "Speed up the clip to 1.5x",
 ];
 
 /** Brings the end of the chat into view. The end marker is keyed by the message count, so it runs when a message arrives. */
 const scrollIntoView = (node: HTMLLIElement | null): void => node?.scrollIntoView({ block: "end" });
 
 export function AiPanel() {
-  const { messages, busy, error, errorCode, send, confirmScene, dismissScene, confirmRemember, dismissRemember, confirmWatch, dismissWatch, stop } = useAssistant();
+  const { messages, busy, error, errorCode, send, editScene, confirmScene, dismissScene, confirmRemember, dismissRemember, confirmWatch, dismissWatch, stop } = useAssistant();
   const [draft, setDraft] = useState("");
   const messagePrice = usePrice("editor_assist");
   // An AI change can be undone only while it is still the latest edit.
@@ -67,7 +67,7 @@ export function AiPanel() {
             {messages.map((m) => (
               <li key={m.id} className={cn("flex", m.role === "user" && "justify-end")}>
                 {m.scene ? (
-                  <SceneCard scene={m.scene} onConfirm={(look) => void confirmScene(m.id, look)} onDismiss={() => dismissScene(m.id)} />
+                  <SceneCard scene={m.scene} onEdit={(words) => void editScene(m.id, words)} onConfirm={(look) => void confirmScene(m.id, look)} onDismiss={() => dismissScene(m.id)} />
                 ) : m.watch ? (
                   <WatchCard proposal={m.watch} onWatch={() => void confirmWatch(m.id)} onDismiss={() => dismissWatch(m.id)} />
                 ) : m.remember ? (

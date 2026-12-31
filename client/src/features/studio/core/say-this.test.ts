@@ -32,8 +32,8 @@ test("changing one caption remakes the clip under it, saying every caption over 
   assert.ok(request.ok);
   assert.equal(request.value.replaces, "living");
   assert.equal(request.value.seconds, 8);
-  assert.match(request.value.prompt, /Says: Welcome to this home It has three bedrooms$/u);
-  assert.doesNotMatch(request.value.prompt, /kitchen/u, "the next clip's words are not said in this one");
+  assert.equal(request.value.says, "Welcome to this home It has three bedrooms");
+  assert.doesNotMatch(request.value.says, /kitchen/u, "the next clip's words are not said in this one");
 });
 
 test("a clip longer than one generation is made as the longest one allowed", () => {

@@ -95,6 +95,12 @@ type Part struct {
 	// FilmedBy is who holds the phone where the person is seen: generate.FilmedBySelf,
 	// generate.FilmedByOther, or empty to leave it to the shot.
 	FilmedBy string `json:"filmed_by,omitempty"`
+	// Language is what the words are said in, or empty to read it from them.
+	Language string `json:"language,omitempty"`
+	// Camera and Manner are the person's own words for how this part is filmed
+	// and how they talk in it, or empty for ours.
+	Camera string `json:"camera,omitempty"`
+	Manner string `json:"manner,omitempty"`
 	// ReferenceMediaID is the video whose movement this part follows, and
 	// ReferenceStart is where in it the part's short piece begins.
 	ReferenceMediaID string  `json:"reference_media_id,omitempty"`

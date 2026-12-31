@@ -1,5 +1,3 @@
-import type { SavedReference } from "./types.ts";
-
 interface Filed {
   readonly kind: string;
   readonly group_id?: string | null;
@@ -10,21 +8,6 @@ interface Group {
   readonly id: string;
   readonly kind: string;
   readonly shared_voice?: boolean;
-}
-
-interface Referenced {
-  readonly id: string;
-  readonly kind: string;
-  readonly reference: SavedReference | null;
-  readonly shared_reference: boolean;
-}
-
-/** The video an asset's movement follows: its own, else the shared one unless it was taken off here. */
-export function referenceOf(groups: readonly Referenced[], id: string): { readonly reference: SavedReference; readonly shared: boolean } | null {
-  const group = groups.find((other) => other.id === id);
-  if (group?.reference) return { reference: group.reference, shared: false };
-  const shared = groups.find((other) => other.kind === "person")?.reference;
-  return shared && group?.shared_reference ? { reference: shared, shared: true } : null;
 }
 
 const isPerson = (file: Filed): boolean => file.kind === "face" || file.kind === "voice";

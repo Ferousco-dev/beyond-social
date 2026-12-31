@@ -336,6 +336,9 @@ func (s *Service) start(ctx context.Context, v Video, p *Part) error {
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
 		FilmedBy:      p.FilmedBy,
+		Language:      p.Language,
+		Camera:        p.Camera,
+		Manner:        p.Manner,
 
 		ReferenceMediaID: p.ReferenceMediaID,
 		ReferenceStart:   p.ReferenceStart,
@@ -369,6 +372,9 @@ func (s *Service) startSpoken(ctx context.Context, v Video, p *Part) error {
 		Look:          lookOf(v),
 		OnScreen:      p.OnScreen,
 		FilmedBy:      p.FilmedBy,
+		Language:      p.Language,
+		Camera:        p.Camera,
+		Manner:        p.Manner,
 
 		ReferenceMediaID: p.ReferenceMediaID,
 		ReferenceStart:   p.ReferenceStart,
@@ -788,7 +794,17 @@ func validate(v *Video) error {
 			p.OnScreen = ""
 		}
 		if p.OnScreen != generate.OnScreenPerson {
-			p.ReferenceMediaID, p.FilmedBy = "", ""
+			p.ReferenceMediaID, p.FilmedBy, p.Manner = "", "", ""
+		}
+		if p.OnScreen == "" {
+			p.Camera = ""
+		}
+		p.Camera, p.Manner = generate.OwnWords(p.Camera), generate.OwnWords(p.Manner)
+		if utf8.RuneCountInString(p.Camera) > generate.MaxWayRunes || utf8.RuneCountInString(p.Manner) > generate.MaxWayRunes {
+			return fmt.Errorf("%w: a part's camera or way of talking is too long", ErrInvalid)
+		}
+		if !generate.KnownLanguage(p.Language) {
+			return fmt.Errorf("%w: a part's language is a short name", ErrInvalid)
 		}
 		if !generate.KnownFilmedBy(p.FilmedBy) {
 			return fmt.Errorf("%w: a part is filmed by the person or by someone else", ErrInvalid)

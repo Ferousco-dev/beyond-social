@@ -2,6 +2,7 @@ package editor
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,5 +83,21 @@ func TestAssistSendsStateAndHistory(t *testing.T) {
 		if !strings.Contains(stub.prompt, want) {
 			t.Errorf("prompt lacks %q", want)
 		}
+	}
+}
+
+func TestASceneWithSomeoneTalkingCarriesTheirWords(t *testing.T) {
+	r, err := DecodeReply([]byte(`{"reply":"Here it is","operations":[{"op":"next_scene","text":"She stands in the kitchen","duration":6,"says":" Come and see this kitchen. ","on_camera":true}]}`))
+	if err != nil || r.Operations[0].Says != "Come and see this kitchen." || !r.Operations[0].OnCamera {
+		t.Fatalf("the spoken words were lost, so the clip would be silent: %+v %v", r, err)
+	}
+	item := assistSchema().Properties["operations"].Items
+	for _, field := range []string{"says", "on_camera"} {
+		if item.Properties[field] == nil || !slices.Contains(item.Required, field) {
+			t.Fatalf("the assistant is not made to answer %s", field)
+		}
+	}
+	if !strings.Contains(assistSystem, "never answer a request for someone speaking with a silent scene") {
+		t.Fatal("the assistant is not told to write the words")
 	}
 }

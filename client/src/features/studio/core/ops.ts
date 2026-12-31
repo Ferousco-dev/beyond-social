@@ -1,6 +1,6 @@
-import { fitWords } from "./captions.ts";
+import { captionLook, fitWords } from "./captions.ts";
 import { acceptsItem, endOf, fail, locate, ok, replaceTrack, speedOf, withItem } from "./find.ts";
-import { itemSchema, MIN_DURATION, type Asset, type Item, type Keyframe, type Transition, type Project, type Result } from "./types.ts";
+import { captionStyleSchema, itemSchema, MIN_DURATION, type Asset, type Item, type Keyframe, type Transition, type Project, type Result } from "./types.ts";
 
 /**
  * Every edit is a pure function from a project to a new project, or to a
@@ -136,9 +136,11 @@ export function replaceCaptions(project: Project, from: number, to: number, capt
   return ok(next);
 }
 
-/** Changes the look of every caption at once. */
+/** Changes the look of every caption at once, and of those still to be made. */
 export function restyleCaptions(project: Project, style: Readonly<Record<string, unknown>>): Result<Project> {
-  let next = project;
+  const look = captionStyleSchema.safeParse({ ...captionLook(project), ...style });
+  if (!look.success) return fail("That value is not allowed.");
+  let next: Project = { ...project, captionStyle: { ...look.data, keywords: undefined } };
   for (const track of project.tracks) {
     for (const item of track.items) {
       if (item.kind !== "caption") continue;
@@ -148,6 +150,13 @@ export function restyleCaptions(project: Project, style: Readonly<Record<string,
     }
   }
   return ok(next);
+}
+
+/** Changes the look or place of words on the video. Captions change together, so they never jump about from one to the next. */
+export function restyleWords(project: Project, itemId: string, style: Readonly<Record<string, unknown>>): Result<Project> {
+  const item = locate(project, itemId)?.item;
+  if (item?.kind === "caption") return restyleCaptions(project, style);
+  return item?.kind === "text" ? updateItem(project, itemId, { style: { ...item.style, ...style } }) : fail("That item does not exist.");
 }
 
 /** Remembers a file in the project so it can be placed again. A file already known is kept as it was. */

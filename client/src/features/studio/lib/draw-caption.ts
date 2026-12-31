@@ -1,5 +1,6 @@
 import { entranceAt, fontString, type CaptionAnimation } from "../core/caption-look.ts";
 import { spokenWords } from "../core/captions.ts";
+import { keptInside } from "../core/keep-inside.ts";
 import { keyOf } from "../core/key-words.ts";
 import { popAt } from "../core/pop.ts";
 import { type CaptionStyle, type Item, type Project } from "../core/types.ts";
@@ -7,6 +8,9 @@ import { type CaptionStyle, type Item, type Project } from "../core/types.ts";
 type Caption = Extract<Item, { kind: "caption" | "text" }>;
 
 const MAX_WIDTH = 0.9;
+const MAX_HEIGHT = 0.96;
+/** How often words too big for the video are made smaller to fit it. */
+const SHRINKS = 24;
 const LINE_HEIGHT = 1.25;
 const POP_LINE_HEIGHT = 1.1;
 
@@ -55,7 +59,7 @@ export interface CaptionMotion {
  * The font of the plain words. A caption with a font chosen is set in it; one saved before fonts
  * existed keeps the look its preset always had.
  */
-function plainFont(style: CaptionStyle, px: number): string {
+export function plainFont(style: CaptionStyle, px: number): string {
   const preset = style.preset ?? "classic";
   if (style.font || preset === "pop") return fontString(style.font, px);
   return `${preset === "minimal" ? 600 : 800} ${px}px Inter, system-ui, sans-serif`;
@@ -75,12 +79,25 @@ function place(ctx: CanvasRenderingContext2D, texts: readonly string[], first: n
   });
 }
 
-export function drawCaption(ctx: CanvasRenderingContext2D, item: Caption, project: Project, time: number, motion: CaptionMotion = { scale: 1 }): void {
+/** Where words were drawn, in canvas pixels. */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+function boxOf(lines: readonly (readonly Placed[])[], heights: readonly number[], space: number, centre: { readonly x: number; readonly y: number }): Box {
+  const w = Math.max(...lines.map((line) => line.reduce((sum, word) => sum + word.width, 0) + space * Math.max(0, line.length - 1)));
+  const h = heights.reduce((sum, each) => sum + each, 0);
+  return { x: centre.x - w / 2, y: centre.y - h / 2, w, h };
+}
+
+export function drawCaption(ctx: CanvasRenderingContext2D, item: Caption, project: Pick<Project, "width" | "height">, time: number, motion: CaptionMotion = { scale: 1 }, onBox?: (box: Box) => void): void {
   const { width, height } = ctx.canvas;
   const style = item.style;
   const preset = style.preset ?? "classic";
   const pop = preset === "pop";
-  const px = style.size * motion.scale * (height / project.height);
   const highlight = style.highlight ?? "#ffd400";
   const keywords = style.keywords ?? {};
   const local = time - item.start;
@@ -104,13 +121,21 @@ export function drawCaption(ctx: CanvasRenderingContext2D, item: Caption, projec
   const animation: CaptionAnimation = style.animation ?? (pop ? "pop" : "none");
   const entrance = entranceAt(animation, since);
 
-  const placed = place(ctx, words.slice(from, to).map((w) => w.text), from, style, px);
-  ctx.font = plainFont(style, px);
-  const space = ctx.measureText(" ").width;
-  const lines = wrap(placed, width * MAX_WIDTH, space);
-  const heights = lines.map((line) => Math.max(px, ...line.map((w) => w.size)) * (pop ? POP_LINE_HEIGHT : LINE_HEIGHT));
-  const cx = (motion.x ?? style.x ?? 0.5) * width;
-  const cy = (motion.y ?? style.y) * height;
+  const texts = words.slice(from, to).map((w) => w.text);
+  const layOut = (size: number) => {
+    const placed = place(ctx, texts, from, style, size);
+    ctx.font = plainFont(style, size);
+    const space = ctx.measureText(" ").width;
+    const lines = wrap(placed, width * MAX_WIDTH, space);
+    const heights = lines.map((line) => Math.max(size, ...line.map((w) => w.size)) * (pop ? POP_LINE_HEIGHT : LINE_HEIGHT));
+    return { px: size, space, lines, heights, block: boxOf(lines, heights, space, { x: 0, y: 0 }) };
+  };
+  let laid = layOut(style.size * motion.scale * (height / project.height));
+  for (let tries = 0; tries < SHRINKS && (laid.block.w > width * MAX_WIDTH || laid.block.h > height * MAX_HEIGHT); tries += 1) laid = layOut(laid.px * Math.max(0.5, Math.min(0.95, (width * MAX_WIDTH) / laid.block.w)));
+  const { px, space, lines, heights } = laid;
+  const asked = { x: (motion.x ?? style.x ?? 0.5) * width, y: (motion.y ?? style.y) * height };
+  const { x: cx, y: cy } = motion.x !== undefined || motion.y !== undefined ? asked : keptInside(asked, laid.block, { width, height });
+  onBox?.(boxOf(lines, heights, space, { x: cx, y: cy }));
   let y = cy - heights.reduce((sum, h) => sum + h, 0) / 2;
   let lettersLeft = entrance.letters ?? Number.POSITIVE_INFINITY;
 

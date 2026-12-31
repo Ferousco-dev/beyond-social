@@ -163,7 +163,7 @@ import { captionsFromWords } from "./captions.ts";
 import { describeProject } from "./describe.ts";
 
 const op = (patch: Partial<Operation>): Operation => ({
-  op: "seek", item_id: "", text: "", at: 0, start: 0, duration: 0, edge: "", volume: 0, color: "", size: 0, y: 0, speed: 0, ...patch,
+  op: "seek", item_id: "", text: "", at: 0, start: 0, duration: 0, edge: "", volume: 0, color: "", size: 0, y: 0, speed: 0, says: "", on_camera: false, ...patch,
 });
 let counter = 0;
 const nextId = (): string => `n${++counter}`;
@@ -340,11 +340,11 @@ test("an entrance plays over the first moments and is then done", () => {
 test("making a scene again proposes it in the old clip's place, changes nothing, and never runs longer than the clip", () => {
   const project = must(addItem(emptyProject(), "video", clip("a", 0, 7.6)));
   const asked = applyOperations(project, [op({ op: "remake_scene", item_id: "a", text: " Ada in the bedroom " })], nextId);
-  assert.deepEqual(asked.requests, [{ kind: "scene", prompt: "Ada in the bedroom", seconds: 7, replaces: "a" }]);
+  assert.deepEqual(asked.requests, [{ kind: "scene", prompt: "Ada in the bedroom", seconds: 7, says: "", onCamera: false, replaces: "a" }]);
   assert.equal(asked.project, project);
 
   const long = must(addItem(emptyProject(), "video", clip("b", 0, 40)));
-  assert.deepEqual(applyOperations(long, [op({ op: "remake_scene", item_id: "b", text: "x" })], nextId).requests, [{ kind: "scene", prompt: "x", seconds: 15, replaces: "b" }]);
+  assert.deepEqual(applyOperations(long, [op({ op: "remake_scene", item_id: "b", text: "x" })], nextId).requests, [{ kind: "scene", prompt: "x", seconds: 15, says: "", onCamera: false, replaces: "b" }]);
 
   const short = must(addItem(emptyProject(), "video", clip("c", 0, 2)));
   for (const bad of [op({ op: "remake_scene", item_id: "c", text: "x" }), op({ op: "remake_scene", item_id: "ghost", text: "x" })]) {
@@ -381,4 +381,14 @@ test("captions made from speech default to the pop look with key words already c
   assert.ok(made.length > 0);
   assert.equal(made[0]!.style.preset, "pop");
   assert.ok(made[0]!.style.keywords && "pool" in made[0]!.style.keywords);
+});
+
+test("a scene with someone talking keeps every word and runs long enough to say them", () => {
+  const says = "Come and see this bright corner kitchen with a full oven, new cabinets and a window that looks right over the park";
+  const { requests } = applyOperations(emptyProject(), [op({ op: "next_scene", text: "She stands in the kitchen", duration: 4, says, on_camera: true })], () => "n");
+  const scene = requests[0];
+  assert.ok(scene?.kind === "scene");
+  assert.equal(scene.says, says);
+  assert.equal(scene.onCamera, true);
+  assert.ok(scene.seconds > 4);
 });

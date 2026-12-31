@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardsOf, referenceOf, sharedPerson, shelvesOf } from "./cards.ts";
+import { cardsOf, sharedPerson, shelvesOf } from "./cards.ts";
 
 const me = { id: "me", kind: "person" };
 const home = { id: "home", kind: "place" };
@@ -35,13 +35,6 @@ test("taking the voice off one asset leaves it on the others, and its own voice 
 test("the shared voice stays until consent is given for the asset's own", () => {
   const own = { id: "own", kind: "voice", group_id: "home", consent_at: null };
   assert.deepEqual(cardsOf([me, home], [voice, own]).map((card) => card.items.map((item) => item.id)), [["v", "own"]]);
-});
-
-test("the shared reference is in every asset, comes off one at a time, and gives way to an asset's own", () => {
-  const video = (key: string) => ({ url: "https://www.tiktok.com/@a/video/1", key });
-  const group = (id: string, kind: string, key: string | null, shared_reference = true) => ({ id, kind, reference: key ? video(key) : null, shared_reference });
-  const groups = [group("me", "person", "mine"), group("home", "place", null), group("off", "", null, false), group("own", "", "theirs", false)];
-  assert.deepEqual(groups.slice(1).map(({ id }) => referenceOf(groups, id)), [{ reference: video("mine"), shared: true }, null, { reference: video("theirs"), shared: false }]);
 });
 
 test("nothing saved is left outside People and Properties", () => {

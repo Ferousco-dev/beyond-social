@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxFile } from "./start-video.ts";
+import { boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -60,17 +60,6 @@ test("a video speaks in the voice of the asset it starts with", () => {
   assert.deepEqual(ids(followAsset(start, [...start, flat], cards)), ["Ada", "Ada voice", "Flat", "Kitchen"]);
   assert.deepEqual(ids(followAsset([...start, flat], [face, voice, flat], cards)), ["Ada", "Bola voice", "Flat"]);
   assert.deepEqual(ids(followAsset(start, [face, room], cards)), ["Ada", "Kitchen"]);
-});
-
-test("a video follows the reference of the asset it starts with, unless its own footage plays as filmed", () => {
-  const flat = file("Flat", "environment");
-  const clip = file("Clip", "environment", "video");
-  const cards = [{ group: { id: "home" }, items: [face, room, clip] }, { group: { id: "flat" }, items: [face, flat] }];
-  const saved = (key: string) => ({ url: "https://www.tiktok.com/@a/video/1", key });
-  const groups = [{ id: "home", kind: "", reference: saved("home"), shared_reference: true }, { id: "flat", kind: "", reference: null, shared_reference: false }];
-  assert.equal(assetReference([face, room, flat], cards, groups)?.key, "home");
-  assert.equal(assetReference([face, flat, room], cards, groups), null);
-  assert.equal(assetReference([face, room, clip], cards, groups), null);
 });
 
 test("a length left on Auto is not sent as a number", () => {

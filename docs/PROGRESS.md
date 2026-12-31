@@ -16,7 +16,23 @@ Chat-first creation is retired; structured forms are the interface.
 - Done: homepage 5, both Solution cards play a home walkthrough with a person in it, with a fuller text under each, the same length (RULE UI-32). Same clips as the hero, no credits spent, and the same yes needed from the client.
 - Done: homepage 6, a section after "Why Beyond Social" with the usual way beside ours: time, money, camera nerves, knowing what works, and posting every week (RULE UI-33). Written for every kind of business.
 - Done: homepage 7, every picture in "How it works" and the feature cards has a person showing a home or talking to camera, from our own clips (RULE UI-34). Two pictures are new stills of today's app. Results wording now says YouTube, the only platform that shares numbers today.
-- Homepage list finished. Next: dashboard 1, "Your week" ideas from the person's industry, with an example of how the video looks.
+- Homepage list finished.
+- Done: dashboard 1 and 2. The question is now "What industry are you in?". "Your week" is written from the most watched TikTok videos in that industry and country, and each idea shows the real video it follows with its views, to watch before making (RULE UI-35). Changing industry plans again. Tried with stand-in videos only: a real search and TikTok playing have not been seen. Needs credit on the Apify account; without it the week is still planned, free.
+- Done: dashboard 3 and 4. A reference video only shows when the person adds it to that video. "Import your own" keeps it for that video and sends only the files to Assets. References saved on assets before are kept in the database but no longer used or shown.
+- Done: dashboard 5 and 6. The words and the shot on the script page are boxes with a pencil. "Camera and AI instructions" opens six camera angles and boxes for the camera and the way the person talks, on every line, and shows the full text the AI gets (RULE VIDEO-75, VIDEO-76). Tried on the practice stack, desktop and phone. Not checked: how the video AI follows a typed camera, since that costs credits.
+- Done: dashboard 7. "Make it shorter" works in the app (12, 9, 8, then 6 seconds, price with it). Other ways of asking, such as "make it short", "reduce the length" and "cut it down", did nothing and now work. At the shortest length, or with the person's own footage, the page says why nothing changed.
+- Done: dashboard 8. "Like the video" now tells the video AI who filmed the reference (RULE VIDEO-77), the spoken language is English by default and can be picked (VIDEO-78), and AI clips get light camera grain (VIDEO-79). Not checked: a real clip with any of these, since that costs credits; and a real reference being watched with the new question.
+- Done: dashboard 9. The editor chat makes a clip of someone talking with words, sound, their face and their voice; before, it could not say what the words were and always asked for no sound (RULE VIDEO-80). It also knows which clip is selected and what AI clips show and say. Seen working in the practice editor. Not checked: the real chat AI writing the words, since the practice one gives fixed replies.
+- Done: review fixes on dashboard 6 (RULE VIDEO-81, UI-36).
+- Done: dashboard 10, 11 and 12. The caption look is shown before captions are made and is kept for them; captions are free with an hourly limit; captions and text are typed, moved and restyled on the video (RULE VIDEO-82, VIDEO-83, UI-37). Text clips were invisible on the timeline and now show. Seen working in the practice app with stand-in speech; the free price needs the server deploy.
+- Done: 13, six ready-made songs in the Music tool (public domain, about 9 MB in all), and the industry box and Save now share one pill.
+- Done: review faults in 6 to 9: one person holds the phone, more ways to ask for a length, the picked language goes with every clip, grain only on AI clips, and the chat card's price comes back down.
+- Done: second review round: typing on the script page is never lost, more length wordings, captions sample matches the real ones, words stay inside the video, new text never covers old text, a tried song stops when the video plays.
+- Not checked: how the real video AI follows the camera, the language and who holds the phone. Malay is not offered because it has not been tried.
+- Checked: a full build, every website and server test, and a strict review of 6 to 13, all passed (31 Dec 2026).
+- Homepage: no user's face any more. Licensed stock people and one kitchen clip made here stand in until there is a new agent video.
+- The dashboard needs the server of the same day: an older server refuses the new fields (language, camera, manner). Deploy the server first, or both together.
+- Next: owner review of the dashboard, then the Assets page.
 
 ## "Make it shorter" shortens the video, 30 Dec 2026 (live)
 

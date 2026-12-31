@@ -40,6 +40,12 @@ type sceneBody struct {
 	OnScreen string `json:"on_screen"`
 	// FilmedBy is who holds the phone for the whole clip: "self", "other", or empty.
 	FilmedBy string `json:"filmed_by"`
+	// Language is what the words are said in, or empty to read it from them.
+	Language string `json:"language"`
+	// Camera and Manner are the person's own words for how the clip is filmed
+	// and how they talk in it, or empty for ours.
+	Camera string `json:"camera"`
+	Manner string `json:"manner"`
 	// ReferenceMediaID is the video whose movement the clip follows, from ReferenceStart seconds in.
 	ReferenceMediaID string  `json:"reference_media_id"`
 	ReferenceStart   float64 `json:"reference_start"`
@@ -71,6 +77,9 @@ func (b sceneBody) request() generate.Request {
 		PlaceMediaIDs: b.PlaceMediaIDs,
 		OnScreen:      b.OnScreen,
 		FilmedBy:      b.FilmedBy,
+		Language:      b.Language,
+		Camera:        generate.OwnWords(b.Camera),
+		Manner:        generate.OwnWords(b.Manner),
 
 		ReferenceMediaID: b.ReferenceMediaID,
 		ReferenceStart:   b.ReferenceStart,

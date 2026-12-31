@@ -266,7 +266,7 @@ func (b Builder) castShot(ctx context.Context, brief string, seconds int, maxRun
 	}
 	tail := castTail(b.light, framing != "")
 	if said := spokenLines(brief); said != "" {
-		tail = "The words are said " + strings.TrimSuffix(spokenIn(said), ",") + ". " + tail
+		tail = "The words are said " + strings.TrimSuffix(spokenIn(said, b.language), ",") + ". " + tail
 	}
 	room := maxRunes - utf8.RuneCountInString(tail) - 1
 	if writer, ok := b.Director.(CastDirector); ok {

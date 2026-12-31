@@ -27,6 +27,9 @@ interface StudioState {
   /** The last edit that may still absorb the next one, so a slider drag is one undo step. */
   lastEdit: { key: string; at: number } | null;
   selection: string | null;
+  /** The text or caption being typed on the video itself. */
+  typingOn: string | null;
+  typeOn: (id: string | null) => void;
   /** Playable links for uploaded files, by media id. They expire, so they are refreshed. */
   mediaUrls: Record<string, string>;
   /** Files uploading in the background. They show at once from the device's copy. */
@@ -90,6 +93,8 @@ export const useStudio = create<StudioState>((set, get) => ({
   gestureBase: null,
   lastEdit: null,
   selection: null,
+  typingOn: null,
+  typeOn: (typingOn) => set(typingOn === null ? { typingOn } : { typingOn, selection: typingOn, playing: false }),
   mediaUrls: {},
   uploads: 0,
   countUpload: (step) => set((s) => ({ uploads: Math.max(0, s.uploads + step) })),
@@ -115,7 +120,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   load: (id, title, version, project) =>
     set({
       projectId: id, title, version, history: createHistory(project), saved: project, saveStatus: "saved", clipNotes: {},
-      gestureBase: null, lastEdit: null, selection: null, currentTime: 0, playing: false, stranded: null,
+      gestureBase: null, lastEdit: null, selection: null, typingOn: null, currentTime: 0, playing: false, stranded: null,
     }),
 
   edit: (edit, key) => {
@@ -170,7 +175,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   setSaveStatus: (saveStatus) => set({ saveStatus }),
   setTitle: (title) => set({ title, saveStatus: "pending" }),
 
-  select: (selection) => set({ selection }),
+  select: (selection) => set((s) => ({ selection, typingOn: s.typingOn === selection ? s.typingOn : null })),
   setClipNote: (itemId, note) => set((s) => ({ clipNotes: { ...s.clipNotes, [itemId]: note } })),
   setMediaUrls: (urls) => set((s) => ({ mediaUrls: { ...s.mediaUrls, ...urls } })),
   setNotice: (notice, noticeCode) => set({ notice, noticeCode }),

@@ -87,6 +87,7 @@ import {
   MusicNote01Icon,
   NewspaperIcon,
   PackageIcon,
+  MinusSignIcon,
   PaletteIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -246,6 +247,7 @@ export const Music = hugeicon(MusicIcon, "Music");
 export const Music2 = hugeicon(MusicNote01Icon, "Music2");
 export const Newspaper = hugeicon(NewspaperIcon, "Newspaper");
 export const Package = hugeicon(PackageIcon, "Package");
+export const Minus = hugeicon(MinusSignIcon, "Minus");
 export const Palette = hugeicon(PaletteIcon, "Palette");
 export const PanelLeftClose = hugeicon(PanelLeftCloseIcon, "PanelLeftClose");
 export const PanelLeftOpen = hugeicon(PanelLeftOpenIcon, "PanelLeftOpen");

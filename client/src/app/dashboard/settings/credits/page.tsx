@@ -16,7 +16,7 @@ const GROUP_ORDER = ["Videos", "Editor", "AI writing", "Discover", "People and v
 /** Every action that uses credits and what it takes from this person, at their plan's rate. */
 export default async function CreditPricesPage() {
   const result = await goApi("/api/v1/credits/prices", pricesResponse);
-  const rows = result.ok ? result.data.data.map((row) => ({ ...row, ...priceName(row.action) })) : [];
+  const rows = result.ok ? result.data.data.filter((row) => row.action !== "editor_captions").map((row) => ({ ...row, ...priceName(row.action) })) : [];
   const groups = GROUP_ORDER.map((group) => ({ group, rows: rows.filter((row) => row.group === group).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.rows.length > 0);
 
   return (

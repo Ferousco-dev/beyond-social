@@ -1,5 +1,6 @@
 import { pictureFor, shareOut, type Shot } from "../generate-form/long-video.ts";
 import { maxWords, type DraftPart } from "../generate-form/review-plan.ts";
+import { wordsIn } from "../generate-form/words-in.ts";
 import { type Copied } from "./copy-reference.ts";
 import { clipLengths } from "./cuts.ts";
 import { fitWords, tourOf, tourParts } from "../generate-form/tour.ts";
@@ -12,7 +13,7 @@ export interface CheckLine extends DraftPart {
 }
 
 /** A piece of the video before it has words. */
-export type Slot = Pick<CheckLine, "mediaId" | "seconds" | "trimIn" | "copyFrom" | "inRoom">;
+export type Slot = Pick<CheckLine, "mediaId" | "seconds" | "trimIn" | "copyFrom" | "inRoom" | "filmedLike">;
 
 /** The fewest lines a video keeps, so the last one cannot be taken away. */
 const MIN_LINES = 1;
@@ -72,13 +73,15 @@ function showing(name: string): string {
 }
 
 /** Puts another picture on a line. What the clip was told to show belonged to the old picture, so it goes too. */
-export function swapPicture(lines: readonly CheckLine[], at: number, picture: { readonly mediaId: string; readonly name: string; readonly person?: boolean }): CheckLine[] {
+export function swapPicture(lines: readonly CheckLine[], at: number, picture: { readonly mediaId: string; readonly name: string; readonly person?: boolean; readonly wasPerson?: boolean }): CheckLine[] {
   const own = picture.person === true;
   return lines.map((line, index) => {
     if (index !== at) return line;
     const inRoom = !own && line.inRoom === true;
     const talk = own || inRoom;
-    return { ...(line.copyFrom === undefined ? {} : { copyFrom: line.copyFrom }), ...(inRoom ? { inRoom } : {}), seconds: line.seconds, says: line.says, talk, mediaId: picture.mediaId, shows: showing(talk ? TALKING : picture.name) };
+    const sameKind = talk === (inRoom || picture.wasPerson === true);
+    const ways = sameKind ? { ...(line.camera ? { camera: line.camera } : {}), ...(line.manner ? { manner: line.manner } : {}) } : {};
+    return { ...ways, ...(line.filmedLike ? { filmedLike: line.filmedLike } : {}), ...(line.copyFrom === undefined ? {} : { copyFrom: line.copyFrom }), ...(inRoom ? { inRoom } : {}), seconds: line.seconds, says: line.says, talk, mediaId: picture.mediaId, shows: showing(talk ? TALKING : picture.name) };
   });
 }
 
@@ -92,7 +95,7 @@ export function totalSeconds(lines: readonly { readonly seconds: number }[]): nu
 
 /** The most words a line has room for, or null when its words fit. */
 export function tooLong(line: Pick<CheckLine, "says" | "seconds" | "talk">): number | null {
-  const words = line.says.trim() === "" ? 0 : line.says.trim().split(/\s+/u).length;
+  const words = wordsIn(line.says);
   const most = maxWords(line.seconds, line.talk);
   return words > most ? most : null;
 }

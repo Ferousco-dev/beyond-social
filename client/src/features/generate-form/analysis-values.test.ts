@@ -20,6 +20,7 @@ const analysis = {
   audience: null,
   cameraStyle: "",
   presenterStyle: "",
+  filmedBy: "",
   seconds: 20,
 } as const;
 

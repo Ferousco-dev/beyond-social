@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 
-import { type SavedReference } from "@/features/asset-library/types";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
@@ -28,12 +27,6 @@ function platformOf(url: string): "tiktok" | "instagram" | "youtube" {
   const host = new URL(url).hostname;
   if (host.endsWith("tiktok.com")) return "tiktok";
   return host.endsWith("instagram.com") ? "instagram" : "youtube";
-}
-
-/** A video saved on an asset, ready to show. `src` is a link to our copy, once it is known. */
-export function savedReference(saved: SavedReference, src: string | null): ShownReference {
-  const { url, key, media_id: mediaId } = saved;
-  return { key, url, name: "Reference video", platform: platformOf(url), src, embed: mediaId ? null : pastedEmbedUrl(url), loading: false, ...(mediaId ? { mediaId } : {}) };
 }
 
 /** The one video whose style is copied: a pasted link we fetch and show. `onReady` runs once it can be used. */

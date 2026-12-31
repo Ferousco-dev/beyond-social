@@ -3,7 +3,6 @@
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 
 import { ChevronDown } from "@/components/icons";
-import { Input } from "@/components/ui/input";
 import { INDUSTRIES, INDUSTRY_MAX, OTHER_INDUSTRY } from "@/features/auth/schemas";
 import { useIndustry } from "@/features/industry/industry-context";
 import { saveIndustry } from "@/features/onboarding/actions";
@@ -11,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { type BoxIdea } from "../ideas";
 import { isStarter, starters } from "../starters";
+import { prepareWeek } from "../week-plan-actions";
 
 const PILL = "h-9 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const OFF = "border-hairline bg-paper text-ink hover:border-ink/20 hover:bg-cloud";
@@ -52,11 +52,13 @@ function IndustryPick({ onDone }: { onDone: () => void }): ReactNode {
 
   function save(next: string): void {
     setProblem(null);
+    const first = industry === "";
     startSaving(async () => {
       const saved = await saveIndustry({ industry: next }).catch(() => ({ ok: false as const, message: NOT_SAVED }));
       if (!saved.ok) return setProblem(saved.message);
       choose(next);
       onDone();
+      if (first) void prepareWeek().catch(() => undefined);
     });
   }
 
@@ -69,7 +71,7 @@ function IndustryPick({ onDone }: { onDone: () => void }): ReactNode {
   return (
     <section aria-labelledby="industry-heading" className="flex flex-col gap-3">
       <h2 id="industry-heading" className="text-sm font-semibold text-ink">
-        What do you do?
+        What industry are you in?
       </h2>
       <div role="group" aria-labelledby="industry-heading" aria-busy={saving} className="flex flex-wrap gap-2">
         {INDUSTRIES.map((name) => {
@@ -82,9 +84,9 @@ function IndustryPick({ onDone }: { onDone: () => void }): ReactNode {
         })}
       </div>
       {typing ? (
-        <form onSubmit={submit} className="flex max-w-sm gap-2">
-          <Input autoFocus aria-label="Your industry" placeholder="Car dealer" maxLength={INDUSTRY_MAX} value={typed} onChange={(event) => setTyped(event.target.value)} />
-          <button type="submit" disabled={saving || typed.trim() === ""} className="btn btn-primary btn-md shrink-0">
+        <form onSubmit={submit} className="flex max-w-sm items-center gap-1 rounded-full border border-hairline bg-paper p-1 pl-4 focus-within:border-ink/30">
+          <input autoFocus aria-label="Your industry" placeholder="Car dealer" maxLength={INDUSTRY_MAX} value={typed} onChange={(event) => setTyped(event.target.value)} className="h-9 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none" />
+          <button type="submit" disabled={saving || typed.trim() === ""} className="btn btn-primary btn-sm h-9 shrink-0 px-4">
             Save
           </button>
         </form>

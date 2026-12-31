@@ -15,6 +15,7 @@ import { type useImport } from "../use-import";
 import { OptionSheet } from "./option-sheet";
 import { PickedMedia } from "./picked-media";
 import { PlayVoice } from "./play-voice";
+import { type ShownReference } from "../use-reference";
 import { ReferenceField } from "./reference-field";
 import { VoiceStep } from "./voice-step";
 import { ConsentCheck } from "@/features/asset-library/components/consent-check";
@@ -31,7 +32,7 @@ const TITLE = "text-sm font-semibold text-ink";
 const ROW = "flex h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/20 text-sm font-medium text-ink transition-colors hover:bg-cloud focus-visible:border-primary focus-visible:outline-none";
 
 /** A new asset, asked for the same things setup asks of a property, and the voice that speaks over it. Each file saves as soon as it is added. */
-export function ImportSheet({ open, work, voice, face, faces, voices, name, onPick, onClose }: { open: boolean; work: Work; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; /** The photo of the person already in the video. */ face: LibraryAsset | null; /** Every photo of a person saved in Assets. */ faces: readonly LibraryAsset[]; /** Every voice saved in Assets. */ voices: readonly LibraryAsset[]; /** Puts a saved photo or voice in the video. */ onPick: (asset: LibraryAsset) => void; onClose: () => void }): ReactNode {
+export function ImportSheet({ open, work, reference, referenceProblem, onLink, onRemoveReference, voice, face, faces, voices, name, onPick, onClose }: { open: boolean; work: Work; /** The video this one follows. It stays with the video and is never saved on the asset. */ reference: ShownReference | null; referenceProblem: string | null; onLink: (url: string) => string | null; onRemoveReference: () => void; /** The first name of whoever is signed in. */ name: string; /** The voice already in the video. */ voice: LibraryAsset | null; /** The photo of the person already in the video. */ face: LibraryAsset | null; /** Every photo of a person saved in Assets. */ faces: readonly LibraryAsset[]; /** Every voice saved in Assets. */ voices: readonly LibraryAsset[]; /** Puts a saved photo or voice in the video. */ onPick: (asset: LibraryAsset) => void; onClose: () => void }): ReactNode {
   const [voicing, setVoicing] = useState(false);
   const [unticked, setUnticked] = useState(false);
   const heard = work.voice ?? voice;
@@ -178,7 +179,7 @@ export function ImportSheet({ open, work, voice, face, faces, voices, name, onPi
         </fieldset>
         <fieldset className="min-w-0">
           <legend className={cn(TITLE, "mb-2")}>Reference video</legend>
-          <ReferenceField reference={work.reference} problem={work.referenceProblem} {...(work.shared ? { placeholder: "Yours is on. Paste a link to use another" } : {})} onLink={work.addReference} onRemove={work.removeReference} />
+          <ReferenceField reference={reference} problem={referenceProblem} onLink={onLink} onRemove={onRemoveReference} />
         </fieldset>
         <label className="flex flex-col gap-2">
           <span className={TITLE}>Notes</span>

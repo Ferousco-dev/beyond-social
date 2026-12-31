@@ -57,6 +57,11 @@ type Builder struct {
 	onScreen string
 	// filmedBy is who holds the phone in a checked clip of the person, or "".
 	filmedBy string
+	// language is what the words are said in, as picked for the video, or "".
+	language string
+	// way ends each shot of a checked clip: how the person talks, or how the
+	// place is filmed.
+	way string
 }
 
 // mode is Kling's higher quality tier. The standard tier is cheaper but looks noticeably more synthetic.
@@ -71,7 +76,7 @@ func (b Builder) Build(ctx context.Context, job jobs.Job) (transform.Prepared, e
 		return transform.Prepared{}, &transform.UserError{Message: "That video request was not valid. Please try again."}
 	}
 	b.shared, b.light = sharedLook(req), lightFor(req)
-	b.onScreen, b.filmedBy = req.OnScreen, req.FilmedBy
+	b.onScreen, b.filmedBy, b.language, b.way = req.OnScreen, req.FilmedBy, req.Language, wayOf(req)
 	switch req.Engine {
 	case EngineKling4:
 		return b.buildKling4(ctx, job, req)

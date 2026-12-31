@@ -1,6 +1,5 @@
-import { referenceOf } from "../asset-library/cards.ts";
 import { groupVideoStart, MAX_GROUP_PLACES, usable } from "../asset-library/group-video.ts";
-import type { AssetKind, SavedReference } from "../asset-library/types.ts";
+import type { AssetKind } from "../asset-library/types.ts";
 import type { ChosenPerson, OwnIdea } from "./handoff.ts";
 
 export const BOX_LENGTHS = [15, 30, 60, 90, 120, 180] as const;
@@ -179,17 +178,6 @@ export function filledFrom<T extends Filed>(items: readonly T[], files: readonly
   const theirs = person && voiceOf(person, files);
   const known = whole.filter((item) => item.kind !== "voice" || !person || item.id === theirs?.id);
   return withSavedVoice(withOnlyPerson(unsure(files) ? whole.filter((item) => item.kind === "environment") : known, files), files);
-}
-
-/**
- * The reference saved on the asset a video starts with. None when a picked
- * video of a place plays as it was filmed, since nothing is left to move.
- */
-export function assetReference(picked: readonly BoxFile[], cards: readonly { readonly group: { readonly id: string }; readonly items: readonly BoxFile[] }[], groups: Parameters<typeof referenceOf>[0]): SavedReference | null {
-  const places = picked.filter((item) => item.kind === "environment");
-  const lead = cards.find((card) => card.items.some((item) => item.id === places[0]?.id));
-  if (!lead || places.some((place) => place.file_kind === "video")) return null;
-  return referenceOf(groups, lead.group.id)?.reference ?? null;
 }
 
 export interface BoxReference {

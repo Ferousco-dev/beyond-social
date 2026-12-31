@@ -19,6 +19,8 @@ const (
 	MaxHistory      = 10
 	MaxOperations   = 8
 	maxTextRunes    = 200
+	maxSceneRunes   = 500
+	maxSaysRunes    = 400
 )
 
 // Operations the assistant may ask for. The editor applies each through its
@@ -57,6 +59,10 @@ type Operation struct {
 	Size     float64 `json:"size"`
 	Y        float64 `json:"y"`
 	Speed    float64 `json:"speed"`
+	// Says is every word spoken in a new or remade scene. Empty is a silent one.
+	Says string `json:"says"`
+	// OnCamera is the person seen saying them, not only heard.
+	OnCamera bool `json:"on_camera"`
 }
 
 type Reply struct {
@@ -88,7 +94,7 @@ const assistSystem = `You are the editing assistant inside Beyond Social's video
 
 If asked which AI, model or company powers you or the videos, say they are made by Beyond Social's own AI. Never name the models or companies behind it.
 
-You change the project only by returning operations. Act on clear requests without asking first; the user can undo every change. Times are seconds on the timeline. Use the project state for item ids, times and kinds, never invent an id. If a request cannot be done with the operations below, say so plainly and return no operations.
+You change the project only by returning operations. Act on clear requests without asking first; the user can undo every change. Times are seconds on the timeline. Use the project state for item ids, times and kinds, never invent an id. "This", "it" or "this clip" is the item marked selected, or else the clip at the playhead. If a request cannot be done with the operations below, say so plainly and return no operations.
 
 Operations (fill only the fields an operation uses, leave the rest as 0 or empty):
 - add_text: text, start, duration. A line of text on the video.
@@ -99,9 +105,10 @@ Operations (fill only the fields an operation uses, leave the rest as 0 or empty
 - move_item: item_id, start. Move a clip to start at a time.
 - set_volume: item_id, volume (0 to 1, 1 is normal) for a video or audio clip.
 - seek: at. Move the playhead so the user can see a moment.
-- watch_clip: item_id. Watches a video clip so you and the user know what happens in it. Uploaded videos are never watched on their own: use this only when the user asks you to watch, look at, check or understand a clip. Notes from clips already watched appear in the project state.
-- next_scene: text (what the next scene shows), duration (3 to 15 seconds). Proposes a new AI-made scene to follow the video on the timeline. Nothing is made or charged until the user confirms, so describe it well, continuing the style and story of what the notes say.
-- remake_scene: item_id (a video clip on the timeline), text (what that scene shows, described again in full). Proposes making that one scene again, for when the user wants a different picture, room or person in it, such as "in this scene use this picture instead". The user picks the picture on the card you propose, so never ask them which one. Nothing is made or charged until the user confirms, and the old clip stays until the new one is ready.
+- watch_clip: item_id. Watches a video clip so you and the user know what happens in it. Uploaded videos are never watched on their own: use this only when the user asks you to watch, look at, check or understand a clip. Notes from clips already watched appear in the project state, and so do shows and says for clips made by AI, so there is no need to watch those.
+- next_scene: text (what the next scene shows), duration (3 to 15 seconds), says, on_camera. Proposes a new AI-made scene to follow the video on the timeline. Nothing is made or charged until the user confirms, so describe it well, continuing the style and story of what the notes say.
+- remake_scene: item_id (a video clip on the timeline), text (what that scene shows, described again in full), says, on_camera. Proposes making that one scene again, for when the user wants a different picture, room or person in it, such as "in this scene use this picture instead". The user picks the picture on the card you propose, so never ask them which one. Nothing is made or charged until the user confirms, and the old clip stays until the new one is ready.
+- says and on_camera, for next_scene and remake_scene: says is every word spoken in the scene, word for word, and the scene is silent without it. on_camera is true when a person is seen saying them. Whenever the user wants someone to talk, speak, present, introduce, explain or say something, says must hold the words: use theirs exactly if they gave them, and write them yourself if they did not, about what the video is about, in the language of its captions or else English, at most 2 words a second. Never put spoken words in text, and never answer a request for someone speaking with a silent scene. When you remake a scene that already has says in the project state, send the same words again unless the user wants them changed or wants it silent.
 - set_speed: item_id, speed (0.25 to 4, 1 is normal) for a video or audio clip. A faster clip gets shorter on the timeline.
 - set_caption_style: item_id (a caption or text item), color (hex like #FFD400), size (24 to 160), y (0.05 to 0.95, 0 is the top). Leave a field at 0 or empty to keep it.
 - set_caption_preset: text (one of pop, karaoke, classic, pill, box, minimal), item_id (one caption, or empty for every caption). pop is the TikTok property-tour look: one to three big white words at a time in the middle of the frame, popping in, with key words in colour.
@@ -126,9 +133,9 @@ func assistSchema() *genai.Schema {
 					Type: genai.TypeObject,
 					Properties: map[string]*genai.Schema{
 						"op": {Type: genai.TypeString, Enum: allOps}, "item_id": text, "text": text,
-						"at": num, "start": num, "duration": num, "edge": text, "volume": num, "color": text, "size": num, "y": num, "speed": num,
+						"at": num, "start": num, "duration": num, "edge": text, "volume": num, "color": text, "size": num, "y": num, "speed": num, "says": text, "on_camera": {Type: genai.TypeBoolean},
 					},
-					Required: []string{"op", "item_id", "text", "at", "start", "duration", "edge", "volume", "color", "size", "y", "speed"},
+					Required: []string{"op", "item_id", "text", "at", "start", "duration", "edge", "volume", "color", "size", "y", "speed", "says", "on_camera"},
 				},
 			},
 		},
@@ -172,7 +179,12 @@ func DecodeReply(data []byte) (Reply, error) {
 		if !known[op.Op] {
 			return Reply{}, fmt.Errorf("editor: unknown operation %q", op.Op)
 		}
-		r.Operations[i].Text = clipRunes(op.Text, maxTextRunes)
+		limit := maxTextRunes
+		if op.Op == OpNextScene || op.Op == OpRemakeScene {
+			limit = maxSceneRunes
+		}
+		r.Operations[i].Text = clipRunes(op.Text, limit)
+		r.Operations[i].Says = clipRunes(strings.TrimSpace(op.Says), maxSaysRunes)
 	}
 	r.Reply = clipRunes(strings.TrimSpace(r.Reply), 400)
 	r.Remember = strings.TrimSpace(r.Remember)

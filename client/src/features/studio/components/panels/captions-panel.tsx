@@ -1,17 +1,15 @@
 "use client";
 
 import { markSpeakers } from "../../core/voices.ts";
-import { PaidButton } from "@/components/billing/paid-button";
 import { Loader2, ZoomIn } from "@/components/icons";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
 import { uploadGroupFile } from "@/features/asset-groups/upload";
-import { creditsChanged } from "@/features/billing/live-balance";
 
 import { resolveMediaUrls, transcribeVideo } from "@/lib/parallel-calls/calls";
-import { captionsFromWords, DEFAULT_CAPTION_STYLE } from "../../core/captions.ts";
+import { captionLook, captionMoment, captionsFromWords } from "../../core/captions.ts";
 import { projectDuration } from "../../core/find.ts";
 import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
 import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
@@ -21,6 +19,7 @@ import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/ty
 import { makeId } from "../../lib/format";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { FontGrid } from "./caption-look-fields";
+import { LookTile } from "./look-tile";
 import { Field } from "./field";
 
 const PRESET_LABEL: Record<CaptionPreset, string> = { pop: "Pop", karaoke: "Karaoke", pill: "Pill", classic: "Classic", box: "Box", minimal: "Minimal" };
@@ -30,13 +29,14 @@ const ON_OFF = [{ label: "Off", value: 0 }, { label: "On", value: 1 }] as const;
 const SIZES = [{ label: "Small", value: 48 }, { label: "Medium", value: 64 }, { label: "Large", value: 84 }] as const;
 const POSITIONS = [{ label: "Top", value: 0.15 }, { label: "Middle", value: 0.5 }, { label: "Bottom", value: 0.8 }] as const;
 
-function currentStyle(project: Project) {
-  const first = project.tracks.flatMap((t) => t.items).find((i) => i.kind === "caption");
-  return first?.kind === "caption" ? first.style : DEFAULT_CAPTION_STYLE;
-}
-
+/** Changes the look, and goes to a caption so the change is seen. A new effect plays, since a still frame cannot show it. */
 function restyle(patch: Record<string, unknown>): void {
-  useStudio.getState().edit((p) => restyleCaptions(p, patch), `captions:${Object.keys(patch).join(",")}`);
+  const store = useStudio.getState();
+  store.edit((p) => restyleCaptions(p, patch), `captions:${Object.keys(patch).join(",")}`);
+  const moment = captionMoment(store.history.present, store.currentTime);
+  if (moment === null || store.playing) return;
+  if (moment !== store.currentTime) store.seek(moment);
+  if ("animation" in patch) store.setPlaying(true);
 }
 
 const SWATCH = "size-6 cursor-pointer appearance-none overflow-hidden rounded-md border border-hairline bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:border-0";
@@ -44,7 +44,7 @@ const SWATCH = "size-6 cursor-pointer appearance-none overflow-hidden rounded-md
 /** Where captioning is: working with what it is doing, or how it ended. Shown in the panel until the next try. */
 type Step = { readonly kind: "idle" } | { readonly kind: "busy"; readonly label: string } | { readonly kind: "done" | "failed"; readonly message: string };
 
-/** Listens to the whole video at once, music left out, and lays the captions over it. One charge, however many clips. */
+/** Listens to the whole video at once, music left out, and lays the captions over it. */
 async function captionWholeVideo(project: Project, show: (step: Step) => void): Promise<Step> {
   if (!hasSound(project)) return { kind: "failed", message: "Nothing on the timeline has sound yet. Add a clip with speech or a voice first." };
   const seconds = projectDuration(project);
@@ -60,20 +60,23 @@ async function captionWholeVideo(project: Project, show: (step: Step) => void): 
   if (!url.startsWith("https://")) return { kind: "failed", message: "The sound could not be read back. Try again." };
   const result = await transcribeVideo(url);
   if (!result.ok) return { kind: "failed", message: result.message };
-  const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, currentStyle(useStudio.getState().history.present));
-  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video. You were not charged." };
+  const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, captionLook(useStudio.getState().history.present));
+  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video." };
   const error = useStudio.getState().edit((p) => {
     const replaced = replaceCaptions(p, 0, seconds, captions);
     return replaced.ok ? { ok: true, value: markSpeakers(replaced.value, result.words) } : replaced;
   });
   if (error) return { kind: "failed", message: error };
+  const store = useStudio.getState();
+  const moment = captionMoment(store.history.present, store.currentTime);
+  if (moment !== null && !store.playing) store.seek(moment);
   return { kind: "done", message: `Added ${captions.length} ${captions.length === 1 ? "caption" : "captions"}. Play the video to check them.` };
 }
 
 export function CaptionsPanel() {
   const project = useStudio(selectProject);
   const [step, setStep] = useState<Step>({ kind: "idle" });
-  const style = currentStyle(project);
+  const style = captionLook(project);
   const preset = style.preset ?? "classic";
   const shownAnimation = style.animation ?? (preset === "pop" ? "pop" : "none");
   const busy = step.kind === "busy";
@@ -83,24 +86,17 @@ export function CaptionsPanel() {
     try {
       setStep(await captionWholeVideo(useStudio.getState().history.present, setStep));
     } catch {
-      setStep({ kind: "failed", message: "The captions could not be made. Try again; you are not charged for a try that fails." });
-    } finally {
-      creditsChanged();
+      setStep({ kind: "failed", message: "The captions could not be made. Try again." });
     }
   };
 
   return (
     <div className="space-y-4 p-3">
       <div className="space-y-1.5">
-        <PaidButton
-          action="editor_captions"
-          label="Generate captions"
-          busy={busy}
-          busyLabel={busy ? `${step.label}…` : undefined}
-          icon={<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
-          onClick={() => void generate()}
-          className="btn btn-primary btn-sm w-full"
-        />
+        <button type="button" disabled={busy} aria-busy={busy} onClick={() => void generate()} className="btn btn-primary btn-sm w-full">
+          {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+          {busy ? `${step.label}…` : "Generate captions"}
+        </button>
         {step.kind === "done" ? <p role="status" className="text-xs text-success">{step.message}</p> : null}
         {step.kind === "failed" ? <p role="alert" className="text-xs text-destructive">{step.message}</p> : null}
       </div>
@@ -115,11 +111,9 @@ export function CaptionsPanel() {
               type="button"
               aria-pressed={(style.preset ?? "classic") === preset}
               onClick={() => restyle({ preset })}
-              className={cn("flex h-11 cursor-pointer flex-col items-center justify-center rounded-lg border bg-canvas text-[10px] leading-3 text-ink-soft focus-visible:outline-2 focus-visible:outline-primary", (style.preset ?? "classic") === preset ? "border-primary" : "border-hairline hover:border-ink-soft")}
+              className={cn("flex cursor-pointer flex-col items-center gap-1 rounded-lg border p-1 text-xs text-ink-soft focus-visible:outline-2 focus-visible:outline-primary", (style.preset ?? "classic") === preset ? "border-primary text-ink" : "border-hairline hover:border-ink-soft")}
             >
-              <span className="text-xs font-extrabold leading-4 text-ink">
-                Watch <span style={preset === "karaoke" || preset === "pill" ? { color: style.highlight ?? "#ffd400" } : undefined}>this</span>
-              </span>
+              <LookTile style={{ ...style, preset }} />
               {PRESET_LABEL[preset]}
             </button>
           ))}

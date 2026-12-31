@@ -9,7 +9,10 @@
 // action last, and seconds that add up exactly.
 package scenes
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // Beats are what a shot does for the viewer, in the order a short ad usually runs.
 const (
@@ -81,6 +84,23 @@ func MaxShotsFor(total int) int {
 	default:
 		return 4
 	}
+}
+
+// CountWords is how many words long a text is to say. Chinese has no spaces, so
+// its characters are counted: about two are said in the time of one word.
+func CountWords(text string) int {
+	characters := 0
+	spaced := strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) {
+			characters++
+			return ' '
+		}
+		if unicode.IsPunct(r) && r > unicode.MaxASCII && r != '’' {
+			return ' '
+		}
+		return r
+	}, text)
+	return len(strings.Fields(spaced)) + (characters+1)/2
 }
 
 // MaxWords is the most words that can be said in this many seconds.

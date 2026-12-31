@@ -24,7 +24,9 @@ func (f *fakeWeek) Current(context.Context, string) (weekplan.Plan, bool, error)
 	return *f.plan, true, nil
 }
 
-func (f *fakeWeek) Make(context.Context, string, string) (weekplan.Plan, bool, error) {
+func (f *fakeWeek) Prepare(context.Context, string, string, string) bool { return true }
+
+func (f *fakeWeek) Make(context.Context, string, string, string) (weekplan.Plan, bool, error) {
 	if f.plan != nil {
 		return *f.plan, false, nil
 	}

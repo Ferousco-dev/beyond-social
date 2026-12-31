@@ -28,9 +28,10 @@ func (m *memStore) Save(_ context.Context, userID string, p Plan) (Plan, bool, e
 }
 
 type model struct {
-	calls int
-	user  string
-	err   error
+	calls  int
+	user   string
+	answer string
+	err    error
 }
 
 const fiveIdeas = `{"ideas":[
@@ -43,6 +44,9 @@ const fiveIdeas = `{"ideas":[
 func (m *model) GenerateJSON(_ context.Context, _, user string, _ *genai.Schema) ([]byte, gemini.Usage, error) {
 	m.calls++
 	m.user = user
+	if m.answer != "" {
+		return []byte(m.answer), gemini.Usage{}, m.err
+	}
 	return []byte(fiveIdeas), gemini.Usage{}, m.err
 }
 
@@ -55,14 +59,14 @@ func newService(m *model) *Service {
 func TestAWeekIsPlannedOnceFromWhatThePersonSaved(t *testing.T) {
 	m := &model{}
 	s := newService(m)
-	plan, made, err := s.Make(context.Background(), "u1", "Bakery")
+	plan, made, err := s.Make(context.Background(), "u1", "Bakery", "SG")
 	if err != nil || !made || plan.Week != "2026-W49" {
 		t.Fatalf("plan %+v made %v err %v", plan, made, err)
 	}
 	if !strings.Contains(m.user, "Bakery") || !strings.Contains(m.user, "We bake sourdough") || !strings.Contains(m.user, "Monday 30 November 2026") || !strings.Contains(m.user, "Today is Wednesday 2 December 2026") {
 		t.Fatalf("the model is told the business, what they saved and the week: %q", m.user)
 	}
-	again, made, err := s.Make(context.Background(), "u1", "Bakery")
+	again, made, err := s.Make(context.Background(), "u1", "Bakery", "SG")
 	if err != nil || made || m.calls != 1 || again.Week != plan.Week {
 		t.Fatalf("a second ask in the same week returns the plan without asking again: made %v calls %d", made, m.calls)
 	}
@@ -86,7 +90,7 @@ func TestIdeasWithoutWordsOrADayAreDropped(t *testing.T) {
 
 func TestAPlanThatCannotBeWrittenSavesNothing(t *testing.T) {
 	s := newService(&model{err: errors.New("down")})
-	if _, made, err := s.Make(context.Background(), "u1", ""); !errors.Is(err, ErrUnavailable) || !made {
+	if _, made, err := s.Make(context.Background(), "u1", "", "SG"); !errors.Is(err, ErrUnavailable) || !made {
 		t.Fatalf("err %v made %v: the call was made and failed, so the charge is refunded", err, made)
 	}
 	if _, ok, _ := s.Current(context.Background(), "u1"); ok {
@@ -118,7 +122,7 @@ func TestIdeasBuildOnWhatThePersonMadeAndWhatWasWatched(t *testing.T) {
 		made:   []string{"Sourdough scored by hand", "Rye loaf", "Croissant lamination"},
 		posted: []Posted{{Title: "Crumb shot", Platform: "tiktok", Views: 12000, Likes: 800}},
 	})
-	plan, _, err := s.Make(context.Background(), "u1", "Bakery")
+	plan, _, err := s.Make(context.Background(), "u1", "Bakery", "SG")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +132,7 @@ func TestIdeasBuildOnWhatThePersonMadeAndWhatWasWatched(t *testing.T) {
 	if plan.Basis != (Basis{Videos: 3, Posts: 1}) {
 		t.Fatalf("the plan says what it learned from: %+v", plan.Basis)
 	}
-	again, _, _ := s.Make(context.Background(), "u1", "Bakery")
+	again, _, _ := s.Make(context.Background(), "u1", "Bakery", "SG")
 	current, _, _ := s.Current(context.Background(), "u1")
 	if again.Basis != plan.Basis || current.Basis != plan.Basis {
 		t.Fatalf("every read of the plan says what it learned from: %+v %+v", again.Basis, current.Basis)
@@ -138,7 +142,7 @@ func TestIdeasBuildOnWhatThePersonMadeAndWhatWasWatched(t *testing.T) {
 func TestANewPersonStillGetsAPlanWhenTheirHistoryCannotBeRead(t *testing.T) {
 	m := &model{}
 	s := newService(m).WithHistory(pastWork{err: errors.New("db down")})
-	plan, made, err := s.Make(context.Background(), "u1", "Bakery")
+	plan, made, err := s.Make(context.Background(), "u1", "Bakery", "SG")
 	if err != nil || !made || plan.Basis != (Basis{}) {
 		t.Fatalf("plan %+v made %v err %v", plan, made, err)
 	}
@@ -157,7 +161,7 @@ func (s shelf) Saved(context.Context, string) ([]string, error) { return s.saved
 func TestANewPersonIsPlannedFromWhatTheySaved(t *testing.T) {
 	m := &model{}
 	s := newService(m).WithHistory(pastWork{}).WithAssets(shelf{saved: []string{"Sunny Apartment: Lounge, Kitchen"}})
-	if _, made, err := s.Make(context.Background(), "u1", "Property"); err != nil || !made {
+	if _, made, err := s.Make(context.Background(), "u1", "Property", "SG"); err != nil || !made {
 		t.Fatalf("nobody has to make videos first: made %v err %v", made, err)
 	}
 	if !strings.Contains(m.user, "What they can show:\n- Sunny Apartment: Lounge, Kitchen\n") {
@@ -176,7 +180,7 @@ func TestIdeasAreOnesWeCanMakeFromPhotos(t *testing.T) {
 func TestAPlanIsStillWrittenWhenAssetsCannotBeRead(t *testing.T) {
 	m := &model{}
 	s := newService(m).WithAssets(shelf{err: errors.New("db down")})
-	if _, _, err := s.Make(context.Background(), "u1", "Property"); err != nil || strings.Contains(m.user, "What they can show") {
+	if _, _, err := s.Make(context.Background(), "u1", "Property", "SG"); err != nil || strings.Contains(m.user, "What they can show") {
 		t.Fatalf("err %v asked %q", err, m.user)
 	}
 }

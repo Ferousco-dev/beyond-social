@@ -56,6 +56,9 @@ type Result struct {
 	WhyItWorks      string  `json:"why_it_works"`
 	// CameraStyle is how the camera is handled across the whole video.
 	CameraStyle string `json:"camera_style,omitempty"`
+	// FilmedBy is who holds the camera while the person is seen: "self",
+	// "other", or empty when nobody is seen or it was stored before it was asked.
+	FilmedBy string `json:"filmed_by,omitempty"`
 	// PresenterStyle is how the person on camera talks and carries themselves.
 	PresenterStyle string `json:"presenter_style,omitempty"`
 	// Speakers is how many different people are heard talking; 0 on results
@@ -79,7 +82,7 @@ Scenes: start a new scene at every cut and at every clear change of camera move 
 - on_screen_text: any text drawn over the video.
 - transition: how the scene ends into the next one, for example "hard cut", "whip pan", "she walks through the doorway into the next room".
 
-Across the video: camera_style is how the camera is handled overall (steady or shaky, close or far, walking or still), and presenter_style is how the person talks and carries themselves (energy, pace, eye contact, gestures they repeat).
+Across the video: camera_style is how the camera is handled overall (steady or shaky, close or far, walking or still), and presenter_style is how the person talks and carries themselves (energy, pace, eye contact, gestures they repeat). filmed_by is who holds the camera while the person is seen: "self" only when it is a selfie, so their own arm reaches towards the lens or a mirror shows them holding the phone; "other" when someone else films them, a tripod does, or both their hands are free; "nobody" when no person is seen.
 
 Report only what you can see and hear; if something is not present, leave that field empty and never guess. Count speakers as the number of different people heard talking (0 if nobody speaks). The one exception is audience: suggest who the video seems made for, with gender "any", "female" or "male", an age range, and up to six short interests.
 
@@ -123,6 +126,7 @@ func schema() *genai.Schema {
 			"why_it_works":    text,
 			"camera_style":    text,
 			"presenter_style": text,
+			"filmed_by":       {Type: genai.TypeString, Enum: []string{"self", "other", "nobody"}},
 			"speakers":        {Type: genai.TypeInteger},
 			"audience": {
 				Type: genai.TypeObject,
@@ -135,7 +139,7 @@ func schema() *genai.Schema {
 				Required: []string{"gender", "age_min", "age_max", "interests"},
 			},
 		},
-		Required: []string{"summary", "hook", "duration_seconds", "aspect_ratio", "scenes", "voiceover", "mood", "style", "pacing", "camera_style", "presenter_style", "why_it_works"},
+		Required: []string{"summary", "hook", "duration_seconds", "aspect_ratio", "scenes", "voiceover", "mood", "style", "pacing", "camera_style", "presenter_style", "filmed_by", "why_it_works"},
 	}
 }
 
@@ -166,6 +170,9 @@ func Decode(data []byte) (Result, error) {
 	}
 	for _, f := range fields {
 		*f = clip(strings.TrimSpace(*f), maxLongField)
+	}
+	if r.FilmedBy != "self" && r.FilmedBy != "other" {
+		r.FilmedBy = ""
 	}
 	r.Speakers = min(max(r.Speakers, 0), maxSpeakers)
 	if r.Audience != nil {

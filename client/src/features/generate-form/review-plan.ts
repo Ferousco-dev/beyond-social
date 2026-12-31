@@ -1,3 +1,4 @@
+import { wordsIn } from "./words-in.ts";
 /** One short cut inside a part, as the planner wrote it. */
 export interface DraftCut {
   readonly shows: string;
@@ -17,6 +18,11 @@ export interface DraftPart {
   readonly copyFrom?: number;
   /** The person is filmed inside the place in this part's picture. */
   readonly inRoom?: boolean;
+  /** Who films the reference this part copies: the person there, or someone else. */
+  readonly filmedLike?: "self" | "reference";
+  /** How this part is filmed and how the person talks in it, in the words the person typed. Absent keeps ours. */
+  readonly camera?: string;
+  readonly manner?: string;
 }
 
 /** The same limits the server holds a plan to (server/internal/scenes and longplan). */
@@ -26,6 +32,7 @@ const SPARE_WORDS = 2;
 export const MAX_CUT_CHARS = 240;
 export const MAX_SHOWS_CHARS = 600;
 export const MAX_SAYS_CHARS = 400;
+export const MAX_WAY_CHARS = 400;
 
 /** What a part shows when the person left its shot empty. */
 const PLAIN_SHOT = "The camera moves slowly across the picture.";
@@ -61,7 +68,7 @@ export function editCut(parts: readonly DraftPart[], part: number, cut: number, 
   return change(parts, part, (old) => ({ ...old, cuts: old.cuts?.map((before, i) => (i === cut ? { ...before, shows } : before)) }));
 }
 
-const count = (text: string): number => (text.trim() === "" ? 0 : text.trim().split(/\s+/u).length);
+const count = wordsIn;
 const length = (text: string): number => Array.from(text.trim()).length;
 
 /** What must be fixed before the video can be made, in plain words; null when the plan is sound. */

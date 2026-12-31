@@ -15,13 +15,10 @@ import {
   deleteLibraryGroup,
   relabelLibraryAsset,
   noteLibraryGroup,
-  removeLibraryReference,
   renameLibraryGroup,
-  saveLibraryReference,
-  shareLibraryReference,
   shareLibraryVoice,
 } from "./actions";
-import { needsConsent, type AssetKind, type LibraryAsset, type LibraryGroup, type SavedReference } from "./types";
+import { needsConsent, type AssetKind, type LibraryAsset, type LibraryGroup } from "./types";
 import { invalidateLibrary } from "./use-library";
 
 /** An asset on screen: saved, or still uploading with a local preview. */
@@ -173,34 +170,6 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     setError(result.status === "error" ? result.message : "That did not save. Try again.");
   }, []);
 
-  const saveReference = useCallback(async (groupId: string, reference: SavedReference): Promise<void> => {
-    setError(null);
-    const result = await saveLibraryReference({ id: groupId, url: reference.url, key: reference.key, ...(reference.media_id ? { mediaId: reference.media_id } : {}) });
-    if (result.status !== "ok") {
-      setError(result.status === "error" ? result.message : "That did not save. Try again.");
-      return;
-    }
-    setGroups(result.groups);
-    invalidateLibrary();
-  }, []);
-
-  /** Applies a change to one group's reference at once, and puts it back if the server refuses. */
-  const changeReference = useCallback(async (group: LibraryGroup, change: Partial<Pick<LibraryGroup, "reference" | "shared_reference">>, call: () => ReturnType<typeof shareLibraryReference>): Promise<void> => {
-    setError(null);
-    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, ...change } : g)));
-    const result = await call();
-    if (result.status === "ok") {
-      invalidateLibrary();
-      return;
-    }
-    setGroups((current) => current.map((g) => (g.id === group.id ? { ...g, reference: group.reference, shared_reference: group.shared_reference } : g)));
-    setError(result.status === "error" ? result.message : "That did not save. Try again.");
-  }, []);
-
-  /** Puts the shared reference on one asset, or takes it off that asset only. */
-  const shareReference = useCallback((group: LibraryGroup, shared: boolean) => changeReference(group, { shared_reference: shared }, () => shareLibraryReference(group.id, shared)), [changeReference]);
-  const removeReference = useCallback((group: LibraryGroup) => changeReference(group, { reference: null }, () => removeLibraryReference(group.id)), [changeReference]);
-
   // The group goes at once and its assets show as ungrouped; Undo brings both back.
   const removeGroup = useCallback((group: LibraryGroup): void => {
     setError(null);
@@ -262,9 +231,6 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     renameGroup,
     noteGroup,
     shareVoice,
-    saveReference,
-    shareReference,
-    removeReference,
     removeGroup,
   };
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -116,18 +118,12 @@ func (a *App) editorAssist(w http.ResponseWriter, r *http.Request) {
 // when the work succeeds and returned when it does not. It answers the request
 // itself on failure and reports whether the work succeeded.
 func (a *App) charged(w http.ResponseWriter, r *http.Request, userID string, biller ResourceBiller, work func() error, failure string) bool {
-	charge := uuid.NewString()
-	if err := biller.Reserve(r.Context(), userID, charge); err != nil {
-		if !writeCreditError(w, err) {
-			writeInternal(w, r, err)
-		}
+	charge, ok := a.reserveFor(w, r, userID, biller)
+	if !ok {
 		return false
 	}
 	err := work()
-	// Closed on a fresh context: a client that hung up must still get its credit back.
-	if closeErr := biller.Close(context.WithoutCancel(r.Context()), userID, charge, err == nil); closeErr != nil {
-		slog.Error("close editor charge", "charge", charge, "error", closeErr)
-	}
+	a.settleFor(r, userID, biller, charge, err == nil)
 	if err == nil {
 		return true
 	}
@@ -145,6 +141,9 @@ func (a *App) charged(w http.ResponseWriter, r *http.Request, userID string, bil
 	return false
 }
 
+// captionsPerHour caps captions, which are free (client, 30 Dec 2026) but cost us a listen each.
+const captionsPerHour = 30
+
 func (a *App) editorTranscribe(w http.ResponseWriter, r *http.Request) {
 	userID, ok := a.editorIdentity(w, r)
 	if !ok {
@@ -160,8 +159,13 @@ func (a *App) editorTranscribe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "use a web address that starts with https://")
 		return
 	}
+	if allowed, wait := a.captions.allow(userID); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+		writeError(w, http.StatusTooManyRequests, "too_many_requests", "you have made captions many times this hour; try again later")
+		return
+	}
 	var words []editor.Word
-	if !a.charged(w, r, userID, a.deps.CaptionBiller, func() error {
+	if !a.charged(w, r, userID, nil, func() error {
 		var err error
 		words, err = a.deps.Transcriber.Transcribe(r.Context(), req.URL)
 		if err == nil && len(words) == 0 {

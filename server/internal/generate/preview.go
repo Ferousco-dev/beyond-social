@@ -25,6 +25,10 @@ type Preview struct {
 	ReferenceMediaID string  `json:"reference_media_id"`
 	ReferenceStart   float64 `json:"reference_start"`
 	ReferenceSeconds int     `json:"reference_seconds"`
+	// Camera and Manner are the two parts of the prompt the person can put in
+	// their own words, as they stand now. Manner is "" when nobody is seen.
+	Camera string `json:"camera"`
+	Manner string `json:"manner"`
 }
 
 // Preview builds the clip with the same Builder that makes it, from the same
@@ -51,7 +55,7 @@ func (s *Service) Preview(ctx context.Context, b Builder, userID string, r Reque
 	if err != nil {
 		return Preview{}, err
 	}
-	out := Preview{Model: made.Model, Seconds: r.TotalSeconds(), Sound: r.Sound, ImageMediaIDs: []string{}}
+	out := Preview{Model: made.Model, Seconds: r.TotalSeconds(), Sound: r.Sound, ImageMediaIDs: []string{}, Camera: cameraOf(r), Manner: mannerOf(r)}
 	out.Prompt, _ = made.Input["prompt"].(string)
 	out.AspectRatio, _ = made.Input["aspect_ratio"].(string)
 	out.Resolution, _ = made.Input["resolution"].(string)
