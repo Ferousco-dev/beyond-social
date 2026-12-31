@@ -13,3 +13,7 @@ test("a reference video that has loaded can be used with one press", () => {
 test("New Video closes the sheet when the video is used", () => {
   assert.match(read("./video-box.tsx"), /<ReferenceSheet[^>]*onUse=\{\(\) => setSheet\(null\)\}/su);
 });
+
+test("the way to take the reference out is always in view, since an idea can bring one by itself", () => {
+  assert.match(read("./picked-strip.tsx"), /aria-label="Remove the reference video" className=\{cn\(REMOVE, "[^"]*(?<!:)\bopacity-100"/u);
+});

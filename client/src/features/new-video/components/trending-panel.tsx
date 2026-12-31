@@ -42,7 +42,7 @@ import { ResultGroup } from "./result-group";
 import { splitPosts } from "../lib";
 
 /** The most a search returns on a paid plan; the server caps every search at this. */
-const PRO_RESULTS = 60;
+const PRO_RESULTS = 30;
 
 const PLATFORMS = [
   { id: "tiktok", label: "TikTok" },
@@ -375,8 +375,9 @@ export function TrendingPanel({
           </aside>
           <div className="min-w-0 flex-1 space-y-6 lg:overflow-y-auto lg:pr-1">
             <p className="text-xs text-ink-soft">
-              {posts.length} {posts.length === 1 ? "video" : "videos"} found.
-              Tap one to watch it.
+              {posts.length === 0
+                ? null
+                : `${posts.length} ${posts.length === 1 ? "video" : "videos"} found. Tap one to watch it.`}
               {plan === "free" ? (
                 <>
                   {" "}

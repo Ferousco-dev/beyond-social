@@ -13,11 +13,13 @@ import {
   deleteLibraryAsset,
   listLibraryAssets,
   deleteLibraryGroup,
+  keepLibraryGroup,
   relabelLibraryAsset,
   noteLibraryGroup,
   renameLibraryGroup,
   shareLibraryVoice,
 } from "./actions";
+import { removal } from "./removal";
 import { needsConsent, type AssetKind, type LibraryAsset, type LibraryGroup } from "./types";
 import { invalidateLibrary } from "./use-library";
 
@@ -45,7 +47,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
       const preview = URL.createObjectURL(file);
       const fileKind = file.type.split("/")[0] ?? "";
       setAssets((current) => [
-        { id: tempId, kind, label, media_id: "", consent_at: null, created_at: new Date().toISOString(), file_kind: fileKind, url: preview, group_id: groupId, pending: true },
+        { id: tempId, kind, label, media_id: "", consent_at: null, created_at: new Date().toISOString(), file_kind: fileKind, url: preview, file_key: "", group_id: groupId, pending: true },
         ...current,
       ]);
       const uploaded = await uploadGroupFile(file);
@@ -93,25 +95,26 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     [optimistic],
   );
   // Gone from the screen at once; deleted for real only after the Undo window passes.
-  const remove = useCallback(
-    (asset: ShownAsset): void => {
-      setError(null);
-      replace(asset.id, null);
-      deferWithUndo({
-        message: `“${asset.label}” deleted`,
-        onUndo: () => setAssets((current) => (current.some((a) => a.id === asset.id) ? current : [asset, ...current])),
-        commit: async () => {
+  const remove = useCallback((gone: readonly ShownAsset[], count = gone.length): void => {
+    const [first] = gone;
+    if (!first) return;
+    setError(null);
+    const ids = new Set(gone.map((asset) => asset.id));
+    const putBack = (kept: readonly ShownAsset[]): void => setAssets((current) => [...kept.filter((asset) => !current.some((a) => a.id === asset.id)), ...current].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    setAssets((current) => current.filter((asset) => !ids.has(asset.id)));
+    deferWithUndo(
+      removal(
+        gone,
+        count,
+        async (asset) => {
           const result = await deleteLibraryAsset(asset.id);
-          if (result.status === "ok") {
-            invalidateLibrary();
-            return null;
-          }
-          return `“${asset.label}” could not be deleted, so it was put back. ${result.status === "error" ? result.message : "The service is not available right now."}`;
+          if (result.status === "ok") invalidateLibrary();
+          return result.status === "ok";
         },
-      });
-    },
-    [replace],
-  );
+        putBack,
+      ),
+    );
+  }, []);
 
   /** Moves an asset into a group, or out of any when groupId is null. */
   const move = useCallback(
@@ -143,6 +146,18 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     }
     setGroups((current) => current.map((g) => (g.id === group.id ? group : g)));
     setError(result.status === "error" ? result.message : "That did not save. Try again.");
+  }, []);
+
+  /** Gives what was imported for a video a card of its own, with the name and notes it was given then. */
+  const keepGroup = useCallback(async (id: string): Promise<void> => {
+    setError(null);
+    const result = await keepLibraryGroup(id);
+    if (result.status !== "ok") {
+      setError(result.status === "error" ? result.message : "That did not save. Try again.");
+      return;
+    }
+    setGroups((current) => current.map((g) => (g.id === id ? result.group : g)));
+    invalidateLibrary();
   }, []);
 
   const noteGroup = useCallback(async (group: LibraryGroup, about: string): Promise<void> => {
@@ -230,6 +245,7 @@ export function useAssetLibrary(initial: readonly LibraryAsset[], initialGroups:
     createGroup,
     renameGroup,
     noteGroup,
+    keepGroup,
     shareVoice,
     removeGroup,
   };

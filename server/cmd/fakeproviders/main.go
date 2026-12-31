@@ -137,6 +137,8 @@ func (f *fakes) apifyRun(w http.ResponseWriter, r *http.Request) {
 	run, dataset := "run-1", "dataset-1"
 	if strings.Contains(r.PathValue("actor")+r.PathValue("run"), "youtube") {
 		run, dataset = "run-youtube", "dataset-youtube"
+	} else if strings.Contains(r.PathValue("actor")+r.PathValue("run"), "instagram") {
+		run, dataset = "run-instagram", "dataset-instagram"
 	} else if searched := searchedFor(r); searched != "" {
 		run, dataset = "run-1-"+searched, "dataset-1-"+searched
 	}
@@ -171,6 +173,10 @@ func (f *fakes) apifyItems(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, rows)
 		return
 	}
+	var tags any = []map[string]any{{"name": "cake"}}
+	if r.PathValue("dataset") == "dataset-instagram" {
+		tags = []string{"cake"}
+	}
 	about, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("dataset"), "dataset-1-"))
 	for i := 1; i <= 6; i++ {
 		views, likes := int64(10000*i), int64(900*i)
@@ -182,7 +188,7 @@ func (f *fakes) apifyItems(w http.ResponseWriter, r *http.Request) {
 			"playCount":     views, "diggCount": likes, "commentCount": int64(40 * i), "shareCount": int64(10 * i),
 			"authorMeta": map[string]any{"name": "baker", "nickName": "Test Baker"},
 			"videoMeta":  map[string]any{"duration": seconds, "coverUrl": mediaBase + "sample.jpg", "downloadAddr": mediaBase + "sample.mp4"},
-			"hashtags":   []map[string]any{{"name": "cake"}},
+			"hashtags":   tags,
 			"shortCode":  fmt.Sprintf("TEST%d", i), "url": fmt.Sprintf("https://www.instagram.com/reel/TEST%d/", i),
 			"caption": fmt.Sprintf("Test reel %d about baking", i), "type": "Video", "ownerUsername": "baker", "ownerFullName": "Test Baker",
 			"displayUrl": mediaBase + "sample.jpg", "videoUrl": mediaBase + "sample.mp4", "videoDuration": seconds,

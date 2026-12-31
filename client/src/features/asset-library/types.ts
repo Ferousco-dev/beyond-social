@@ -14,6 +14,8 @@ export const libraryAssetSchema = z.object({
   created_at: z.string(),
   file_kind: z.string(),
   url: z.string(),
+  /** The file's own name and size: the same on two assets that are one picture uploaded twice. */
+  file_key: z.string().default(""),
   /** The group the asset is filed in. Missing from a server without groups yet. */
   group_id: z.string().nullable().optional(),
 });
@@ -23,7 +25,7 @@ export type LibraryAsset = z.infer<typeof libraryAssetSchema>;
 export const libraryGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** "person" is the face and voice saved at setup. Every asset shares it. */
+  /** "person" is the face and voice saved at setup. "import" is what was brought in for one video, which has no card of its own. */
   kind: z.string().default(""),
   /** What the person noted about it. The script reads it. */
   about: z.string().default(""),
@@ -33,6 +35,7 @@ export const libraryGroupSchema = z.object({
 });
 export type LibraryGroup = z.infer<typeof libraryGroupSchema>;
 
+export const IMPORT_KIND = "import";
 export const MAX_GROUP_NAME = 40;
 export const MAX_GROUP_NOTES = 500;
 

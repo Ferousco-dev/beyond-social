@@ -267,6 +267,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/assets/groups", protected(revalidated(http.HandlerFunc(a.listLibraryGroups))))
 	mux.Handle("POST /api/v1/assets/groups", protected(http.HandlerFunc(a.createLibraryGroup)))
 	mux.Handle("PATCH /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.renameLibraryGroup)))
+	mux.Handle("PUT /api/v1/assets/groups/{id}/keep", protected(http.HandlerFunc(a.keepLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/notes", protected(http.HandlerFunc(a.noteLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/voice", protected(http.HandlerFunc(a.shareLibraryGroupVoice)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/reference", protected(http.HandlerFunc(a.saveLibraryGroupReference)))

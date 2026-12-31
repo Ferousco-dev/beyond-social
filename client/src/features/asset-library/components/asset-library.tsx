@@ -4,14 +4,14 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useState, type ReactNode } from "react";
 
 import { Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from "@/components/icons";
-import { EmptyScreen } from "@/components/ui/empty-art";
 import { useIndustry } from "@/features/industry/industry-context";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 import { cn } from "@/lib/utils";
 
-import { shelvesOf } from "../cards";
+import { deletedWith, importsOf, isImport, notInProperties, onceEach, shelvesOf, tickedOn } from "../cards";
 import { fixCard, rememberSwap, type Fix, type FixKind } from "../fix";
 import { freeLabel } from "../labels";
+import { canTick, placeInVideo, tick } from "../tick";
 import { fileProblem, KIND_META, MAX_GROUP_NAME, type AssetKind, type LibraryAsset, type LibraryGroup } from "../types";
 import { useAssetLibrary, type ShownAsset } from "../use-asset-library";
 import { AddAssetPanel } from "./add-asset-panel";
@@ -20,19 +20,20 @@ import { FixBar } from "./fix-bar";
 import { GroupNotesForm } from "./group-notes";
 import { ConsentCheck } from "./consent-check";
 import { GroupVideoButton } from "./group-video-start";
-import { UNSORTED_ID } from "@/features/new-video/start-video";
+import { TickedBar } from "./ticked-bar";
 
 const ADD = "flex size-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-primary/10 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const ITEM = "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-cloud";
 const CARD = "flex min-w-0 flex-col gap-4 rounded-3xl bg-cloud p-4 sm:p-5";
 const SECTION_TITLE = "scroll-mt-40 text-base font-semibold text-ink";
 const PEOPLE = "people-heading";
+const VOICES = "voices-heading";
 const UNSORTED = "unsorted-heading";
 
 /**
- * Everything saved, in two places. People holds every face and voice.
- * Properties holds one card each, with its photos, videos and
- * notes. A photo no property holds is shown beside them until it is moved.
+ * Everything saved: people, voices, properties with a card each, and one shelf
+ * for every other photo and video, imported ones with them. Each can be added
+ * to here, and anything ticked goes straight into a video.
  */
 export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "" }: { initial: readonly LibraryAsset[]; initialGroups?: readonly LibraryGroup[]; /** The first name of whoever is signed in. */ name?: string; /** A file a video was refused for, to be changed here. */ fix?: Fix | null }) {
   const library = useAssetLibrary(initial, initialGroups);
@@ -49,9 +50,15 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
 
   const files = [...library.assets].reverse();
   const { people, properties, unsorted } = shelvesOf(groups, files);
+  const speakers = people.filter((file) => file.kind === "voice");
+  const faces = people.filter((file) => file.kind === "face");
+  const [tickedIds, setTickedIds] = useState<readonly string[]>([]);
+  const shelf = onceEach(notInProperties([...unsorted].reverse(), properties), tickedIds).map((item) => item.shown);
+  const ticked = tickedOn(tickedIds, files, [...people, ...properties.flatMap((property) => property.items), ...shelf]);
+  const copiesOf = (file: ShownAsset): readonly ShownAsset[] => deletedWith(file, unsorted);
   const awaiting = people.filter((file) => !file.pending && file.consent_at === null);
-  const [ticked, setAgreed] = useState<boolean | null>(null);
-  const agreed = awaiting.length === 0 && (ticked ?? people.length > 0);
+  const [said, setAgreed] = useState<boolean | null>(null);
+  const agreed = awaiting.length === 0 && (said ?? people.length > 0);
   const setup = groups.find((group) => group.kind === "person");
   const homes = properties.map((property) => property.group);
   const labelsOf = (kind: AssetKind, except?: string): string[] => files.filter((file) => file.kind === kind && file.id !== except).map((file) => file.label);
@@ -69,19 +76,29 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
     <AssetTile
       key={file.id}
       asset={file}
-      refused={fix !== null && !instead && file.media_id === fix.media}
+      refused={fix !== null && !instead && copiesOf(file).some((copy) => copy.media_id === fix.media)}
       groups={file.kind === "face" || file.kind === "voice" ? [] : homes}
       onRelabel={(label) => void library.relabel(file, freeLabel(label, labelsOf(file.kind, file.id)))}
       onMove={(groupId) => void library.move(file, groupId)}
-      onRemove={() => library.remove(file)}
+      keeps={importsOf(file, files, groups).map((group) => ({ id: group.id, label: `Make “${group.name}” a ${words.one}`, onKeep: () => void library.keepGroup(group.id) }))}
+      onRemove={() => library.remove(copiesOf(file), 1)}
+      ticked={ticked.some((other) => other.id === file.id)}
+      number={placeInVideo(ticked, file.id)}
+      onTick={canTick(file) ? () => setTickedIds(tick(ticked, file).map((other) => other.id)) : undefined}
     />
   );
 
   /** Pictures and videos go straight in. The person names them under each picture. */
-  function addPlaces(groupId: string, chosen: readonly File[]): void {
+  function addPlaces(groupId: string | null, chosen: readonly File[]): void {
     setProblem(null);
     const taken = labelsOf("environment");
     for (const file of chosen) {
+      const saved = groupId === null && !fix ? files.filter((other) => other.kind === "environment" && other.file_key === `${file.name}:${file.size}`) : [];
+      if (saved.length > 0) {
+        const home = homes.find((group) => saved.some((other) => other.group_id === group.id));
+        setProblem(`${file.name} is already ${home ? `in ${home.name}` : "here"}.`);
+        continue;
+      }
       const refused = fileProblem("environment", file);
       if (refused) {
         setProblem(refused);
@@ -125,21 +142,39 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
       </div>
 
       <section aria-labelledby={PEOPLE} className="flex flex-col gap-3">
-        <h2 id={PEOPLE} className={SECTION_TITLE}>
-          People
-        </h2>
-        <div className={CARD}>
-          <Tiles
-            items={people}
-            tile={tile}
-            add={
-              <button type="button" onClick={() => setCasting("face")} aria-label="Add a person" className={ADD}>
-                <Plus className="size-5" aria-hidden />
-                Add
+        <div className="grid items-stretch gap-x-4 gap-y-8 lg:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h2 id={PEOPLE} className={SECTION_TITLE}>
+              People
+            </h2>
+            <div className={cn(CARD, "flex-1")}>
+              <Tiles
+                items={faces}
+                tile={tile}
+                add={
+                  <button type="button" onClick={() => setCasting("face")} aria-label="Add a person" className={ADD}>
+                    <Plus className="size-5" aria-hidden />
+                    Add
+                  </button>
+                }
+              />
+            </div>
+          </div>
+          <section aria-labelledby={VOICES} className="flex min-w-0 flex-col gap-3">
+            <h2 id={VOICES} className={SECTION_TITLE}>
+              Voices
+            </h2>
+            <div className={cn(CARD, "flex-1 items-start")}>
+              <Tiles items={speakers} tile={tile} />
+              <button type="button" onClick={() => setCasting("voice")} className="btn btn-secondary btn-md">
+                <Mic aria-hidden />
+                Add a voice
               </button>
-            }
-          />
-          {casting ? (
+            </div>
+          </section>
+        </div>
+        {casting ? (
+          <div className={CARD}>
             <AddAssetPanel
               key={casting}
               initialKind={casting}
@@ -158,92 +193,114 @@ export function AssetLibrary({ initial, initialGroups = [], fix = null, name = "
                 });
               }}
             />
-          ) : (
-            <div className="flex flex-col items-start gap-3">
-              <ConsentCheck
-                checked={agreed}
-                label="I have permission to use these"
-                onChange={(next) => {
-                  setAgreed(next);
-                  if (next) for (const file of awaiting) void library.consent(file);
-                }}
-              />
-              <button type="button" onClick={() => setCasting("voice")} className="btn btn-secondary btn-md">
-                <Mic aria-hidden />
-                Add a voice
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section aria-labelledby="properties-heading" className="flex flex-col gap-3">
-        <h2 id="properties-heading" className={SECTION_TITLE}>
-          {words.many}
-        </h2>
-        {naming ? (
-          <GroupNameForm
-            initial={freeLabel(`${words.title} ${properties.length + 1}`, groups.map((group) => group.name))}
-            submitLabel="Add"
-            onCancel={() => setNaming(false)}
-            onSubmit={async (name) => {
-              if (await library.createGroup(name)) setNaming(false);
+          </div>
+        ) : people.length > 0 ? (
+          <ConsentCheck
+            checked={agreed}
+            label="I have permission to use these"
+            onChange={(next) => {
+              setAgreed(next);
+              if (next) for (const file of awaiting) void library.consent(file);
             }}
           />
         ) : null}
-        {properties.length + unsorted.length > 0 ? (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            {properties.map(({ group, items }) => (
-              <GroupSection
-                key={group.id}
-                group={group}
-                items={items}
-                cast={people}
-                tile={tile}
-                onRename={(name) => void library.renameGroup(group, name)}
-                onNote={(about) => void library.noteGroup(group, about)}
-                onDelete={() => library.removeGroup(group)}
-                onAdd={(chosen) => addPlaces(group.id, chosen)}
-              />
-            ))}
-            {unsorted.length > 0 ? (
-              <article aria-labelledby={UNSORTED} className={CARD}>
-                <div className="flex min-h-9 items-center justify-between gap-2">
-                  <h3 id={UNSORTED} className={SECTION_TITLE}>
-                    Not in a {words.one}
-                  </h3>
-                  <GroupVideoButton id={UNSORTED_ID} items={unsorted.filter((asset) => !asset.pending)} />
-                </div>
-                <Tiles items={unsorted} tile={tile} />
-              </article>
-            ) : null}
-          </div>
-        ) : naming ? null : (
-          <EmptyScreen art="assets" title={`No ${words.one} yet`} body="Add one to make a video." />
-        )}
       </section>
+
+      {properties.length > 0 || naming ? (
+        <section aria-labelledby="properties-heading" className="flex flex-col gap-3">
+          <h2 id="properties-heading" className={SECTION_TITLE}>
+            {words.many}
+          </h2>
+          {naming ? (
+            <GroupNameForm
+              initial={freeLabel(`${words.title} ${properties.length + 1}`, groups.filter((group) => !isImport(group)).map((group) => group.name))}
+              submitLabel="Add"
+              onCancel={() => setNaming(false)}
+              onSubmit={async (name) => {
+                if (await library.createGroup(name)) setNaming(false);
+              }}
+            />
+          ) : null}
+          {properties.length > 0 ? (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {properties.map(({ group, items }) => (
+                <GroupSection
+                  key={group.id}
+                  group={group}
+                  items={items}
+                  cast={people}
+                  tile={tile}
+                  onRename={(name) => void library.renameGroup(group, name)}
+                  onNote={(about) => void library.noteGroup(group, about)}
+                  onDelete={() => library.removeGroup(group)}
+                  onAdd={(chosen) => addPlaces(group.id, chosen)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section aria-labelledby={UNSORTED} className="flex flex-col gap-3">
+        <h2 id={UNSORTED} className={SECTION_TITLE}>
+          Photos and videos
+        </h2>
+        <div className={CARD}>
+          <Tiles items={shelf} tile={tile} wrap add={<AddFiles label="Add photos or videos" onAdd={(chosen) => addPlaces(null, chosen)} />} />
+        </div>
+      </section>
+
+      <TickedBar
+        ticked={ticked}
+        onClear={() => setTickedIds([])}
+        onDelete={() => {
+          library.remove(ticked.flatMap(copiesOf), ticked.length);
+          setTickedIds([]);
+        }}
+      />
     </div>
   );
 }
 
 /** Pictures side by side with the add button next to the last one, and sounds under them. */
-function Tiles({ items, tile, add }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode }): ReactNode {
+function Tiles({ items, tile, add, wrap = false }: { items: readonly ShownAsset[]; tile: (asset: ShownAsset) => ReactNode; add?: ReactNode; /** Every row in view, for a shelf that holds a lot. */ wrap?: boolean }): ReactNode {
   const sounds = items.filter((asset) => asset.file_kind === "audio");
-  const pictures = items.filter((asset) => asset.file_kind !== "audio").sort((a, b) => Number(b.kind === "face") - Number(a.kind === "face"));
+  const pictures = items.filter((asset) => asset.file_kind !== "audio");
   return (
-    <div className="flex flex-col gap-4">
-      {pictures.length > 0 || add ? (
+    <div className="flex min-w-0 max-w-full flex-col gap-4">
+      {wrap ? (
+        <ul className="flex flex-wrap gap-3">
+          <li>{add}</li>
+          {pictures.map(tile)}
+        </ul>
+      ) : pictures.length > 0 || add ? (
         <div className="flex items-start gap-3">
-          {pictures.length > 0 ? <ul className={cn("-m-1 flex min-w-0 gap-3 p-1", add ? "overflow-x-auto [scrollbar-width:none]" : "flex-wrap")}>{pictures.map(tile)}</ul> : null}
+          {pictures.length > 0 ? <ul className="-m-1 flex min-w-0 gap-3 overflow-x-auto p-1 [scrollbar-width:none]">{pictures.map(tile)}</ul> : null}
           {add}
         </div>
       ) : null}
-      {sounds.length > 0 ? (
-        <ul className="flex flex-wrap gap-2">
-          {sounds.map(tile)}
-        </ul>
-      ) : null}
+      {sounds.length > 0 ? <ul className="flex flex-wrap gap-2">{sounds.map(tile)}</ul> : null}
     </div>
+  );
+}
+
+function AddFiles({ label, onAdd }: { label: string; onAdd: (files: readonly File[]) => void }): ReactNode {
+  return (
+    <label className={ADD}>
+      <Plus className="size-5" aria-hidden />
+      Add
+      <input
+        type="file"
+        multiple
+        accept={KIND_META.environment.accept}
+        className="sr-only"
+        aria-label={label}
+        onChange={(event) => {
+          onAdd([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+    </label>
   );
 }
 
@@ -319,23 +376,7 @@ function GroupSection({
       <Tiles
         items={items}
         tile={tile}
-        add={
-          <label className={ADD}>
-            <Plus className="size-5" aria-hidden />
-            Add
-            <input
-              type="file"
-              multiple
-              accept={KIND_META.environment.accept}
-              className="sr-only"
-              aria-label={`Add photos or videos to ${group.name}`}
-              onChange={(event) => {
-                onAdd([...(event.target.files ?? [])]);
-                event.target.value = "";
-              }}
-            />
-          </label>
-        }
+        add={<AddFiles label={`Add photos or videos to ${group.name}`} onAdd={onAdd} />}
       />
       {noting ? (
         <GroupNotesForm name={group.name} initial={group.about} onSave={onNote} onClose={() => setNoting(false)} />

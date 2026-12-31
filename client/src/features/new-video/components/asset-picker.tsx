@@ -8,7 +8,7 @@ import { usable } from "@/features/asset-library/group-video";
 import { type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
 import { cn } from "@/lib/utils";
 
-import { togglePick, wholeAsset } from "../start-video";
+import { isIn, togglePick, wholeAsset } from "../start-video";
 import { OptionSheet } from "./option-sheet";
 import { PickedMedia } from "./picked-media";
 import { PlayVoice } from "./play-voice";
@@ -41,7 +41,7 @@ export function AssetPicker({
 }): ReactNode {
   const [openId, setOpenId] = useState<string | null>(null);
   const shown = cards.length === 1 ? cards[0] : cards.find((card) => card.group.id === openId);
-  const isPicked = (item: LibraryAsset): boolean => picked.some((other) => other.id === item.id);
+  const isPicked = (item: LibraryAsset): boolean => isIn(picked, item);
 
   function close(): void {
     setOpenId(null);
@@ -76,7 +76,7 @@ export function AssetPicker({
           onAll={(on) => {
             const inside = usable(shown.items);
             const places = inside.filter((item) => item.kind === "environment");
-            const others = picked.filter((item) => !places.some((place) => place.id === item.id));
+            const others = picked.filter((item) => !isIn(places, item));
             onChange(on ? wholeAsset([...others, ...inside]) : others);
           }}
           onBack={cards.length > 1 ? () => setOpenId(null) : null}
@@ -135,8 +135,8 @@ function OpenAsset({
   const people = items.filter((item) => item.kind === "face");
   const voices = items.filter((item) => item.kind === "voice");
   const places = items.filter((item) => item.kind === "environment");
-  const order = picked.filter((item) => item.kind === "environment").map((item) => item.id);
-  const isPicked = (item: LibraryAsset): boolean => picked.some((other) => other.id === item.id);
+  const order = picked.filter((item) => item.kind === "environment");
+  const isPicked = (item: LibraryAsset): boolean => isIn(picked, item);
   const all = places.length > 0 && places.every(isPicked);
   return (
     <div className="flex flex-col gap-5">
@@ -180,7 +180,7 @@ function OpenAsset({
       ) : null}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {places.map((item) => {
-          const at = order.indexOf(item.id);
+          const at = order.findIndex((other) => isIn([other], item));
           const on = at !== -1;
           return (
             <li key={item.id}>

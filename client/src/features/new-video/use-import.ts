@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { uploadGroupFile } from "@/features/asset-groups/upload";
 import { consentLibraryAsset, createLibraryAsset, createLibraryGroup, deleteLibraryAsset, noteLibraryGroup, relabelLibraryAsset, renameLibraryGroup } from "@/features/asset-library/actions";
 import { freeLabel } from "@/features/asset-library/labels";
-import { fileProblem, type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
+import { fileProblem, IMPORT_KIND, type LibraryAsset, type LibraryGroup } from "@/features/asset-library/types";
 import { invalidateLibrary, readyLibrary } from "@/features/asset-library/use-library";
 import { useIndustry } from "@/features/industry/industry-context";
 import { MAX_FILES, propertyProblem, type HomeKind } from "@/features/onboarding/setup";
@@ -149,7 +149,7 @@ export function useImport(taken: { readonly assets: readonly LibraryAsset[]; rea
 
   async function makeGroup(): Promise<LibraryGroup | null> {
     const wanted = name.trim() || "Asset";
-    const made = await createLibraryGroup(freeLabel(wanted, taken.groups.map((other) => other.name)));
+    const made = await createLibraryGroup(freeLabel(wanted, taken.groups.map((other) => other.name)), IMPORT_KIND);
     if (made.status === "ok") return made.group;
     group.current = null;
     setProblem(messageOf(made));

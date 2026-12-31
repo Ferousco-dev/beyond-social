@@ -129,3 +129,22 @@ func TestASearchIsChargedEvenWhenTheCallerHangsUpAfterItIsQueued(t *testing.T) {
 		t.Fatal("the search is queued for a worker, so it must be paid for even though the caller hung up")
 	}
 }
+
+func TestAnEmptySearchReadBeforeItsRefundIsStillRefunded(t *testing.T) {
+	repo, biller := newMemRepo(), newFakeBiller()
+	svc := NewService(repo, nil).WithBiller(biller)
+	ctx := context.Background()
+	d, err := svc.Create(ctx, alice, Params{Platform: video.TikTok, Query: "cats"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Complete(ctx, d.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.Videos(ctx, alice, d.ID, 10, 0); err != nil {
+		t.Fatal(err)
+	}
+	if closed, delivered := biller.state(d.ID); !closed || delivered {
+		t.Fatalf("closed=%v delivered=%v", closed, delivered)
+	}
+}

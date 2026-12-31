@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { goApi, isGoApiConfigured } from "@/lib/go-api/client";
 
-import { ASSET_KINDS, MAX_GROUP_NAME, MAX_GROUP_NOTES, libraryAssetSchema, libraryGroupSchema, type LibraryAsset, type LibraryGroup } from "./types";
+import { ASSET_KINDS, IMPORT_KIND, MAX_GROUP_NAME, MAX_GROUP_NOTES, libraryAssetSchema, libraryGroupSchema, type LibraryAsset, type LibraryGroup } from "./types";
 
 type Failure = { readonly status: "unconfigured" } | { readonly status: "error"; readonly message: string };
 export type AssetResult = { readonly status: "ok"; readonly asset: LibraryAsset } | Failure;
@@ -86,11 +86,13 @@ export async function listLibraryGroups(): Promise<readonly LibraryGroup[]> {
   return result.ok ? result.data.data : [];
 }
 
-export async function createLibraryGroup(name: string): Promise<GroupResult> {
+export async function createLibraryGroup(name: string, kind: "" | typeof IMPORT_KIND = ""): Promise<GroupResult> {
   const parsed = nameSchema.safeParse(name);
+  const sort = z.enum(["", IMPORT_KIND]).safeParse(kind);
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the name." };
+  if (!sort.success) return { status: "error", message: "That could not be saved. Try again." };
   if (!isGoApiConfigured()) return unconfigured;
-  const result = await goApi("/api/v1/assets/groups", groupOne, { method: "POST", body: { name: parsed.data } });
+  const result = await goApi("/api/v1/assets/groups", groupOne, { method: "POST", body: { name: parsed.data, ...(sort.data ? { kind: sort.data } : {}) } });
   return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
 }
 
@@ -99,6 +101,14 @@ export async function renameLibraryGroup(id: string, name: string): Promise<Grou
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the name." };
   if (!isGoApiConfigured()) return unconfigured;
   const result = await goApi(`/api/v1/assets/groups/${parsed.data.id}`, groupOne, { method: "PATCH", body: { name: parsed.data.name } });
+  return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
+}
+
+/** Makes a property of what was imported for one video. */
+export async function keepLibraryGroup(id: string): Promise<GroupResult> {
+  if (!idSchema.safeParse(id).success) return { status: "error", message: "That could not be found." };
+  if (!isGoApiConfigured()) return unconfigured;
+  const result = await goApi(`/api/v1/assets/groups/${id}/keep`, groupOne, { method: "PUT", body: {} });
   return result.ok ? { status: "ok", group: result.data.data } : { status: "error", message: result.message };
 }
 

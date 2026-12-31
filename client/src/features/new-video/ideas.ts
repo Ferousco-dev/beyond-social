@@ -1,9 +1,10 @@
 import { BOX_LENGTHS } from "./start-video.ts";
 
-/** What an idea puts in the box: the words and the length. */
+/** What an idea puts in the box: the words, the length and the video it follows. */
 export interface BoxIdea {
   readonly wish: string;
   readonly seconds: number;
+  readonly link?: string;
 }
 
 /** The box length closest to the one an idea asks for. */
@@ -12,8 +13,14 @@ export function nearestLength(seconds: number): number {
 }
 
 /** One of the week's ideas, ready to be made. */
-export function boxIdea(idea: { readonly idea: string; readonly seconds?: number }): BoxIdea {
-  return { wish: directed(idea.idea), seconds: nearestLength(idea.seconds || 30) };
+export function boxIdea(idea: { readonly idea: string; readonly seconds?: number; readonly example?: { readonly url: string } | undefined }): BoxIdea {
+  return { wish: directed(idea.idea), seconds: nearestLength(idea.seconds || 30), ...(idea.example ? { link: idea.example.url } : {}) };
+}
+
+/** What an idea does to the reference in the box. One that came with another idea goes with it; one the person added stays unless the new idea brings its own. */
+export function referenceFor(link: string | undefined, shown: string | null, broughtBy: string | null): "add" | "remove" | "keep" {
+  if (link) return link === shown ? "keep" : "add";
+  return shown === null || shown === broughtBy ? "remove" : "keep";
 }
 
 export const VOICE = "How I sound: short sentences, warm and sure, like telling a friend. Never say stunning, dream home, nestled, must-see or hidden gem.";

@@ -1,6 +1,7 @@
 package discovery
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -74,5 +75,34 @@ func TestVideosAboutTheirIndustryRankAboveEquallyMatchingOnes(t *testing.T) {
 	}))
 	if len(got) != 2 || got[0] != "bake" || got[1] != "gym" {
 		t.Fatalf("the search still decides what is shown; the industry only orders it: %v", got)
+	}
+}
+
+func TestWithoutTheCheckAHugeVideoSharingOneWordStillLosesToTheBusiness(t *testing.T) {
+	got := ids(Rank("cup", "Corporate gifting", []video.Video{
+		clip("song", "Cup song tutorial", 13_500_000, 1),
+		clip("a", "engraved cup, a corporate gift", 900, 1),
+		clip("b", "cups for corporate events", 800, 1),
+		clip("c", "gifting a branded cup", 700, 1),
+	}))
+	if len(got) != 3 || slices.Contains(got, "song") {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestAListedIndustryNeverHidesVideosAboutTheSearch(t *testing.T) {
+	got := Rank("cake", "Hospitality & food", []video.Video{clip("a", "cake food", 1, 1), clip("b", "food cake", 1, 1), clip("c", "cake, food", 1, 1), clip("d", "wedding cake", 9, 1)})
+	if len(got) != 4 {
+		t.Fatalf("%v", ids(got))
+	}
+}
+
+func TestVideosFromTheBusinessComeBeforeJokesThatOnlySayTheWord(t *testing.T) {
+	videos := []video.Video{clip("joke", "funny coffee cup", 2_400_000, 1), clip("mug", "Mug for corporate gifting", 101_300, 1)}
+	if got := ids(businessFirst("cup", "Corporate gifting", videos)); got[0] != "mug" {
+		t.Fatalf("%v", got)
+	}
+	if got := ids(businessFirst("cup", "Ecommerce & retail", videos)); got[0] != "joke" {
+		t.Fatalf("a listed industry leaves the order to the search: %v", got)
 	}
 }

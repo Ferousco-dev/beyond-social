@@ -35,7 +35,7 @@ type Params struct {
 	Limit    int
 	// Country is a two-letter code; TikTok searches as if from there.
 	Country string
-	// Industry ranks videos that also mention it higher; it never filters.
+	// Industry is the business the search is for. It decides what the words mean.
 	Industry string
 }
 
@@ -181,7 +181,8 @@ func (s *Service) Delivered(ctx context.Context, userID, id string) error {
 	return nil
 }
 
-// keepCharge settles a completed search. Closing is idempotent, so reading the
+// keepCharge settles a completed search, and refunds one that found nothing even
+// when it is read before the worker has refunded it. Closing is idempotent, so reading the
 // results again costs nothing more. A failure is logged: the sweeper refunds it.
 func (s *Service) keepCharge(ctx context.Context, d Discovery) {
 	if s.biller == nil || d.Status != StatusCompleted {
@@ -189,7 +190,7 @@ func (s *Service) keepCharge(ctx context.Context, d Discovery) {
 	}
 	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chargeTimeout)
 	defer cancel()
-	if err := s.biller.Close(closeCtx, d.UserID, d.ID, true); err != nil {
+	if err := s.biller.Close(closeCtx, d.UserID, d.ID, d.ResultCount > 0); err != nil {
 		slog.Error("keep search charge", "discovery_id", d.ID, "error", err)
 	}
 }

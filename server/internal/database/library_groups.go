@@ -45,18 +45,53 @@ func (s *AssetLibraryStore) ListGroups(ctx context.Context, userID string) ([]as
 	return list, rows.Err()
 }
 
-func (s *AssetLibraryStore) CreateGroup(ctx context.Context, userID, name string) (assetlib.Group, error) {
-	g, err := scanLibraryGroup(s.pool.QueryRow(ctx, `
-		insert into public.library_groups (user_id, name) values ($1, $2)
-		returning `+groupColumns, userID, name))
+// freeName takes a name back from an import, which nobody sees and so cannot
+// rename. The import gets the next free number after the name.
+const freeName = `
+	update public.library_groups g set name = left(g.name, 35) || ' ' || (
+		select min(n) from generate_series(2, 9999) n
+		where not exists (select 1 from public.library_groups o where o.user_id = g.user_id and lower(o.name) = lower(left(g.name, 35) || ' ' || n)))
+	where g.user_id = $1 and lower(g.name) = lower($2) and g.kind = 'import'`
+
+func (s *AssetLibraryStore) CreateGroup(ctx context.Context, userID, name, kind string) (assetlib.Group, error) {
+	var g assetlib.Group
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if kind != assetlib.KindImport {
+			if _, err := tx.Exec(ctx, freeName, userID, name); err != nil {
+				return err
+			}
+		}
+		var err error
+		g, err = scanLibraryGroup(tx.QueryRow(ctx, `
+			insert into public.library_groups (user_id, name, kind) values ($1, $2, $3)
+			returning `+groupColumns, userID, name, kind))
+		return err
+	})
 	return g, groupErr(err)
 }
 
 func (s *AssetLibraryStore) RenameGroup(ctx context.Context, userID, id, name string) (assetlib.Group, error) {
+	var g assetlib.Group
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, freeName+` and g.id::text <> $3
+			and exists (select 1 from public.library_groups mine where mine.id::text = $3 and mine.user_id = $1 and mine.kind <> 'import')`, userID, name, id); err != nil {
+			return err
+		}
+		var err error
+		g, err = scanLibraryGroup(tx.QueryRow(ctx, `
+			update public.library_groups set name = $3, updated_at = now()
+			where id = $1 and user_id = $2
+			returning `+groupColumns, id, userID, name))
+		return err
+	})
+	return g, groupErr(err)
+}
+
+func (s *AssetLibraryStore) KeepGroup(ctx context.Context, userID, id string) (assetlib.Group, error) {
 	g, err := scanLibraryGroup(s.pool.QueryRow(ctx, `
-		update public.library_groups set name = $3, updated_at = now()
-		where id = $1 and user_id = $2
-		returning `+groupColumns, id, userID, name))
+		update public.library_groups set kind = '', updated_at = now()
+		where id = $1 and user_id = $2 and kind = 'import'
+		returning `+groupColumns, id, userID))
 	return g, groupErr(err)
 }
 

@@ -16,8 +16,9 @@ import (
 // one product, so a video can take a whole group at once.
 type LibraryGroups interface {
 	ListGroups(ctx context.Context, userID string) ([]assetlib.Group, error)
-	CreateGroup(ctx context.Context, userID, name string) (assetlib.Group, error)
+	CreateGroup(ctx context.Context, userID, name, kind string) (assetlib.Group, error)
 	RenameGroup(ctx context.Context, userID, id, name string) (assetlib.Group, error)
+	KeepGroup(ctx context.Context, userID, id string) (assetlib.Group, error)
 	NoteGroup(ctx context.Context, userID, id, about string) (assetlib.Group, error)
 	ShareVoice(ctx context.Context, userID, id string, shared bool) (assetlib.Group, error)
 	SaveReference(ctx context.Context, userID, id string, ref assetlib.Reference) ([]assetlib.Group, error)
@@ -47,11 +48,13 @@ func (a *App) createLibraryGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Name string `json:"name"`
+		// Kind is "import" for the files brought in for one video.
+		Kind string `json:"kind"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	group, err := a.deps.LibraryGroups.CreateGroup(r.Context(), identity.UserID, req.Name)
+	group, err := a.deps.LibraryGroups.CreateGroup(r.Context(), identity.UserID, req.Name, req.Kind)
 	if err != nil {
 		writeLibraryGroupError(w, r, err)
 		return
@@ -71,6 +74,20 @@ func (a *App) renameLibraryGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	group, err := a.deps.LibraryGroups.RenameGroup(r.Context(), identity.UserID, id, req.Name)
+	if err != nil {
+		writeLibraryGroupError(w, r, err)
+		return
+	}
+	writeData(w, http.StatusOK, group)
+}
+
+// keepLibraryGroup gives what was imported for one video a card of its own.
+func (a *App) keepLibraryGroup(w http.ResponseWriter, r *http.Request) {
+	identity, id, ok := a.groupTarget(w, r)
+	if !ok {
+		return
+	}
+	group, err := a.deps.LibraryGroups.KeepGroup(r.Context(), identity.UserID, id)
 	if err != nil {
 		writeLibraryGroupError(w, r, err)
 		return

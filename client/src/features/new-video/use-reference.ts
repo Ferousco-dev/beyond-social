@@ -6,12 +6,15 @@ import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { readVideoCopy, startVideoCopy, type CopyState } from "./copy-actions";
+import { copyOnce } from "./copy-once";
 import { pastedEmbedUrl } from "./pasted-embed";
 import { type BoxReference } from "./start-video";
 import { videoLinkProblem } from "./video-link";
 
 const COPY_WAIT_MS = 4 * 60 * 1000;
 const TOO_SLOW: CopyState = { status: "error", message: "Getting the video took too long. Try again." };
+
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export interface ShownReference extends BoxReference {
   readonly name: string;
@@ -34,6 +37,7 @@ export function useReference(onReady?: (reference: BoxReference) => void) {
   const [reference, setReference] = useState<ShownReference | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<string | null>(null);
+  const [copies] = useState(() => copyOnce((url) => startVideoCopy({ url, key: `copy:${crypto.randomUUID()}` }), pause));
 
   useOnMount(() => () => {
     current.current = null;
@@ -73,7 +77,7 @@ export function useReference(onReady?: (reference: BoxReference) => void) {
   async function copyLink(key: string, url: string): Promise<void> {
     const alive = (): boolean => current.current === key;
     try {
-      const started = await startVideoCopy({ url, key: `copy:${key}` });
+      const started = await copies.get(url, alive);
       if (started.status !== "ok") {
         if (alive()) clear(started.message);
         return;
@@ -85,6 +89,7 @@ export function useReference(onReady?: (reference: BoxReference) => void) {
         timeoutMs: COPY_WAIT_MS,
         alive,
       });
+      if (done?.status === "error") copies.forget(url);
       if (!alive()) return;
       const result = done === null || done.status === "unread" ? TOO_SLOW : done;
       if (result.status === "ready") {

@@ -45,8 +45,19 @@ type Criteria struct {
 	// WithVideo asks the actor to host the video file itself (a paid add-on on
 	// TikTok), so a fresh, fetchable copy exists at transform time.
 	WithVideo bool
+	// Trade is the business a search is for, added to its words. A hashtag is
+	// searched as it is.
+	Trade string
 	// Country is a two-letter code. Only TikTok can search from a country.
 	Country string
+}
+
+// words is what to search for. A hashtag is one thing already.
+func (c Criteria) words() string {
+	if strings.HasPrefix(c.Query, "#") {
+		return c.Query
+	}
+	return With(c.Query, c.Trade)
 }
 
 var nonTag = regexp.MustCompile(`[^a-z0-9]`)
@@ -68,7 +79,7 @@ func youtubeInput(c Criteria) map[string]any {
 		return map[string]any{"startUrls": []map[string]string{{"url": c.URL}}, "maxResults": 1, "maxResultsShorts": 1, "maxResultStreams": 0}
 	}
 	return map[string]any{
-		"searchQueries":    []string{strings.TrimPrefix(c.Query, "#")},
+		"searchQueries":    []string{strings.TrimPrefix(c.words(), "#")},
 		"maxResults":       0,
 		"maxResultsShorts": c.Limit,
 		"maxResultStreams": 0,
@@ -91,7 +102,7 @@ func tiktokInput(c Criteria) map[string]any {
 			in["proxyCountryCode"] = c.Country
 		}
 	default:
-		in["searchQueries"] = []string{c.Query}
+		in["searchQueries"] = []string{c.words()}
 		in["searchSection"] = "/video"
 		if c.Country != "" {
 			in["proxyCountryCode"] = c.Country
@@ -102,7 +113,8 @@ func tiktokInput(c Criteria) map[string]any {
 
 // Instagram's own search endpoint is blocked for the actor, so terms are
 // turned into the hashtag explore page, which still scrapes. Reels rather than
-// posts, because a hashtag's post feed is mostly stills.
+// posts, because a hashtag's post feed is mostly stills. The business has a tag of
+// its own, and the two share the results, so a search costs the same.
 func instagramInput(c Criteria) map[string]any {
 	if c.URL != "" {
 		kind := "posts"
@@ -111,11 +123,21 @@ func instagramInput(c Criteria) map[string]any {
 		}
 		return map[string]any{"directUrls": []string{c.URL}, "resultsType": kind, "resultsLimit": 1, "addParentData": false}
 	}
-	tag := Hashtag(c.Query)
+	tags := []string{Hashtag(c.Query)}
+	if trade := Hashtag(c.Trade); trade != "" && trade != tags[0] && !strings.HasPrefix(c.Query, "#") {
+		if tags[0] == "" {
+			tags = nil
+		}
+		tags = append(tags, trade)
+	}
+	pages := make([]string, len(tags))
+	for i, tag := range tags {
+		pages[i] = "https://www.instagram.com/explore/tags/" + tag + "/"
+	}
 	return map[string]any{
-		"directUrls":    []string{"https://www.instagram.com/explore/tags/" + tag + "/"},
+		"directUrls":    pages,
 		"resultsType":   "reels",
-		"resultsLimit":  c.Limit,
+		"resultsLimit":  (c.Limit + len(tags) - 1) / len(tags),
 		"addParentData": false,
 	}
 }

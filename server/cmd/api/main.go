@@ -195,6 +195,7 @@ func run() error {
 	heroPhotos.Check = quality.Stills{Model: geminiClient, Fetcher: fetcher}.Check
 	mixer := ffmpeg.Find()
 	var drawMoves func(context.Context, moves.Track) ([]byte, error)
+	discoveryProcessor.WithReader(geminiClient)
 	clipBuilder := generate.Builder{Pictures: mediaService, Uploader: kieClient, Director: generate.GeminiDirector{Client: geminiClient}, Hero: heroPhotos}
 	if mixer.Available() {
 		clipBuilder.Level = mixer.Leveled

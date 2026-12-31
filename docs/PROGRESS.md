@@ -32,7 +32,15 @@ Chat-first creation is retired; structured forms are the interface.
 - Checked: a full build, every website and server test, and a strict review of 6 to 13, all passed (31 Dec 2026).
 - Homepage: no user's face any more. Licensed stock people and one kitchen clip made here stand in until there is a new agent video.
 - The dashboard needs the server of the same day: an older server refuses the new fields (language, camera, manner). Deploy the server first, or both together.
-- Next: owner review of the dashboard, then the Assets page.
+- Done: Assets page. Imports no longer leave a card each; their photos sit on one shelf, the same picture once. People, voices, properties and photos are each added there, and ticking any of them opens New Video with them in the box (RULE UI-39).
+- Done: review fixes on Assets. A half-failed delete brings back only what is still there, a deleted picture takes its hidden copies, a hidden import never holds a property's name, and an import's photo menu can make it a property again with its notes.
+- Done: second review fixes. Copies of one picture count as one pick in Assets and New Video, a file is never deleted twice, and every import a photo came with can be made a property.
+- Migration 078 runs when the server is deployed: cards made before it step aside, since nothing says which came from an import. A card with notes and no photo stays, because nothing could bring it back. Photos, names and notes are kept. The card from setup stays.
+- Checked: in the browser on practice data, desktop and phone: upload, tick, make a video, import, and duplicates. Not checked: Alvin's real account.
+- Done: Discover finds videos for the person's business. The business was never sent with the search, and one shared word was enough to be shown, so "cup" brought back the Cup Song. Now a typed business is searched with, and each result's caption is checked before it is shown (RULE UI-40). If the check is down, the words in the captions decide.
+- Checked with one real TikTok search ("cup", corporate gifting, 31 Dec): 24 of 30 kept, none of them songs, and the check took 2.5 seconds. Videos that name the business now come first. Not checked for real: Instagram and YouTube.
+- Done: "Make this" on a week idea also puts the card's video in the box as the reference. The X takes it out. Tried on practice data, desktop and phone. Not checked: a real video made this way, since that costs credits.
+- Next: owner review of the Assets page, then the OVERALL list: SEO and phones, reading the reference video, realism, pricing.
 
 ## "Make it shorter" shortens the video, 30 Dec 2026 (live)
 
