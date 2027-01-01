@@ -9,6 +9,7 @@ import { useLibrary } from "@/features/asset-library/use-library";
 import { askForEmailCode } from "@/features/auth/email-code";
 import { creditsChanged } from "@/features/billing/live-balance";
 import { CreditShortfallDialog } from "@/features/generate-form/credit-shortfall-dialog";
+import { filmedByOf } from "@/features/generate-form/camera-kinds";
 import { DRAFT_KEY } from "@/features/generate-form/draft";
 import { linesQuote } from "@/features/generate-form/scene-quotes";
 import { onScreenOf } from "@/features/generate-form/review-plan";
@@ -29,7 +30,7 @@ import { useSavedValue } from "@/lib/hooks/use-saved-value";
 import { cn } from "@/lib/utils";
 
 import { type Copied } from "../copy-reference";
-import { lengthAsked } from "../length-asked";
+import { lengthAsked, soundsLikeLength } from "../length-asked";
 import { outOfCredits } from "../out-of-credits";
 import { removeLine, swapPicture, tooLong, totalSeconds, typedEdit, type CheckLine, type HandEdit } from "../lines";
 import { takeCheck, type AskReference, type CheckAsk } from "../saved";
@@ -37,10 +38,12 @@ import { useStartVideo } from "../use-start-video";
 import { adjust, rewrite, writeVideo } from "../write-script";
 import { CheckShapes } from "./check-shapes";
 import { FilmingPick } from "./filming-pick";
+import { LanguagePick } from "./language-pick";
 import { LineRow } from "./line-row";
 import { PictureSheet } from "./picture-sheet";
 import { ReferenceStep } from "./reference-step";
 import { straightOn } from "../straight-on";
+import { filmedAnew, onEveryLine, withFitted, withWay } from "../ways";
 
 const MAX_CHANGE = 200;
 /** How long Make video waits for a movement still being read before it goes on with the words. */
@@ -61,7 +64,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const [ask, setAsk] = useState<CheckAsk | null>(null);
   const [values, setValues] = useState<GenerateFormValues>(EMPTY_FORM);
   const [lines, setLines] = useState<readonly CheckLine[] | null>(null);
-  const [before, setBefore] = useState<readonly CheckLine[] | null>(null);
+  const [before, setBefore] = useState<{ readonly lines: readonly CheckLine[]; readonly language: string } | null>(null);
   const [writing, setWriting] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [copied, setCopied] = useState<Copied | null>(null);
@@ -75,8 +78,11 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const [changeProblem, setChangeProblem] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [shortOpen, setShortOpen] = useState(false);
+  const goOn = useRef(false);
+  const queued = useRef<HandEdit | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const { starting: sending, problem, start } = useStartVideo();
-  const starting = sending || reading;
+  const starting = sending || reading || waiting;
 
   const saved = useMemo(() => (ask ? { ...values, check: { ask, lines, copied } } : null), [ask, values, lines, copied]);
   useSavedValue(DRAFT_KEY, saved, saved !== null && !starting);
@@ -137,7 +143,8 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const sound = clipSound(values);
   useLoad(() => movesOf(copied?.mediaId ?? ""), copied?.mediaId ?? null);
   const camera = values.camera === "" && copied === null ? "selfie" : values.camera;
-  const seen = !tour && shown.some((line) => onScreenOf(line, values.personMediaId) === "person");
+  const seesPerson = (line: CheckLine): boolean => onScreenOf(line, values.personMediaId) === "person";
+  const seen = !tour && shown.some(seesPerson);
   const sent = tour ? [] : checkedScenes({ ...values, camera, referenceMediaId: "" }, shown, sound);
   const priceKey = lines ? `${tour}:${sound}:${shown.map((line) => `${line.seconds}${line.says.trim() === "" ? "" : "s"}`).join(",")}` : null;
   const quote = useLoad(() => linesQuote(shown, sound, tour), priceKey);
@@ -145,18 +152,27 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
   const price = quote.status === "done" ? quote.value : null;
   const face = assets.find((asset) => asset.id === values.faceAssetId);
   const voice = assets.find((asset) => asset.id === values.voiceAssetId);
+  const latest = useRef({ shown, values, camera });
+  latest.current = { shown, values, camera };
   const busy = starting || changing;
+  /** While the rest is fitted to an edit, the camera and the button still answer: a tap that ends an edit must not be lost. */
+  const locked = starting || (changing && adjusting === null);
   const silent = shown.every((line) => line.says.trim() === "");
-  const ready = lines !== null && !busy && online && price !== null && !silent && shown.every((line) => tooLong(line) === null);
+  const ready = lines !== null && !locked && online && price !== null && !silent && shown.every((line) => tooLong(line) === null);
   const length = wanted ?? seconds;
   const canChange = !busy && lines !== null && (change.trim() !== "" || length !== seconds);
 
   async function applyChange(): Promise<void> {
     if (!canChange || rewriting.current) return;
+    setChangeProblem(null);
+    const said = wanted === null ? lengthAsked(change, seconds, new Set(shown.map((line) => line.mediaId)).size) : null;
+    if (said !== null && (tour || said === seconds)) {
+      setChangeProblem(tour ? "Your own video plays at its full length here. You can cut it in the editor." : `The video is already ${seconds} seconds.`);
+      return;
+    }
     rewriting.current = true;
     setChanging(true);
-    setChangeProblem(null);
-    const asked = tour || wanted !== null ? null : lengthAsked(change, seconds, new Set(shown.map((line) => line.mediaId)).size);
+    const asked = said;
     if (asked !== null) setWanted(asked);
     const next = await rewrite({ values, lines: shown, assets, change, seconds: asked ?? length, copied }).catch(() => null);
     rewriting.current = false;
@@ -166,9 +182,28 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
       setChangeProblem("That change could not be made. Try again.");
       return;
     }
-    setBefore(lines);
+    setBefore({ lines: shown, language: values.language });
     setLines(next);
     setChange("");
+    if (wanted === null && asked === null && !tour && soundsLikeLength(change)) setChangeProblem(`The video is still ${seconds} seconds. To change that, say how long, like "15 seconds".`);
+  }
+
+  /** Has every line said in another language. When that fails the video stays in the one it had. */
+  async function speak(language: string): Promise<void> {
+    if (busy || rewriting.current) return;
+    rewriting.current = true;
+    setChanging(true);
+    setChangeProblem(null);
+    const next = await rewrite({ values: { ...values, language }, lines: shown, assets, change: `Say every line in ${language}, the natural way, not word for word.`, seconds, copied }).catch(() => null);
+    rewriting.current = false;
+    setChanging(false);
+    if (!next) {
+      setChangeProblem(`The script could not be written in ${language}. Try again.`);
+      return;
+    }
+    setBefore({ lines: shown, language: values.language });
+    setValues({ ...values, language });
+    setLines(next);
   }
 
   function edit(next: readonly CheckLine[]): void {
@@ -177,25 +212,37 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
     setLines(next);
   }
 
-  /** Has everything else made to fit an edit. When that fails the edit stays as it was typed. */
+  /** Has everything else made to fit an edit. When that fails the edit stays as it was typed. An edit made while one runs is fitted right after it. */
   async function fit(next: readonly CheckLine[], hand: HandEdit): Promise<void> {
     edit(next);
-    if (rewriting.current) return;
+    if (rewriting.current) {
+      queued.current = hand;
+      return;
+    }
     rewriting.current = true;
     setChanging(true);
     setAdjusting(hand.line);
     setChangeProblem(null);
     const fitted = await adjust({ values, lines: next, assets, edit: hand }).catch(() => null);
     rewriting.current = false;
+    const merged = fitted ? withFitted(latest.current.shown, fitted, next) : latest.current.shown;
+    const following = queued.current;
+    queued.current = null;
+    if (following) return fit(merged, following);
     setChanging(false);
     setAdjusting(null);
+    const pressed = goOn.current;
+    goOn.current = false;
+    setWaiting(false);
     if (!fitted) {
       setChangeProblem("Your edit is saved, but the rest was not adjusted to it.");
       return;
     }
-    if (fitted.every((line, index) => line.says === next[index]?.says && line.shows === next[index]?.shows)) return;
-    setBefore(next);
-    setLines(fitted);
+    if (fitted.some((line, index) => line.says !== next[index]?.says || line.shows !== next[index]?.shows)) {
+      setBefore({ lines: next, language: values.language });
+      setLines(merged);
+    }
+    if (pressed && merged.every((line) => tooLong(line) === null)) void send(merged);
   }
 
   function type(at: number, typed: Partial<Pick<CheckLine, "says" | "shows">>): void {
@@ -216,10 +263,19 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
       setShortOpen(true);
       return;
     }
+    if (adjusting !== null) {
+      goOn.current = true;
+      setWaiting(true);
+      return;
+    }
+    await send(shown);
+  }
+
+  async function send(checked: readonly CheckLine[]): Promise<void> {
     setReading(true);
     const referenceMediaId = copied?.mediaId ? ((await movesWithin(copied.mediaId, MOVES_WAIT_MS)) ?? "") : "";
     setReading(false);
-    await start({ ...values, camera, referenceMediaId }, shown);
+    await start({ ...latest.current.values, camera: latest.current.camera, referenceMediaId }, checked);
   }
 
   if (choosing) return <ReferenceStep onUse={chooseReference} onSkip={() => chooseReference(null)} />;
@@ -284,7 +340,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         placeholder="New video"
         className="mb-4 block h-11 w-full bg-transparent text-2xl font-semibold tracking-tight text-ink placeholder:text-ink-soft focus:outline-none focus-visible:outline-none"
       />
-      <div className="relative z-10 mb-4 flex min-h-14 items-center justify-between gap-2" data-tour="video-assets">
+      <div className="relative z-10 mb-4 flex min-h-14 flex-wrap items-center justify-between gap-2" data-tour="video-assets">
         {face ? (
           <div className="flex h-14 items-center rounded-full border border-hairline p-1">
             <span className="relative size-[46px] shrink-0 overflow-hidden rounded-full" title={face.label}>
@@ -293,19 +349,23 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
             {voice ? <PlayVoice asset={voice} /> : <span className="px-4 text-sm font-semibold text-ink">{face.label}</span>}
           </div>
         ) : null}
-        <div className="ml-auto flex items-center" inert={busy}>
+        <div className="flex shrink-0 items-center sm:ml-auto" inert={busy}>
+          <LanguagePick value={values.language || "English"} onChange={(language) => void speak(language)} />
           <ShapePick value={values.aspectRatio} photo={assets.find((asset) => asset.media_id === shown.find((line) => line.mediaId !== values.personMediaId)?.mediaId)} onChange={(aspectRatio) => setValues({ ...values, aspectRatio })} />
           {tour ? null : <LengthDial value={length} onChange={setWanted} onDone={() => void applyChange()} />}
         </div>
       </div>
 
       {seen ? (
-        <div className="mb-4" inert={busy}>
-          <FilmingPick value={camera} copying={copied !== null} onChange={(next) => setValues({ ...values, camera: next })} />
+        <div className="mb-4" inert={locked}>
+          <FilmingPick value={camera} copying={copied !== null} onChange={(next) => {
+              setValues({ ...values, camera: next });
+              if (next !== camera) edit(filmedAnew(shown, (filmedByOf(next) ?? copied?.filmedLike) === "self"));
+            }} />
         </div>
       ) : null}
 
-      <ol aria-label="The video, line by line" aria-busy={changing} data-tour="video-script" className={cn("divide-y divide-hairline rounded-3xl border border-hairline transition-opacity", changing && "opacity-50")}>
+      <ol aria-label="The video, line by line" aria-busy={changing} data-tour="video-script" className={cn("divide-y divide-hairline rounded-3xl border border-hairline transition-opacity", changing && locked && "opacity-50")}>
         {shown.map((line, index) => (
           <LineRow
             key={index}
@@ -318,9 +378,12 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
             shape={values.aspectRatio}
             copied={referenceUrl.status === "done" ? referenceUrl.value : null}
             disabled={busy}
+            locked={locked}
             adjusting={adjusting === index + 1}
             onSays={(says) => type(index, { says })}
             onShows={tour ? null : (shows) => type(index, { shows })}
+            onWay={(way) => edit(shown.map((other, at) => (at === index ? withWay(other, way) : other)))}
+            onEveryLine={shown.filter((other) => seesPerson(other) === seesPerson(line)).length > 1 ? () => edit(onEveryLine(shown, index, seesPerson)) : null}
             onDone={() => finishTyping(index)}
             onSwap={tour ? null : () => setSwapping(index)}
             onRemove={tour || shown.length === 1 ? null : () => void fit(removeLine(shown, index), { line: 0, edited: "removed" })}
@@ -339,7 +402,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         <input
           value={change}
           onChange={(event) => setChange(event.target.value)}
-          disabled={busy}
+          disabled={locked}
           maxLength={MAX_CHANGE}
           aria-label="Change the script"
           placeholder="Make it shorter"
@@ -356,7 +419,10 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         </p>
       ) : null}
       {before && !busy ? (
-        <button type="button" onClick={() => edit(before)} className="btn btn-ghost btn-sm mt-2">
+        <button type="button" onClick={() => {
+            setValues({ ...values, language: before.language });
+            edit(before.lines);
+          }} className="btn btn-ghost btn-sm mt-2">
           <Undo2 aria-hidden />
           Undo
         </button>
@@ -389,7 +455,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
         current={swapping === null ? "" : (shown[swapping]?.mediaId ?? "")}
         used={shown.map((line) => line.mediaId)}
         onPick={(asset) => {
-          if (swapping !== null && asset.media_id !== shown[swapping]?.mediaId) void fit(swapPicture(shown, swapping, { mediaId: asset.media_id, name: asset.label, person: asset.media_id === values.personMediaId }), { line: swapping + 1, edited: "picture" });
+          if (swapping !== null && asset.media_id !== shown[swapping]?.mediaId) void fit(swapPicture(shown, swapping, { mediaId: asset.media_id, name: asset.label, person: asset.media_id === values.personMediaId, wasPerson: shown[swapping]?.mediaId === values.personMediaId }), { line: swapping + 1, edited: "picture" });
           setSwapping(null);
         }}
         onClose={() => setSwapping(null)}

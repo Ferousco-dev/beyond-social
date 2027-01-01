@@ -42,6 +42,8 @@ export interface AnalysisContent {
   /** How the camera is handled and how the presenter carries themselves across the video. */
   readonly cameraStyle: string;
   readonly presenterStyle: string;
+  /** Who holds the camera while the person is seen. Empty on older analyses, or when nobody is. */
+  readonly filmedBy: "self" | "other" | "";
   /** The length of the video in seconds, 0 when unknown. */
   readonly seconds: number;
   /** Our stored copy of the video, which the video model copies the moves of. Absent for YouTube and older analyses. */
@@ -80,6 +82,7 @@ const analysisContentSchema = z.object({
   speakers: z.number().int().min(0).catch(0).default(0),
   camera_style: z.string().catch("").default(""),
   presenter_style: z.string().catch("").default(""),
+  filmed_by: z.enum(["self", "other", ""]).catch("").default(""),
   duration_seconds: z.number().min(0).catch(0).default(0),
   audience: z
     .object({
@@ -115,6 +118,7 @@ function toContent(raw: z.infer<typeof analysisContentSchema>, referenceMediaId:
     speakers: raw.speakers,
     cameraStyle: raw.camera_style,
     presenterStyle: raw.presenter_style,
+    filmedBy: raw.filmed_by,
     seconds: raw.duration_seconds,
     ...(referenceMediaId ? { referenceMediaId } : {}),
     audience: raw.audience

@@ -32,8 +32,9 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID, week string) (weekplan.
 	return p, true, nil
 }
 
-// Save keeps the first plan of a week; a plan written at the same moment by a
-// second request is dropped and the first returned, with kept false.
+// Save keeps the first plan of a week for an industry, and one for a new
+// industry takes its place. A plan written at the same moment by a second
+// request is dropped and the first returned, with kept false.
 func (s *WeekPlanStore) Save(ctx context.Context, userID string, p weekplan.Plan) (weekplan.Plan, bool, error) {
 	raw, err := json.Marshal(p.Ideas)
 	if err != nil {
@@ -41,7 +42,8 @@ func (s *WeekPlanStore) Save(ctx context.Context, userID string, p weekplan.Plan
 	}
 	tag, err := s.pool.Exec(ctx, `
 		insert into public.week_plans (user_id, week, ideas, created_at) values ($1, $2, $3, $4)
-		on conflict (user_id, week) do nothing`, userID, p.Week, raw, p.CreatedAt)
+		on conflict (user_id, week) do update set ideas = excluded.ideas, created_at = excluded.created_at
+		where coalesce(week_plans.ideas->0->>'industry', '') <> coalesce(excluded.ideas->0->>'industry', '')`, userID, p.Week, raw, p.CreatedAt)
 	if err != nil {
 		return weekplan.Plan{}, false, err
 	}

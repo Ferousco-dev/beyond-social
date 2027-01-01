@@ -14,33 +14,28 @@ export const libraryAssetSchema = z.object({
   created_at: z.string(),
   file_kind: z.string(),
   url: z.string(),
+  /** The file's own name and size: the same on two assets that are one picture uploaded twice. */
+  file_key: z.string().default(""),
   /** The group the asset is filed in. Missing from a server without groups yet. */
   group_id: z.string().nullable().optional(),
 });
 export type LibraryAsset = z.infer<typeof libraryAssetSchema>;
 
-/** A saved link to a video whose camera and movement are followed. */
-const referenceSchema = z.object({ url: z.string(), key: z.string(), media_id: z.string().optional() });
-export type SavedReference = z.infer<typeof referenceSchema>;
-
 /** A named set of assets, such as one person or one product. */
 export const libraryGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** "person" is the face and voice saved at setup. Every asset shares it. */
+  /** "person" is the face and voice saved at setup. "import" is what was brought in for one video, which has no card of its own. */
   kind: z.string().default(""),
   /** What the person noted about it. The script reads it. */
   about: z.string().default(""),
   /** Whether it speaks in the voice saved at setup when it has none of its own. */
   shared_voice: z.boolean().default(true),
-  /** The one on the "person" group is shared by every asset without its own. */
-  reference: referenceSchema.nullable().default(null),
-  /** Whether it follows the shared reference when it has none of its own. */
-  shared_reference: z.boolean().default(true),
   created_at: z.string(),
 });
 export type LibraryGroup = z.infer<typeof libraryGroupSchema>;
 
+export const IMPORT_KIND = "import";
 export const MAX_GROUP_NAME = 40;
 export const MAX_GROUP_NOTES = 500;
 

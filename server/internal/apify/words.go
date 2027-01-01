@@ -35,6 +35,22 @@ func Words(query string) []string {
 	return kept
 }
 
+// With is a search with the words of a business it does not say yet, so "cup"
+// for "corporate gifting" finds gifts and not every cup there is.
+func With(query, trade string) string {
+	said := map[string]bool{}
+	for _, w := range Words(query) {
+		said[w] = true
+	}
+	whole := query
+	for _, w := range Words(trade) {
+		if !said[w] {
+			whole += " " + w
+		}
+	}
+	return strings.TrimSpace(whole)
+}
+
 // Hashtag is the Instagram tag most likely to be in use for a search: its
 // first two meaningful words joined, since long joined tags are rarely used.
 func Hashtag(query string) string {

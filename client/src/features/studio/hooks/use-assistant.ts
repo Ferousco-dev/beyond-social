@@ -12,7 +12,9 @@ import { notify } from "@/components/ui/undo-toast";
 import { adoptVideo, askAssistant, quoteScene, resolveMediaUrls, sceneStatus, watchClip } from "@/lib/parallel-calls/calls";
 import { jobSettled } from "../core/job-state.ts";
 import { startScene } from "../assist-actions";
-import { applyOperations, type Request } from "../core/assist.ts";
+import { spokenPrompt } from "@/features/generate-form/long-video";
+import { secondsToSay } from "../core/scene-words.ts";
+import { applyOperations, type Request, type SceneRequest } from "../core/assist.ts";
 import { describeProject } from "../core/describe.ts";
 import { replyRuns } from "../core/reply-runs.ts";
 import { locate } from "../core/find.ts";
@@ -25,15 +27,11 @@ import { onSayThis } from "../lib/say-this-bus";
 import { useStudio } from "../store/editor-store";
 import { EDITOR_JOB_WAIT_MS } from "../core/job-timing.ts";
 
-export interface SceneProposal {
-  readonly prompt: string;
-  readonly seconds: number;
+export interface SceneProposal extends SceneRequest {
   /** What it will cost, or null if the price could not be read. */
   readonly credits: number | null;
-  /** The clip on the timeline this scene takes the place of, when it is one made again. */
-  readonly replaces?: string;
-  /** The clip is made with sound, and priced with it, because words are said in it. */
-  readonly sound?: boolean;
+  /** The price is being read again after a change. */
+  readonly pricing?: boolean;
   readonly state: "ready" | "working" | "done" | "failed" | "dismissed";
   readonly message?: string;
   readonly code?: string;
@@ -71,6 +69,7 @@ interface Assistant {
   error: string | null;
   errorCode: string | undefined;
   send: (text: string) => Promise<void>;
+  editScene: (id: string, words: { readonly prompt: string; readonly says: string }) => Promise<void>;
   confirmScene: (id: string, look: SceneLook) => Promise<void>;
   dismissScene: (id: string) => void;
   confirmRemember: (id: string) => Promise<void>;
@@ -145,14 +144,29 @@ export function useAssistant(): Assistant {
   );
 
   const propose = useCallback(
-    async (prompt: string, seconds: number, replaces?: string, sound = false): Promise<void> => {
-      const credits = await quoteScene(seconds, sound);
-      add({ role: "assistant", content: "", scene: { prompt, seconds, credits, state: "ready", ...(replaces ? { replaces } : {}), ...(sound ? { sound } : {}) } });
+    async ({ prompt, seconds, asked, says, onCamera, replaces }: SceneRequest): Promise<void> => {
+      const credits = await quoteScene(seconds, says !== "");
+      add({ role: "assistant", content: "", scene: { prompt, seconds, ...(asked === undefined ? {} : { asked }), says, ...(onCamera === undefined ? {} : { onCamera }), ...(replaces ? { replaces } : {}), credits, state: "ready" } });
     },
     [add],
   );
 
-  useOnMount(() => onSayThis((request) => void propose(request.prompt, request.seconds, request.replaces, request.sound)));
+  /** Keeps what the person changed on the card. Talking and length are what a clip costs, so its price is read again when either changes. */
+  const editScene = useCallback(
+    async (id: string, words: { readonly prompt: string; readonly says: string }): Promise<void> => {
+      const scene = messages.find((m) => m.id === id)?.scene;
+      if (!scene || scene.state !== "ready") return;
+      const says = words.says.trim();
+      const seconds = scene.replaces ? scene.seconds : secondsToSay(says, scene.asked ?? scene.seconds);
+      const same = seconds === scene.seconds && (says !== "") === (scene.says !== "") && scene.credits !== null;
+      const turnedOn = scene.says === "" && says !== "" ? { onCamera: true } : {};
+      patchScene(id, { prompt: words.prompt.trim(), says, seconds, ...turnedOn, ...(same ? {} : { credits: null, pricing: true }) });
+      if (!same) patchScene(id, { credits: await quoteScene(seconds, says !== ""), pricing: false });
+    },
+    [messages, patchScene],
+  );
+
+  useOnMount(() => onSayThis((request) => void propose(request)));
 
   const askToWatch = useCallback(
     (itemId: string): void => void add({ role: "assistant", content: "", watch: { itemId, state: "ready" } }),
@@ -175,7 +189,7 @@ export function useAssistant(): Assistant {
   );
 
   const handle = useCallback(
-    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request.prompt, request.seconds, request.replaces)),
+    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request)),
     [askToWatch, propose],
   );
 
@@ -192,8 +206,8 @@ export function useAssistant(): Assistant {
         .slice(-HISTORY_TURNS)
         .map((m) => ({ role: m.role, content: m.content.slice(0, 1000) }));
       add({ role: "user", content: message });
-      const { history: h, currentTime, clipNotes } = useStudio.getState();
-      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes), projectId: useStudio.getState().projectId ?? undefined }).catch(
+      const { history: h, currentTime, clipNotes, selection } = useStudio.getState();
+      const result = await askAssistant({ message, history, state: describeProject(h.present, currentTime, clipNotes, null, selection), projectId: useStudio.getState().projectId ?? undefined }).catch(
         () => ({ ok: false as const, message: "Could not reach the assistant. Check your connection and try again.", code: undefined }),
       );
       creditsChanged();
@@ -230,14 +244,14 @@ export function useAssistant(): Assistant {
   const confirmScene = useCallback(
     async (id: string, look: SceneLook): Promise<void> => {
       const scene = messages.find((m) => m.id === id)?.scene;
-      if (!scene || scene.state !== "ready" || scene.credits === null) return;
+      if (!scene || scene.state !== "ready" || scene.credits === null || scene.prompt === "") return;
       patchScene(id, { state: "working", message: undefined });
       // The message id doubles as the idempotency key, so a double press makes one scene.
       const started = await startScene({
-        prompt: scene.prompt,
+        prompt: scene.says ? spokenPrompt(scene.prompt, scene.says) : scene.prompt,
         seconds: scene.seconds,
         key: `scene-${id}`,
-        sound: scene.sound === true,
+        sound: scene.says !== "",
         ...look,
         placeMediaIds: look.placeMediaIds ? [...look.placeMediaIds] : undefined,
       });
@@ -263,7 +277,7 @@ export function useAssistant(): Assistant {
       // The provider's link expires and cannot be exported from, so the clip is copied first.
       const copied = await adoptVideo(started.jobId);
       if (!copied.ok) return patchScene(id, { state: "failed", message: copied.message, code: copied.code });
-      const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene", 1, undefined, scene.replaces);
+      const placed = placeGeneratedVideo(copied.mediaId, scene.seconds, "AI scene", 1, scene.says ? true : undefined, scene.replaces);
       if (placed.error) return patchScene(id, { state: "failed", message: placed.error });
       patchScene(id, { state: "done" });
       notify(scene.replaces ? "Scene ready. It took the old one's place." : "Scene ready. It is at the end of your timeline.");
@@ -277,6 +291,7 @@ export function useAssistant(): Assistant {
     error,
     errorCode,
     send,
+    editScene,
     confirmScene,
     dismissScene: (id) => patchScene(id, { state: "dismissed" }),
     confirmRemember,

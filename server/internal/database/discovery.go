@@ -33,6 +33,47 @@ func (s *DiscoveryStore) Create(ctx context.Context, d discovery.Discovery) (dis
 		returning `+discoveryColumns, d.UserID, string(d.Platform), string(d.Kind), d.Query, d.RequestedLimit, d.Country, d.Industry))
 }
 
+// sharedPerWeek stops someone changing industry over and over from running up our search bill.
+const sharedPerWeek = 3
+
+// Share queues a search under an id worked out from what it is for, so everyone
+// who asks for the same thing gets the same one. A failed one is tried again
+// after an hour. No charge is taken: it is ours, not the person's, so one person
+// can start only sharedPerWeek of them in a week.
+func (s *DiscoveryStore) Share(ctx context.Context, d discovery.Discovery) (discovery.Discovery, error) {
+	if _, err := s.pool.Exec(ctx, `
+		insert into public.discoveries as known (id, user_id, platform, kind, query, requested_limit, status, next_run_at, country)
+		select $1, $2, $3, $4, $5, $6, 'queued', now(), nullif($8, '')
+		where (select count(*) from public.discoveries
+			where user_id = $2 and id <> $1 and substr(id::text, 15, 1) = '5' and created_at > now() - interval '7 days') < $7
+		on conflict (id) do update set status = 'queued', next_run_at = now(), apify_run_id = null, error = null,
+			retry_count = 0, completed_at = null, created_at = now(), updated_at = now()
+		where known.status = 'failed' and known.updated_at < now() - interval '1 hour'`,
+		d.ID, d.UserID, string(d.Platform), string(d.Kind), d.Query, d.RequestedLimit, sharedPerWeek, d.Country); err != nil {
+		return discovery.Discovery{}, err
+	}
+	return scanDiscovery(s.pool.QueryRow(ctx, `select `+discoveryColumns+` from public.discoveries where id = $1`, d.ID))
+}
+
+// SharedVideos is what a shared search found, for anyone it is shared with.
+func (s *DiscoveryStore) SharedVideos(ctx context.Context, id string) ([]video.Video, error) {
+	rows, err := s.pool.Query(ctx, `
+		select `+videoColumns+` from public.discovery_videos where discovery_id = $1 order by position`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	videos := []video.Video{}
+	for rows.Next() {
+		v, err := scanVideo(rows)
+		if err != nil {
+			return nil, err
+		}
+		videos = append(videos, v)
+	}
+	return videos, rows.Err()
+}
+
 func (s *DiscoveryStore) Get(ctx context.Context, userID, id string) (discovery.Discovery, error) {
 	return scanDiscovery(s.pool.QueryRow(ctx, `
 		select `+discoveryColumns+` from public.discoveries where id = $1 and user_id = $2`, id, userID))

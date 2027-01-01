@@ -4,6 +4,7 @@ import { type ReactNode } from "react";
 import { ClosingPanel } from "@/components/landing/closing-panel";
 import { HomeFeatures } from "@/components/landing/home/features";
 import { HomeHero } from "@/components/landing/home/hero";
+import { HomeRelief } from "@/components/landing/home/relief";
 import { HomeSteps } from "@/components/landing/home/steps";
 import { HomeWhy } from "@/components/landing/home/why";
 import { LandingFaq } from "@/components/landing/landing-faq";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** The homepage, laid out after Lumo's: sky hero, why, steps, features, pricing, FAQ, call to action. */
+/** The homepage, laid out after Lumo's: sky hero, why, what it saves, steps, features, pricing, FAQ, call to action. */
 export default function HomePage(): ReactNode {
   return (
     <div className="bs-themed min-h-dvh overflow-x-clip bg-canvas text-ink">
@@ -29,6 +30,7 @@ export default function HomePage(): ReactNode {
       <main id="main">
         <HomeHero />
         <HomeWhy />
+        <HomeRelief />
         <HomeSteps />
         <HomeFeatures />
         <LandingPricing />

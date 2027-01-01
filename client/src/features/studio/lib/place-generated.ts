@@ -30,7 +30,7 @@ export function placeGeneratedVideo(mediaId: string, seconds: number, name: stri
   const start = old ? old.start : (track?.items.reduce((latest, i) => Math.max(latest, endOf(i)), 0) ?? 0);
   const length = old ? Math.min(seconds, old.duration) : seconds;
   const error = store.edit((p) => {
-    const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds, ...(speech === undefined ? {} : { speech }) });
+    const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds, ai: true, ...(speech === undefined ? {} : { speech }) });
     if (!withAsset.ok) return withAsset;
     const cleared = old ? deleteItem(withAsset.value, old.id) : withAsset;
     return cleared.ok

@@ -1,5 +1,7 @@
+import { type SceneRequest } from "./assist.ts";
 import { bubbleOf } from "./bubble.ts";
 import { endOf, fail, locate, ok } from "./find.ts";
+import { partBehind } from "./scene-person.ts";
 import { type Item, type Project, type Result } from "./types.ts";
 
 /** A clip shorter than this cannot be made again, and one longer is made as this many seconds. */
@@ -7,14 +9,7 @@ export const SHORTEST_REMAKE = 3;
 export const LONGEST_REMAKE = 15;
 
 /** What to make so the person says the words now written in the captions. */
-export interface SayRequest {
-  readonly prompt: string;
-  readonly seconds: number;
-  /** The clip the new one takes the place of. */
-  readonly replaces: string;
-  /** The words are heard, so the clip is made with sound. */
-  readonly sound: true;
-}
+export type SayRequest = SceneRequest & { readonly replaces: string };
 
 const shared = (a: Item, b: Item): number => Math.min(endOf(a), endOf(b)) - Math.max(a.start, b.start);
 
@@ -44,5 +39,5 @@ export function sayRequest(project: Project, captionId: string): Result<SayReque
     .filter((text) => text !== "")
     .join(" ");
   if (words === "") return fail("Write the words to say first.");
-  return ok({ prompt: `The person looks into the camera and talks.\nSays: ${words}`, seconds: Math.min(LONGEST_REMAKE, Math.floor(clip.duration)), replaces: clip.id, sound: true });
+  return ok({ prompt: partBehind(project, clip.id)?.prompt || "The person looks into the camera and talks.", says: words, seconds: Math.min(LONGEST_REMAKE, Math.floor(clip.duration)), replaces: clip.id });
 }

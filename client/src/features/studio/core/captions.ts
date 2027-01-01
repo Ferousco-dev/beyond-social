@@ -1,6 +1,6 @@
 import { speedOf } from "./find.ts";
 import { pickKeyWords } from "./key-words.ts";
-import { MIN_DURATION, type CaptionStyle, type Item } from "./types.ts";
+import { MIN_DURATION, type CaptionStyle, type Item, type Project } from "./types.ts";
 
 export interface SpokenWord {
   readonly text: string;
@@ -20,6 +20,21 @@ const MIN_CAPTION = 0.4;
 
 /** The property-tour look: a few big words at a time in the middle of the frame, key words in colour. */
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = { preset: "pop", color: "#ffffff", highlight: "#ffd400", size: 112, y: 0.6 };
+
+/** The look captions have, or will have once they are made: that of the first one, or else the one picked before. */
+export function captionLook(project: Project): CaptionStyle {
+  const first = project.tracks.flatMap((track) => track.items).find((item) => item.kind === "caption");
+  return first?.kind === "caption" ? first.style : (project.captionStyle ?? DEFAULT_CAPTION_STYLE);
+}
+
+/** The first moment a caption is fully on screen, nearest to a time. Null when there are none. */
+export function captionMoment(project: Project, near: number): number | null {
+  const captions = project.tracks.flatMap((track) => track.items).filter((item) => item.kind === "caption");
+  if (captions.some((item) => near >= item.start && near < item.start + item.duration)) return near;
+  const distance = (item: Item): number => Math.min(Math.abs(item.start - near), Math.abs(item.start + item.duration - near));
+  const best = captions.reduce<Item | null>((most, item) => (most && distance(most) <= distance(item) ? most : item), null);
+  return best ? best.start + Math.min(0.3, best.duration / 2) : null;
+}
 
 /**
  * Turns the words spoken in a clip into caption items on the timeline.

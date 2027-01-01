@@ -62,6 +62,29 @@ export function orderIdeas<T extends { readonly day: string }>(ideas: readonly T
   return dated.sort((a, b) => rank[a.when] - rank[b.when] || a.dayIndex - b.dayIndex);
 }
 
+/** Whether a plan is for the industry the person is in now. One from before industries were kept fits nobody who has picked one. */
+export function fitsIndustry(planned: string, industry: string): boolean {
+  return planned === industry;
+}
+
+const LOOK_EVERY_MS = 2_500;
+/** A little longer than the server ever looks, so a search it will still finish is never given up on. */
+const LOOK_FOR_MS = 6 * 60_000;
+
+const MISSES_IN_A_ROW = 4;
+
+/** Asks until the industry's best videos are in. The server always gives an answer in the end; this only stops a page left open. A question that fails is asked again a few times. */
+export async function waitForExamples(ready: () => Promise<boolean | null>, pause: (ms: number) => Promise<void>): Promise<void> {
+  let missed = 0;
+  for (let waited = 0; waited < LOOK_FOR_MS; waited += LOOK_EVERY_MS) {
+    const found = await ready().catch(() => null);
+    if (found) return;
+    missed = found === null ? missed + 1 : 0;
+    if (missed === MISSES_IN_A_ROW) return;
+    await pause(LOOK_EVERY_MS);
+  }
+}
+
 export function lengthLabel(seconds: number | undefined): string | null {
   if (!seconds || seconds <= 0) return null;
   return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 30) / 2} min`;

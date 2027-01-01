@@ -5,6 +5,43 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
+## Client comments 2, one at a time, started 30 Dec 2026 (not live)
+
+- Source: the client's PDF "Beyond Social comments 2": 7 homepage, 13 dashboard, 2 assets page, and overall notes.
+- Done: homepage 1, a moving strip of the businesses we suit, under "Free to try. No card needed" (RULE UI-31).
+- Done: homepage 2, a new hero video: a property agent goes from one sentence to a captioned home tour, the schedule and the views. Same 51.8 seconds, 1920 wide instead of 1280. Recorded on the practice stack, no credits spent.
+- Before it goes live: the client's yes to showing the test agent's face, and to the faint watermark letters on the living room curtain.
+- Done: homepage 3, the headline is now the client's: "Real-looking videos, from just a prompt."
+- Done: homepage 4, the name under "Why we built Beyond Social" is now "Beyond Web Solutions (Singapore)".
+- Done: homepage 5, both Solution cards play a home walkthrough with a person in it, with a fuller text under each, the same length (RULE UI-32). Same clips as the hero, no credits spent, and the same yes needed from the client.
+- Done: homepage 6, a section after "Why Beyond Social" with the usual way beside ours: time, money, camera nerves, knowing what works, and posting every week (RULE UI-33). Written for every kind of business.
+- Done: homepage 7, every picture in "How it works" and the feature cards has a person showing a home or talking to camera, from our own clips (RULE UI-34). Two pictures are new stills of today's app. Results wording now says YouTube, the only platform that shares numbers today.
+- Homepage list finished.
+- Done: dashboard 1 and 2. The question is now "What industry are you in?". "Your week" is written from the most watched TikTok videos in that industry and country, and each idea shows the real video it follows with its views, to watch before making (RULE UI-35). Changing industry plans again. Tried with stand-in videos only: a real search and TikTok playing have not been seen. Needs credit on the Apify account; without it the week is still planned, free.
+- Done: dashboard 3 and 4. A reference video only shows when the person adds it to that video. "Import your own" keeps it for that video and sends only the files to Assets. References saved on assets before are kept in the database but no longer used or shown.
+- Done: dashboard 5 and 6. The words and the shot on the script page are boxes with a pencil. "Camera and AI instructions" opens six camera angles and boxes for the camera and the way the person talks, on every line, and shows the full text the AI gets (RULE VIDEO-75, VIDEO-76). Tried on the practice stack, desktop and phone. Not checked: how the video AI follows a typed camera, since that costs credits.
+- Done: dashboard 7. "Make it shorter" works in the app (12, 9, 8, then 6 seconds, price with it). Other ways of asking, such as "make it short", "reduce the length" and "cut it down", did nothing and now work. At the shortest length, or with the person's own footage, the page says why nothing changed.
+- Done: dashboard 8. "Like the video" now tells the video AI who filmed the reference (RULE VIDEO-77), the spoken language is English by default and can be picked (VIDEO-78), and AI clips get light camera grain (VIDEO-79). Not checked: a real clip with any of these, since that costs credits; and a real reference being watched with the new question.
+- Done: dashboard 9. The editor chat makes a clip of someone talking with words, sound, their face and their voice; before, it could not say what the words were and always asked for no sound (RULE VIDEO-80). It also knows which clip is selected and what AI clips show and say. Seen working in the practice editor. Not checked: the real chat AI writing the words, since the practice one gives fixed replies.
+- Done: review fixes on dashboard 6 (RULE VIDEO-81, UI-36).
+- Done: dashboard 10, 11 and 12. The caption look is shown before captions are made and is kept for them; captions are free with an hourly limit; captions and text are typed, moved and restyled on the video (RULE VIDEO-82, VIDEO-83, UI-37). Text clips were invisible on the timeline and now show. Seen working in the practice app with stand-in speech; the free price needs the server deploy.
+- Done: 13, six ready-made songs in the Music tool (public domain, about 9 MB in all), and the industry box and Save now share one pill.
+- Done: review faults in 6 to 9: one person holds the phone, more ways to ask for a length, the picked language goes with every clip, grain only on AI clips, and the chat card's price comes back down.
+- Done: second review round: typing on the script page is never lost, more length wordings, captions sample matches the real ones, words stay inside the video, new text never covers old text, a tried song stops when the video plays.
+- Not checked: how the real video AI follows the camera, the language and who holds the phone. Malay is not offered because it has not been tried.
+- Checked: a full build, every website and server test, and a strict review of 6 to 13, all passed (31 Dec 2026).
+- Homepage: no user's face any more. Licensed stock people and one kitchen clip made here stand in until there is a new agent video.
+- The dashboard needs the server of the same day: an older server refuses the new fields (language, camera, manner). Deploy the server first, or both together.
+- Done: Assets page. Imports no longer leave a card each; their photos sit on one shelf, the same picture once. People, voices, properties and photos are each added there, and ticking any of them opens New Video with them in the box (RULE UI-39).
+- Done: review fixes on Assets. A half-failed delete brings back only what is still there, a deleted picture takes its hidden copies, a hidden import never holds a property's name, and an import's photo menu can make it a property again with its notes.
+- Done: second review fixes. Copies of one picture count as one pick in Assets and New Video, a file is never deleted twice, and every import a photo came with can be made a property.
+- Migration 078 runs when the server is deployed: cards made before it step aside, since nothing says which came from an import. A card with notes and no photo stays, because nothing could bring it back. Photos, names and notes are kept. The card from setup stays.
+- Checked: in the browser on practice data, desktop and phone: upload, tick, make a video, import, and duplicates. Not checked: Alvin's real account.
+- Done: Discover finds videos for the person's business. The business was never sent with the search, and one shared word was enough to be shown, so "cup" brought back the Cup Song. Now a typed business is searched with, and each result's caption is checked before it is shown (RULE UI-40). If the check is down, the words in the captions decide.
+- Checked with one real TikTok search ("cup", corporate gifting, 31 Dec): 24 of 30 kept, none of them songs, and the check took 2.5 seconds. Videos that name the business now come first. Not checked for real: Instagram and YouTube.
+- Done: "Make this" on a week idea also puts the card's video in the box as the reference. The X takes it out. Tried on practice data, desktop and phone. Not checked: a real video made this way, since that costs credits.
+- Next: owner review of the Assets page, then the OVERALL list: SEO and phones, reading the reference video, realism, pricing.
+
 ## "Make it shorter" shortens the video, 30 Dec 2026 (live)
 
 - Why: the client asked for a shorter video twice. Each time only the words were rewritten; the seconds and the price stayed the same.

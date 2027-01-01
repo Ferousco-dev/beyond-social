@@ -34,7 +34,7 @@ export const PRICE_CATALOG: Readonly<Record<string, Entry>> = {
   "video_transform:5:1080p": remix("5", "1080p"),
   "video_transform:10:720p": remix("10", "720p"),
   "video_transform:10:1080p": remix("10", "1080p"),
-  editor_captions: { group: "Editing", name: "Captions", gets: "Captions written from what is said in a video" },
+  editor_captions: { group: "Editing", name: "Captions", gets: "Not in use. Captions are free" },
   editor_assist: { group: "Editing", name: "Editor assistant", gets: "One message to the assistant in the editor" },
   editor_watch: { group: "Editing", name: "Assistant watches a clip", gets: "The assistant looks at a clip before suggesting edits" },
   ai_music: { group: "Editing", name: "AI music", gets: "Two new music tracks for a video" },

@@ -125,4 +125,10 @@ test("Plan my week writes ideas, and Make this puts one in the box", async ({ pa
 
   await makeButtons.first().click();
   await expect(page.getByRole("textbox", { name: "What is the video about?" })).toHaveValue(/Opening, first 3 seconds/u);
+  if ((await week.getByRole("button", { name: /^Watch the example/u }).count()) > 0) {
+    const remove = page.getByRole("button", { name: "Remove the reference video" });
+    await expect(remove).toBeVisible();
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  }
 });

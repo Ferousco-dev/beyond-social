@@ -15,15 +15,15 @@ export const metadata: Metadata = { title: "New Video" };
 const RECENT = 3;
 
 /** New Video: one box, what to start from, the week, then the last few videos. */
-export default async function NewVideoPage({ searchParams }: { searchParams: Promise<{ asset?: string; link?: string }> }): Promise<ReactNode> {
-  const [{ asset, link }, user] = await Promise.all([searchParams, getCurrentUser()]);
+export default async function NewVideoPage({ searchParams }: { searchParams: Promise<{ asset?: string; pick?: string; link?: string }> }): Promise<ReactNode> {
+  const [{ asset, pick, link }, user] = await Promise.all([searchParams, getCurrentUser()]);
   const saved = readLibrary();
   const name = firstName(user.name);
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-12 pt-[clamp(2.5rem,16vh,10rem)]">
       <h1 className="mb-7 text-center text-3xl font-semibold tracking-[-0.035em] text-ink sm:text-4xl">{name ? `What are we making, ${name}?` : "What are we making?"}</h1>
-      <VideoBox name={name} key={`${asset ?? ""}|${link ?? ""}`} initialAsset={asset ?? null} initialLink={link?.startsWith("https://") ? link : ""} week={currentWeekPlan()} saved={saved} />
+      <VideoBox name={name} key={`${asset ?? ""}|${pick ?? ""}|${link ?? ""}`} initialAsset={asset ?? null} initialPicks={typeof pick === "string" ? pick.split(",").filter(Boolean).slice(0, 20) : []} initialLink={link?.startsWith("https://") ? link : ""} week={currentWeekPlan()} saved={saved} />
       <Suspense fallback={null}>
         <RecentVideos />
       </Suspense>

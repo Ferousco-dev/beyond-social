@@ -26,7 +26,7 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
       target: "assets-new-group",
       page: "/dashboard/assets",
       title: "Your assets",
-      body: "People holds your face and voice. Properties holds the photos of each home.",
+      body: "Your face, your voice and your photos. Tick any of them to make a video.",
       side: "bottom",
     },
     {

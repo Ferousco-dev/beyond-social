@@ -13,6 +13,10 @@ const (
 	maxGroupName = 40
 	// MaxGroups keeps the picker short enough to scan.
 	MaxGroups = 50
+	// maxImports only stops a runaway: nobody sees imports as a list.
+	maxImports = 2000
+	// KindImport is what was brought in for one video. It has no card in Assets.
+	KindImport = "import"
 )
 
 var (
@@ -29,7 +33,8 @@ type Group struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// Kind is "person" for the face and voice saved at setup, which every other
-	// group shares, "place" for the home added there, and empty otherwise.
+	// group shares, "place" for the home added there, "import" for the files
+	// brought in for one video, and empty for one the person made themselves.
 	Kind string `json:"kind"`
 	// About is what the person noted about it: the facts a script may use.
 	About string `json:"about"`
@@ -57,9 +62,11 @@ type Reference struct {
 // is scoped to the user, so a group or asset of someone else reads as not found.
 type GroupStore interface {
 	ListGroups(ctx context.Context, userID string) ([]Group, error)
-	CreateGroup(ctx context.Context, userID, name string) (Group, error)
+	CreateGroup(ctx context.Context, userID, name, kind string) (Group, error)
 	RenameGroup(ctx context.Context, userID, id, name string) (Group, error)
 	NoteGroup(ctx context.Context, userID, id, about string) (Group, error)
+	// KeepGroup turns an import into a property with a card of its own.
+	KeepGroup(ctx context.Context, userID, id string) (Group, error)
 	ShareVoice(ctx context.Context, userID, id string, shared bool) (Group, error)
 	// SaveReference puts a reference on a group and returns every group, since
 	// the first one saved is shared by all of them.
@@ -85,7 +92,10 @@ func (s *Service) ListGroups(ctx context.Context, userID string) ([]Group, error
 	return s.groups.ListGroups(ctx, userID)
 }
 
-func (s *Service) CreateGroup(ctx context.Context, userID, name string) (Group, error) {
+func (s *Service) CreateGroup(ctx context.Context, userID, name, kind string) (Group, error) {
+	if kind != "" && kind != KindImport {
+		return Group{}, fmt.Errorf("%w: unknown kind of group", ErrInvalid)
+	}
 	if s.groups == nil {
 		return Group{}, fmt.Errorf("%w: groups are not available", ErrInvalid)
 	}
@@ -93,14 +103,42 @@ func (s *Service) CreateGroup(ctx context.Context, userID, name string) (Group, 
 	if err != nil {
 		return Group{}, err
 	}
-	existing, err := s.groups.ListGroups(ctx, userID)
-	if err != nil {
+	if err := s.room(ctx, userID, kind); err != nil {
 		return Group{}, err
 	}
-	if len(existing) >= MaxGroups {
-		return Group{}, fmt.Errorf("%w: you can have up to %d groups", ErrTooManyGroups, MaxGroups)
+	return s.groups.CreateGroup(ctx, userID, name, kind)
+}
+
+// KeepGroup gives what was imported for one video a card, with its notes.
+func (s *Service) KeepGroup(ctx context.Context, userID, id string) (Group, error) {
+	if s.groups == nil {
+		return Group{}, ErrGroupNotFound
 	}
-	return s.groups.CreateGroup(ctx, userID, name)
+	if err := s.room(ctx, userID, ""); err != nil {
+		return Group{}, err
+	}
+	return s.groups.KeepGroup(ctx, userID, id)
+}
+
+// room refuses one more group of a kind once the person has as many as they can.
+func (s *Service) room(ctx context.Context, userID, kind string) error {
+	existing, err := s.groups.ListGroups(ctx, userID)
+	if err != nil {
+		return err
+	}
+	limit, same := MaxGroups, 0
+	if kind == KindImport {
+		limit = maxImports
+	}
+	for _, group := range existing {
+		if (group.Kind == KindImport) == (kind == KindImport) {
+			same++
+		}
+	}
+	if same >= limit {
+		return fmt.Errorf("%w: you can have up to %d groups", ErrTooManyGroups, limit)
+	}
+	return nil
 }
 
 func (s *Service) RenameGroup(ctx context.Context, userID, id, name string) (Group, error) {

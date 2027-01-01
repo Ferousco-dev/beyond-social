@@ -8,7 +8,7 @@ import { jobResponse } from "@/lib/go-api/schemas";
 
 export type CopyStart =
   | { readonly status: "ok"; readonly jobId: string }
-  | { readonly status: "error"; readonly message: string };
+  | { readonly status: "error"; readonly message: string; /** Too many copies are being made; this one can wait its turn. */ readonly busy?: boolean };
 
 export type CopyState =
   | { readonly status: "working"; readonly progress: number }
@@ -39,7 +39,7 @@ export async function startVideoCopy(input: z.input<typeof startSchema>): Promis
     body: { url: parsed.data.url },
     headers: { "Idempotency-Key": parsed.data.key },
   });
-  if (!created.ok) return { status: "error", message: created.message };
+  if (!created.ok) return { status: "error", message: created.message, busy: created.code === "too_many_requests" };
   return { status: "ok", jobId: created.data.data.id };
 }
 

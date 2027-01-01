@@ -61,6 +61,8 @@ func numberFor(schema map[string]any, name string, index int) float64 {
 		want = 8
 	case strings.Contains(lower, "score"), strings.Contains(lower, "confidence"):
 		want = 0.8
+	case lower == "example", lower == "video":
+		want = float64(index) + 1
 	default:
 		want = 1
 	}

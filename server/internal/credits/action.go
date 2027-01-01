@@ -10,11 +10,10 @@ import (
 const (
 	ActionDiscoverySearch = "discovery_search"
 	// ActionTalkingSecond prices a second of lip-synced talking video.
-	ActionTalkingSecond  = "talking_photo_second"
-	ActionEditorAssist   = "editor_assist"
-	ActionEditorCaptions = "editor_captions"
-	ActionEditorWatch    = "editor_watch"
-	ActionChatMessage    = "chat_message"
+	ActionTalkingSecond = "talking_photo_second"
+	ActionEditorAssist  = "editor_assist"
+	ActionEditorWatch   = "editor_watch"
+	ActionChatMessage   = "chat_message"
 	// ActionAutofill fills the video form, or rewrites its script for a new length.
 	ActionAutofill = "autofill"
 	// ActionPostCaption writes the caption for a post.

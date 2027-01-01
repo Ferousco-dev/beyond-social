@@ -3,6 +3,7 @@ import { z } from "zod";
 import { addItem, deleteItem, moveItem, setSpeed, splitItem, trimItem, updateItem } from "./ops.ts";
 import { locate } from "./find.ts";
 import { colourWords } from "./key-words.ts";
+import { MAX_SCENE_SECONDS, MIN_SCENE_SECONDS, secondsToSay } from "./scene-words.ts";
 import { CAPTION_PRESETS, type CaptionPreset, type Project, type Result } from "./types.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -21,13 +22,30 @@ export const operationSchema = z.object({
   size: z.number(),
   y: z.number(),
   speed: z.number(),
+  /** Every word spoken in a new or remade scene, and whether the person is seen saying them. */
+  says: z.string().default(""),
+  on_camera: z.boolean().default(false),
 });
 export type Operation = z.infer<typeof operationSchema>;
+
+/** A clip to be made once the person agrees to its price. */
+export interface SceneRequest {
+  readonly prompt: string;
+  readonly seconds: number;
+  /** The length first asked for, which the words can stretch and give back. */
+  readonly asked?: number;
+  /** Every word spoken in it. Empty is a clip with nobody talking. */
+  readonly says: string;
+  /** The person is seen saying the words. Left out, a clip made again keeps the way it was. */
+  readonly onCamera?: boolean;
+  /** The clip on the timeline it takes the place of. */
+  readonly replaces?: string;
+}
 
 /** Things the assistant asked for that are not edits: they need the server and, for a new scene, the user's say-so. */
 export type Request =
   | { readonly kind: "watch"; readonly itemId: string }
-  | { readonly kind: "scene"; readonly prompt: string; readonly seconds: number; readonly replaces?: string };
+  | ({ readonly kind: "scene" } & SceneRequest);
 
 export interface Applied {
   readonly project: Project;
@@ -39,8 +57,6 @@ export interface Applied {
 }
 
 const NEW_TEXT_SECONDS = 3;
-const MIN_SCENE_SECONDS = 3;
-const MAX_SCENE_SECONDS = 15;
 
 function applyOne(project: Project, op: Operation, newId: () => string): Result<Project> | { seek: number } | { request: Request } {
   switch (op.op) {
@@ -72,16 +88,16 @@ function applyOne(project: Project, op: Operation, newId: () => string): Result<
     case "set_speed":
       return setSpeed(project, op.item_id, op.speed);
     case "next_scene": {
-      const seconds = Math.round(op.duration);
-      if (!op.text.trim() || seconds < 3 || seconds > 15) return { ok: false, error: "A new scene needs a description and 3 to 15 seconds." };
-      return { request: { kind: "scene", prompt: op.text.trim(), seconds } };
+      const asked = Math.round(op.duration);
+      if (!op.text.trim() || asked > MAX_SCENE_SECONDS || (asked < MIN_SCENE_SECONDS && op.says.trim() === "")) return { ok: false, error: "A new scene needs a description and 3 to 15 seconds." };
+      return { request: { kind: "scene", prompt: op.text.trim(), seconds: secondsToSay(op.says, asked), asked, says: op.says.trim(), onCamera: op.on_camera } };
     }
     case "remake_scene": {
       const found = locate(project, op.item_id);
       if (!found || found.item.kind !== "video") return { ok: false, error: "That is not a clip I can make again." };
       if (!op.text.trim()) return { ok: false, error: "Making a scene again needs a description of it." };
       if (found.item.duration < MIN_SCENE_SECONDS) return { ok: false, error: "That clip is under 3 seconds, too short to make again." };
-      return { request: { kind: "scene", prompt: op.text.trim(), seconds: Math.min(MAX_SCENE_SECONDS, Math.floor(found.item.duration)), replaces: op.item_id } };
+      return { request: { kind: "scene", prompt: op.text.trim(), seconds: Math.min(MAX_SCENE_SECONDS, Math.floor(found.item.duration)), says: op.says.trim(), onCamera: op.on_camera, replaces: op.item_id } };
     }
     case "set_caption_preset": {
       const preset = op.text.trim().toLowerCase();

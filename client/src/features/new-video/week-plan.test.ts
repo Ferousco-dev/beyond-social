@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lengthLabel, orderIdeas, weekDates, weekMonday, weekRange } from "./week-plan.ts";
+import { fitsIndustry, lengthLabel, orderIdeas, waitForExamples, weekDates, weekMonday, weekRange } from "./week-plan.ts";
 
 test("an ISO week starts on its Monday, across a new year too", () => {
   assert.equal(weekMonday("2026-W51")?.toISOString(), "2026-12-14T00:00:00.000Z");
@@ -51,4 +51,28 @@ test("a length is said shortly", () => {
 });
 
 test("a locked week says how many videos are left", () => {
+});
+
+test("a week planned for another industry is not shown as this one's", () => {
+  assert.equal(fitsIndustry("Real estate", "Real estate"), true);
+  assert.equal(fitsIndustry("Real estate", "Hospitality & food"), false);
+  assert.equal(fitsIndustry("", "Real estate"), false);
+});
+
+test("planning waits for the top videos, then goes on without them rather than wait for ever", async () => {
+  let asked = 0;
+  await waitForExamples(() => Promise.resolve(++asked === 3), () => Promise.resolve());
+  assert.equal(asked, 3);
+  asked = 0;
+  await waitForExamples(() => Promise.resolve(++asked < 0), () => Promise.resolve());
+  assert.equal(asked, 144);
+});
+
+test("one failed question does not end the wait for the examples, a dead connection does", async () => {
+  let asked = 0;
+  await waitForExamples(() => (++asked < 4 ? (asked % 2 ? Promise.reject(new Error("timeout")) : Promise.resolve(null)) : Promise.resolve(true)), () => Promise.resolve());
+  assert.equal(asked, 4);
+  asked = 0;
+  await waitForExamples(() => Promise.resolve(++asked < 0 ? true : null), () => Promise.resolve());
+  assert.equal(asked, 4);
 });

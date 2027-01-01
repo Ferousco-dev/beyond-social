@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAX_GROUP_PLACES } from "../asset-library/group-video.ts";
-import { assetReference, boxStart, filledFrom, followAsset, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxFile } from "./start-video.ts";
+import { boxStart, filledFrom, followAsset, fromAssets, isIn, withNew, goesOnAfterSetup, lengthText, LENGTH_STOPS, LONGEST, offered, startCard, stopFor, togglePick, peopleIn, UNSORTED_ID, wholeAsset, withOnlyPerson, withPerson, withSaved, withSavedVoice, type BoxFile } from "./start-video.ts";
 
 const file = (id: string, kind: BoxFile["kind"], file_kind = "image", consented = true): BoxFile => ({ id, kind, label: id, file_kind, consent_at: consented ? "2026-12-25T00:00:00Z" : null });
 const face = file("Ada", "face");
@@ -60,17 +60,6 @@ test("a video speaks in the voice of the asset it starts with", () => {
   assert.deepEqual(ids(followAsset(start, [...start, flat], cards)), ["Ada", "Ada voice", "Flat", "Kitchen"]);
   assert.deepEqual(ids(followAsset([...start, flat], [face, voice, flat], cards)), ["Ada", "Bola voice", "Flat"]);
   assert.deepEqual(ids(followAsset(start, [face, room], cards)), ["Ada", "Kitchen"]);
-});
-
-test("a video follows the reference of the asset it starts with, unless its own footage plays as filmed", () => {
-  const flat = file("Flat", "environment");
-  const clip = file("Clip", "environment", "video");
-  const cards = [{ group: { id: "home" }, items: [face, room, clip] }, { group: { id: "flat" }, items: [face, flat] }];
-  const saved = (key: string) => ({ url: "https://www.tiktok.com/@a/video/1", key });
-  const groups = [{ id: "home", kind: "", reference: saved("home"), shared_reference: true }, { id: "flat", kind: "", reference: null, shared_reference: false }];
-  assert.equal(assetReference([face, room, flat], cards, groups)?.key, "home");
-  assert.equal(assetReference([face, flat, room], cards, groups), null);
-  assert.equal(assetReference([face, room, clip], cards, groups), null);
 });
 
 test("a length left on Auto is not sent as a number", () => {
@@ -153,4 +142,30 @@ test("a saved photo or voice picked in Import takes the place of the one in the 
   assert.deepEqual(withSaved([room, face, deep], ben, files).filter((item) => item.kind === "face").map((item) => item.id), ["Ben"], "there is only ever one person");
   assert.deepEqual(withSaved([room], file("No tick", "face", "image", false), files), [room], "a photo nobody agreed to is never put in");
   assert.deepEqual(withSaved([room, face], room, files), [room, face], "only a photo of a person or a voice is picked here");
+});
+
+test("what was ticked in Assets fills the box, with the only person and their voice", () => {
+  const files = [
+    { id: "me", kind: "face" as const, label: "Me", file_kind: "image", consent_at: "x", group_id: "p" },
+    { id: "spoken", kind: "voice" as const, label: "Voice", file_kind: "audio", consent_at: "x", group_id: "p" },
+    { id: "hall", kind: "environment" as const, label: "Hall", file_kind: "image", consent_at: null, group_id: "one" },
+    { id: "room", kind: "environment" as const, label: "Room", file_kind: "image", consent_at: null, group_id: "two" },
+  ];
+  assert.deepEqual(fromAssets(["room", "hall", "gone", "room"], files).map((item) => item.id), ["room", "hall", "me", "spoken"]);
+  const loose = files.filter((item) => item.kind === "environment");
+  assert.equal(startCard([{ group: { id: UNSORTED_ID }, items: loose }], null), undefined, "photos of two imports are never mixed by themselves");
+  const one = loose.map((item) => ({ ...item, group_id: "one" }));
+  assert.equal(startCard([{ group: { id: UNSORTED_ID }, items: one }], null)?.group.id, UNSORTED_ID);
+  assert.equal(startCard([{ group: { id: UNSORTED_ID }, items: loose.map((item) => ({ ...item, group_id: null })) }], null), undefined, "nothing says two photos added on the shelf are one home");
+});
+
+test("a picture saved twice is one pick, and importing it again never takes it out", () => {
+  const copy = (id: string, group_id: string) => ({ id, kind: "environment" as const, label: id, file_kind: "image", consent_at: null, file_key: "IMG_1.jpg:9", group_id });
+  const mine = copy("mine", "home");
+  const brought = copy("brought", "import");
+  assert.deepEqual(withNew([mine], brought), [brought]);
+  assert.equal(isIn([brought], mine), true);
+  assert.deepEqual(wholeAsset([brought, mine]), [brought]);
+  assert.deepEqual(togglePick([brought], mine), []);
+  assert.deepEqual(fromAssets(["mine", "brought"], [mine, brought]), [mine]);
 });

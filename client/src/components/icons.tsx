@@ -87,6 +87,7 @@ import {
   MusicNote01Icon,
   NewspaperIcon,
   PackageIcon,
+  MinusSignIcon,
   PaletteIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -129,6 +130,18 @@ import {
   ZoomOutIcon,
   CornerDownLeftIcon,
   UserCircleIcon,
+  RealEstate01Icon,
+  ShoppingBag01Icon,
+  Restaurant01Icon,
+  Dumbbell01Icon,
+  ChairBarberIcon,
+  StethoscopeIcon,
+  Mortarboard01Icon,
+  UmbrellaIcon,
+  Car01Icon,
+  Megaphone01Icon,
+  PaintRollerIcon,
+  Hotel01Icon,
 } from "@hugeicons/core-free-icons";
 import { type ReactNode, type SVGProps } from "react";
 
@@ -234,6 +247,7 @@ export const Music = hugeicon(MusicIcon, "Music");
 export const Music2 = hugeicon(MusicNote01Icon, "Music2");
 export const Newspaper = hugeicon(NewspaperIcon, "Newspaper");
 export const Package = hugeicon(PackageIcon, "Package");
+export const Minus = hugeicon(MinusSignIcon, "Minus");
 export const Palette = hugeicon(PaletteIcon, "Palette");
 export const PanelLeftClose = hugeicon(PanelLeftCloseIcon, "PanelLeftClose");
 export const PanelLeftOpen = hugeicon(PanelLeftOpenIcon, "PanelLeftOpen");
@@ -289,3 +303,16 @@ export const LinkIcon = hugeicon(Link01Icon, "LinkIcon");
 export const ListBullets = hugeicon(LeftToRightListBulletIcon, "ListBullets");
 export const ListNumbers = hugeicon(LeftToRightListNumberIcon, "ListNumbers");
 export const QuoteMark = hugeicon(QuoteDownIcon, "QuoteMark");
+
+export const RealEstate = hugeicon(RealEstate01Icon, "RealEstate");
+export const ShoppingBag = hugeicon(ShoppingBag01Icon, "ShoppingBag");
+export const Restaurant = hugeicon(Restaurant01Icon, "Restaurant");
+export const Dumbbell = hugeicon(Dumbbell01Icon, "Dumbbell");
+export const SalonChair = hugeicon(ChairBarberIcon, "SalonChair");
+export const Stethoscope = hugeicon(StethoscopeIcon, "Stethoscope");
+export const GraduationCap = hugeicon(Mortarboard01Icon, "GraduationCap");
+export const Umbrella = hugeicon(UmbrellaIcon, "Umbrella");
+export const Car = hugeicon(Car01Icon, "Car");
+export const Megaphone = hugeicon(Megaphone01Icon, "Megaphone");
+export const PaintRoller = hugeicon(PaintRollerIcon, "PaintRoller");
+export const Hotel = hugeicon(Hotel01Icon, "Hotel");

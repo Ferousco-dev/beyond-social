@@ -14,6 +14,7 @@ import (
 	"github.com/Ferousco-dev/beyond-social/server/internal/kie"
 	"github.com/Ferousco-dev/beyond-social/server/internal/longplan"
 	"github.com/Ferousco-dev/beyond-social/server/internal/safenet"
+	"github.com/Ferousco-dev/beyond-social/server/internal/video"
 )
 
 func TestTheRealKieClientFinishesAVideoAndASpeechTaskOnTheFake(t *testing.T) {
@@ -54,6 +55,28 @@ func TestTheRealApifyClientReadsPostsFromTheFake(t *testing.T) {
 	rows, err := client.Items(ctx, run.DefaultDatasetID, 10)
 	if err != nil || len(rows) != 6 {
 		t.Fatalf("items = %d, %v", len(rows), err)
+	}
+}
+
+func TestEveryPlatformsSearchReadsPostsFromTheFake(t *testing.T) {
+	fake := httptest.NewServer(newHandler(1000))
+	defer fake.Close()
+	client, ctx := apify.NewClient("fake-token").WithBaseURL(fake.URL+"/apify"), context.Background()
+	for _, platform := range []video.Platform{video.TikTok, video.Instagram, video.YouTube} {
+		run, err := client.StartRun(ctx, apify.Actors{}.For(platform), apify.BuildInput(apify.Criteria{Platform: platform, Query: "cake", Limit: 6}), apify.RunOptions{MaxItems: 6})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if run, err = client.GetRun(ctx, run.ID, 0); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := client.Items(ctx, run.DefaultDatasetID, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found, err := apify.Normalize(platform, rows, time.Now()); err != nil || len(found) != 6 {
+			t.Fatalf("%s: %d videos, %v", platform, len(found), err)
+		}
 	}
 }
 

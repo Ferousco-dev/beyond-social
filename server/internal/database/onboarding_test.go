@@ -135,7 +135,7 @@ func TestWhatAVideoNeedsIsNamedUntilItIsSaved(t *testing.T) {
 func TestPhotosAlreadyFiledCountForSomeoneFromBeforeSetup(t *testing.T) {
 	pool, svc, user, upload := setupFixture(t)
 	ctx, library := t.Context(), NewAssetLibraryStore(pool)
-	group, err := library.CreateGroup(ctx, user, "yx home")
+	group, err := library.CreateGroup(ctx, user, "yx home", "")
 	if err != nil {
 		t.Fatal(err)
 	}

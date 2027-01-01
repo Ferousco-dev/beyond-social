@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { RULES, appPaths, clientValueImports, routeExists, secretFormsWithoutPost } from "./rules.mjs";
+import { RULES, appPaths, clientValueImports, fieldsBesidePills, routeExists, secretFormsWithoutPost } from "./rules.mjs";
 
 const rule = (id) => {
   const found = RULES.find((item) => item.id === id);
@@ -26,6 +26,11 @@ test("no-blue-field-focus catches the old blue ring", () => {
   assert.equal(rule("no-blue-field-focus").line('className="h-11 focus:border-ink/30"'), false);
   assert.equal(rule("no-blue-field-focus").line('className="h-9 rounded-full border px-3.5 placeholder:text-ink-soft focus-visible:outline-2 focus-visible:outline-primary"'), true);
   assert.equal(rule("no-blue-field-focus").line('className="btn focus-visible:outline-2 focus-visible:outline-primary"'), false);
+});
+
+test("no-bg-clip-text catches the timeline colour that painted nothing", () => {
+  assert.equal(rule("no-bg-clip-text").line('text: { label: "Text", Icon: Type, colour: "bg-clip-text" },'), true);
+  assert.equal(rule("no-bg-clip-text").line('text: { label: "Text", Icon: Type, colour: "bg-(--color-clip-text)" },'), false);
 });
 
 test("no-double-field-focus catches a ring stacked on a border", () => {
@@ -286,4 +291,11 @@ test("empty-name-says-name-it catches an example shown as if it were the file's 
   assert.equal(named.line("                    placeholder={words.example}"), true);
   assert.equal(named.line('                    placeholder="Name it"'), false);
   assert.equal(named.files.test("src/features/onboarding/components/home-files.tsx"), true);
+});
+
+test("a tall field beside a shorter pill button is caught", () => {
+  const save = '<button type="submit" disabled={typed.trim() === ""} className="btn btn-primary btn-md shrink-0">';
+  assert.deepEqual(fieldsBesidePills(`<Input autoFocus value={typed} onChange={(event) => setTyped(event.target.value)} />\n  ${save}`), [1]);
+  assert.deepEqual(fieldsBesidePills(`<Input className="h-8 text-xs" value={typed} />\n  ${save}`), []);
+  assert.deepEqual(fieldsBesidePills(`<input className="h-9 bg-transparent" value={typed} />\n  ${save}`), []);
 });

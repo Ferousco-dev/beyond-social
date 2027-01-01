@@ -12,20 +12,32 @@ import "strings"
 // things to leave out come once, at the end. It says what to show in plain
 // sentences. A long list of "never" made stiff clips with a silent room.
 const (
-	checkedPersonTail = "They talk as if to a friend: natural blinks, small movements, a slight smile that comes late, face to the camera, mouth closed before the first word and after the last. Ordinary phone footage, natural unretouched skin."
-	checkedPlaceTail  = "The camera moves as described, handheld and steady, and stays inside what the picture already shows. The place stays as it is, in its own light, with nobody in view."
+	checkedPersonTail  = "They talk as if to a friend: natural blinks, small movements, a slight smile that comes late, face to the camera, mouth closed before the first word and after the last."
+	checkedPlaceCamera = "The camera moves as described, handheld and steady."
+	// placeIsReal and realFootage hold whatever the person writes for the
+	// camera: a home is shown as it is, and skin is never smoothed.
+	placeIsReal = "The camera stays inside what the picture already shows. The place stays as it is, in its own light, with nobody in view."
+	realFootage = "Ordinary phone footage, natural unretouched skin."
 	// checkedPersonFraming replaces the fixed distance: the photo says who the
 	// person is, and the shot, which follows the reference video, says how they
 	// are filmed. Chest up is close enough for lips to be read.
 	checkedPersonFraming = "Handheld phone, slight natural sway. The shot, not the pose or crop of @Image 1, sets the framing; if it does not, show them from the chest up at eye level."
 	// A selfie stays a selfie: without this line a clip could open filmed from
 	// across the room and end in the person's own hand.
-	filmedBySelfFraming = "They hold the phone themselves at arm's length, in one continuous take with no cut: chest up, at eye level, slight natural sway, the phone in their hand to the end."
+	filmedBySelfFraming = "Handheld phone at eye level, from the chest up, slight natural sway."
 	// A clip filmed by someone else keeps its distance for the whole clip. The
 	// close wording above pulled the camera in to a selfie the moment the
 	// person spoke, so this one has its own framing and its own way of talking.
-	filmedByOtherFraming = "Someone else holds the phone, three metres away, in one continuous take with no cut. Their whole body stays in view, hands free, and the camera keeps that distance."
-	filmedByOtherTail    = "They talk to the person filming: natural blinks, small movements, a slight smile that comes late, mouth closed before the first word and after the last. Ordinary phone footage, natural unretouched skin."
+	filmedByOtherFraming = "Three metres away, their whole body in view, and the camera keeps that distance."
+	filmedByOtherTail    = "They talk to the person filming: natural blinks, small movements, a slight smile that comes late, mouth closed before the first word and after the last."
+	// A clip that copies a video filmed by someone else kept coming back as a
+	// selfie, because nothing said who held the phone.
+	filmedLikeFraming = "The shot sets how far away the camera is, its angle and how it moves, and that stays true for the whole clip; if it does not say, show them from the waist up, about two metres away."
+	// Who holds the phone is said by us alone, on every clip, and is never part
+	// of the camera words a person can change. When it was, a changed selfie
+	// switched to a friend filming told the model both.
+	selfHolds  = "They hold the phone themselves at arm's length to the end, in one continuous take with no cut."
+	otherHolds = "Someone else holds the phone, in one continuous take with no cut. The person's hands are free, never reaching forward."
 	// A photo of the place says how the place looks. It is never the frame a
 	// clip opens on: a clip that starts as the still photo and then moves
 	// reads as a slideshow, not as footage.
@@ -56,24 +68,94 @@ const (
 	realOnly = "Subtitle-free, no written words, logos, watermarks or background music, and nothing that is not in the images or the shot."
 )
 
+// MaxWayRunes is how long a person's own camera or manner words may run.
+const MaxWayRunes = 400
+
+// OwnWords is what a person typed for the camera or the way someone talks,
+// made safe to sit in a prompt: one line, with none of the marks the model
+// reads as a file, as words to say or as a sound.
+func OwnWords(typed string) string {
+	return strings.Join(strings.Fields(strings.NewReplacer("@", "", "{", "", "}", "", "<", "", ">", "").Replace(typed)), " ")
+}
+
+// cameraOf is how a checked clip is filmed: the person's own words when they
+// wrote some, or ours.
+func cameraOf(req Request) string {
+	switch {
+	case req.Camera != "":
+		return OwnWords(req.Camera)
+	case req.OnScreen == OnScreenPlace:
+		return checkedPlaceCamera
+	case req.FilmedBy == FilmedBySelf:
+		return filmedBySelfFraming
+	case req.FilmedBy == FilmedByOther:
+		return filmedByOtherFraming
+	case req.FilmedBy == FilmedByReference:
+		return filmedLikeFraming
+	}
+	return checkedPersonFraming
+}
+
+// framingOf is what a clip of someone is told about its camera. An angle of
+// the person's own changes where the phone is, never who holds it: a selfie
+// asked for from above once lost the line that made it a selfie.
+func framingOf(req Request) string {
+	camera := cameraOf(req)
+	switch req.FilmedBy {
+	case FilmedBySelf:
+		return selfHolds + " " + camera
+	case FilmedByOther, FilmedByReference:
+		return otherHolds + " " + camera
+	}
+	return camera
+}
+
+// sentence ends typed words with a full stop, so what follows starts afresh.
+func sentence(words string) string {
+	if words == "" || strings.ContainsAny(words[len(words)-1:], ".!?") || strings.HasSuffix(words, "。") {
+		return words
+	}
+	return words + "."
+}
+
+// mannerOf is how someone seen in a checked clip talks, or "" for a place.
+func mannerOf(req Request) string {
+	switch {
+	case req.OnScreen != OnScreenPerson:
+		return ""
+	case req.Manner != "":
+		return OwnWords(req.Manner)
+	case req.FilmedBy == FilmedByOther:
+		return filmedByOtherTail
+	}
+	return checkedPersonTail
+}
+
+// wayOf ends each shot of a checked clip: how the person talks, or how the
+// place is filmed, then what stays true either way.
+func wayOf(req Request) string {
+	if req.OnScreen == OnScreenPlace {
+		return sentence(cameraOf(req)) + " " + placeIsReal
+	}
+	return strings.TrimSpace(sentence(mannerOf(req)) + " " + realFootage)
+}
+
 // checkedShot is one shot of a checked clip: what happens, then who says the
 // words and whether they are seen saying them.
 func (b Builder) checkedShot(brief string, maxRunes int) string {
 	said := strings.TrimSpace(spokenLines(brief))
 	seen := strings.Join(strings.Fields(SceneText(brief)), " ")
-	tail, saidTo := checkedPersonTail, "They say to the camera, "
+	spoken := func(words string) string { return spokenIn(words, b.language) }
+	tail, saidTo := b.way, "They say to the camera, "
 	if b.filmedBy == FilmedByOther {
-		tail, saidTo = filmedByOtherTail, "They say to the person filming, "
-	}
-	if b.onScreen == OnScreenPlace {
-		tail = checkedPlaceTail
+		saidTo = "They say to the person filming, "
 	}
 	if len(said) > len("says:") {
 		words := strings.TrimSpace(said[len("says:"):])
 		if b.onScreen == OnScreenPlace {
-			tail += "\nHeard over the picture, from someone out of view, " + spokenIn(words) + " word for word: " + quoted(words)
+			tail += "\nHeard over the picture, from someone out of view, " + spoken(words) + " word for word: " + quoted(words)
 		} else {
-			tail += "\n" + saidTo + spokenIn(words) + " word for word: " + quoted(words)
+			tail += "\n" + saidTo + spoken(words) + " word for word: " + quoted(words)
 		}
 	}
 	return strings.TrimSpace(clip(seen, max(0, maxRunes-len([]rune(tail))-1)) + "\n" + tail)

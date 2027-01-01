@@ -36,8 +36,8 @@ func TestTheFirstReferenceIsSharedAndTheNextBelongsToItsAsset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	home, _ := store.CreateGroup(ctx, user, "Home")
-	flat, _ := store.CreateGroup(ctx, user, "Flat")
+	home, _ := store.CreateGroup(ctx, user, "Home", "")
+	flat, _ := store.CreateGroup(ctx, user, "Flat", "")
 	ref := func(key string) assetlib.Reference {
 		return assetlib.Reference{URL: "https://www.tiktok.com/@a/video/1", Key: key}
 	}
@@ -121,7 +121,7 @@ func TestACopySavedOnAnAssetIsNotCleanedUp(t *testing.T) {
 	if !expired() {
 		t.Fatal("an old copy nobody saved is cleaned up")
 	}
-	home, _ := store.CreateGroup(ctx, user, "Home")
+	home, _ := store.CreateGroup(ctx, user, "Home", "")
 	if _, err := store.SaveReference(ctx, user, home.ID, assetlib.Reference{URL: "https://www.tiktok.com/@a/video/1", Key: "saved-key", MediaID: copied}); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -278,5 +279,27 @@ func TestOnlyTikTokSearchesFromACountry(t *testing.T) {
 		if in := BuildInput(Criteria{Platform: p, Query: "cake", Limit: 5, Country: "NG"}); in["proxyCountryCode"] != nil {
 			t.Fatalf("%s has no country option: %v", p, in)
 		}
+	}
+}
+
+func TestASearchIsMadeForTheBusinessAndCostsTheSame(t *testing.T) {
+	tiktok := BuildInput(Criteria{Platform: video.TikTok, Query: "cup", Trade: "Corporate gifting", Limit: 30})
+	if got := tiktok["searchQueries"].([]string); got[0] != "cup corporate gifting" {
+		t.Fatalf("%v", got)
+	}
+	if got := With("corporate gifting cup", "Corporate gifting"); got != "corporate gifting cup" {
+		t.Fatalf("words already said are not repeated: %q", got)
+	}
+	tag := BuildInput(Criteria{Platform: video.TikTok, Query: "#cup", Trade: "Corporate gifting", Limit: 30})
+	if got := tag["hashtags"].([]string); got[0] != "cup" {
+		t.Fatalf("a hashtag is searched as it is: %v", got)
+	}
+	insta := BuildInput(Criteria{Platform: video.Instagram, Query: "cup", Trade: "Corporate gifting", Limit: 30})
+	if pages := insta["directUrls"].([]string); len(pages) != 2 || !strings.HasSuffix(pages[1], "/corporategifting/") || insta["resultsLimit"] != 15 {
+		t.Fatalf("two tags share the results: %v", insta)
+	}
+	chinese := BuildInput(Criteria{Platform: video.Instagram, Query: "杯子", Trade: "Corporate gifting", Limit: 30})
+	if pages := chinese["directUrls"].([]string); len(pages) != 1 || strings.Contains(pages[0], "tags//") || chinese["resultsLimit"] != 30 {
+		t.Fatalf("a search with no tag of its own uses the business's: %v", chinese)
 	}
 }

@@ -8,8 +8,7 @@ const PHOTOS = 3;
 
 /**
  * The assets page while it loads, drawn as the page is (asset-library.tsx): the
- * title and its button, then one card as setup leaves it, with a face, three
- * photos, the add square, a voice and the notes.
+ * title and its button, then people beside voices, and a shelf of photos.
  */
 export default function AssetsLoading(): ReactNode {
   return (
@@ -23,34 +22,24 @@ export default function AssetsLoading(): ReactNode {
             Add property
           </span>
         </div>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-4 rounded-3xl bg-cloud p-4 sm:p-5">
-            <div className="flex min-h-9 items-center justify-between gap-3">
-              <Bone className="h-4 w-28 rounded-full bg-ink/10" />
-              <Bone className="mr-10 h-8 w-31 rounded-full bg-ink/10" />
+        <div className="grid gap-x-4 gap-y-8 lg:grid-cols-2">
+          <Shelf>
+            <Tile round />
+            <Bone className="size-24 shrink-0 rounded-2xl bg-primary/10" />
+          </Shelf>
+          <Shelf>
+            <div className="flex h-13 w-56 items-center gap-3 rounded-full bg-paper p-1.5">
+              <Bone className="size-10 shrink-0 rounded-full" />
+              <Bone className="h-3.5 w-24 rounded-full" />
             </div>
-            <div className="flex flex-col gap-4">
-              <div className="flex items-start gap-3">
-                <div className="flex min-w-0 gap-3 overflow-hidden">
-                  <Tile round />
-                  {Array.from({ length: PHOTOS }, (_, photo) => (
-                    <Tile key={photo} />
-                  ))}
-                </div>
-                <Bone className="size-24 shrink-0 rounded-2xl bg-primary/10" />
-              </div>
-              <div className="flex w-56 items-center gap-3 rounded-full bg-paper p-1.5">
-                <Bone className="size-10 shrink-0 rounded-full" />
-                <Bone className="h-3.5 w-24 rounded-full" />
-              </div>
-            </div>
-            <div className="rounded-xl bg-paper px-4 py-3">
-              <div className="flex h-5 items-center">
-                <Bone className="h-3.5 w-3/5 rounded-full" />
-              </div>
-            </div>
-          </div>
+          </Shelf>
         </div>
+        <Shelf>
+          <Bone className="size-24 shrink-0 rounded-2xl bg-primary/10" />
+          {Array.from({ length: PHOTOS }, (_, photo) => (
+            <Tile key={photo} />
+          ))}
+        </Shelf>
       </div>
     </div>
   );
@@ -64,6 +53,18 @@ function Tile({ round = false }: { round?: boolean }): ReactNode {
       <div className="flex h-7 items-center">
         <Bone className="h-3 w-16 rounded-full bg-ink/10" />
       </div>
+    </div>
+  );
+}
+
+/** One heading with its card of tiles. */
+function Shelf({ children }: { children: ReactNode }): ReactNode {
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex h-6 items-center">
+        <Bone className="h-4 w-20 rounded-full" />
+      </div>
+      <div className="flex flex-1 gap-3 overflow-hidden rounded-3xl bg-cloud p-4 sm:p-5">{children}</div>
     </div>
   );
 }

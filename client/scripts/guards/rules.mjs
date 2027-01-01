@@ -120,6 +120,13 @@ export const RULES = [
       }),
   },
   {
+    id: "no-bg-clip-text",
+    fix: "31 Dec 2026: text on the editor timeline was invisible. bg-clip-text is Tailwind's own clipping class, not our --clip-text colour.",
+    message: "bg-clip-text paints nothing here. For the timeline colour write bg-(--color-clip-text).",
+    files: /\.tsx$/u,
+    line: (text) => /\bbg-clip-text\b/u.test(text),
+  },
+  {
     id: "no-double-field-focus",
     fix: "14 Dec 2026: auth fields showed a blue border plus a glow ring on focus, two outlines at once.",
     message: "A focused field gets one quiet border (see globals.css), never a ring stacked on a border.",
@@ -378,6 +385,21 @@ export function secretFormsWithoutPost(source) {
       else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
     }
     if (!/\bmethod="post"/u.test(source.slice(match.index, end))) found.push(source.slice(0, match.index).split("\n").length);
+  }
+  return found;
+}
+
+/**
+ * Lines where our Input sits right beside a pill button. The field is a tall
+ * square box and the button a shorter pill, so they never line up (31 Dec
+ * 2026: "Car dealer" beside Save). One pill holds both instead, or the field
+ * is given the button's height.
+ */
+export function fieldsBesidePills(source) {
+  const found = [];
+  for (const match of source.matchAll(/<Input\b((?:[^>]|=>)*)\/>\s*<(?:button|Button)\b((?:[^>]|=>)*)>/gu)) {
+    const sized = /className="[^"]*\bh-\d/u.test(match[1]);
+    if (!sized && /\bbtn-(?:sm|md|lg)\b|\bsize="(?:sm|md|lg)"/u.test(match[2])) found.push(source.slice(0, match.index).split("\n").length);
   }
   return found;
 }

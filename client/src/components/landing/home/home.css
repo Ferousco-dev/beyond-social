@@ -47,6 +47,23 @@
   opacity: 0.8;
 }
 
+/* On phones the words reach further down, so the sky stays deep blue behind them. */
+@media (max-width: 639px) {
+  html:not(.dark) .home-sky {
+    background: linear-gradient(
+      180deg,
+      #010f36 0%,
+      var(--navy) 24%,
+      #0b3196 48%,
+      #1b5be6 72%,
+      #4f8cf5 82%,
+      #9cc0fa 89%,
+      #dbe8fd 95%,
+      var(--canvas) 100%
+    );
+  }
+}
+
 /* Buttons on the dark sky: white with navy text, and a quiet glass outline. */
 .home-btn-white {
   display: inline-flex;
@@ -83,6 +100,41 @@
   transition: background 0.15s ease;
 }
 .home-btn-glass:hover { background: rgb(255 255 255 / 0.16); }
+
+/* Who it is for: one row of names sliding past under the hero buttons. */
+.home-audience {
+  overflow: hidden;
+  margin-inline: -24px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.home-audience-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+}
+.home-audience:hover .home-audience-track { animation-play-state: paused; }
+.home-audience-list { display: flex; flex-shrink: 0; gap: 10px; padding-right: 10px; }
+.home-audience-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px 0 13px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.home-audience-item svg { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) {
+  .home-audience { margin-inline: 0; -webkit-mask-image: none; mask-image: none; }
+  .home-audience-track { width: auto; animation: none; }
+  .home-audience-list { flex-shrink: 1; flex-wrap: wrap; justify-content: center; padding-right: 0; }
+  .home-audience-list[aria-hidden] { display: none; }
+}
 
 /* Primary call to action on light sections. */
 .home-btn-brand {
@@ -348,6 +400,20 @@ html.dark .bs-themed .home-sky {
 .bs-ps-text em { font-style: normal; color: var(--bs-blue-deep); }
 .bs-hash { margin: 18px 4px 4px; font-size: 13px; color: var(--bs-ink-soft); }
 
+/* What it saves: the usual way beside ours, one row for each problem */
+.bs-relief { margin: 40px 0 0; padding: 0; list-style: none; }
+.bs-relief-row { display: grid; grid-template-columns: 0.8fr 1fr 1.15fr; column-gap: 28px; font-size: 16px; line-height: 1.5; }
+.bs-relief-row > * { padding: 24px 0; border-top: 1px solid var(--bs-line); }
+.bs-relief-row.head > * { padding: 16px 0; border-top: 0; font-size: 14px; font-weight: 700; color: var(--bs-ink-mute); }
+.bs-relief-row h3 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; color: var(--bs-title); }
+.bs-relief-row p { margin: 0; display: flex; gap: 10px; text-wrap: pretty; }
+.bs-relief-row svg { flex: none; width: 18px; height: 18px; margin-top: 3px; }
+.bs-relief-before { color: var(--bs-ink-mute); }
+.bs-relief-row > .bs-relief-after { padding-inline: 24px; background: var(--bs-blue-100); font-weight: 500; color: var(--bs-ink); }
+.bs-relief-after svg { color: var(--bs-blue-deep); }
+.bs-relief-row.head > .bs-relief-after { border-radius: 24px 24px 0 0; font-weight: 700; color: var(--bs-blue-deep); }
+.bs-relief-row:last-child > .bs-relief-after { border-radius: 0 0 24px 24px; }
+
 /* The plain blue backdrop every picture sits on */
 .bs-sky { background: linear-gradient(165deg, #2a6be6 0%, #4f8cf5 55%, #9cc0fa 100%); }
 .bs-patch { position: relative; overflow: hidden; margin-top: 14px; border-radius: 18px; height: 300px; }
@@ -371,7 +437,6 @@ html.dark .bs-themed .home-sky {
 .bs-safari-nav { display: flex; gap: 10px; }
 .bs-safari-url { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; width: min(46%, 520px); height: 30px; border-radius: 8px; background: #e8e8eb; font-size: 13px; color: #3c3c43; white-space: nowrap; }
 .bs-desk-body { flex: 1; min-height: 0; display: flex; }
-.bs-desk.why { --dw: 900; --dh: 640; --ds: 0.58; left: 28px; top: 30px; }
 .bs-ft-art .bs-desk { --dh: 760; --ds: 0.56; left: 32px; top: 32px; width: calc(100cqw - 64px); }
 .bs-ft-art .bs-desk.narrow { --ds: 0.6; }
 .bs-ft-art .bs-desk .bs-desk-real { width: calc((100cqw - 64px) / var(--ds)); }
@@ -414,12 +479,18 @@ html.dark .bs-themed .home-sky {
 .bs-ts { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--bs-blue-50); color: var(--bs-blue-deep); }
 .bs-ts.green { background: #e7f7ee; color: #15803d; }
 
-/* An iPhone lock screen on the sky: the clock and a real notification */
-.bs-lock { --ls: 1; position: absolute; left: 50%; top: 0; width: 390px; transform: translateX(-50%) scale(var(--ls)); transform-origin: top center; display: flex; flex-direction: column; align-items: center; padding-top: 22px; color: #fff; text-shadow: 0 1px 12px rgb(0 30 90 / 0.25); }
-.bs-lock-date { font-size: 17px; font-weight: 600; }
-.bs-lock-time { margin-top: -4px; font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
-.bs-ios-note { width: 366px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 22px; background: #f4f4f6; color: #111114; text-shadow: none; box-shadow: 0 18px 36px -18px rgb(0 30 90 / 0.5); }
-.bs-ios-note-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1); }
+/* A home walkthrough on the sky, with what went in and what comes next around it */
+.bs-ps .bs-patch { height: 400px; }
+.bs-walk { position: absolute; inset: 0; width: min(100%, 460px); margin: 0 auto; color: #111114; font-size: 14px; line-height: 1.35; }
+.bs-walk-clip { position: absolute; left: 50%; top: 24px; width: 198px; height: 352px; transform: translateX(-50%); object-fit: cover; border-radius: 22px; background: #d9e6fb; box-shadow: 0 0 0 4px #fff, 0 26px 44px -18px rgb(0 25 70 / 0.6); }
+.bs-walk-ask { position: absolute; left: 14px; top: 44px; max-width: 178px; margin: 0; padding: 10px 14px; border-radius: 18px 18px 5px 18px; background: #0066ff; color: #fff; font-weight: 500; box-shadow: 0 0 0 2px #fff, 0 16px 28px -14px rgb(0 25 70 / 0.6); }
+.bs-walk-uses, .bs-walk-next { position: absolute; right: 14px; bottom: 40px; margin: 0; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 20px 36px -16px rgb(0 25 70 / 0.55); }
+.bs-walk-uses { min-width: 162px; white-space: nowrap; display: grid; gap: 8px; list-style: none; font-weight: 500; }
+.bs-walk-uses li, .bs-walk-next span, .bs-walk-views { display: flex; align-items: center; gap: 7px; }
+.bs-walk-views { position: absolute; left: 14px; top: 56px; padding: 9px 14px; border-radius: 999px; background: #fff; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 20px 36px -16px rgb(0 25 70 / 0.55); }
+.bs-walk-next { display: grid; gap: 3px; }
+.bs-walk-next small { font-size: 12px; color: #63636b; }
+.bs-walk-next span { margin-top: 3px; color: #0052cc; font-weight: 600; }
 
 /* Feature grid */
 .bs-ft-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
@@ -489,6 +560,13 @@ html.dark .bs-themed .home-sky {
   .bs-span-7, .bs-span-6, .bs-span-5, .bs-span-4, .bs-span-12 { grid-column: auto; }
   .bs-pr-grid, .bs-pr-grid.two, .bs-pr-grid.four { grid-template-columns: 1fr; max-width: 440px; }
 }
+@media (max-width: 760px) {
+  .bs-relief { margin-top: 28px; display: grid; gap: 12px; }
+  .bs-relief-row { grid-template-columns: 1fr; row-gap: 10px; padding: 20px; border-radius: 22px; background: var(--bs-card); box-shadow: 0 0 0 1px var(--bs-line); font-size: 15px; }
+  .bs-relief-row.head { display: none; }
+  .bs-relief-row > * { padding: 0; border-top: 0; }
+  .bs-relief-row > .bs-relief-after, .bs-relief-row:last-child > .bs-relief-after { padding: 12px 14px; border-radius: 14px; }
+}
 @media (max-width: 560px) {
   .bs-section { padding: 72px 24px 0; }
   .bs-ps { margin-top: 32px; gap: 12px; }
@@ -500,7 +578,6 @@ html.dark .bs-themed .home-sky {
   .bs-ps-text { font-size: 16px; }
   .bs-tile { height: 340px; border-radius: 22px; }
   .bs-desk { --ds: 0.56; left: 18px; top: 44px; }
-  .bs-desk.why { --ds: 0.52; left: 16px; top: 22px; }
   .bs-ft-art .bs-desk { --ds: 0.5; left: 18px; top: 24px; width: calc(100cqw - 36px); }
   .bs-ft-art .bs-desk .bs-desk-real { width: calc((100cqw - 36px) / var(--ds)); }
   .bs-crop { left: 18px; top: 22px; }
@@ -508,7 +585,13 @@ html.dark .bs-themed .home-sky {
   .bs-ft-art .bs-desk.narrow { --ds: 0.54; }
   .bs-iphone { --w: 240; top: 44px; }
   .bs-iphone.mid { top: -84px; }
-  .bs-lock { --ls: 0.8; }
+  .bs-ps .bs-patch { height: 372px; }
+  .bs-walk { font-size: 13px; }
+  .bs-walk-clip { top: 20px; width: 187px; height: 332px; }
+  .bs-walk-ask { left: 10px; top: 30px; max-width: 150px; padding: 8px 12px; }
+  .bs-walk-views { left: 10px; top: 36px; padding: 7px 12px; }
+  .bs-walk-uses, .bs-walk-next { right: 10px; bottom: 32px; padding: 10px 12px; }
+  .bs-walk-uses { min-width: 146px; gap: 6px; }
   .bs-pr-card { border-radius: 22px; padding: 22px; }
   .bs-pr-grid.four .bs-pr-card { padding: 26px 22px; min-height: 0; }
   .bs-pr-grid.four .bs-pr-amount { font-size: 46px; }
@@ -520,7 +603,7 @@ html.dark .bs-themed .home-sky {
 html.dark .bs-themed .bs-mark { background: #fff; }
 
 /* Product screens stay light */
-.bs-toast, .bs-crop, .bs-desk-real, .bs-iphone-screen, .bs-lock {
+.bs-toast, .bs-crop, .bs-desk-real, .bs-iphone-screen {
   --bs-ink: #0a1a38;
   --bs-ink-soft: #2c4066;
   --bs-ink-mute: #516283;

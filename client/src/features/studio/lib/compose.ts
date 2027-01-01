@@ -1,8 +1,10 @@
 import { animatedAt, entranceAt } from "../core/animate.ts";
 import { bubbleCircle, bubbleOf, coverRect, type Bubble } from "../core/bubble.ts";
 import { endOf } from "../core/find.ts";
+import { madeByAI } from "../core/grain.ts";
 import { type Item, type Project } from "../core/types.ts";
-import { drawCaption } from "./draw-caption";
+import { drawCaption, type Box } from "./draw-caption";
+import { drawGrain } from "./draw-grain";
 
 /**
  * Draws one frame of a project. The preview and the export both call this, so
@@ -81,7 +83,7 @@ function drawBubble(ctx: CanvasRenderingContext2D, frame: VideoFrame, bubble: Bu
   ctx.stroke();
 }
 
-export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time: number, sources: FrameSources): void {
+export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time: number, sources: FrameSources, words: { readonly hidden?: string | null; readonly onBox?: (id: string, box: Box) => void } = {}): void {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, width, height);
@@ -108,6 +110,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time:
       drawContained(ctx, frame);
     });
   }
+  if (active("video").some((item) => !inBubble.has(item.id) && madeByAI(project, item) && sources.video(item.id))) drawGrain(ctx, time);
   for (const item of active("image")) {
     if (item.kind !== "image") continue;
     const image = sources.image(item.src);
@@ -124,10 +127,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time:
     if (frame) withMotion(ctx, item, time, () => drawBubble(ctx, frame, bubble));
   }
   for (const item of [...active("text"), ...active("caption")]) {
-    if (item.kind !== "caption" && item.kind !== "text") continue;
+    if ((item.kind !== "caption" && item.kind !== "text") || item.id === words.hidden) continue;
     withMotion(ctx, item, time, () => {
       const a = animatedAt(item, time - item.start);
-      drawCaption(ctx, item, project, time, { x: a.x, y: a.y, scale: a.scale });
+      drawCaption(ctx, item, project, time, { x: a.x, y: a.y, scale: a.scale }, (box) => words.onBox?.(item.id, box));
     });
   }
 }

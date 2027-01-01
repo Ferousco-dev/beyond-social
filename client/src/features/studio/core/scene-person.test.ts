@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { partBehind, personChoices, pictureChoices, remakeLook, remakePerson, sceneLook, videoPersonImage } from "./scene-person.ts";
+import { partBehind, personChoices, pictureChoices, remakeLook, remakePerson, savedVoice, sceneLook, talkingLook, videoPersonImage } from "./scene-person.ts";
 import { type Project } from "./types.ts";
 import { emptyProject } from "./validate.ts";
 
@@ -145,4 +145,31 @@ test("picking someone else, or another picture, never sends the first person's v
 test("a clip that was not made as a part of this video falls back to the video's person", () => {
   assert.equal(partBehind(withClip, "missing"), undefined);
   assert.deepEqual(remakeLook(withClip, undefined, ""), sceneLook(withClip, ""));
+});
+
+test("a clip of someone talking sends them as the speaker, in their own voice and the same place", () => {
+  const VOICE = "55555555-5555-4555-8555-555555555555";
+  const ROOM = "66666666-6666-4666-8666-666666666666";
+  const project = made({ parts: [{ key: JOB, prompt: "x", seconds: 5, state: "completed", mediaId: PART, personMediaId: OWN, personVoiceMediaId: VOICE, imageMediaId: ROOM, onScreen: "person", filmedBy: "other" }] });
+  const next = talkingLook(project, { onCamera: true }, OWN, "", undefined);
+  assert.deepEqual([next.personMediaId, next.voiceMediaId, next.imageMediaId, next.onScreen, next.filmedBy], [OWN, VOICE, ROOM, "person", "other"]);
+  const other = talkingLook(project, { onCamera: true }, SAVED, "", undefined);
+  assert.deepEqual([other.personMediaId, other.voiceMediaId, other.imageMediaId, other.onScreen], [SAVED, undefined, SAVED, "person"]);
+});
+
+test("a clip that showed only the place shows the person once they are asked to talk to the camera", () => {
+  const ROOM = "66666666-6666-4666-8666-666666666666";
+  const base = made({ parts: [{ key: JOB, prompt: "x", seconds: 5, state: "completed", mediaId: PART, personMediaId: OWN, imageMediaId: ROOM, onScreen: "place", camera: "Pan across the room" }] });
+  const project: Project = { ...base, tracks: [{ id: "video", kind: "video", items: [{ kind: "video", id: "c", start: 0, duration: 5, src: `media:${PART}`, trimIn: 0, sourceDuration: 5, volume: 1 }] }] };
+  const asked = talkingLook(project, { replaces: "c", onCamera: true }, OWN, "", undefined);
+  assert.deepEqual([asked.onScreen, asked.camera, asked.imageMediaId], ["person", undefined, ROOM]);
+  assert.equal(talkingLook(project, { replaces: "c" }, OWN, "", undefined).onScreen, "place");
+});
+
+test("a saved person speaks in the recording kept with them, and never in someone else's", () => {
+  const file = (kind: string, media_id: string, group_id: string) => ({ kind, media_id, group_id, file_kind: kind === "face" ? "image" : "audio", consent_at: "2026-12-01" });
+  const assets = [file("face", OWN, "me"), file("voice", "my-voice", "me"), file("face", SAVED, "colleague")];
+  const groups = [{ id: "me", kind: "person" }, { id: "colleague", kind: "property" }];
+  assert.equal(savedVoice(assets, groups, OWN), "my-voice");
+  assert.equal(savedVoice(assets, groups, SAVED), undefined);
 });

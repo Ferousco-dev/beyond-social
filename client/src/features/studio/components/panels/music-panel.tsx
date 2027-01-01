@@ -11,6 +11,7 @@ import { invalidateLibrary, useLibrary } from "@/features/asset-library/use-libr
 import { standardType } from "@/lib/file-type";
 
 import { contentLength, currentMusic, DEFAULT_MUSIC_VOLUME, setBackgroundMusic } from "../../core/music.ts";
+import { READY_MUSIC, songSrc } from "../../core/ready-music.ts";
 import { pendingId } from "../../core/pending-media.ts";
 import { makeId } from "../../lib/format";
 import { MakeMusic } from "./make-music";
@@ -26,7 +27,10 @@ interface Track {
   readonly src: string;
   readonly name: string;
   readonly url?: string;
+  readonly mood?: string;
 }
+
+const READY: readonly Track[] = READY_MUSIC.map((song) => ({ mediaId: song.file, src: songSrc(song), name: song.name, url: songSrc(song), mood: song.mood }));
 
 /** Picks a non-colliding label within the server's 60-character limit. */
 function uniqueLabel(filename: string, existing: readonly Track[]): string {
@@ -150,6 +154,7 @@ export function MusicPanel() {
 
   return (
     <div className="space-y-5 p-3">
+      {READY.length > 0 ? <TrackList title="Ready to use" tracks={READY} current={music?.src} busy={busy} onChoose={(track) => void choose(track)} /> : null}
       <input
         ref={picker}
         type="file"
@@ -187,6 +192,9 @@ export function MusicPanel() {
   );
 }
 
+/** Stops the song being tried, in whichever list it is. */
+let quiet: (() => void) | null = null;
+
 function TrackList({
   title,
   tracks,
@@ -201,22 +209,31 @@ function TrackList({
   current: string | undefined;
   busy: string | null;
   onChoose: (track: Track) => void;
-  onRemove: (track: Track) => void;
+  onRemove?: (track: Track) => void;
   children?: React.ReactNode;
 }) {
   const player = useRef<HTMLAudioElement | null>(null);
   const [hearing, setHearing] = useState<string | null>(null);
 
   const stop = (): void => {
+    quiet = null;
     player.current?.pause();
     setHearing(null);
   };
 
   const listen = (track: Track): void => {
-    if (hearing === track.src) return stop();
+    if (hearing === track.src) return quiet?.();
     const url = track.url ?? useStudio.getState().mediaUrls[track.mediaId];
     if (!url) return;
+    quiet?.();
     useStudio.getState().setPlaying(false);
+    const unwatch = useStudio.subscribe((state) => {
+      if (state.playing) quiet?.();
+    });
+    quiet = () => {
+      unwatch();
+      stop();
+    };
     const audio = player.current ?? new Audio();
     player.current = audio;
     audio.onended = () => setHearing(null);
@@ -267,7 +284,7 @@ function TrackRow({
   busy: string | null;
   onListen: (track: Track) => void;
   onChoose: (track: Track) => void;
-  onRemove: (track: Track) => void;
+  onRemove: ((track: Track) => void) | undefined;
 }) {
   const [asking, setAsking] = useState(false);
   const adding = busy === track.src;
@@ -298,10 +315,11 @@ function TrackRow({
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 text-left disabled:cursor-default"
       >
         <span className="truncate text-sm text-ink">{track.name}</span>
+        {track.mood && !status ? <span className="shrink-0 text-xs text-ink-soft">{track.mood}</span> : null}
         {status ? <span className="shrink-0 text-xs text-ink-soft">{status}</span> : null}
         {current && !status ? <Check className="size-4 shrink-0 text-ink" aria-label="In your video" /> : null}
       </button>
-      {track.assetId ? (
+      {track.assetId && onRemove ? (
         asking ? (
           <span className="flex shrink-0 items-center gap-1">
             <button type="button" onClick={() => onRemove(track)} className="rounded-full px-2.5 py-1 text-xs font-medium text-destructive hover:bg-destructive/10">

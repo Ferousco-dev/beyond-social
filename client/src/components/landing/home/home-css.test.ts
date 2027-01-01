@@ -40,3 +40,10 @@ test("every pair of landing buttons sits in a pair or a row", () => {
   }
   assert.ok(pairs >= 3, "the hero, the features call to action and the closing panel each hold a pair");
 });
+
+test("the strip of businesses loops without a gap and stands still for people who ask for less motion", () => {
+  const strip = readFileSync(new URL("./audience-strip.tsx", import.meta.url), "utf8");
+  assert.match(strip, /<Names \/>\s*<Names copy \/>/u);
+  assert.match(css, /\.home-audience-list \{[^}]*gap: 10px; padding-right: 10px/u);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\n {2}\.home-audience [^]*?\.home-audience-track \{[^}]*animation: none/u);
+});

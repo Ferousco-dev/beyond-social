@@ -16,7 +16,7 @@ type fakeLibraryGroups struct{ assigned []string }
 func (f *fakeLibraryGroups) ListGroups(context.Context, string) ([]assetlib.Group, error) {
 	return []assetlib.Group{{ID: "g1", Name: "Ada"}}, nil
 }
-func (f *fakeLibraryGroups) CreateGroup(_ context.Context, _, name string) (assetlib.Group, error) {
+func (f *fakeLibraryGroups) CreateGroup(_ context.Context, _, name, kind string) (assetlib.Group, error) {
 	if name == "Ada" {
 		return assetlib.Group{}, assetlib.ErrGroupNameTaken
 	}
@@ -24,6 +24,9 @@ func (f *fakeLibraryGroups) CreateGroup(_ context.Context, _, name string) (asse
 }
 func (f *fakeLibraryGroups) RenameGroup(_ context.Context, _, id, name string) (assetlib.Group, error) {
 	return assetlib.Group{ID: id, Name: name}, nil
+}
+func (f *fakeLibraryGroups) KeepGroup(_ context.Context, _, id string) (assetlib.Group, error) {
+	return assetlib.Group{ID: id}, nil
 }
 func (f *fakeLibraryGroups) NoteGroup(_ context.Context, _, id, about string) (assetlib.Group, error) {
 	return assetlib.Group{ID: id, About: about}, nil

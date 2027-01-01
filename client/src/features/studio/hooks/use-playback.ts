@@ -8,7 +8,9 @@ import { endOf, projectDuration, speedOf } from "../core/find.ts";
 import { type Item, type Project } from "../core/types.ts";
 import { roomLevel } from "../core/room-tone.ts";
 import { playLevel } from "../core/voices.ts";
+import { SAMPLE_SECONDS, sampleFor } from "../core/sample-caption.ts";
 import { drawFrame, type FrameSources } from "../lib/compose";
+import { drawCaption } from "../lib/draw-caption";
 import { firstGap, stopsAt } from "../lib/long-schedule.ts";
 import { FrameDecoder } from "../lib/frame-decoder";
 import { whenCaptionFontsLoad } from "../lib/caption-fonts";
@@ -16,6 +18,7 @@ import { retryWithoutCors } from "../lib/cors-retry";
 import { resolveSrc } from "../lib/media-ref";
 import { driftAllowed, holdsClock } from "../lib/playback-rules.ts";
 import { roomUrl } from "../lib/room-sound.ts";
+import { clearBoxes, keepBox } from "../lib/word-boxes.ts";
 import { useStudio } from "../store/editor-store";
 
 type Media = Extract<Item, { kind: "video" | "audio" }>;
@@ -280,12 +283,19 @@ export function usePlayback(canvas: HTMLCanvasElement | null): boolean {
       if (dirty.current && !(drawn && pictureMissing(useStudio.getState().currentTime))) {
         dirty.current = false;
         drawn = true;
-        drawFrame(ctx, project, useStudio.getState().currentTime, sources);
+        clearBoxes();
+        drawFrame(ctx, project, useStudio.getState().currentTime, sources, { hidden: useStudio.getState().typingOn, onBox: (id, box) => keepBox(id, box, canvas.width, canvas.height) });
+        const sample = state.tool === "captions" ? sampleFor(project) : null;
+        if (sample) {
+          const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          drawCaption(ctx, sample, project, still ? 0.3 : (now / 1000) % SAMPLE_SECONDS, undefined, (box) => keepBox(sample.id, box, canvas.width, canvas.height));
+          dirty.current = !still;
+        }
       }
       frame = requestAnimationFrame(tick);
     };
     const unsubscribe = useStudio.subscribe((s, p) => {
-      if (s.currentTime !== p.currentTime || s.playing !== p.playing) dirty.current = true;
+      if (s.currentTime !== p.currentTime || s.playing !== p.playing || s.typingOn !== p.typingOn || s.tool !== p.tool) dirty.current = true;
     });
     frame = requestAnimationFrame(tick);
     return () => {

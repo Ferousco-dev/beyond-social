@@ -58,7 +58,7 @@ const bubbleSchema = z.object({
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
-const captionStyleSchema = z.object({
+export const captionStyleSchema = z.object({
   /** How words are drawn. Projects saved before presets existed read as classic. */
   preset: z.enum(CAPTION_PRESETS).optional(),
   color: hex,
@@ -139,6 +139,8 @@ export const assetSchema = z.object({
   duration: z.number().min(0).optional(),
   /** Someone talks in this file: a voiceover, a talking clip, or speech the captions heard. Unknown when left out. */
   speech: z.boolean().optional(),
+  /** Made by AI, so it has none of a real camera's grain. */
+  ai: z.boolean().optional(),
 });
 export type Asset = z.infer<typeof assetSchema>;
 
@@ -196,7 +198,12 @@ export const longPartSchema = z.object({
   /** What this part shows, once the person has checked it: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
   /** Who holds the phone for the whole part: the person, or someone standing back. */
-  filmedBy: z.enum(["self", "other"]).optional(),
+  filmedBy: z.enum(["self", "other", "reference"]).optional(),
+  /** What the words are said in, as an English name. */
+  language: z.string().max(40).optional(),
+  /** How this part is filmed and how the person talks in it, in their own words. */
+  camera: z.string().max(400).optional(),
+  manner: z.string().max(400).optional(),
   /** The video whose movement this part follows, and where its short piece begins, in seconds. */
   referenceMediaId: z.string().uuid().optional(),
   referenceStart: z.number().min(0).max(600).optional(),
@@ -255,6 +262,8 @@ export const projectSchema = z.object({
   tracks: z.array(trackSchema).max(24),
   assets: z.array(assetSchema).max(100).optional(),
   generation: projectGenerationSchema.optional(),
+  /** The look picked for the captions, kept before there are any. */
+  captionStyle: captionStyleSchema.optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
 

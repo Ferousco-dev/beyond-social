@@ -13,13 +13,16 @@ type fakeGroups struct {
 }
 
 func (f *fakeGroups) ListGroups(context.Context, string) ([]Group, error) { return f.groups, nil }
-func (f *fakeGroups) CreateGroup(_ context.Context, _, name string) (Group, error) {
-	g := Group{ID: fmt.Sprint(len(f.groups) + 1), Name: name}
+func (f *fakeGroups) CreateGroup(_ context.Context, _, name, kind string) (Group, error) {
+	g := Group{ID: fmt.Sprint(len(f.groups) + 1), Name: name, Kind: kind}
 	f.groups = append(f.groups, g)
 	return g, nil
 }
 func (f *fakeGroups) RenameGroup(_ context.Context, _, id, name string) (Group, error) {
 	return Group{ID: id, Name: name}, nil
+}
+func (f *fakeGroups) KeepGroup(_ context.Context, _, id string) (Group, error) {
+	return Group{ID: id}, nil
 }
 func (f *fakeGroups) NoteGroup(_ context.Context, _, id, about string) (Group, error) {
 	return Group{ID: id, About: about}, nil
@@ -48,12 +51,12 @@ func (f *fakeGroups) Assign(_ context.Context, _, assetID, groupID string) (Asse
 func TestGroupNamesAreTidiedAndBounded(t *testing.T) {
 	g := &fakeGroups{}
 	svc := NewService(nil, nil).WithGroups(g)
-	got, err := svc.CreateGroup(context.Background(), "u1", "  Ada   Lovelace ")
+	got, err := svc.CreateGroup(context.Background(), "u1", "  Ada   Lovelace ", "")
 	if err != nil || got.Name != "Ada Lovelace" {
 		t.Fatalf("create: %+v %v", got, err)
 	}
 	for _, bad := range []string{"", "   ", string(make([]rune, maxGroupName+1))} {
-		if _, err := svc.CreateGroup(context.Background(), "u1", bad); !errors.Is(err, ErrInvalid) {
+		if _, err := svc.CreateGroup(context.Background(), "u1", bad, ""); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("name %q: %v", bad, err)
 		}
 	}
@@ -68,8 +71,24 @@ func TestGroupsStopAtTheCap(t *testing.T) {
 		g.groups = append(g.groups, Group{ID: fmt.Sprint(i)})
 	}
 	svc := NewService(nil, nil).WithGroups(g)
-	if _, err := svc.CreateGroup(context.Background(), "u1", "One more"); !errors.Is(err, ErrTooManyGroups) {
+	if _, err := svc.CreateGroup(context.Background(), "u1", "One more", ""); !errors.Is(err, ErrTooManyGroups) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestImportsNeverUseUpTheRoomForProperties(t *testing.T) {
+	g := &fakeGroups{}
+	svc := NewService(nil, nil).WithGroups(g)
+	for i := range MaxGroups + 5 {
+		if _, err := svc.CreateGroup(context.Background(), "u1", fmt.Sprint("Import ", i), KindImport); err != nil {
+			t.Fatalf("import %d: %v", i, err)
+		}
+	}
+	if _, err := svc.CreateGroup(context.Background(), "u1", "Punggol", ""); err != nil {
+		t.Fatalf("a property after many imports: %v", err)
+	}
+	if _, err := svc.CreateGroup(context.Background(), "u1", "Me", "person"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a second person: %v", err)
 	}
 }
 

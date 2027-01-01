@@ -12,13 +12,11 @@ import { type ShownReference } from "../use-reference";
 export function ReferenceField({
   reference,
   problem,
-  placeholder = "TikTok, Instagram or YouTube link",
   onLink,
   onRemove,
 }: {
   reference: ShownReference | null;
   problem: string | null;
-  placeholder?: string;
   /** Returns why the link cannot be used, or null when it can. */
   onLink: (url: string) => string | null;
   onRemove: () => void;
@@ -71,7 +69,7 @@ export function ReferenceField({
           inputMode="url"
           aria-label="Reference video link"
           aria-invalid={message ? true : undefined}
-          placeholder={placeholder}
+          placeholder="TikTok, Instagram or YouTube link"
           className="h-11 min-w-0 flex-1 rounded-full border border-hairline bg-paper px-4 text-sm text-ink placeholder:text-ink-soft focus:border-ink/30 focus:outline-none"
         />
         <button type="button" onClick={add} disabled={url.trim() === ""} className="btn btn-secondary btn-md h-11">

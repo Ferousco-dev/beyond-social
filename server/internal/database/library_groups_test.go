@@ -29,14 +29,14 @@ func TestLibraryGroupsFileAssetsOnlyForTheirOwner(t *testing.T) {
 		t.Fatalf("a new asset is in no group: %+v %v", face, err)
 	}
 
-	ada, err := store.CreateGroup(ctx, user, "Ada")
+	ada, err := store.CreateGroup(ctx, user, "Ada", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateGroup(ctx, user, "ADA"); !errors.Is(err, assetlib.ErrGroupNameTaken) {
+	if _, err := store.CreateGroup(ctx, user, "ADA", ""); !errors.Is(err, assetlib.ErrGroupNameTaken) {
 		t.Fatalf("group names are unique ignoring case: %v", err)
 	}
-	if _, err := store.CreateGroup(ctx, other, "Ada"); err != nil {
+	if _, err := store.CreateGroup(ctx, other, "Ada", ""); err != nil {
 		t.Fatalf("another person may use the same name: %v", err)
 	}
 	theirs, _ := store.ListGroups(ctx, other)
@@ -60,7 +60,7 @@ func TestLibraryGroupsFileAssetsOnlyForTheirOwner(t *testing.T) {
 	if _, err := store.ShareVoice(ctx, other, ada.ID, false); !errors.Is(err, assetlib.ErrGroupNotFound) {
 		t.Fatalf("someone else must not take the voice off my asset: %v", err)
 	}
-	if _, err := store.CreateGroup(ctx, user, "Second home"); err != nil {
+	if _, err := store.CreateGroup(ctx, user, "Second home", ""); err != nil {
 		t.Fatal(err)
 	}
 	if off, err := store.ShareVoice(ctx, user, ada.ID, false); err != nil || off.SharedVoice {
@@ -69,6 +69,38 @@ func TestLibraryGroupsFileAssetsOnlyForTheirOwner(t *testing.T) {
 	mine, err := store.ListGroups(ctx, user)
 	if err != nil || len(mine) != 2 || mine[0].SharedVoice || !mine[1].SharedVoice {
 		t.Fatalf("only that asset lost the voice: %+v %v", mine, err)
+	}
+	if again, err := store.Get(ctx, user, face.ID); err != nil || again.FileKey != "a.png:1" {
+		t.Fatalf("the file's name and size say when it is the same picture: %+v %v", again, err)
+	}
+	if brought, err := store.CreateGroup(ctx, other, "Import 1", assetlib.KindImport); err != nil || brought.Kind != assetlib.KindImport {
+		t.Fatalf("an import says it is one: %+v %v", brought, err)
+	}
+	for _, name := range []string{"Yx home", "Yx home 2"} {
+		if _, err := store.CreateGroup(ctx, other, name, assetlib.KindImport); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if home, err := store.CreateGroup(ctx, other, "yx home", ""); err != nil || home.Name != "yx home" {
+		t.Fatalf("an import nobody sees must not hold a property's name: %+v %v", home, err)
+	}
+	if _, err := store.RenameGroup(ctx, other, theirs[0].ID, "Yx home 2"); err != nil {
+		t.Fatalf("a rename takes the name back too: %v", err)
+	}
+	if _, err := store.RenameGroup(ctx, other, theirs[0].ID, "YX HOME"); !errors.Is(err, assetlib.ErrGroupNameTaken) {
+		t.Fatalf("a property's name is still its own: %v", err)
+	}
+	all, _ := store.ListGroups(ctx, other)
+	for _, g := range all {
+		if g.Kind != assetlib.KindImport {
+			continue
+		}
+		if _, err := store.KeepGroup(ctx, user, g.ID); !errors.Is(err, assetlib.ErrGroupNotFound) {
+			t.Fatalf("someone else must not keep my import: %v", err)
+		}
+		if kept, err := store.KeepGroup(ctx, other, g.ID); err != nil || kept.Kind != "" {
+			t.Fatalf("an import becomes a property: %+v %v", kept, err)
+		}
 	}
 	if err := store.DeleteGroup(ctx, other, ada.ID); !errors.Is(err, assetlib.ErrGroupNotFound) {
 		t.Fatalf("someone else must not delete my group: %v", err)

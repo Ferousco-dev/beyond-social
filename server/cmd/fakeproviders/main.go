@@ -9,6 +9,7 @@ package main
 
 import (
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -136,8 +137,25 @@ func (f *fakes) apifyRun(w http.ResponseWriter, r *http.Request) {
 	run, dataset := "run-1", "dataset-1"
 	if strings.Contains(r.PathValue("actor")+r.PathValue("run"), "youtube") {
 		run, dataset = "run-youtube", "dataset-youtube"
+	} else if strings.Contains(r.PathValue("actor")+r.PathValue("run"), "instagram") {
+		run, dataset = "run-instagram", "dataset-instagram"
+	} else if searched := searchedFor(r); searched != "" {
+		run, dataset = "run-1-"+searched, "dataset-1-"+searched
 	}
 	writeJSON(w, map[string]any{"data": map[string]any{"id": run, "status": "SUCCEEDED", "defaultDatasetId": dataset}})
+}
+
+// searchedFor is the words of a search, safe in an address, so the posts it
+// finds can say them the way real ones do.
+func searchedFor(r *http.Request) string {
+	if after, ok := strings.CutPrefix(r.PathValue("run"), "run-1-"); ok {
+		return after
+	}
+	var input struct {
+		Queries []string `json:"searchQueries"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input)
+	return base64.RawURLEncoding.EncodeToString([]byte(strings.Join(input.Queries, " ")))
 }
 
 // apifyItems returns posts that read as both a TikTok and an Instagram row, so either search works.
@@ -155,17 +173,22 @@ func (f *fakes) apifyItems(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, rows)
 		return
 	}
+	var tags any = []map[string]any{{"name": "cake"}}
+	if r.PathValue("dataset") == "dataset-instagram" {
+		tags = []string{"cake"}
+	}
+	about, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("dataset"), "dataset-1-"))
 	for i := 1; i <= 6; i++ {
 		views, likes := int64(10000*i), int64(900*i)
 		seconds := 15.0
 		rows = append(rows, map[string]any{
-			"id": fmt.Sprintf("post-%d", i), "text": fmt.Sprintf("Test post %d about baking #cake", i),
+			"id": fmt.Sprintf("post-%d", i), "text": strings.TrimSpace(fmt.Sprintf("Test post %d about baking #cake %s", i, about)),
 			"webVideoUrl":   fmt.Sprintf("https://www.tiktok.com/@baker/video/10000000000000000%02d", i),
 			"createTimeISO": time.Now().Add(-time.Duration(i) * time.Hour).UTC().Format(time.RFC3339),
 			"playCount":     views, "diggCount": likes, "commentCount": int64(40 * i), "shareCount": int64(10 * i),
 			"authorMeta": map[string]any{"name": "baker", "nickName": "Test Baker"},
 			"videoMeta":  map[string]any{"duration": seconds, "coverUrl": mediaBase + "sample.jpg", "downloadAddr": mediaBase + "sample.mp4"},
-			"hashtags":   []map[string]any{{"name": "cake"}},
+			"hashtags":   tags,
 			"shortCode":  fmt.Sprintf("TEST%d", i), "url": fmt.Sprintf("https://www.instagram.com/reel/TEST%d/", i),
 			"caption": fmt.Sprintf("Test reel %d about baking", i), "type": "Video", "ownerUsername": "baker", "ownerFullName": "Test Baker",
 			"displayUrl": mediaBase + "sample.jpg", "videoUrl": mediaBase + "sample.mp4", "videoDuration": seconds,

@@ -63,7 +63,6 @@ type Deps struct {
 	Memory        MemoryService
 	AssistBiller  ResourceBiller
 	Transcriber   editor.Transcriber
-	CaptionBiller ResourceBiller
 	Watcher       editor.Watcher
 	Voiceover     VoiceoverSubmitter
 	Billing       BillingService
@@ -163,13 +162,15 @@ type App struct {
 	longPlans *rewriteGate
 	// lineAdjusts caps free adjusting of hand edits.
 	lineAdjusts *rewriteGate
+	// captions caps free captions, each of which costs us a listen.
+	captions *rewriteGate
 	// pageErrors caps page error reports per person, allPageErrors for everyone together.
 	pageErrors    *rewriteGate
 	allPageErrors *rewriteGate
 }
 
 func NewApp(deps Deps) *App {
-	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), mcpCalls: newHourlyGate(mcpCallsAHour), longPlans: newHourlyGate(longPlansPerHour), lineAdjusts: newHourlyGate(lineAdjustsPerHour),
+	return &App{deps: deps, limits: newLimiter(), resets: newResetGate(), drafts: newHourlyGate(scriptDraftsPerHour), autofills: newHourlyGate(autofillsPerHour), briefs: newBriefReplays(), blogDeliveries: newHourlyGate(blogDeliveriesPerHour), mcpCalls: newHourlyGate(mcpCallsAHour), longPlans: newHourlyGate(longPlansPerHour), lineAdjusts: newHourlyGate(lineAdjustsPerHour), captions: newHourlyGate(captionsPerHour),
 		pageErrors: newHourlyGate(pageErrorsPerPersonHour), allPageErrors: newHourlyGate(pageErrorsPerHour)}
 }
 
@@ -221,6 +222,7 @@ func (a *App) Handler() http.Handler {
 	}
 	if a.deps.WeekPlans != nil {
 		mux.Handle("GET /api/v1/week-plan", protected(http.HandlerFunc(a.getWeekPlan)))
+		mux.Handle("POST /api/v1/week-plan/examples", protected(http.HandlerFunc(a.prepareWeekPlan)))
 		mux.Handle("POST /api/v1/week-plan", protected(http.HandlerFunc(a.makeWeekPlan)))
 	}
 	if a.deps.Alerts != nil {
@@ -265,6 +267,7 @@ func (a *App) Handler() http.Handler {
 	mux.Handle("GET /api/v1/assets/groups", protected(revalidated(http.HandlerFunc(a.listLibraryGroups))))
 	mux.Handle("POST /api/v1/assets/groups", protected(http.HandlerFunc(a.createLibraryGroup)))
 	mux.Handle("PATCH /api/v1/assets/groups/{id}", protected(http.HandlerFunc(a.renameLibraryGroup)))
+	mux.Handle("PUT /api/v1/assets/groups/{id}/keep", protected(http.HandlerFunc(a.keepLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/notes", protected(http.HandlerFunc(a.noteLibraryGroup)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/voice", protected(http.HandlerFunc(a.shareLibraryGroupVoice)))
 	mux.Handle("PUT /api/v1/assets/groups/{id}/reference", protected(http.HandlerFunc(a.saveLibraryGroupReference)))

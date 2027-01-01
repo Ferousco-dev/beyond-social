@@ -141,7 +141,7 @@ export function PickedStrip({
       ) : null}
 
       {reference ? (
-        <span className="group/ref relative">
+        <span className="relative">
           <button type="button" onClick={onOpenReference} aria-label="Watch the reference video" className={cn("relative grid h-[72px] w-[42px] cursor-pointer place-items-center overflow-hidden rounded-xl bg-black text-white ring-1 ring-ink/15", FOCUS)}>
             {reference.src ? <video src={reference.src} muted loop autoPlay playsInline className="absolute inset-0 size-full object-cover motion-reduce:hidden" /> : null}
             {reference.loading ? (
@@ -152,7 +152,7 @@ export function PickedStrip({
               </span>
             )}
           </button>
-          <button type="button" onClick={onRemoveReference} aria-label="Remove the reference video" className={cn(REMOVE, "-right-1.5 -top-1.5 group-hover/ref:opacity-100")}>
+          <button type="button" onClick={onRemoveReference} aria-label="Remove the reference video" className={cn(REMOVE, "-right-1.5 -top-1.5 opacity-100")}>
             <X aria-hidden />
           </button>
         </span>

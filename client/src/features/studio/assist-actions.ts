@@ -101,7 +101,12 @@ const sceneSchema = z.object({
   /** What a clip the person checked shows: them talking, or a saved picture with their voice over it. */
   onScreen: z.enum(["person", "place"]).optional(),
   /** Who holds the phone for the whole clip: the person, or someone standing back. */
-  filmedBy: z.enum(["self", "other"]).optional(),
+  filmedBy: z.enum(["self", "other", "reference"]).optional(),
+  /** What the words are said in, as an English name. */
+  language: z.string().max(40).optional(),
+  /** How the clip is filmed and how the person talks in it, in their own words. */
+  camera: z.string().trim().max(400).optional(),
+  manner: z.string().trim().max(400).optional(),
   /** The video whose movement the clip follows, and where its short piece begins, in seconds. */
   referenceMediaId: z.string().uuid().optional(),
   referenceStart: z.number().min(0).max(600).optional(),
@@ -117,7 +122,7 @@ const sceneSchema = z.object({
 
 const shownSceneSchema = sceneSchema.omit({ key: true, notifyEmail: true, rest: true });
 
-function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, filmedBy, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
+function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMediaId, placeMediaIds, onScreen, filmedBy, camera, manner, referenceMediaId, referenceStart, ...body }: z.output<typeof shownSceneSchema>): Record<string, unknown> {
   return {
     ...body,
     aspect_ratio: aspectRatio,
@@ -128,6 +133,8 @@ function sceneBody({ aspectRatio, sound, imageMediaId, personMediaId, voiceMedia
     ...(personMediaId && placeMediaIds && placeMediaIds.length > 0 ? { place_media_ids: placeMediaIds } : {}),
     ...(personMediaId && onScreen ? { on_screen: onScreen } : {}),
     ...(personMediaId && onScreen === "person" && filmedBy ? { filmed_by: filmedBy } : {}),
+    ...(personMediaId && onScreen && camera ? { camera } : {}),
+    ...(personMediaId && onScreen === "person" && manner ? { manner } : {}),
     ...(referenceMediaId ? { reference_media_id: referenceMediaId, reference_start: referenceStart ?? 0 } : {}),
   };
 }
@@ -145,6 +152,8 @@ const sentResponse = z.object({
     reference_media_id: z.string().default(""),
     reference_start: z.number().default(0),
     reference_seconds: z.number().default(0),
+    camera: z.string().default(""),
+    manner: z.string().default(""),
   }),
 });
 

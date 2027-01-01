@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "@/components/icons";
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { useMediaQuery } from "@/features/studio/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ export function OptionSheet({
   description,
   onClose,
   wide = false,
+  onClosed,
   children,
 }: {
   open: boolean;
@@ -28,12 +29,21 @@ export function OptionSheet({
   /** A short line under the title. Omit it when the title says enough. */
   description?: string;
   onClose: () => void;
+  /** Runs once the sheet has gone, after going back to what opened it. */
+  onClosed?: () => void;
   children: ReactNode;
 }): ReactNode {
   const desktop = useMediaQuery("(min-width: 640px)");
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startY = useRef(0);
+  const opener = useRef<HTMLElement | null>(null);
+
+  /** The overlay is put in place before anything in the sheet can take the focus. */
+  const rememberOpener = useCallback((overlay: HTMLElement | null): void => {
+    const from = document.activeElement;
+    if (overlay && from instanceof HTMLElement && !overlay.nextElementSibling?.contains(from)) opener.current = from;
+  }, []);
 
   function down(event: ReactPointerEvent<HTMLDivElement>): void {
     startY.current = event.clientY;
@@ -52,8 +62,13 @@ export function OptionSheet({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <Dialog.Overlay ref={rememberOpener} className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (document.activeElement === document.body) opener.current?.focus({ preventScroll: true });
+            onClosed?.();
+          }}
           // The guided tour's card sits outside the sheet; tapping it must not close the sheet.
           onPointerDownOutside={(event) => {
             if ((event.target as Element | null)?.closest?.(".driver-popover, .driver-layer")) event.preventDefault();

@@ -22,7 +22,7 @@ import { VideoFilmstrip } from "./video-filmstrip";
 import { cn } from "@/lib/utils";
 
 const TRACK_LOOK: Record<TrackKind, { label: string; Icon: IconComponent; colour: string }> = {
-  text: { label: "Text", Icon: Type, colour: "bg-clip-text" },
+  text: { label: "Text", Icon: Type, colour: "bg-(--color-clip-text)" },
   caption: { label: "Captions", Icon: Captions, colour: "bg-clip-caption" },
   overlay: { label: "On top", Icon: ImageIcon, colour: "bg-clip-image" },
   video: { label: "Video", Icon: Film, colour: "bg-clip-video" },

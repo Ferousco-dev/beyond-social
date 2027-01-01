@@ -2,17 +2,19 @@
 
 import { useRef, useState } from "react";
 
-import { type SavedReference } from "@/features/asset-library/types";
 import { waitForJob } from "@/lib/go-api/wait-for-job";
 import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { readVideoCopy, startVideoCopy, type CopyState } from "./copy-actions";
+import { copyOnce } from "./copy-once";
 import { pastedEmbedUrl } from "./pasted-embed";
 import { type BoxReference } from "./start-video";
 import { videoLinkProblem } from "./video-link";
 
 const COPY_WAIT_MS = 4 * 60 * 1000;
 const TOO_SLOW: CopyState = { status: "error", message: "Getting the video took too long. Try again." };
+
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export interface ShownReference extends BoxReference {
   readonly name: string;
@@ -30,17 +32,12 @@ function platformOf(url: string): "tiktok" | "instagram" | "youtube" {
   return host.endsWith("instagram.com") ? "instagram" : "youtube";
 }
 
-/** A video saved on an asset, ready to show. `src` is a link to our copy, once it is known. */
-export function savedReference(saved: SavedReference, src: string | null): ShownReference {
-  const { url, key, media_id: mediaId } = saved;
-  return { key, url, name: "Reference video", platform: platformOf(url), src, embed: mediaId ? null : pastedEmbedUrl(url), loading: false, ...(mediaId ? { mediaId } : {}) };
-}
-
 /** The one video whose style is copied: a pasted link we fetch and show. `onReady` runs once it can be used. */
 export function useReference(onReady?: (reference: BoxReference) => void) {
   const [reference, setReference] = useState<ShownReference | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<string | null>(null);
+  const [copies] = useState(() => copyOnce((url) => startVideoCopy({ url, key: `copy:${crypto.randomUUID()}` }), pause));
 
   useOnMount(() => () => {
     current.current = null;
@@ -80,7 +77,7 @@ export function useReference(onReady?: (reference: BoxReference) => void) {
   async function copyLink(key: string, url: string): Promise<void> {
     const alive = (): boolean => current.current === key;
     try {
-      const started = await startVideoCopy({ url, key: `copy:${key}` });
+      const started = await copies.get(url, alive);
       if (started.status !== "ok") {
         if (alive()) clear(started.message);
         return;
@@ -92,6 +89,7 @@ export function useReference(onReady?: (reference: BoxReference) => void) {
         timeoutMs: COPY_WAIT_MS,
         alive,
       });
+      if (done?.status === "error") copies.forget(url);
       if (!alive()) return;
       const result = done === null || done.status === "unread" ? TOO_SLOW : done;
       if (result.status === "ready") {

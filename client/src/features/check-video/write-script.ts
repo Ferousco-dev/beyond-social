@@ -11,13 +11,15 @@ import { EMPTY_FORM, MAX_IDEA, type GenerateFormValues } from "@/features/genera
 import { adjustLines, planLong } from "@/features/studio/assist-actions";
 
 import { type AnalysisContent } from "@/features/new-video/actions";
-import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, vibeOf, type Copied, type Piece } from "./copy-reference";
+import { filmedLike, filmedLikeOf, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, vibeOf, type Copied, type Piece } from "./copy-reference";
 import { eachPicture, evenLines, linesFrom, reslot, slotsOf, TALKING, totalSeconds, type CheckLine, type HandEdit, type Slot } from "./lines";
 import { autoLength } from "./cuts";
 import { secondTry } from "./second-try";
 import { type CheckAsk } from "./saved";
 import { movesOf } from "@/features/moves/moves-of";
 import { watchReference } from "./watch-reference";
+import { languageFor, languageRule } from "./language.ts";
+import { keepWays } from "./ways.ts";
 
 export type Written = { readonly ok: true; readonly values: GenerateFormValues; readonly lines: readonly CheckLine[]; readonly copied: Copied | null } | { readonly ok: false; readonly message: string; readonly code?: string };
 
@@ -34,7 +36,8 @@ export function namesOf(slots: readonly Slot[], assets: readonly LibraryAsset[])
 /** What the lines need from a watched video. Scenes without times cannot be placed, so they are left out. */
 function copiedFrom({ analysis, mediaId }: { readonly analysis: AnalysisContent; readonly mediaId?: string }): Copied {
   const scenes = analysis.scenes.flatMap((scene) => (scene.start === undefined || scene.end === undefined ? [] : [{ start: scene.start, end: scene.end, moves: [scene.shot, scene.camera].map((part) => part.trim()).filter(Boolean).join(", "), presenter: onCamera(scene.presenter) }]));
-  return { ...(mediaId ? { mediaId } : {}), seconds: lengthOf(analysis.seconds, scenes), vibe: vibeOf(analysis), scenes };
+  const filmedLike = filmedLikeOf(analysis);
+  return { ...(mediaId ? { mediaId } : {}), ...(filmedLike ? { filmedLike } : {}), seconds: lengthOf(analysis.seconds, scenes), vibe: vibeOf(analysis), scenes };
 }
 
 /** Each line's picture, with how the reference films that moment, so what happens on screen follows it. */
@@ -57,13 +60,13 @@ function filmedAs(pictures: readonly string[], seconds: number, copied: Copied |
 
 /** The look every line shares, with how the reference feels. */
 function lookOf(values: GenerateFormValues, copied: Copied | null): string {
-  return [longSetting(values), copied?.vibe ?? ""].filter(Boolean).join("\n");
+  return [longSetting(values), languageRule(values.language), copied?.vibe ?? ""].filter(Boolean).join("\n");
 }
 
 function withPieces(slots: readonly Slot[], copied: Copied | null, pieces: readonly Piece[] | null): Slot[] {
   return slots.map((slot, index) => {
     const from = pieces?.[index]?.from;
-    return copied?.mediaId && from !== undefined ? { ...slot, copyFrom: from } : slot;
+    return { ...slot, ...(copied?.filmedLike ? { filmedLike: copied.filmedLike } : {}), ...(copied?.mediaId && from !== undefined ? { copyFrom: from } : {}) };
   });
 }
 
@@ -120,7 +123,7 @@ export async function writeVideo(ask: CheckAsk, alive: () => boolean): Promise<W
   const seconds = totalSeconds(slots);
   const start: GenerateFormValues = { ...EMPTY_FORM, idea: ask.idea };
   const brief = { ...start, ...valuesFromBrief(start, filled.brief), ...picked, seconds };
-  const values = { ...brief, continuity: brief.continuity.trim() || "The same person, clothes and light in every part." };
+  const values = { ...brief, language: languageFor(filled.brief.language, ask.idea), continuity: brief.continuity.trim() || "The same person, clothes and light in every part." };
 
   const names = namesOf(slots, assets);
   const plan = () => planLong({ setting: lookOf(values, copied), story: longStory(values), seconds: slots.map((slot) => slot.seconds), rooms: notesOf(slots, assets, pieces), tour: ownFootage, person: photo, pictures: slots.map((slot) => slot.mediaId) }).catch(() => null);
@@ -148,10 +151,10 @@ export async function rewrite(input: { readonly values: GenerateFormValues; read
     pictures: slots.map((slot) => slot.mediaId),
   }).catch(() => null);
   if (!planned) return null;
-  return linesFrom(
-    slots.map(({ mediaId, seconds: length, trimIn, copyFrom, inRoom }) => ({ mediaId, seconds: length, ...(inRoom ? { inRoom } : {}), ...(trimIn === undefined ? {} : { trimIn }), ...(copyFrom === undefined ? {} : { copyFrom }) })),
+  return keepWays(linesFrom(
+    slots.map(({ mediaId, seconds: length, trimIn, copyFrom, inRoom, filmedLike: like }) => ({ mediaId, seconds: length, ...(like ? { filmedLike: like } : {}), ...(inRoom ? { inRoom } : {}), ...(trimIn === undefined ? {} : { trimIn }), ...(copyFrom === undefined ? {} : { copyFrom }) })),
     planned,
-  );
+  ), lines);
 }
 
 /** Fits the shots and words around an edit made by hand. The pictures and lengths never move. Null when it could not be done. */

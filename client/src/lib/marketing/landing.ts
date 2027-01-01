@@ -16,10 +16,65 @@ export interface FaqItem {
 }
 
 export const HERO = {
-  title: "Real-looking videos, from one sentence.",
+  title: "Real-looking videos, from just a prompt.",
   lede: "Type an idea or add a photo. Beyond Social writes the script, makes the video with your face, voice and products, and posts it to TikTok, Instagram and YouTube.",
   note: "Free to try. No card needed.",
 } as const;
+
+/** The businesses named under the hero, property agents first: they are the main audience. */
+export const AUDIENCES = [
+  "Property agents",
+  "Online shops",
+  "Restaurants and cafes",
+  "Gyms and trainers",
+  "Salons and beauty",
+  "Clinics",
+  "Tuition centres",
+  "Insurance agents",
+  "Car dealers",
+  "Interior designers",
+  "Hotels and travel",
+  "Marketing agencies",
+] as const;
+
+export type Audience = (typeof AUDIENCES)[number];
+
+export interface Relief {
+  readonly title: string;
+  /** How it goes without us. */
+  readonly before: string;
+  /** How it goes with Beyond Social. */
+  readonly after: string;
+}
+
+/** The problems we take away, in the order the client gave them (30 Dec 2026), then posting regularly. No prices: plans change. */
+export const RELIEFS: readonly Relief[] = [
+  {
+    title: "Save time",
+    before: "Write a script, film it, edit it, then start again for the next one.",
+    after: "Type one sentence. The script, the video and the captions are made for you.",
+  },
+  {
+    title: "Save money",
+    before: "A video team costs hundreds to thousands of dollars every month.",
+    after: "One plan does the work, and you see the cost before each video is made.",
+  },
+  {
+    title: "No camera nerves",
+    before: "Learn your lines, freeze on camera, and film the same thing ten times.",
+    after: "Add a photo and a short voice recording once. After that, nothing to film.",
+  },
+  {
+    title: "Know what works",
+    before: "Post, hope for the best, and guess what to make next.",
+    after: "See what is trending, how your YouTube videos did, and the best times to post.",
+  },
+  {
+    title: "Post every week",
+    before: "A busy week comes, and nothing goes out.",
+    after: "Plan the week in one sitting, and each video posts at the time you pick.",
+  },
+];
 
 export const STEPS: readonly Step[] = [
   {
@@ -49,7 +104,7 @@ export const STEPS: readonly Step[] = [
   {
     title: "Post and learn",
     description:
-      "Pick a day and a time, and it posts to TikTok, Instagram and YouTube for you. Then see which videos did well and make more like them.",
+      "Pick a day and a time, and it posts to TikTok, Instagram and YouTube for you. Then see how your YouTube videos did and make more like the best ones.",
     effort: "Pick a time",
   },
 ];

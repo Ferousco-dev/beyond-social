@@ -84,6 +84,13 @@ type Request struct {
 	// FilmedBy is who holds the phone in a checked clip of the person, from the
 	// first frame to the last. Empty leaves it to the shot.
 	FilmedBy string
+	// Language is what the words are said in, as an English name such as
+	// "Spanish", or empty to read it from the words.
+	Language string
+	// Camera is how the person asked for a checked clip to be filmed, and Manner
+	// how they asked to talk in it, in their own words. Empty keeps ours.
+	Camera string
+	Manner string
 }
 
 const (
@@ -92,11 +99,14 @@ const (
 	// FilmedByOther is a clip filmed by someone else: the person is seen whole,
 	// from a few steps away, for the whole clip.
 	FilmedByOther = "other"
+	// FilmedByReference is a clip filmed by someone else the way the reference
+	// video is: the shot says how close the camera is, and it is never a selfie.
+	FilmedByReference = "reference"
 )
 
 // KnownFilmedBy says whether this is a way of filming a clip can ask for.
 func KnownFilmedBy(by string) bool {
-	return by == "" || by == FilmedBySelf || by == FilmedByOther
+	return by == "" || by == FilmedBySelf || by == FilmedByOther || by == FilmedByReference
 }
 
 const (
@@ -243,6 +253,15 @@ func (r Request) Validate() error {
 	if !KnownFilmedBy(r.FilmedBy) || (r.FilmedBy != "" && r.OnScreen != OnScreenPerson) {
 		return fmt.Errorf("%w: who films does not match what is on screen", ErrInvalid)
 	}
+	if !KnownLanguage(r.Language) {
+		return fmt.Errorf("%w: a language is a short name", ErrInvalid)
+	}
+	if utf8.RuneCountInString(r.Camera) > MaxWayRunes || utf8.RuneCountInString(r.Manner) > MaxWayRunes {
+		return fmt.Errorf("%w: the camera and the way they talk run up to %d characters each", ErrInvalid, MaxWayRunes)
+	}
+	if (r.Camera != "" && r.OnScreen == "") || (r.Manner != "" && r.OnScreen != OnScreenPerson) {
+		return fmt.Errorf("%w: only a checked clip can be told how to film", ErrInvalid)
+	}
 	return r.checkOnScreen()
 }
 
@@ -252,7 +271,7 @@ func ParseArgs(args map[string]any) (Request, error) {
 	var r Request
 	for name := range args {
 		switch name {
-		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start", "on_screen", "filmed_by":
+		case "scenes", "image_media_id", "person_media_id", "voice_media_id", "aspect_ratio", "sound", "notify_email", "engine", "look", "place_media_ids", "reference_media_id", "reference_start", "on_screen", "filmed_by", "camera", "manner", "language":
 		default:
 			return Request{}, fmt.Errorf("%w: unknown argument %q", ErrInvalid, name)
 		}
@@ -285,7 +304,10 @@ func ParseArgs(args map[string]any) (Request, error) {
 	r.Look, _ = args["look"].(string)
 	r.Look = strings.TrimSpace(r.Look)
 	r.OnScreen, _ = args["on_screen"].(string)
+	r.Language, _ = args["language"].(string)
 	r.FilmedBy, _ = args["filmed_by"].(string)
+	r.Camera, _ = args["camera"].(string)
+	r.Manner, _ = args["manner"].(string)
 	r.ReferenceMediaID, _ = args["reference_media_id"].(string)
 	r.ReferenceStart, _ = args["reference_start"].(float64)
 	if places, given := args["place_media_ids"]; given {
@@ -359,6 +381,15 @@ func (r Request) Args() map[string]any {
 	}
 	if r.FilmedBy != "" {
 		args["filmed_by"] = r.FilmedBy
+	}
+	if r.Language != "" {
+		args["language"] = r.Language
+	}
+	if r.Camera != "" {
+		args["camera"] = r.Camera
+	}
+	if r.Manner != "" {
+		args["manner"] = r.Manner
 	}
 	if r.ReferenceMediaID != "" {
 		args["reference_media_id"], args["reference_start"] = r.ReferenceMediaID, r.ReferenceStart

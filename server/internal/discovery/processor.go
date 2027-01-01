@@ -13,7 +13,8 @@ import (
 )
 
 // Lease keeps a claimed discovery from being picked up again mid-step.
-const Lease = 45 * time.Second
+// It covers waiting on the run, checking the results and copying the covers.
+const Lease = 75 * time.Second
 
 const (
 	maxAge         = 5 * time.Minute
@@ -36,6 +37,7 @@ type Processor struct {
 	publisher realtime.Publisher
 	alerts    alerts.Reporter
 	biller    Biller
+	reader    Reader
 	now       func() time.Time
 
 	coverFetcher CoverFetcher
@@ -83,7 +85,7 @@ func (p *Processor) start(ctx context.Context, d Discovery) error {
 	if d.Kind == KindURL {
 		criteria.URL = d.Query
 	} else {
-		criteria.Query = d.Query
+		criteria.Query, criteria.Trade = d.Query, trade(d.Industry)
 	}
 	run, err := p.scraper.StartRun(ctx, p.actors.For(d.Platform), apify.BuildInput(criteria), apify.RunOptions{
 		MaxItems: d.RequestedLimit, MaxChargeUSD: maxChargeUSD, TimeoutSeconds: runTimeoutSecs,
@@ -112,7 +114,11 @@ func (p *Processor) finish(ctx context.Context, d Discovery, run apify.Run) erro
 		return nil
 	}
 	if d.Kind == KindSearch {
-		videos = Rank(d.Query, d.Industry, videos)
+		if kept, ok := p.relevant(ctx, d, videos); ok {
+			videos = businessFirst(d.Query, d.Industry, kept)
+		} else {
+			videos = Rank(d.Query, d.Industry, videos)
+		}
 	}
 	for i := range videos {
 		videos[i].DiscoveredAt = p.now().UTC()

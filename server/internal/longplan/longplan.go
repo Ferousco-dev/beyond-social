@@ -132,7 +132,7 @@ You are the director of this video. For every part decide what the body and the 
 - When a person is seen, "shows" is one continuous action tied to the words: how they are already moving when the part opens, what they do on which word, and where they finish. For example: "Already strolling in from the window, the person opens a hand towards the tall windows on 'light', then turns back to the lens with a small grin; the handheld camera walks with them."
 - Give them something real to do in that room: walk a few steps, lean on the counter, run a hand along the table, point, count on their fingers, sit on the arm of the sofa. Only with things the picture shows. The feet or the whole upper body move in every part, not only a hand. Never write only that they stand, gesture, smile or keep eye contact: say where they walk from and to, and which thing they point at, touch or lean on. When the note says the camera is static, a handheld camera still walks along with them. Never leave them standing on one spot, and never the same action twice in the video.
 - Fit it to the time: 4 or 5 seconds hold one action and one look, longer parts hold two or three.
-- While they speak the camera stays close: chest or waist up, lips clear and in focus, the walk slow enough that the head stays steady. Their face stays towards the camera, never covered, turned away or spinning. They look away, turn or point between phrases, not in the middle of a word. They hold nothing the pictures do not show, such as a microphone.
+- While they speak the camera stays close, chest or waist up, unless the note says how far away it is or from what angle: then "shows" says that same distance and angle. Keep lips clear and in focus, the walk slow enough that the head stays steady. Their face stays towards the camera, never covered, turned away or spinning. They look away, turn or point between phrases, not in the middle of a word. They hold nothing the pictures do not show, such as a microphone.
 - Link the parts: end one by looking, pointing or walking towards what comes next, so the cut lands on it.
 - When nobody is seen, the camera follows the words: it starts on one thing in the picture and arrives at the thing being named as it is named.`
 
@@ -247,7 +247,7 @@ func wordLimits(seconds []int) string {
 	for i, s := range seconds {
 		limits[i] = fmt.Sprintf("part %d at most %d", i+1, 2*s)
 	}
-	return "Words that fit each part: " + strings.Join(limits, ", ") + ". Count them. When the script holds more, say less instead of sharing out every word."
+	return "Words that fit each part: " + strings.Join(limits, ", ") + ". Count them. In Chinese, two characters count as one word. When the script holds more, say less instead of sharing out every word."
 }
 
 // tourShows stands in when the model leaves out what a part of a tour shows.
@@ -256,18 +256,18 @@ const tourShows = "The person's own footage."
 // sentencesWithin keeps the whole sentences that can be said in this many
 // words, so a line never stops in the middle of one.
 func sentencesWithin(says string, limit int) string {
-	kept, words := "", 0
-	for _, sentence := range strings.SplitAfter(says, " ") {
-		words++
-		if words > limit {
+	kept := ""
+	for at, r := range says {
+		end := at + utf8.RuneLen(r)
+		if !strings.ContainsRune(".!?。！？", r) {
+			continue
+		}
+		if scenes.CountWords(says[:end]) > limit {
 			break
 		}
-		kept += sentence
+		kept = says[:end]
 	}
-	if end := strings.LastIndexAny(kept, ".!?"); end >= 0 {
-		return strings.TrimSpace(kept[:end+1])
-	}
-	return ""
+	return strings.TrimSpace(kept)
 }
 
 // decode checks a plan. On the last try a line that is still too long keeps the
@@ -301,12 +301,12 @@ func decode(raw []byte, seconds []int, tour, last bool) ([]Part, error) {
 		if talk {
 			limit = scenes.MaxToCameraWords(seconds[i])
 		}
-		if last && len(strings.Fields(says)) > limit {
+		if last && scenes.CountWords(says) > limit {
 			if kept := sentencesWithin(strings.Join(strings.Fields(says), " "), limit); kept != "" {
 				says = kept
 			}
 		}
-		if words := len(strings.Fields(says)); words > limit {
+		if words := scenes.CountWords(says); words > limit {
 			return nil, fmt.Errorf("%w: part %d says %d words in %d seconds and %d fit", errTooManyWords, i+1, words, seconds[i], limit)
 		}
 		parts[i] = Part{Shows: shows, Says: says, Talk: talk}

@@ -1,6 +1,6 @@
-import { referenceOf } from "../asset-library/cards.ts";
+import { samePicture } from "../asset-library/cards.ts";
 import { groupVideoStart, MAX_GROUP_PLACES, usable } from "../asset-library/group-video.ts";
-import type { AssetKind, SavedReference } from "../asset-library/types.ts";
+import type { AssetKind } from "../asset-library/types.ts";
 import type { ChosenPerson, OwnIdea } from "./handoff.ts";
 
 export const BOX_LENGTHS = [15, 30, 60, 90, 120, 180] as const;
@@ -25,11 +25,20 @@ export interface BoxFile {
   readonly label: string;
   readonly file_kind: string;
   readonly consent_at: string | null;
+  readonly file_key?: string;
 }
 
 /** Everything in one asset a video can use: one face, one voice, and as many places as fit. */
 export function wholeAsset<T extends BoxFile>(items: readonly T[]): T[] {
-  return items.reduce<T[]>((picked, item) => (picked.some((other) => other.id === item.id) ? picked : togglePick(picked, item, false)), []);
+  return items.reduce<T[]>((picked, item) => (isIn(picked, item) ? picked : togglePick(picked, item, false)), []);
+}
+
+/** Whether a picture is in the video, whichever copy of it was picked. */
+export const isIn = (picked: readonly BoxFile[], item: BoxFile): boolean => picked.some((other) => samePicture(other, item));
+
+/** Puts a file just saved in the video. A copy of a picture already in it takes that one's place, and never takes it out. */
+export function withNew<T extends BoxFile>(picked: readonly T[], item: T): T[] {
+  return isIn(picked, item) ? picked.map((other) => (samePicture(other, item) ? item : other)) : togglePick(picked, item);
 }
 
 /**
@@ -38,7 +47,7 @@ export function wholeAsset<T extends BoxFile>(items: readonly T[]): T[] {
  * holds, nothing changes.
  */
 export function togglePick<T extends BoxFile>(picked: readonly T[], item: T, swap = true): T[] {
-  if (picked.some((other) => other.id === item.id)) return picked.filter((other) => other.id !== item.id);
+  if (isIn(picked, item)) return picked.filter((other) => !samePicture(other, item));
   if (usable([item]).length === 0) return [...picked];
   const same = picked.filter((other) => other.kind === item.kind);
   if (item.kind === "environment") return same.length >= MAX_GROUP_PLACES ? [...picked] : [...picked, item];
@@ -156,10 +165,19 @@ export function offered<G extends { readonly id: string }, T extends Filed>(card
   return [...cards.filter((card) => shows(card.items)), ...(shows(loose) ? [{ group: unsorted, items: loose }] : [])];
 }
 
-/** The asset a video starts with: the one asked for, else the only one there is. */
-export function startCard<G extends { readonly id: string }, T>(cards: readonly Offered<G, T>[], asked: string | null): Offered<G, T> | undefined {
+function addedTogether(items: readonly { readonly group_id?: string | null }[]): boolean {
+  const [first] = items;
+  return items.length === 1 || (Boolean(first?.group_id) && items.every((item) => item.group_id === first?.group_id));
+}
+
+/**
+ * The asset a video starts with: the one asked for, else the only one there is.
+ * Photos no asset holds fill the box by themselves only when they were
+ * imported together, or there is just one, so rooms of two homes are never mixed.
+ */
+export function startCard<G extends { readonly id: string }, T extends { readonly group_id?: string | null }>(cards: readonly Offered<G, T>[], asked: string | null): Offered<G, T> | undefined {
   const named = cards.filter((card) => card.group.id !== UNSORTED_ID);
-  return cards.find((card) => card.group.id === asked) ?? (named.length === 1 ? named[0] : named.length === 0 && cards.length === 1 ? cards[0] : undefined);
+  return cards.find((card) => card.group.id === asked) ?? (named.length === 1 ? named[0] : named.length === 0 && cards.length === 1 && addedTogether(cards[0]?.items ?? []) ? cards[0] : undefined);
 }
 
 /** An asset with nobody in it is shown by the only person saved. With more than one, they are asked who. */
@@ -179,17 +197,6 @@ export function filledFrom<T extends Filed>(items: readonly T[], files: readonly
   const theirs = person && voiceOf(person, files);
   const known = whole.filter((item) => item.kind !== "voice" || !person || item.id === theirs?.id);
   return withSavedVoice(withOnlyPerson(unsure(files) ? whole.filter((item) => item.kind === "environment") : known, files), files);
-}
-
-/**
- * The reference saved on the asset a video starts with. None when a picked
- * video of a place plays as it was filmed, since nothing is left to move.
- */
-export function assetReference(picked: readonly BoxFile[], cards: readonly { readonly group: { readonly id: string }; readonly items: readonly BoxFile[] }[], groups: Parameters<typeof referenceOf>[0]): SavedReference | null {
-  const places = picked.filter((item) => item.kind === "environment");
-  const lead = cards.find((card) => card.items.some((item) => item.id === places[0]?.id));
-  if (!lead || places.some((place) => place.file_kind === "video")) return null;
-  return referenceOf(groups, lead.group.id)?.reference ?? null;
 }
 
 export interface BoxReference {
@@ -228,6 +235,12 @@ export function boxStart(input: {
   if (!input.reference) return { person, idea };
   const { key, url, mediaId } = input.reference;
   return { person, idea: { ...idea, reference: { key, url, ...(mediaId ? { mediaId } : {}) } } };
+}
+
+/** What was ticked in Assets, by id, with the person and voice a video of it needs. Anything gone since is left out. */
+export function fromAssets<T extends Filed>(ids: readonly string[], files: readonly T[]): T[] {
+  const ticked = ids.flatMap((id) => files.find((file) => file.id === id) ?? []).reduce<T[]>((picked, item) => (isIn(picked, item) ? picked : togglePick(picked, item)), []);
+  return withSavedVoice(withOnlyPerson(ticked, files), files);
 }
 
 /** Whether the video carries on by itself once the setup pages are saved: only for someone who had pressed Make video, and only with a property to show. */

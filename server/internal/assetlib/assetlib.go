@@ -74,6 +74,9 @@ type Asset struct {
 	GroupID *string `json:"group_id"`
 	// FileKind is the stored file's sort (image, video, audio).
 	FileKind string `json:"file_kind"`
+	// FileKey is the file's own name and size. Two assets with one key are the
+	// same picture uploaded twice.
+	FileKey string `json:"file_key"`
 	// URL is a short-lived link for display, set when listing.
 	URL string `json:"url"`
 }

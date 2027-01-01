@@ -18,18 +18,21 @@ export interface SentScene {
   readonly voiceMediaId?: string;
   readonly placeMediaIds?: string[];
   readonly onScreen?: "person" | "place";
-  readonly filmedBy?: "self" | "other";
+  readonly filmedBy?: "self" | "other" | "reference";
+  readonly language?: string;
+  readonly camera?: string;
+  readonly manner?: string;
   readonly referenceMediaId?: string;
   readonly referenceStart?: number;
 }
 
-export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen" | "filmedBy" | "referenceMediaId" | "referenceStart"> & {
+export type ScenePart = Pick<LongPart, "prompt" | "seconds" | "says" | "spoken" | "imageMediaId" | "personMediaId" | "personVoiceMediaId" | "onScreen" | "filmedBy" | "language" | "camera" | "manner" | "referenceMediaId" | "referenceStart"> & {
   readonly placeMediaIds?: readonly string[];
   readonly shots?: readonly { readonly prompt: string; readonly seconds: number }[];
 };
 
 type SceneValues = Pick<GenerateFormValues, "aspectRatio" | "firstFrameId">;
-type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity"> & Partial<Pick<GenerateFormValues, "referenceMediaId" | "camera">>;
+type CheckedValues = SceneValues & Pick<GenerateFormValues, "assetShots" | "personMediaId" | "personVoiceMediaId" | "continuity"> & Partial<Pick<GenerateFormValues, "referenceMediaId" | "camera" | "language">>;
 
 /** What is on camera and where, the same for every part. */
 export function lookOf(values: Pick<GenerateFormValues, "continuity">): { look?: string } {
@@ -55,6 +58,9 @@ export function sceneFor(part: ScenePart, values: SceneValues, sound: boolean, s
     ...(part.personMediaId && part.placeMediaIds ? { placeMediaIds: [...part.placeMediaIds] } : {}),
     ...(part.personMediaId && part.onScreen ? { onScreen: part.onScreen } : {}),
     ...(part.personMediaId && part.filmedBy ? { filmedBy: part.filmedBy } : {}),
+    ...(part.language && says !== "" ? { language: part.language } : {}),
+    ...(part.personMediaId && part.camera ? { camera: part.camera } : {}),
+    ...(part.personMediaId && part.manner ? { manner: part.manner } : {}),
     ...(part.referenceMediaId ? { referenceMediaId: part.referenceMediaId, referenceStart: part.referenceStart ?? 0 } : {}),
   };
 }
@@ -65,10 +71,17 @@ function movesLike(values: CheckedValues, line: DraftPart): Pick<LongPart, "refe
   return { referenceMediaId: values.referenceMediaId, referenceStart: line.copyFrom };
 }
 
-/** Every line the person is seen in is filmed the same way, so the phone never changes hands part way. */
+/** Every line the person is seen in is filmed the same way, as picked or else as the reference is, so the phone never changes hands part way. */
 function filmedIn(values: CheckedValues, line: DraftPart): Pick<LongPart, "filmedBy"> {
-  const filmedBy = filmedByOf(values.camera);
+  const filmedBy = filmedByOf(values.camera) ?? line.filmedLike;
   return filmedBy && onScreenOf(line, values.personMediaId) === "person" ? { filmedBy } : {};
+}
+
+/** The person's own words for the camera, and for how they talk where they are seen. */
+function inTheirWords(values: CheckedValues, line: DraftPart): Pick<LongPart, "camera" | "manner"> {
+  const camera = line.camera?.trim();
+  const manner = line.manner?.trim();
+  return { ...(camera ? { camera } : {}), ...(manner && onScreenOf(line, values.personMediaId) === "person" ? { manner } : {}) };
 }
 
 /** The parts of a checked video: each line's own shot, words and pictures, with nothing added. */
@@ -85,6 +98,8 @@ export function checkedLongParts(values: CheckedValues, lines: readonly DraftPar
     ...keptVoice(values, line.says.trim() !== ""),
     onScreen: onScreenOf(line, values.personMediaId),
     ...filmedIn(values, line),
+    ...(values.language?.trim() ? { language: values.language.trim().slice(0, 40) } : {}),
+    ...inTheirWords(values, line),
     ...movesLike(values, line),
     ...(line.mediaId === undefined ? {} : { imageMediaId: line.mediaId }),
     ...roomPhotos(shots, line.mediaId, values.personMediaId),

@@ -3,11 +3,14 @@
 import { Maximize, Pause, Play } from "@/components/icons";
 import { useRef, useState } from "react";
 
+import { useAttached } from "@/lib/hooks/use-attached";
+
 import { projectDuration } from "../core/find.ts";
 import { useCanvasDrag } from "../hooks/use-canvas-drag";
 import { usePlayback } from "../hooks/use-playback";
 import { formatTimecode } from "../lib/format";
 import { selectProject, useStudio } from "../store/editor-store";
+import { WordEditor, type VideoBox } from "./word-editor";
 
 /** The canvas is drawn at this short side; CSS scales it to the panel. */
 const PREVIEW_SHORT_SIDE = 720;
@@ -20,6 +23,13 @@ export function PreviewPanel() {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   usePlayback(canvas);
   useCanvasDrag(canvas);
+  const [video, setVideo] = useState<VideoBox | null>(null);
+  useAttached(canvas, (canvas) => {
+    const watch = new ResizeObserver(() => setVideo({ left: canvas.offsetLeft, top: canvas.offsetTop, width: canvas.offsetWidth, height: canvas.offsetHeight }));
+    watch.observe(canvas);
+    if (canvas.parentElement) watch.observe(canvas.parentElement);
+    return () => watch.disconnect();
+  });
 
   const duration = projectDuration(project);
   const scale = PREVIEW_SHORT_SIDE / Math.min(project.width, project.height);
@@ -33,9 +43,10 @@ export function PreviewPanel() {
           width={Math.round(project.width * scale)}
           height={Math.round(project.height * scale)}
           aria-label="Video preview"
-          className="max-h-full max-w-full rounded-sm bg-black object-contain"
+          className="max-h-full max-w-full touch-none rounded-sm bg-black object-contain"
           style={{ aspectRatio: `${project.width} / ${project.height}` }}
         />
+        {video ? <WordEditor video={video} /> : null}
       </div>
       <div className="flex h-11 shrink-0 items-center justify-between border-t border-hairline px-3 font-mono text-xs">
         <span>
