@@ -9,13 +9,13 @@ import { useOnMount } from "@/lib/hooks/use-page-effects";
 
 import { cn } from "@/lib/utils";
 
+import { panelTab, type PanelTab as Tab } from "../core/panel-tab.ts";
 import { onSayThis } from "../lib/say-this-bus";
+import { useStudio } from "../store/editor-store";
 import { AiPanel } from "./panels/ai-panel";
 const InspectorPanel = dynamic(() => import("./panels/inspector-panel").then((m) => m.InspectorPanel), {
   loading: () => <div className="m-3 h-32 animate-pulse rounded-lg bg-cloud" aria-hidden />,
 });
-
-type Tab = "inspector" | "ai";
 
 const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
   { id: "ai", label: "Chat", Icon: Lightbulb },
@@ -23,7 +23,11 @@ const TABS: ReadonlyArray<{ id: Tab; label: string; Icon: IconComponent }> = [
 ];
 
 export function RightPanel() {
-  const [tab, setTab] = useState<Tab>("ai");
+  const selection = useStudio((s) => s.selection);
+  const chatting = useStudio((s) => s.chatting);
+  const [chosen, setChosen] = useState<{ readonly tab: Tab; readonly selection: string | null } | null>(null);
+  const tab = panelTab(chosen, selection, chatting);
+  const setTab = (next: Tab): void => setChosen({ tab: next, selection: useStudio.getState().selection });
   const opened = useOpened(tab);
   useOnMount(() => onSayThis(() => setTab("ai")));
   return (

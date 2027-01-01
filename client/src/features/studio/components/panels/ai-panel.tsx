@@ -19,8 +19,9 @@ const SUGGESTIONS = [
   "Watch my clip and tell me what happens",
   "Add the next scene",
   "Add a clip of me talking to the camera",
-  "Add a title at the start",
-  "Cut the clip in half at the playhead",
+  "Add captions",
+  "Put calm music under it",
+  "Move the last scene to the start",
 ];
 
 /** Brings the end of the chat into view. The end marker is keyed by the message count, so it runs when a message arrives. */
@@ -48,7 +49,7 @@ export function AiPanel() {
           <div className="flex h-full flex-col items-center justify-center gap-3 px-2 text-center">
             <Lightbulb className="size-7 text-primary" strokeWidth={1.5} aria-hidden />
             <p className="text-base font-medium text-ink">Edit by asking</p>
-            <p className="text-sm text-ink-soft">Ask to cut, trim, add text, adjust speed, or generate a scene.</p>
+            <p className="text-sm text-ink-soft">Ask to cut, reorder, caption, add music or make a new scene.</p>
             <div className="flex flex-wrap justify-center gap-1.5">
               {SUGGESTIONS.map((text) => (
                 <button

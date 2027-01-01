@@ -1,24 +1,18 @@
 "use client";
 
-import { markSpeakers } from "../../core/voices.ts";
 import { Loader2, ZoomIn } from "@/components/icons";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { uploadGroupFile } from "@/features/asset-groups/upload";
-
-import { resolveMediaUrls, transcribeVideo } from "@/lib/parallel-calls/calls";
-import { captionLook, captionMoment, captionsFromWords } from "../../core/captions.ts";
-import { projectDuration } from "../../core/find.ts";
-import { replaceCaptions, restyleCaptions } from "../../core/ops.ts";
-import { hasSound, MAX_SPEECH_SECONDS, wholeTimeline } from "../../core/speech.ts";
+import { captionLook, captionMoment } from "../../core/captions.ts";
+import { restyleCaptions } from "../../core/ops.ts";
 import { hasZooms, removeZooms, zoomOnSpeech } from "../../core/speech-zooms.ts";
 import { CAPTION_ANIMATIONS, KEY_SCALES, type CaptionAnimation } from "../../core/caption-look.ts";
 import { CAPTION_PRESETS, type CaptionPreset, type Project } from "../../core/types.ts";
-import { makeId } from "../../lib/format";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { FontGrid } from "./caption-look-fields";
+import { captionWholeVideo, type CaptionStep } from "../../lib/caption-video";
 import { LookTile } from "./look-tile";
 import { Field } from "./field";
 
@@ -41,41 +35,9 @@ function restyle(patch: Record<string, unknown>): void {
 
 const SWATCH = "size-6 cursor-pointer appearance-none overflow-hidden rounded-md border border-hairline bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:border-0";
 
-/** Where captioning is: working with what it is doing, or how it ended. Shown in the panel until the next try. */
-type Step = { readonly kind: "idle" } | { readonly kind: "busy"; readonly label: string } | { readonly kind: "done" | "failed"; readonly message: string };
-
-/** Listens to the whole video at once, music left out, and lays the captions over it. */
-async function captionWholeVideo(project: Project, show: (step: Step) => void): Promise<Step> {
-  if (!hasSound(project)) return { kind: "failed", message: "Nothing on the timeline has sound yet. Add a clip with speech or a voice first." };
-  const seconds = projectDuration(project);
-  if (seconds > MAX_SPEECH_SECONDS) return { kind: "failed", message: `Captions work on videos up to ${Math.floor(MAX_SPEECH_SECONDS / 60)} minutes.` };
-  show({ kind: "busy", label: "Getting the sound ready" });
-  const { mixSpeech } = await import("../../lib/export");
-  const { wav, warnings } = await mixSpeech(project, useStudio.getState().mediaUrls);
-  if (!wav) return { kind: "failed", message: warnings[0] ?? "Nothing on the timeline has sound yet. Add a clip with speech or a voice first." };
-  show({ kind: "busy", label: "Listening" });
-  const uploaded = await uploadGroupFile(new File([wav], "captions.wav", { type: "audio/wav" }));
-  if (uploaded.status !== "ok") return { kind: "failed", message: uploaded.message };
-  const url = (await resolveMediaUrls([uploaded.mediaId]))[uploaded.mediaId]?.url ?? "";
-  if (!url.startsWith("https://")) return { kind: "failed", message: "The sound could not be read back. Try again." };
-  const result = await transcribeVideo(url);
-  if (!result.ok) return { kind: "failed", message: result.message };
-  const captions = captionsFromWords(result.words, wholeTimeline(seconds), makeId, captionLook(useStudio.getState().history.present));
-  if (captions.length === 0) return { kind: "failed", message: "No speech was heard in this video." };
-  const error = useStudio.getState().edit((p) => {
-    const replaced = replaceCaptions(p, 0, seconds, captions);
-    return replaced.ok ? { ok: true, value: markSpeakers(replaced.value, result.words) } : replaced;
-  });
-  if (error) return { kind: "failed", message: error };
-  const store = useStudio.getState();
-  const moment = captionMoment(store.history.present, store.currentTime);
-  if (moment !== null && !store.playing) store.seek(moment);
-  return { kind: "done", message: `Added ${captions.length} ${captions.length === 1 ? "caption" : "captions"}. Play the video to check them.` };
-}
-
 export function CaptionsPanel() {
   const project = useStudio(selectProject);
-  const [step, setStep] = useState<Step>({ kind: "idle" });
+  const [step, setStep] = useState<CaptionStep>({ kind: "idle" });
   const style = captionLook(project);
   const preset = style.preset ?? "classic";
   const shownAnimation = style.animation ?? (preset === "pop" ? "pop" : "none");

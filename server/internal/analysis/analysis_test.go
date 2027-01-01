@@ -389,7 +389,7 @@ func TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture(t *testing.T) {
 	if r.w.deep {
 		t.Fatal("deep thinking made the watch run past its time limit, so the video is watched without it")
 	}
-	for _, want := range []string{"camera:", "shot:", "presenter:", "transition:", "every cut"} {
+	for _, want := range []string{"camera:", "film_it:", "shot:", "presenter:", "transition:", "every cut"} {
 		if !strings.Contains(r.w.sys, want) {
 			t.Errorf("the watcher is not asked for %q", want)
 		}
@@ -403,7 +403,7 @@ func TestTheVideoIsWatchedCloselyForEveryCameraMoveAndGesture(t *testing.T) {
 		t.Fatalf("shot details were dropped: %+v", res)
 	}
 	required := schema().Properties["scenes"].Items.Required
-	for _, field := range []string{"shot", "camera", "presenter", "says", "transition"} {
+	for _, field := range []string{"shot", "camera", "film_it", "presenter", "says", "transition"} {
 		if !slices.Contains(required, field) {
 			t.Errorf("the model may leave %q out", field)
 		}

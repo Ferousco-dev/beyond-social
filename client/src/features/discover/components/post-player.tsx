@@ -47,12 +47,12 @@ export function PostPlayer({ embedUrl, title, posterUrl, videoUrl, platformName,
 
   if (!embedUrl) {
     return (
-      <div className="relative flex aspect-[9/16] w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
+      <div className="relative flex aspect-[9/16] w-full flex-col items-center justify-center gap-3 bg-black px-6 text-center">
         {posterUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- third-party poster used as a fallback
           <img src={posterUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover opacity-30" />
         ) : null}
-        <p role="status" className="relative text-sm text-paper">
+        <p role="status" className="relative text-sm text-white">
           This video could not play here.
         </p>
         <a href={postUrl} target="_blank" rel="noopener noreferrer" className="relative inline-flex min-h-10 items-center rounded-full bg-paper px-3 text-sm font-medium text-ink hover:bg-cloud">

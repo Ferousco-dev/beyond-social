@@ -4,12 +4,13 @@ import { AudioLines, Captions, Film, Image as ImageIcon, Mic, Music, Type, type 
 import { useCallback, useRef, useState, type DragEvent } from "react";
 
 import { endOf, locate, projectDuration, speedOf, timelineEnd } from "../../core/find.ts";
-import { moveItem, trimItem } from "../../core/ops.ts";
+import { moveClip, scenesOf, trimClip } from "../../core/scenes.ts";
 import { type Item, type Project, type Track, type TrackKind } from "../../core/types.ts";
+import { READY_MUSIC, songSrc } from "../../core/ready-music.ts";
 import { MUSIC_TRACK_ID } from "../../core/music.ts";
 import { audioRole, speaks, type AudioRole } from "../../core/voices.ts";
 import { STUDIO_TIMELINE } from "../../config";
-import { clamp, snapTo } from "../../lib/format";
+import { snapTo } from "../../lib/format";
 import { soundFor, soundId } from "../../lib/sounds";
 import { useUpload } from "../../hooks/use-upload";
 import { ASSET_DRAG_TYPE, placeAsset, readDraggedAsset } from "../../lib/place-asset";
@@ -35,7 +36,7 @@ function itemLabel(item: Item, project: Project): string {
     case "text":
       return item.text || "Text";
     default:
-      return project.assets?.find((a) => a.src === item.src)?.name ?? soundFor(soundId(item.src) ?? "")?.name ?? (item.kind === "image" ? "Image" : item.kind === "audio" ? "Audio" : "Video");
+      return project.assets?.find((a) => a.src === item.src)?.name ?? soundFor(soundId(item.src) ?? "")?.name ?? READY_MUSIC.find((song) => songSrc(song) === item.src)?.name ?? (item.kind === "image" ? "Image" : item.kind === "audio" ? "Audio" : "Video");
   }
 }
 
@@ -52,6 +53,8 @@ export function Timeline() {
   const currentTime = useStudio((s) => s.currentTime);
   const content = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  /** A scene being dragged follows the pointer while the others make room for it. */
+  const [lifted, setLifted] = useState<{ readonly id: string; readonly start: number } | null>(null);
   const { upload } = useUpload();
   const videoEnd = projectDuration(project);
   const songRunsOver = videoEnd > 0 && timelineEnd(project) > videoEnd + 1e-3;
@@ -83,9 +86,10 @@ export function Timeline() {
       // Snap the leading edge, or the trailing one if that is closer.
       const trailing = snap(item.start + seconds + item.duration) - item.duration;
       const chosen = Math.abs(start - (item.start + seconds)) <= Math.abs(trailing - (item.start + seconds)) ? start : Math.max(0, trailing);
-      state.drag((p) => moveItem(p, item.id, chosen));
-    } else if (mode === "start") state.drag((p) => trimItem(p, item.id, "start", clamp(snap(item.start + seconds), 0, endOf(item))));
-    else state.drag((p) => trimItem(p, item.id, "end", snap(endOf(item) + seconds)));
+      if (scenesOf(base).some((scene) => scene.id === item.id)) setLifted({ id: item.id, start: Math.max(0, item.start + seconds) });
+      state.drag((p) => moveClip(p, item.id, chosen));
+    } else if (mode === "start") state.drag((p) => trimClip(p, item.id, "start", Math.min(snap(item.start + seconds), endOf(item))));
+    else state.drag((p) => trimClip(p, item.id, "end", snap(endOf(item) + seconds)));
   };
 
   const accepts = (event: DragEvent): boolean => event.dataTransfer.types.includes(ASSET_DRAG_TYPE) || event.dataTransfer.types.includes("Files");
@@ -113,7 +117,7 @@ export function Timeline() {
     }
   };
 
-  const rows = [...project.tracks];
+  const rows = project.tracks.filter((track) => track.items.length > 0 || track.kind === "video");
   const order: TrackKind[] = ["text", "overlay", "caption", "video", "audio"];
   rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
@@ -154,7 +158,7 @@ export function Timeline() {
               }}
             >
               {rows.map((track) => (
-                <TrackRow key={track.id} track={track} project={project} zoom={zoom} selection={selection} onDrag={drag} />
+                <TrackRow key={track.id} track={track} project={project} zoom={zoom} selection={selection} lifted={lifted} onDrag={drag} onDrop={() => setLifted(null)} />
               ))}
             </div>
             {songRunsOver ? (
@@ -181,7 +185,7 @@ const AUDIO_LOOK: Record<AudioRole, { word: string; Icon: IconComponent; colour:
   sound: { word: "Sound", Icon: AudioLines, colour: "bg-clip-audio" },
 };
 
-function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; project: Project; zoom: number; selection: string | null; onDrag: (item: Item, mode: DragMode, seconds: number) => void }) {
+function TrackRow({ track, project, zoom, selection, lifted, onDrag, onDrop }: { track: Track; project: Project; zoom: number; selection: string | null; lifted: { readonly id: string; readonly start: number } | null; onDrop: () => void; onDrag: (item: Item, mode: DragMode, seconds: number) => void }) {
   const { colour } = TRACK_LOOK[track.kind];
   const sorted = [...track.items].sort((a, b) => a.start - b.start);
   const aspectRatio = project.height > 0 ? project.width / project.height : 9 / 16;
@@ -203,15 +207,19 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
         return (
           <TimelineItem
             key={item.id}
-            start={item.start}
-            end={endOf(item)}
+            start={lifted?.id === item.id ? lifted.start : item.start}
+            end={(lifted?.id === item.id ? lifted.start : item.start) + item.duration}
+            lifted={lifted?.id === item.id}
             zoom={zoom}
             label={audio ? `${audio.word}: ${rawLabel}` : talks ? `${sceneTitle}, someone talks` : sceneTitle}
             selected={item.id === selection}
             className={audio?.colour ?? colour}
             onSelect={() => useStudio.getState().select(item.id)}
             onDrag={(mode, seconds) => onDrag(item, mode, seconds)}
-            onDragEnd={() => useStudio.getState().endDrag()}
+            onDragEnd={() => {
+              onDrop();
+              useStudio.getState().endDrag();
+            }}
           >
             {item.kind === "video" ? (
               <>
@@ -244,7 +252,7 @@ function TrackRow({ track, project, zoom, selection, onDrag }: { track: Track; p
           </TimelineItem>
         );
       })}
-      {track.kind === "video" ? <TransitionJoints items={sorted} zoom={zoom} /> : null}
+      {track.kind === "video" && lifted === null ? <TransitionJoints items={sorted} zoom={zoom} /> : null}
     </div>
   );
 }

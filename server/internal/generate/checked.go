@@ -17,7 +17,7 @@ const (
 	// placeIsReal and realFootage hold whatever the person writes for the
 	// camera: a home is shown as it is, and skin is never smoothed.
 	placeIsReal = "The camera stays inside what the picture already shows. The place stays as it is, in its own light, with nobody in view."
-	realFootage = "Ordinary phone footage, natural unretouched skin."
+	realFootage = "Ordinary phone footage, natural unretouched skin, matte with pores."
 	// checkedPersonFraming replaces the fixed distance: the photo says who the
 	// person is, and the shot, which follows the reference video, says how they
 	// are filmed. Chest up is close enough for lips to be read.
@@ -61,9 +61,10 @@ const (
 	// placeOpening keeps a room with nobody in it inside what its photo shows,
 	// without starting on the photo as it was taken.
 	placeOpening = "The clip opens already moving, close on one part of the place, not on the whole photo."
-	// roomSound gives the clip the quiet sound of a real room. Without a sound
+	// roomSound gives the clip the quiet sound of the place it shows, a home,
+	// a shop or an office. Without a sound
 	// line the room comes back dead silent, which gives the clip away.
-	roomSound = "<quiet room tone of a lived-in home, soft sounds of movement>"
+	roomSound = "<quiet natural sound of this place, soft movement>"
 
 	realOnly = "Subtitle-free, no written words, logos, watermarks or background music, and nothing that is not in the images or the shot."
 )

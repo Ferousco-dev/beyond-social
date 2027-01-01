@@ -69,8 +69,8 @@ export function PostRow({ post }: { readonly post: ScheduledPost }): ReactNode {
   if (shown.cancelled) return null;
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 p-4">
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 sm:flex-1">
         <p className="text-sm font-medium text-ink">
           {PLATFORM[post.platform]}
           <span className={cn("ml-2 text-xs font-normal", status.tone)}>{status.label}</span>

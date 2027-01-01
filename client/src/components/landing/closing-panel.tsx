@@ -55,7 +55,7 @@ export function ClosingPanel(): ReactNode {
 
       <footer className="mt-16 px-2 pb-2 sm:mt-20 sm:px-3 sm:pb-3">
         <div className="bs-footer relative isolate overflow-hidden rounded-[28px] text-white">
-          <div className="relative mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-6 pb-10 pt-12 sm:px-10 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
+          <div className="relative mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-6 pb-10 pt-12 sm:px-10 lg:grid-cols-[1.4fr_repeat(5,1fr)]">
             <div className="col-span-2 flex flex-col items-start lg:col-span-1">
               <Link href="/" aria-label="Beyond Social home" className="inline-flex items-center rounded-full bg-white px-4 py-2 text-[#011a57] pointer-coarse:min-h-11">
                 <Logo />

@@ -1,3 +1,5 @@
+import { INDUSTRIES, industryPath, type Industry } from "../marketing/industries.ts";
+
 /** How the product is described to search engines and link previews, in one place. */
 export const SITE_NAME = "Beyond Social";
 export const SITE_TITLE = "Beyond Social: AI short video maker for TikTok and Instagram";
@@ -8,6 +10,7 @@ export const SITE_DESCRIPTION =
 export const PUBLIC_PAGES: readonly { path: string; changeFrequency: "daily" | "weekly" | "monthly" | "yearly"; priority: number }[] = [
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.9 },
+  ...INDUSTRIES.map(({ slug }) => ({ path: industryPath(slug), changeFrequency: "monthly" as const, priority: 0.9 })),
   { path: "/blog", changeFrequency: "weekly", priority: 0.8 },
   { path: "/help", changeFrequency: "monthly", priority: 0.6 },
   { path: "/docs", changeFrequency: "monthly", priority: 0.6 },
@@ -22,6 +25,7 @@ export const PUBLIC_PAGES: readonly { path: string; changeFrequency: "daily" | "
  * and not as a copy of the homepage.
  */
 export const PAGE_META: Readonly<Record<string, { readonly title: string; readonly description: string }>> = {
+  ...Object.fromEntries(INDUSTRIES.map(({ slug, meta }) => [industryPath(slug), meta])),
   "/pricing": {
     title: "Pricing",
     description: "Start free with credits to try everything. Paid plans in Singapore dollars, by card or PayNow. See how many videos each plan makes.",
@@ -80,6 +84,31 @@ export const PRIVATE_PATHS: readonly string[] = [
   "/blog/preview",
 ];
 
+/** The questions on a page, in the form search engines read. */
+function faqData(faq: readonly { question: string; answer: string }[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })),
+  };
+}
+
+/** What search engines are told about a page for one kind of business: where it sits on the site, and its questions. */
+export function industryStructuredData(siteUrl: string, industry: Industry): readonly Record<string, unknown>[] {
+  const url = siteUrl.replace(/\/$/u, "");
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: SITE_NAME, item: url },
+        { "@type": "ListItem", position: 2, name: industry.name, item: `${url}${industryPath(industry.slug)}` },
+      ],
+    },
+    faqData(industry.faq),
+  ];
+}
+
 /** What Google is told the product is: the company, the app and the common questions. */
 export function homeStructuredData(siteUrl: string, faq: readonly { question: string; answer: string }[]): readonly Record<string, unknown>[] {
   const url = siteUrl.replace(/\/$/u, "");
@@ -101,14 +130,6 @@ export function homeStructuredData(siteUrl: string, faq: readonly { question: st
       description: SITE_DESCRIPTION,
       offers: { "@type": "Offer", price: "0", priceCurrency: "SGD", description: "Start free" },
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: faq.map((item) => ({
-        "@type": "Question",
-        name: item.question,
-        acceptedAnswer: { "@type": "Answer", text: item.answer },
-      })),
-    },
+    faqData(faq),
   ];
 }

@@ -1,16 +1,19 @@
 import { z } from "zod";
 
-import { addItem, deleteItem, moveItem, setSpeed, splitItem, trimItem, updateItem } from "./ops.ts";
+import { DEFAULT_MUSIC_VOLUME, currentMusic, setBackgroundMusic } from "./music.ts";
+import { addItem, setTransition, splitItem, updateItem } from "./ops.ts";
+import { songNamed, songSrc } from "./ready-music.ts";
+import { closeGaps, cutOut, duplicateClip, moveClip, placeScene, removeClip, scenesOf, speedClip, trimClip } from "./scenes.ts";
 import { locate } from "./find.ts";
 import { colourWords } from "./key-words.ts";
 import { MAX_SCENE_SECONDS, MIN_SCENE_SECONDS, secondsToSay } from "./scene-words.ts";
-import { CAPTION_PRESETS, type CaptionPreset, type Project, type Result } from "./types.ts";
+import { CAPTION_PRESETS, TRANSITIONS, type CaptionPreset, type Project, type Result } from "./types.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** What the server sends back. Fields an operation does not use arrive as 0 or empty. */
 export const operationSchema = z.object({
-  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed", "remake_scene", "set_caption_preset", "emphasize_words"]),
+  op: z.enum(["add_text", "update_text", "delete_item", "split_item", "trim_item", "move_item", "set_volume", "seek", "set_caption_style", "watch_clip", "next_scene", "set_speed", "remake_scene", "set_caption_preset", "emphasize_words", "move_scene", "cut_out", "duplicate_item", "close_gaps", "set_transition", "make_captions", "add_music"]),
   item_id: z.string(),
   text: z.string(),
   at: z.number(),
@@ -45,6 +48,7 @@ export interface SceneRequest {
 /** Things the assistant asked for that are not edits: they need the server and, for a new scene, the user's say-so. */
 export type Request =
   | { readonly kind: "watch"; readonly itemId: string }
+  | { readonly kind: "captions" }
   | ({ readonly kind: "scene" } & SceneRequest);
 
 export interface Applied {
@@ -70,13 +74,13 @@ function applyOne(project: Project, op: Operation, newId: () => string): Result<
     case "update_text":
       return updateItem(project, op.item_id, { text: op.text });
     case "delete_item":
-      return deleteItem(project, op.item_id);
+      return removeClip(project, op.item_id);
     case "split_item":
       return splitItem(project, op.item_id, op.at, newId());
     case "trim_item":
-      return op.edge === "start" || op.edge === "end" ? trimItem(project, op.item_id, op.edge, op.at) : { ok: false, error: "Trim needs the start or the end." };
+      return op.edge === "start" || op.edge === "end" ? trimClip(project, op.item_id, op.edge, op.at) : { ok: false, error: "Trim needs the start or the end." };
     case "move_item":
-      return moveItem(project, op.item_id, op.start);
+      return moveClip(project, op.item_id, op.start);
     case "set_volume":
       return updateItem(project, op.item_id, { volume: Math.min(1, op.volume) });
     case "seek":
@@ -86,7 +90,26 @@ function applyOne(project: Project, op: Operation, newId: () => string): Result<
       return found && found.item.kind === "video" ? { request: { kind: "watch", itemId: op.item_id } } : { ok: false, error: "That is not a clip I can watch." };
     }
     case "set_speed":
-      return setSpeed(project, op.item_id, op.speed);
+      return speedClip(project, op.item_id, op.speed);
+    case "move_scene":
+      return placeScene(project, op.item_id, Math.round(op.at) - 1);
+    case "cut_out":
+      return cutOut(project, Math.max(0, op.start), Math.max(0, op.start) + op.duration, newId);
+    case "duplicate_item":
+      return duplicateClip(project, op.item_id, newId);
+    case "close_gaps":
+      return closeGaps(project);
+    case "set_transition":
+      return joinWith(project, op.item_id, op.text.trim().toLowerCase(), op.duration);
+    case "make_captions":
+      return { request: { kind: "captions" } };
+    case "add_music": {
+      const song = songNamed(op.text);
+      if (!song) return { ok: false, error: "That song is not one of the ready-made ones." };
+      if (scenesOf(project).length === 0) return { ok: false, error: "Add a clip first, so the music has a video to sit under." };
+      const volume = op.volume > 0 ? Math.min(1, op.volume) : (currentMusic(project)?.volume ?? DEFAULT_MUSIC_VOLUME);
+      return setBackgroundMusic(project, { src: songSrc(song), seconds: song.seconds, volume }, newId);
+    }
     case "next_scene": {
       const asked = Math.round(op.duration);
       if (!op.text.trim() || asked > MAX_SCENE_SECONDS || (asked < MIN_SCENE_SECONDS && op.says.trim() === "")) return { ok: false, error: "A new scene needs a description and 3 to 15 seconds." };
@@ -145,6 +168,22 @@ export function applyOperations(start: Project, operations: readonly Operation[]
     } else failures.push(result.error);
   }
   return { project, seek, applied, requests, failures };
+}
+
+const TRANSITION_SECONDS = 0.5;
+
+/** Sets how one scene comes in, or every scene after the first when no id is given. "none" takes it off. */
+function joinWith(project: Project, itemId: string, name: string, seconds: number): Result<Project> {
+  const type = TRANSITIONS.find((candidate) => candidate === name);
+  if (!type && name !== "none") return { ok: false, error: "That transition does not exist." };
+  const ids = itemId ? [itemId] : scenesOf(project).slice(1).map((scene) => scene.id);
+  if (ids.length === 0) return { ok: false, error: "A transition needs two scenes to sit between." };
+  let next: Result<Project> = { ok: true, value: project };
+  for (const id of ids) {
+    if (!next.ok) return next;
+    next = setTransition(next.value, id, type ? { type, duration: seconds > 0 ? Math.min(3, Math.max(0.1, seconds)) : TRANSITION_SECONDS } : null);
+  }
+  return next;
 }
 
 function isPreset(value: string): value is CaptionPreset {

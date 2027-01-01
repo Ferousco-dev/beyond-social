@@ -1,10 +1,11 @@
 "use client";
 
-import { Columns3, Loader2, Magnet, Redo2, Scissors, Trash2, Undo2, ZoomIn, ZoomOut } from "@/components/icons";
+import { Columns3, Copy, Loader2, Magnet, Redo2, Scissors, Trash2, Undo2, ZoomIn, ZoomOut } from "@/components/icons";
 import { type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { gapsIn } from "../../core/scenes.ts";
 import { STUDIO_ZOOM } from "../../config";
 import { selectProject, useStudio } from "../../store/editor-store";
 import { useTimelineActions } from "../../hooks/use-timeline-actions";
@@ -37,7 +38,7 @@ export function TimelineToolbar() {
   const canRedo = useStudio((s) => s.history.future.length > 0);
   const hasVideo = project.tracks.some((t) => t.kind === "video" && t.items.length > 0);
   const { undo, redo, zoomBy, setZoom, toggleSnapping } = useStudio.getState();
-  const { split, remove, splitScenes, detectingScenes } = useTimelineActions();
+  const { split, remove, duplicate, joinScenes, splitScenes, detectingScenes } = useTimelineActions();
 
   return (
     <div className="flex h-10 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
@@ -57,9 +58,15 @@ export function TimelineToolbar() {
           {detectingScenes ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Columns3 className="size-3.5" aria-hidden />}
           <span className="hidden sm:inline">{detectingScenes ? "Detecting…" : "Split scenes"}</span>
         </button>
-        <ToolButton label="Delete (Backspace)" disabled={!selection} onClick={() => remove(false)}><Trash2 /></ToolButton>
+        <ToolButton label="Duplicate" disabled={!selection} onClick={duplicate}><Copy /></ToolButton>
+        <ToolButton label="Delete (Backspace)" disabled={!selection} onClick={() => remove()}><Trash2 /></ToolButton>
         <span className="mx-1 h-4 w-px bg-hairline" />
         <ToolButton label="Snap to edges" active={snapping} onClick={toggleSnapping}><Magnet /></ToolButton>
+        {gapsIn(project).length > 0 ? (
+          <button type="button" onClick={joinScenes} className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-primary">
+            Close gaps
+          </button>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <ToolButton label="Zoom out" onClick={() => zoomBy(1 / STUDIO_ZOOM.STEP)}><ZoomOut /></ToolButton>

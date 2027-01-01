@@ -32,6 +32,11 @@ type Scene struct {
 	// ahead of her" or "slow push in to the island". Empty on results stored
 	// before it was asked for.
 	Camera string `json:"camera,omitempty"`
+	// FilmIt is the same shot as one order to whoever films the new video: how
+	// far, how high, which way it tilts and how it moves, with nothing in it
+	// that belongs to this person or place. Empty on results stored before it
+	// was asked for.
+	FilmIt string `json:"film_it,omitempty"`
 	// Presenter is what the person on camera does: where they stand, how they
 	// move, where they look and what their hands do.
 	Presenter string `json:"presenter,omitempty"`
@@ -76,6 +81,7 @@ Scenes: start a new scene at every cut and at every clear change of camera move 
 - visual: what is on screen, the room or place, the light and what stands out.
 - shot: the framing and angle, for example "medium shot, waist up, eye level" or "wide shot, full body, slightly low angle".
 - camera: how the camera moves, for example "handheld, walking backwards ahead of her", "static on a tripod", "slow push in towards the island", "pans left to the window". Say "static" when it does not move.
+- film_it: one or two plain sentences, 40 words at most, telling a camera operator how to film this exact shot again with another person in another place. In this order: how far away the camera is and how much of the person or room is in view; how high it is held and whether it looks up, down or level; whether it is in front, to the side or behind; how it moves, which way and how fast, or that it stays still; and whether it is smooth or shakes by hand. Judge the height and tilt from the picture itself, such as the line of the eyes, the ceiling or the floor, and never write "eye level" unless it is. Say "them" for the person, and never name a thing, a room or a person from this video. Leave out who holds the camera.
 - presenter: what the person on camera does: where they stand in the frame, whether they walk, where they look (at the lens or away), and what their hands do, such as pointing at a feature or opening a door. Empty when nobody is on camera.
 - action: what happens in the scene, in one line.
 - says: the words heard in this scene, word for word. Empty when nothing is said.
@@ -112,11 +118,12 @@ func schema() *genai.Schema {
 						"on_screen_text": text,
 						"shot":           text,
 						"camera":         text,
+						"film_it":        text,
 						"presenter":      text,
 						"says":           text,
 						"transition":     text,
 					},
-					Required: []string{"start_seconds", "end_seconds", "visual", "shot", "camera", "presenter", "action", "says", "on_screen_text", "transition"},
+					Required: []string{"start_seconds", "end_seconds", "visual", "shot", "camera", "film_it", "presenter", "action", "says", "on_screen_text", "transition"},
 				},
 			},
 			"voiceover":       text,
@@ -166,7 +173,7 @@ func Decode(data []byte) (Result, error) {
 		if s.StartSeconds < 0 || s.EndSeconds < s.StartSeconds {
 			return Result{}, errors.New("analysis: a scene has an impossible time range")
 		}
-		fields = append(fields, &s.Visual, &s.Action, &s.OnScreenText, &s.Shot, &s.Camera, &s.Presenter, &s.Says, &s.Transition)
+		fields = append(fields, &s.Visual, &s.Action, &s.OnScreenText, &s.Shot, &s.Camera, &s.FilmIt, &s.Presenter, &s.Says, &s.Transition)
 	}
 	for _, f := range fields {
 		*f = clip(strings.TrimSpace(*f), maxLongField)

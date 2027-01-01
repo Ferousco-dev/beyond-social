@@ -52,7 +52,7 @@ function Joint({ item, left }: { item: Item; left: number }) {
           aria-label={current ? `${NAMES[current.type]} transition, change it` : "Add a transition"}
           onPointerDown={(event) => event.stopPropagation()}
           className={cn(
-            "absolute top-1/2 z-20 inline-flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+            "absolute bottom-0.5 z-20 inline-flex size-5 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
             current ? "border-primary bg-primary text-primary-foreground" : "border-hairline bg-paper text-ink-soft hover:text-ink",
           )}
           style={{ left }}

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Clock } from "@/components/icons";
+import { takeFocus } from "@/lib/hooks/take-focus";
 import { cn } from "@/lib/utils";
 
 import { LENGTH_STOPS, lengthText, LONGEST, stopFor } from "../start-video";
@@ -77,7 +78,7 @@ export function LengthDial({
         {text}
       </button>
       {open ? (
-        <div tabIndex={-1} className="absolute right-0 top-full z-30 mt-5 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-[28px] border border-hairline bg-paper p-3 shadow-card outline-none animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none">
+        <div ref={takeFocus} tabIndex={-1} className="absolute right-0 top-full z-30 mt-5 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-[28px] border border-hairline bg-paper p-3 shadow-card outline-none animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none">
           <div className="flex items-baseline justify-between px-2.5 pb-3 pt-1.5 text-[15px]" aria-hidden>
             <span className="text-ink-soft">Length</span>
             <span className={cn("font-semibold text-ink", full && "bs-full-text")}>{text}</span>

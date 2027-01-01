@@ -20,6 +20,8 @@ export interface DraftPart {
   readonly inRoom?: boolean;
   /** Who films the reference this part copies: the person there, or someone else. */
   readonly filmedLike?: "self" | "reference";
+  /** How the reference films this part: how far, how high and how it moves. Used until the person types a camera of their own or picks who films. */
+  readonly likeCamera?: string;
   /** How this part is filmed and how the person talks in it, in the words the person typed. Absent keeps ours. */
   readonly camera?: string;
   readonly manner?: string;

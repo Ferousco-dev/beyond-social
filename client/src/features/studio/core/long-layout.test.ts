@@ -118,3 +118,16 @@ test("a spoken clip gets captions from the script once, when it lands, and never
   assert.ok(again.ok);
   assert.equal(captions(again.value).length, 0, "captions the person removed stay removed");
 });
+
+test("a part set back in its slot takes its captions with it", () => {
+  const newId = ids();
+  const slot = (src: string, start: number) => ({ src, name: src, kind: "video" as const, start, duration: 4, volume: 1 });
+  const placed = arrangeParts(emptyProject(), [slot("media:a", 4), slot("media:b", 0)], newId);
+  assert.ok(placed.ok);
+  const captioned = captionArrivals(emptyProject(), placed.value, [{ src: "media:a", says: "Kitchen", start: 4, duration: 4 }, { src: "media:b", says: "Garden", start: 0, duration: 4 }], newId);
+  assert.ok(captioned.ok);
+  const back = arrangeParts(captioned.value, [slot("media:a", 0), slot("media:b", 4)], newId);
+  assert.ok(back.ok);
+  const said = back.value.tracks.flatMap((t) => t.items).flatMap((i) => (i.kind === "caption" ? [[i.text, Math.floor(i.start / 4)]] : []));
+  assert.deepEqual(said, [["Kitchen", 0], ["Garden", 1]]);
+});

@@ -5,7 +5,21 @@ Stack (confirmed): Next.js + TypeScript frontend, Go backend, Supabase Postgres,
 Supabase Storage, Go worker pools, Stripe billing with card and PayNow (Singapore).
 Chat-first creation is retired; structured forms are the interface.
 
-## Client comments 2, one at a time, started 30 Dec 2026 (not live)
+## Client's OVERALL list, started 1 Jan 2027 (live 1 Jan 2027)
+
+- Done: editor. Deleting, shortening or moving a scene closes the gap and takes its words along; scenes are reordered by dragging, lengthened, copied and cut by time. The chat can also reorder, cut out, copy, close gaps, add fades, captions and ready music (RULE UI-41, UI-42).
+- Done: editor review fixes. An edit could save a scene a hair before zero, which dropped it on reopening. The speed slider cut voices at every step. Captions now stay on their own voice.
+- Done: the reference video's camera. Each shot is now read as one plain order (distance, height, tilt, movement) and sent as the clip's camera. Before, our own "eye level, chest up" was sent beside it. The script page shows it, with "Like the video" to go back to it (RULE VIDEO-85).
+- Done: realism without cost. AI clips get slightly quieter colour with the grain, skin is asked for matte with pores, and the sound is of the place shown, not always a home (RULE VIDEO-86).
+- Done: a page each for property agents and corporate gifts, linked from the footer and listed for search engines; the pricing page has a main heading (RULE SEO-1). Discover search and Schedule rows no longer squeeze on a phone.
+- Done: pricing proposal in `docs/client-comments-dec-2026/pricing-jan-2027.md`. No price was changed.
+- Done: a tester who knew nothing of the work followed the client's PDF on practice data. Fixed from it: opening a video no longer saves it again and loses its tick, the homepage video no longer shows a price on captions, the credit history says what credits were spent on, "1 video" reads right, the message when an example cannot play can be read, and the cookie notice no longer covers buttons in the app.
+- Found, not fixed: no homepage picture has a person walking through a home since the user's face was taken out; planning a week for a second industry replaces the first; the editor chat keeps its 2 credits when none of its changes could be made.
+- The website and the server must go out together: the chat's new edits and the camera reading need both.
+- Not checked: a real video from a real reference with the new camera words (it costs credits), the real chat AI choosing the new edits, dragging scenes on a real phone.
+- Next: one paid test clip on the owner's word, the client's answer on pricing, a real domain for search.
+
+## Client comments 2, one at a time, started 30 Dec 2026 (live 1 Jan 2027)
 
 - Source: the client's PDF "Beyond Social comments 2": 7 homepage, 13 dashboard, 2 assets page, and overall notes.
 - Done: homepage 1, a moving strip of the businesses we suit, under "Free to try. No card needed" (RULE UI-31).
@@ -40,7 +54,7 @@ Chat-first creation is retired; structured forms are the interface.
 - Done: Discover finds videos for the person's business. The business was never sent with the search, and one shared word was enough to be shown, so "cup" brought back the Cup Song. Now a typed business is searched with, and each result's caption is checked before it is shown (RULE UI-40). If the check is down, the words in the captions decide.
 - Checked with one real TikTok search ("cup", corporate gifting, 31 Dec): 24 of 30 kept, none of them songs, and the check took 2.5 seconds. Videos that name the business now come first. Not checked for real: Instagram and YouTube.
 - Done: "Make this" on a week idea also puts the card's video in the box as the reference. The X takes it out. Tried on practice data, desktop and phone. Not checked: a real video made this way, since that costs credits.
-- Next: owner review of the Assets page, then the OVERALL list: SEO and phones, reading the reference video, realism, pricing.
+- Next: the OVERALL list, above.
 
 ## "Make it shorter" shortens the video, 30 Dec 2026 (live)
 

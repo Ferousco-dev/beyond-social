@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 
 import { Plus } from "@/components/icons";
-import { LANDING_FAQ } from "@/lib/marketing/landing";
+import { type FaqItem, LANDING_FAQ } from "@/lib/marketing/landing";
 
 import { WHATSAPP_URL } from "./whatsapp-button";
 
@@ -10,7 +10,7 @@ import { WHATSAPP_URL } from "./whatsapp-button";
  * native `details`, so it works without JavaScript and every answer is in the
  * page for search engines; the same items feed the FAQ schema on the homepage.
  */
-export function LandingFaq(): ReactNode {
+export function LandingFaq({ items = LANDING_FAQ }: { readonly items?: readonly FaqItem[] }): ReactNode {
   return (
     <section id="faq" aria-labelledby="faq-title" className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pt-28 sm:pt-36">
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
@@ -28,7 +28,7 @@ export function LandingFaq(): ReactNode {
         </div>
 
         <div className="flex flex-col gap-2.5">
-          {LANDING_FAQ.map((item, index) => (
+          {items.map((item, index) => (
             <details key={item.question} open={index === 0} className="home-card group px-5 transition-shadow open:shadow-[0_18px_40px_-22px_rgb(1_26_87/0.35)] sm:px-6">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-[15.5px] font-bold tracking-[-0.01em] text-(--bs-title) [&::-webkit-details-marker]:hidden">
                 <h3>{item.question}</h3>

@@ -1,5 +1,6 @@
 import { endOf } from "../core/find.ts";
 import { addAsset, addItem, deleteItem } from "../core/ops.ts";
+import { trimClip } from "../core/scenes.ts";
 import { useStudio } from "../store/editor-store";
 import { makeId } from "./format";
 import { mediaRef } from "./media-ref";
@@ -32,7 +33,9 @@ export function placeGeneratedVideo(mediaId: string, seconds: number, name: stri
   const error = store.edit((p) => {
     const withAsset = addAsset(p, { src, name, kind: "video", duration: seconds, ai: true, ...(speech === undefined ? {} : { speech }) });
     if (!withAsset.ok) return withAsset;
-    const cleared = old ? deleteItem(withAsset.value, old.id) : withAsset;
+    const fitted = old && length < old.duration ? trimClip(withAsset.value, old.id, "end", old.start + length) : withAsset;
+    if (!fitted.ok) return fitted;
+    const cleared = old ? deleteItem(fitted.value, old.id) : withAsset;
     return cleared.ok
       ? addItem(cleared.value, track?.id ?? "video", { kind: "video", id: clipId, start, duration: length, src, trimIn: 0, sourceDuration: seconds, volume })
       : cleared;

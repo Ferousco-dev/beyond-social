@@ -3,12 +3,12 @@ import { test } from "node:test";
 
 import { onScreenOf } from "../generate-form/review-plan.ts";
 import { linesFrom, swapPicture } from "./lines.ts";
-import { filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, startWithin, vibeOf, filmedLikeOf } from "./copy-reference.ts";
+import { angleFor, filmedLike, inRooms, lengthOf, onCamera, orderedLike, piecesOf, shapeOf, startWithin, vibeOf, filmedLikeOf } from "./copy-reference.ts";
 
 const copied = { mediaId: "ref", seconds: 40, scenes: [{ start: 0, end: 9, moves: "Walks in", presenter: "Points left" }, { start: 9, end: 31, moves: "Slow pan", presenter: "Points left" }, { start: 31, end: 40, moves: "Pulls back", presenter: "Points left" }] };
 
 test("each line copies the scene at the same point in the reference, from where that scene starts", () => {
-  assert.deepEqual(piecesOf(copied, [5, 10, 5]), [{ from: 0, moves: "Walks in", presenter: "Points left" }, { from: 9, moves: "Slow pan", presenter: "Points left" }, { from: 31, moves: "Pulls back", presenter: "Points left" }]);
+  assert.deepEqual(piecesOf(copied, [5, 10, 5]), [{ from: 0, moves: "Walks in", presenter: "Points left", filmIt: "" }, { from: 9, moves: "Slow pan", presenter: "Points left", filmIt: "" }, { from: 31, moves: "Pulls back", presenter: "Points left", filmIt: "" }]);
 });
 
 test("a piece never runs past the end of the reference, and a short one starts at its beginning", () => {
@@ -98,4 +98,13 @@ test("a reference filmed by someone else is never taken for a selfie, even one w
   assert.equal(filmedLikeOf({ filmedBy: "", cameraStyle: "handheld", scenes: [{ ...scene, shot: "close selfie" }] }), "self");
   assert.equal(filmedLikeOf({ filmedBy: "self", cameraStyle: "", scenes: [scene] }), "self");
   assert.equal(filmedLikeOf({ filmedBy: "", cameraStyle: "", scenes: [{ ...scene, presenter: "" }] }), undefined);
+});
+
+test("a line is filmed from the angle the reference uses there, and never with one meant for a person on a place alone", () => {
+  const low = "From one metre away, held at knee height and looking up at them, walking backwards slowly.";
+  const [walks, room] = piecesOf({ seconds: 10, scenes: [{ start: 0, end: 5, moves: "", presenter: "Walks in", filmIt: low }, { start: 5, end: 10, moves: "", presenter: "", filmIt: "Held high in the corner, looking down, still." }] }, [5, 5]);
+  assert.equal(angleFor(walks, true), low);
+  assert.equal(angleFor(walks, false), "");
+  assert.match(angleFor(room, false), /looking down/u);
+  assert.equal(angleFor(undefined, true), "");
 });

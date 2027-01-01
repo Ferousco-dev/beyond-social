@@ -5,8 +5,8 @@ import { commit, createHistory, redo, replacePresent, undo, type History } from 
 import { projectDuration, timelineEnd } from "../core/find.ts";
 import { fitToFootage } from "../core/footage.ts";
 import { type Project, type Result } from "../core/types.ts";
-import { STUDIO_ZOOM } from "../config";
-import { clamp } from "../lib/format";
+import { STUDIO_ZOOM } from "../config.ts";
+import { clamp } from "../lib/format.ts";
 
 export type ToolTab = "media" | "captions" | "text" | "images" | "music" | "voice";
 export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
@@ -52,6 +52,9 @@ interface StudioState {
   zoom: number;
   snapping: boolean;
   tool: ToolTab;
+  /** The person is talking to the assistant, so picking a clip leaves the chat open. */
+  chatting: boolean;
+  startChat: () => void;
 
   load: (id: string, title: string, version: number, project: Project) => void;
   /** Applies an edit as one undo step. Returns the reason it failed, or null. */
@@ -116,11 +119,13 @@ export const useStudio = create<StudioState>((set, get) => ({
   zoom: STUDIO_ZOOM.DEFAULT,
   snapping: true,
   tool: "media",
+  chatting: false,
+  startChat: () => set({ chatting: true }),
 
   load: (id, title, version, project) =>
     set({
       projectId: id, title, version, history: createHistory(project), saved: project, saveStatus: "saved", clipNotes: {},
-      gestureBase: null, lastEdit: null, selection: null, typingOn: null, currentTime: 0, playing: false, stranded: null,
+      gestureBase: null, lastEdit: null, selection: null, typingOn: null, currentTime: 0, playing: false, stranded: null, chatting: false,
     }),
 
   edit: (edit, key) => {
@@ -130,6 +135,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       set({ notice: result.error });
       return result.error;
     }
+    if (gestureBase === null && result.value === history.present) return null;
     const now = Date.now();
     const merge = key !== undefined && lastEdit?.key === key && now - lastEdit.at < COALESCE_MS;
     set({

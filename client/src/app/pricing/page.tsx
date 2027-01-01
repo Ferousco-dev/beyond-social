@@ -20,7 +20,7 @@ export default function PricingPage(): ReactNode {
       <main id="main">
         {/* Offset for the fixed header, which the landing page gets from its hero. */}
         <div className="pt-24 sm:pt-28">
-          <LandingPricing />
+          <LandingPricing title="h1" />
         </div>
         <LandingFaq />
       </main>

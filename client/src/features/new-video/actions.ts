@@ -21,6 +21,8 @@ export interface AnalysedScene {
   readonly end?: number;
   readonly shot: string;
   readonly camera: string;
+  /** The shot as an order to whoever films the new one. Empty on analyses made before it was asked for. */
+  readonly filmIt?: string;
   readonly presenter: string;
   readonly says: string;
   readonly transition: string;
@@ -72,11 +74,12 @@ const analysisContentSchema = z.object({
           end_seconds: z.number().min(0).optional().catch(undefined),
           shot: z.string().catch("").default(""),
           camera: z.string().catch("").default(""),
+          film_it: z.string().catch("").default(""),
           presenter: z.string().catch("").default(""),
           says: z.string().catch("").default(""),
           transition: z.string().catch("").default(""),
         })
-        .catch({ visual: "", action: "", shot: "", camera: "", presenter: "", says: "", transition: "" }),
+        .catch({ visual: "", action: "", shot: "", camera: "", film_it: "", presenter: "", says: "", transition: "" }),
     )
     .catch([]),
   speakers: z.number().int().min(0).catch(0).default(0),
@@ -110,6 +113,7 @@ function toContent(raw: z.infer<typeof analysisContentSchema>, referenceMediaId:
       action: scene.action,
       shot: scene.shot,
       camera: scene.camera,
+      filmIt: scene.film_it,
       presenter: scene.presenter,
       says: scene.says,
       transition: scene.transition,

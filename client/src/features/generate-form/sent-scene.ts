@@ -77,9 +77,14 @@ function filmedIn(values: CheckedValues, line: DraftPart): Pick<LongPart, "filme
   return filmedBy && onScreenOf(line, values.personMediaId) === "person" ? { filmedBy } : {};
 }
 
-/** The person's own words for the camera, and for how they talk where they are seen. */
+/**
+ * How the line is filmed: the person's own words, or else the reference's own
+ * angle, so ours never pulls a low or wide shot back to eye level. Picking who
+ * films gives up the reference's angle where that person is seen.
+ */
 function inTheirWords(values: CheckedValues, line: DraftPart): Pick<LongPart, "camera" | "manner"> {
-  const camera = line.camera?.trim();
+  const picked = filmedByOf(values.camera) !== undefined && onScreenOf(line, values.personMediaId) === "person";
+  const camera = line.camera?.trim() || (picked ? "" : line.likeCamera?.trim());
   const manner = line.manner?.trim();
   return { ...(camera ? { camera } : {}), ...(manner && onScreenOf(line, values.personMediaId) === "person" ? { manner } : {}) };
 }

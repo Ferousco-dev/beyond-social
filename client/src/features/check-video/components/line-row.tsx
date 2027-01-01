@@ -43,7 +43,7 @@ export function LineRow({
   adjusting,
   onSays,
   onShows,
-  onWay,
+  onWay, likeVideo,
   onEveryLine,
   onDone,
   onSwap,
@@ -69,6 +69,8 @@ export function LineRow({
   /** Null when the line is the person's own video, which plays as it was filmed. */
   onShows: ((shows: string) => void) | null;
   onWay: (way: Ways) => void;
+  /** The reference video is filmed a way of its own here, which this line follows until another is picked. */
+  likeVideo: boolean;
   /** Null when no other line shows the same kind of thing. */
   onEveryLine: (() => void) | null;
   /** Typing on this line has finished. Going from its words to its shot is still typing. */
@@ -195,7 +197,7 @@ export function LineRow({
         ) : null}
       </div>
       </div>
-      {sent && open ? <SentPanel id={panel} scene={sent} assets={assets} own={[shotOf(line), line.says, line.camera ?? "", line.manner ?? ""]} ways={line} disabled={locked} onWay={onWay} onEveryLine={onEveryLine} number={number} /> : null}
+      {sent && open ? <SentPanel id={panel} scene={sent} assets={assets} own={[shotOf(line), line.says, line.camera ?? "", line.manner ?? ""]} ways={line} likeVideo={likeVideo} disabled={locked} onWay={onWay} onEveryLine={onEveryLine} number={number} /> : null}
     </li>
   );
 }

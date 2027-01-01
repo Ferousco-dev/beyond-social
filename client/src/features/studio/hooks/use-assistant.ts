@@ -22,6 +22,7 @@ import { type SceneLook } from "../core/scene-person.ts";
 import { type Project } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { mediaId, resolveSrc } from "../lib/media-ref";
+import { captionWholeVideo } from "../lib/caption-video";
 import { placeGeneratedVideo } from "../lib/place-generated";
 import { onSayThis } from "../lib/say-this-bus";
 import { useStudio } from "../store/editor-store";
@@ -189,8 +190,13 @@ export function useAssistant(): Assistant {
   );
 
   const handle = useCallback(
-    async (request: Request): Promise<void> => (request.kind === "watch" ? askToWatch(request.itemId) : propose(request)),
-    [askToWatch, propose],
+    async (request: Request, wanted: () => boolean): Promise<void> => {
+      if (request.kind === "watch") return askToWatch(request.itemId);
+      if (request.kind === "scene") return propose(request);
+      const made = await captionWholeVideo(useStudio.getState().history.present, () => undefined, wanted);
+      if (made.kind === "done" || made.kind === "failed") add({ role: "assistant", content: made.message });
+    },
+    [add, askToWatch, propose],
   );
 
   const send = useCallback(
@@ -200,6 +206,7 @@ export function useAssistant(): Assistant {
       setError(null);
       setErrorCode(undefined);
       setBusy(true);
+      useStudio.getState().startChat();
       const ticket = runs.start();
       const history = messages
         .filter((m) => m.content)
@@ -231,7 +238,7 @@ export function useAssistant(): Assistant {
       try {
         for (const request of applied.requests) {
           if (!runs.wanted(ticket)) return;
-          await handle(request);
+          await handle(request, () => runs.wanted(ticket));
         }
       } catch {
         if (runs.wanted(ticket)) setError("Something did not finish. Check your connection and try again.");

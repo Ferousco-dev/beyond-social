@@ -1,3 +1,4 @@
+import { INDUSTRIES, industryPath } from "./industries.ts";
 import type { FooterColumn, NavLink } from "./types.ts";
 
 /** The company behind Beyond Social. Its own site holds the About, Careers and Contact pages. */
@@ -22,6 +23,10 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: "Pricing", href: "/pricing" },
       { label: "FAQ", href: "/#faq" },
     ],
+  },
+  {
+    title: "Made for",
+    links: INDUSTRIES.map(({ name, slug }) => ({ label: name, href: industryPath(slug) })),
   },
   {
     title: "Company",

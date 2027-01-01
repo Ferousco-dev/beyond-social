@@ -1,4 +1,5 @@
 import { endOf, projectDuration } from "./find.ts";
+import { gapsIn, scenesOf } from "./scenes.ts";
 import { partBehind } from "./scene-person.ts";
 import { type Project } from "./types.ts";
 
@@ -21,11 +22,14 @@ export function describeProject(
   picked: string | null = null,
 ): string {
   const round = (n: number): number => Math.round(n * 100) / 100;
+  const places = new Map(scenesOf(project).map((scene, index) => [scene.id, index + 1]));
+  const gaps = gapsIn(project).map((gap) => ({ start: round(gap.from), end: round(gap.to) }));
   const items = project.tracks.flatMap((track) =>
     track.items.map((item) => ({
       id: item.id,
       kind: item.kind,
       track: track.id,
+      ...(places.has(item.id) ? { scene: places.get(item.id) } : {}),
       ...(item.id === picked ? { selected: true } : {}),
       start: round(item.start),
       end: round(endOf(item)),
@@ -40,6 +44,7 @@ export function describeProject(
     playhead: round(playhead),
     duration: round(projectDuration(project)),
     ...(selection ? { selection: { start: round(selection.start), end: round(selection.end) } } : {}),
+    ...(gaps.length > 0 ? { blackGaps: gaps } : {}),
     items: items.slice(0, 120),
   });
 }
