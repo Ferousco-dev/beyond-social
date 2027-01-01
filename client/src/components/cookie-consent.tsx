@@ -1,12 +1,14 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useClientValue } from "@/lib/hooks/use-client-value";
+import { cn } from "@/lib/utils";
 
 /**
- * First-visit cookie notice for the marketing site.
+ * First-visit cookie notice. In the app it sits at the top, since the bottom is where the buttons are.
  *
  * Reads and writes a plain localStorage flag rather than a cookie: nothing
  * about the notice itself needs to be readable server-side, and a cookie
@@ -27,6 +29,7 @@ function unanswered(): boolean {
 }
 
 export function CookieConsent(): React.ReactNode {
+  const inApp = /^\/(?:dashboard|editor)/u.test(usePathname());
   const needed = useClientValue(unanswered, false);
   const [dismissed, setDismissed] = useState(false);
   const visible = needed && !dismissed;
@@ -47,7 +50,7 @@ export function CookieConsent(): React.ReactNode {
     <div
       role="region"
       aria-label="Cookie notice"
-      className="fixed inset-x-0 bottom-0 z-50 px-4 pb-4 pb-safe sm:px-6"
+      className={cn("fixed inset-x-0 z-[70] px-4 sm:px-6", inApp ? "top-0 pt-4" : "bottom-0 pb-4 pb-safe")}
     >
       <div className="mx-auto flex max-w-2xl flex-col items-start gap-3 rounded-2xl border border-hairline bg-paper p-5 shadow-lg sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm leading-relaxed text-ink-soft">

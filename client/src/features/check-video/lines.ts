@@ -13,7 +13,7 @@ export interface CheckLine extends DraftPart {
 }
 
 /** A piece of the video before it has words. */
-export type Slot = Pick<CheckLine, "mediaId" | "seconds" | "trimIn" | "copyFrom" | "inRoom" | "filmedLike">;
+export type Slot = Pick<CheckLine, "mediaId" | "seconds" | "trimIn" | "copyFrom" | "inRoom" | "filmedLike" | "likeCamera">;
 
 /** The fewest lines a video keeps, so the last one cannot be taken away. */
 const MIN_LINES = 1;
@@ -80,7 +80,7 @@ export function swapPicture(lines: readonly CheckLine[], at: number, picture: { 
     const inRoom = !own && line.inRoom === true;
     const talk = own || inRoom;
     const sameKind = talk === (inRoom || picture.wasPerson === true);
-    const ways = sameKind ? { ...(line.camera ? { camera: line.camera } : {}), ...(line.manner ? { manner: line.manner } : {}) } : {};
+    const ways = sameKind ? { ...(line.likeCamera ? { likeCamera: line.likeCamera } : {}), ...(line.camera ? { camera: line.camera } : {}), ...(line.manner ? { manner: line.manner } : {}) } : {};
     return { ...ways, ...(line.filmedLike ? { filmedLike: line.filmedLike } : {}), ...(line.copyFrom === undefined ? {} : { copyFrom: line.copyFrom }), ...(inRoom ? { inRoom } : {}), seconds: line.seconds, says: line.says, talk, mediaId: picture.mediaId, shows: showing(talk ? TALKING : picture.name) };
   });
 }

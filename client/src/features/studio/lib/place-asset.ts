@@ -1,5 +1,6 @@
 import { endOf } from "../core/find.ts";
 import { addItem } from "../core/ops.ts";
+import { insertScene } from "../core/scenes.ts";
 import { assetSchema, type Asset } from "../core/types.ts";
 import { useStudio } from "../store/editor-store";
 import { makeId } from "./format";
@@ -36,7 +37,7 @@ export function placeAsset(asset: Asset, at?: number): void {
     at ?? (asset.kind === "video" ? (track?.items.reduce((latest, i) => Math.max(latest, endOf(i)), 0) ?? 0) : store.currentTime),
   );
   const error = store.edit((p) =>
-    addItem(
+    asset.kind === "video" ? insertScene(p, { kind: "video", id, start, duration: seconds, src: asset.src, trimIn: 0, sourceDuration: seconds, volume: 1 }, start) : addItem(
       p,
       track?.id ?? trackKind,
       asset.kind === "image"

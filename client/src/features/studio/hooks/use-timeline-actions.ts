@@ -3,7 +3,8 @@
 import { useCallback, useState } from "react";
 
 import { locate, speedOf } from "../core/find.ts";
-import { deleteItem, splitAll, splitItem } from "../core/ops.ts";
+import { splitAll, splitItem } from "../core/ops.ts";
+import { closeGaps, duplicateClip, removeClip } from "../core/scenes.ts";
 import { type Item, type Project, type Result } from "../core/types.ts";
 import { makeId } from "../lib/format";
 import { resolveSrc } from "../lib/media-ref";
@@ -22,7 +23,9 @@ function targetVideo(project: Project, selection: string | null): VideoClip | nu
 /** Edits that act on the selection and the playhead. Shared by the toolbar and the shortcuts. */
 export function useTimelineActions(): {
   split: () => void;
-  remove: (ripple: boolean) => void;
+  remove: (ripple?: boolean) => void;
+  duplicate: () => void;
+  joinScenes: () => void;
   splitScenes: () => Promise<void>;
   detectingScenes: boolean;
 } {
@@ -36,11 +39,18 @@ export function useTimelineActions(): {
     if (!error && selection) select(newId);
   }, []);
 
-  const remove = useCallback((ripple: boolean): void => {
+  const remove = useCallback((ripple = false): void => {
     const { selection, edit, select } = useStudio.getState();
     if (!selection) return;
-    if (!edit((p) => deleteItem(p, selection, ripple))) select(null);
+    if (!edit((p) => removeClip(p, selection, ripple))) select(null);
   }, []);
+
+  const duplicate = useCallback((): void => {
+    const { selection, edit } = useStudio.getState();
+    if (selection) edit((p) => duplicateClip(p, selection, makeId));
+  }, []);
+
+  const joinScenes = useCallback((): void => void useStudio.getState().edit(closeGaps), []);
 
   const splitScenes = useCallback(async (): Promise<void> => {
     const { history, selection, mediaUrls, setNotice } = useStudio.getState();
@@ -90,5 +100,5 @@ export function useTimelineActions(): {
     }
   }, []);
 
-  return { split, remove, splitScenes, detectingScenes };
+  return { split, remove, duplicate, joinScenes, splitScenes, detectingScenes };
 }

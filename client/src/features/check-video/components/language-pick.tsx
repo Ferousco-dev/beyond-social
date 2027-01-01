@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { takeFocus } from "@/lib/hooks/take-focus";
 import { cn } from "@/lib/utils";
 
 import { LANGUAGES } from "../language";
@@ -34,7 +35,7 @@ export function LanguagePick({ value, onChange }: { value: string; onChange: (la
         {value}
       </button>
       {open ? (
-        <div tabIndex={-1} role="radiogroup" aria-label="Spoken language" className="absolute right-0 top-full z-30 mt-2 grid w-44 max-sm:left-4 max-sm:right-auto max-sm:top-auto gap-1 rounded-3xl border border-hairline bg-paper p-2 shadow-card outline-none">
+        <div ref={takeFocus} tabIndex={-1} role="radiogroup" aria-label="Spoken language" className="absolute right-0 top-full z-30 mt-2 grid w-44 max-sm:left-4 max-sm:right-auto max-sm:top-auto gap-1 rounded-3xl border border-hairline bg-paper p-2 shadow-card outline-none">
           {all.map((language) => (
             <button
               key={language}

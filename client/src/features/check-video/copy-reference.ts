@@ -1,3 +1,5 @@
+import { MAX_WAY_CHARS } from "../generate-form/review-plan.ts";
+
 /** A reference video that has been watched: how long it is, and how each of its scenes is filmed. */
 export interface Copied {
   /** Our stored copy, played beside the lines. Only short, blurred pieces of it are sent, for the movement. Absent for YouTube, which gives no file. */
@@ -7,7 +9,7 @@ export interface Copied {
   readonly filmedLike?: "self" | "reference";
   /** How it feels: the energy, the camera and how the person carries themselves. Absent on videos saved before it was kept. */
   readonly vibe?: string;
-  readonly scenes: readonly { readonly start: number; readonly end: number; readonly moves: string; readonly presenter: string }[];
+  readonly scenes: readonly { readonly start: number; readonly end: number; readonly moves: string; readonly presenter: string; readonly filmIt?: string }[];
 }
 
 export interface Piece {
@@ -17,6 +19,8 @@ export interface Piece {
   readonly moves: string;
   /** What the person on camera does in it, in words. */
   readonly presenter: string;
+  /** How to film it again, as an order. Absent or empty when it was not read. */
+  readonly filmIt?: string;
 }
 
 /** The latest point in a reference the server lets a clip copy from. */
@@ -55,8 +59,13 @@ export function piecesOf(copied: Copied, lengths: readonly number[]): Piece[] {
     startsAt += seconds;
     const scene = copied.scenes.find((item) => item.end > item.start && middle >= item.start && middle < item.end);
     const last = copied.seconds > 0 ? Math.max(0, copied.seconds - seconds) : LATEST;
-    return { from: tenth(Math.min(scene?.start ?? start, last, LATEST)), moves: scene?.moves ?? "", presenter: scene?.presenter ?? "" };
+    return { from: tenth(Math.min(scene?.start ?? start, last, LATEST)), moves: scene?.moves ?? "", presenter: scene?.presenter ?? "", filmIt: scene?.filmIt ?? "" };
   });
+}
+
+/** The reference's own angle for a line, when both show the same kind of thing: someone on camera, or a place alone. */
+export function angleFor(piece: Piece | undefined, showsPerson: boolean): string {
+  return piece && (piece.presenter !== "") === showsPerson ? (piece.filmIt ?? "").trim().slice(0, MAX_WAY_CHARS) : "";
 }
 
 const NOBODY = /^(?:none|nobody|no[ -]?one|no person|n\/a)\b/iu;

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { type LibraryAsset } from "@/features/asset-library/types";
 import { type RATIOS } from "@/features/generate-form/types";
+import { takeFocus } from "@/lib/hooks/take-focus";
 import { cn } from "@/lib/utils";
 
 import { PickedMedia } from "./picked-media";
@@ -47,7 +48,7 @@ export function ShapePick({ value, photo, onChange }: { value: Shape; photo: Lib
         <span>{current.name}</span>
       </button>
       {open ? (
-        <div tabIndex={-1} role="radiogroup" aria-label="Video shape" className="absolute right-0 top-full z-30 mt-5 grid w-80 max-w-[calc(100vw-2rem)] origin-top-right grid-cols-3 gap-1.5 rounded-[28px] border border-hairline bg-paper p-2.5 shadow-card outline-none animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none max-sm:mt-2">
+        <div ref={takeFocus} tabIndex={-1} role="radiogroup" aria-label="Video shape" className="absolute right-0 top-full z-30 mt-5 grid w-80 max-w-[calc(100vw-2rem)] origin-top-right grid-cols-3 gap-1.5 rounded-[28px] border border-hairline bg-paper p-2.5 shadow-card outline-none animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none max-sm:mt-2">
           {SHAPES.map((shape) => {
             const on = shape.ratio === value;
             return (

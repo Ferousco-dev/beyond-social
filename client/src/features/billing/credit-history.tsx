@@ -2,26 +2,21 @@
 
 import { useState, type ReactNode } from "react";
 
-const PAGE = 7;
+import { entryName } from "./entry-name";
 
-const KIND_LABEL: Readonly<Record<string, string>> = {
-  grant: "Welcome credits",
-  purchase: "Credits added",
-  reserve: "Used",
-  settle: "Adjusted",
-  refund: "Refunded",
-  adjust: "Adjustment",
-};
+const PAGE = 7;
 
 export interface CreditRow {
   readonly kind: string;
+  readonly reason: string;
   readonly amount: number;
   readonly createdAt: string;
 }
 
 /** The credit history: the latest seven, and seven more each time View more is pressed. */
-export function CreditHistory({ history }: { readonly history: readonly CreditRow[] }): ReactNode {
+export function CreditHistory({ history: all }: { readonly history: readonly CreditRow[] }): ReactNode {
   const [shown, setShown] = useState(PAGE);
+  const history = all.filter((row) => row.amount !== 0);
   if (history.length === 0) return <p className="mt-2 text-sm text-ink-soft">Nothing yet.</p>;
   return (
     <>
@@ -29,7 +24,7 @@ export function CreditHistory({ history }: { readonly history: readonly CreditRo
         {history.slice(0, shown).map((row, index) => (
           <li key={`${row.createdAt}-${index}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="min-w-0">
-              <span className="block text-ink">{KIND_LABEL[row.kind] ?? row.kind}</span>
+              <span className="block text-ink">{entryName(row.kind, row.reason)}</span>
               <span className="block text-xs text-ink-soft">{new Date(row.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
             </span>
             <span className="shrink-0 tabular-nums text-ink">

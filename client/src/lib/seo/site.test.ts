@@ -41,3 +41,18 @@ test("prices are given to search engines in Singapore dollars", () => {
   const app = homeStructuredData("https://example.com", []).find((item) => item["@type"] === "SoftwareApplication");
   assert.equal((app?.["offers"] as { priceCurrency: string }).priceCurrency, "SGD");
 });
+
+test("each kind of business has a page that is listed, linked from the footer, and has questions of its own", async () => {
+  const { INDUSTRIES, industryPath } = await import("../marketing/industries.ts");
+  const { FOOTER_COLUMNS } = await import("../marketing/site.ts");
+  const { industryStructuredData } = await import("./site.ts");
+  const links = FOOTER_COLUMNS.flatMap((column) => column.links.map((link) => link.href));
+  const questions = INDUSTRIES.flatMap((industry) => industry.faq.map((item) => item.question));
+  assert.equal(new Set(questions).size, questions.length);
+  for (const industry of INDUSTRIES) {
+    const path = industryPath(industry.slug);
+    assert.ok(PUBLIC_PAGES.some((page) => page.path === path), path);
+    assert.ok(links.includes(path), `${path} has no link to it`);
+    assert.deepEqual(industryStructuredData("https://example.com/", industry).map((item) => item["@type"]), ["BreadcrumbList", "FAQPage"]);
+  }
+});

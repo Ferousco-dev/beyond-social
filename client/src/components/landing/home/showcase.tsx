@@ -9,7 +9,7 @@ import { EditorScreen, SafariToolbar } from "../safari-editor";
  * Browsers keep both for a year, so a new video gets the next number in its
  * name. While HERO_VIDEO is null the window shows the editor as a still screen.
  */
-const HERO_VIDEO: string | null = "/brand/hero-tour-3.mp4";
+const HERO_VIDEO: string | null = "/brand/hero-tour-4.mp4";
 const HERO_POSTER = "/brand/hero-tour-3.jpg";
 
 export function HeroShowcase(): ReactNode {

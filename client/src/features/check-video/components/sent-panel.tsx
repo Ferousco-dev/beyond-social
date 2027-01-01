@@ -17,6 +17,9 @@ import { personAngles, PLACE_ANGLES, type Ways } from "../ways";
 
 const TYPING_MS = 350;
 
+/** Goes back to how the reference films this moment. */
+const LIKE_VIDEO = { name: "Like the video", camera: undefined };
+
 type Sent = NonNullable<Awaited<ReturnType<typeof previewScene>>>;
 
 /** One part of the instructions, in ours until the person types their own. */
@@ -47,7 +50,7 @@ function WayBox({ name, number, value, ours, disabled, onType }: { name: string;
 }
 
 /** Everything one clip sends to the video model, read from the server that sends it: the files in order, then the whole prompt. The movement copied from a reference is left out: it is ours to handle, not theirs to read. */
-export function SentPanel({ id, scene, assets, own, ways, disabled, onWay, onEveryLine, number }: { id: string; scene: SentScene; assets: readonly LibraryAsset[]; own: readonly string[]; ways: Ways; disabled: boolean; onWay: (way: Ways) => void; onEveryLine: (() => void) | null; number: number }): ReactNode {
+export function SentPanel({ id, scene, assets, own, ways, likeVideo, disabled, onWay, onEveryLine, number }: { id: string; scene: SentScene; assets: readonly LibraryAsset[]; own: readonly string[]; ways: Ways; likeVideo: boolean; disabled: boolean; onWay: (way: Ways) => void; onEveryLine: (() => void) | null; number: number }): ReactNode {
   const key = JSON.stringify(scene);
   const [asked, setAsked] = useState({ key, scene });
   useTimeout(() => setAsked({ key, scene }), asked.key === key ? null : TYPING_MS, key);
@@ -78,7 +81,7 @@ export function SentPanel({ id, scene, assets, own, ways, disabled, onWay, onEve
   return (
     <section id={id} aria-label={`Sent for line ${number}`} aria-busy={!current} className={cn("mt-3 rounded-2xl bg-cloud p-4 transition-opacity", !current && "opacity-60")}>
       <div role="group" aria-label={`Camera angle on line ${number}`} className="flex flex-wrap gap-2">
-        {angles.map(({ name, camera }) => (
+        {[...(likeVideo ? [LIKE_VIDEO] : []), ...angles].map(({ name, camera }) => (
           <button key={name} type="button" disabled={disabled} aria-pressed={ways.camera === camera} onClick={() => onWay({ camera })} className={cn("h-9 cursor-pointer rounded-full border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary", ways.camera === camera ? "border-primary bg-primary/10 text-primary" : "border-hairline bg-paper text-ink hover:border-ink-soft")}>
             {name}
           </button>

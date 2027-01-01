@@ -18,7 +18,7 @@ export const PRICE_NAMES: Readonly<Record<string, { readonly name: string; reado
   editor_captions: { name: "Generate captions", per: "each video", group: "Editor" },
   ai_music: { name: "Make music", per: "two tracks", group: "Editor" },
   image_edit: { name: "Edit a picture with AI", per: "each picture", group: "Editor" },
-  autofill: { name: "AI fills in your video", per: "each fill or new length", group: "AI writing" },
+  autofill: { name: "AI writes your script", per: "each script or new length", group: "AI writing" },
   week_plan: { name: "Plan my week", per: "each week", group: "AI writing" },
   post_caption: { name: "AI writes your post caption", per: "each caption", group: "AI writing" },
   script_write: { name: "AI writes an avatar script", per: "each script", group: "AI writing" },

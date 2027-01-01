@@ -111,3 +111,13 @@ test("a video filmed by someone else says so for every line the person is seen i
   assert.equal(body.parts[1]?.filmed_by, undefined);
   assert.equal(checkedScenes({ ...values, camera: "" as const }, lines, false)[0]?.filmedBy, undefined);
 });
+
+test("the reference's own angle is what a clip is asked for, until they type one or pick who films", () => {
+  const low = "Held at knee height, looking up at them.";
+  const like = lines.map((line) => ({ ...line, likeCamera: low }));
+  assert.deepEqual(checkedScenes(values, like, false).map((scene) => scene.camera), [low, low]);
+  assert.deepEqual(checkedScenes({ ...values, camera: "friend" }, like, false).map((scene) => scene.camera), [undefined, low]);
+  assert.equal(checkedScenes(values, [{ ...lines[0]!, likeCamera: low, camera: "From above." }], false)[0]?.camera, "From above.");
+  const body = handoverBody("p", { jobId: "j", script: "x", state: "running", generator: "long", parts: checkedLongParts(values, like, String) }, () => "new");
+  assert.equal(body.parts[1]?.camera, low);
+});

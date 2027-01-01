@@ -6,6 +6,8 @@ export const GRAIN_SIZE = 256;
 export const GRAIN_WIDTH = 1080;
 /** How strongly it shows: enough to take the waxy smoothness off skin and walls, too little to notice as noise. */
 export const GRAIN_STRENGTH = 0.12;
+/** How much of the colour is taken back. AI clips come out more vivid than a phone films, most of all on skin. */
+export const COLOUR_EASE = 0.12;
 /** A camera's grain changes with every picture it takes, at the speed of film. */
 const PICTURES_A_SECOND = 24;
 

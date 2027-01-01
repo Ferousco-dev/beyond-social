@@ -300,13 +300,13 @@ export function TrendingPanel({
         </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
           What to focus on?
-          <span className="flex gap-2">
+          <span className="flex flex-col gap-2 sm:flex-row">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="skincare routine, or paste a link"
+              placeholder="A topic, or paste a link"
               aria-label="Search trending videos"
-              className="h-11 min-w-0 flex-1 rounded-full border border-hairline bg-paper px-4 text-sm text-ink transition-colors placeholder:text-ink-soft focus:border-primary/60 focus:outline-none"
+              className="h-11 min-w-0 rounded-full sm:flex-1 border border-hairline bg-paper px-4 text-sm text-ink transition-colors placeholder:text-ink-soft focus:border-primary/60 focus:outline-none"
             />
             <PaidButton
               action="discovery_search"

@@ -78,7 +78,7 @@ export function PlanPicker({ plans, free, secondCredits = 0 }: { plans: readonly
                 <Feature>{plan.credits_per_month.toLocaleString("en-US")} credits a month</Feature>
                 {videos === null ? null : (
                   <Feature>
-                    About {videos.toLocaleString("en-US")} videos of {SAMPLE_SECONDS} seconds a month
+                    About {videos.toLocaleString("en-US")} {videos === 1 ? "video" : "videos"} of {SAMPLE_SECONDS} seconds a month
                   </Feature>
                 )}
                 {interval === "year" ? <Feature>All {credits.toLocaleString("en-US")} credits up front</Feature> : null}

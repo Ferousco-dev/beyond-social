@@ -34,7 +34,7 @@ function freeFeatures(plan: PlanInfo | null): string[] {
  * Pricing: Free, then the paid plans in Singapore dollars. Prices and credits are
  * read from the server, so the admin's numbers are what show.
  */
-export async function LandingPricing(): Promise<ReactNode> {
+export async function LandingPricing({ title: Title = "h2" }: { readonly title?: "h1" | "h2" }): Promise<ReactNode> {
   const [plans, packs] = await Promise.all([goApi("/api/v1/plans", plansResponse, { anonymous: true }), goApi("/api/v1/packs", packsResponse, { anonymous: true })]);
   const plan = plans.ok ? plans.data.data : null;
   const list = packs.ok ? packs.data.data : [];
@@ -66,11 +66,11 @@ export async function LandingPricing(): Promise<ReactNode> {
     <section id="pricing" aria-labelledby="pricing-title" className="bs-section bs-section-wide">
       <header className="bs-center-head">
         <span className="bs-tag">Pricing</span>
-        <h2 id="pricing-title" className="bs-title">
+        <Title id="pricing-title" className="bs-title">
           Start free.
           <br />
           Upgrade when you are ready.
-        </h2>
+        </Title>
       </header>
 
       <PlanPicker plans={plan?.plans ?? []} free={free} secondCredits={plan?.video_second_credits ?? 0} />

@@ -1,6 +1,7 @@
 import { type Bubble } from "./bubble.ts";
-import { ok } from "./find.ts";
+import { endOf, ok } from "./find.ts";
 import { addAsset, addItem, replaceCaptions } from "./ops.ts";
+import { spread, voiceOf } from "./scenes.ts";
 import { scriptCaptions } from "./script-captions.ts";
 import { type Item, type Project, type Result } from "./types.ts";
 
@@ -57,7 +58,24 @@ export function arrangeParts(project: Project, placements: readonly PartPlacemen
     if (!placed.ok) return placed;
     next = placed.value;
   }
-  return ok(next);
+  return ok(captionsAlong(project, next));
+}
+
+/** Captions go wherever the clip they write down was put, so a part set back in its slot keeps its own words. */
+function captionsAlong(before: Project, after: Project): Project {
+  const starts = new Map(after.tracks.flatMap((track) => track.items.map((item) => [item.id, item.start] as const)));
+  const scenes = before.tracks.find((track) => track.kind === "video")?.items ?? [];
+  const moved = (caption: Item): number => {
+    const clip = voiceOf(before, caption) ?? scenes.find((scene) => caption.start >= scene.start && caption.start < endOf(scene));
+    return clip ? (starts.get(clip.id) ?? clip.start) - clip.start : 0;
+  };
+  return {
+    ...after,
+    tracks: after.tracks.map((track) => {
+      if (!track.items.some((item) => item.kind === "caption" && moved(item) !== 0)) return track;
+      return { ...track, items: spread(track.items.map((item) => (item.kind === "caption" ? { ...item, start: Math.max(0, item.start + moved(item)) } : item))) };
+    }),
+  };
 }
 
 /** A clip whose words are known from the script: what is said in it and where it sits. */

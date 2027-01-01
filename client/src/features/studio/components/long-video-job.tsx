@@ -20,6 +20,7 @@ import { mediaRef } from "../lib/media-ref";
 import { loadOwnVoice } from "../hooks/use-media-urls";
 import { useStudio } from "../store/editor-store";
 import { outcomeUnknown, videosPaused } from "@/features/generate-form/attempt";
+import { notify } from "@/components/ui/undo-toast";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { GenerationProgress } from "./generation-progress";
 import { LongVideoFix } from "./long-video-fix";
@@ -90,6 +91,7 @@ function placeArrivedParts(): void {
     return { ok: true, value: { ...arranged.value, generation: next } };
   });
   if (error) saveParts((current) => current, "failed", error);
+  else if (finished) notify("Your video is ready. Every part is on your timeline.");
 }
 
 /** Folds the server's progress into the project: arrived clips are placed, and a failed video says so. */
@@ -194,6 +196,7 @@ export function LongVideoJob() {
   });
 
   if (!generation || parts.length === 0) return null;
+  if (generation.state === "completed" && voices.cloning === 0) return null;
   const done = parts.filter(partReady).length;
   const total = videoSeconds(parts);
   const complete = generation.state === "completed";

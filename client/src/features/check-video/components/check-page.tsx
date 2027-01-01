@@ -374,6 +374,7 @@ export function CheckPage({ balance, proPrice }: { balance: number | null; proPr
             asset={assets.find((asset) => asset.media_id === line.mediaId)}
             person={line.inRoom ? face : undefined}
             sent={sent[index] ?? null}
+            likeVideo={line.likeCamera !== undefined && (camera === "" || !seesPerson(line))}
             assets={assets}
             shape={values.aspectRatio}
             copied={referenceUrl.status === "done" ? referenceUrl.value : null}

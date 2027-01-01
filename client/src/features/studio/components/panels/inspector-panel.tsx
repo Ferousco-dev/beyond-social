@@ -6,7 +6,8 @@ import { useState } from "react";
 
 import { MAX_BUBBLE_SIZE, MIN_BUBBLE_SIZE, bubbleOf, setBubbles, withBubble, type Bubble } from "../../core/bubble.ts";
 import { locate } from "../../core/find.ts";
-import { setSpeed, updateItem } from "../../core/ops.ts";
+import { updateItem } from "../../core/ops.ts";
+import { setSceneSpeed } from "../../core/scenes.ts";
 import { KEY_WORD_COLOURS, toggleKeyWord } from "../../core/key-words.ts";
 import { sayRequest } from "../../core/say-this.ts";
 import { type Item } from "../../core/types.ts";
@@ -130,7 +131,7 @@ function Fields({ item, bubble }: { item: Item; bubble: Bubble | undefined }) {
           <Section title="Basic" onReset={() => change(item.id, { volume: 1 })}>
             <SliderRow label="Volume" Icon={Volume2} unit="%" min={0} max={100} value={Math.round(Math.min(1, item.volume) * 100)} onChange={(v) => change(item.id, { volume: v / 100 })} />
           </Section>
-          <Section title="Speed" onReset={() => useStudio.getState().edit((p) => setSpeed(p, item.id, 1))}>
+          <Section title="Speed" onReset={() => useStudio.getState().edit((p) => setSceneSpeed(p, item.id, 1))}>
             <SpeedField item={item} />
           </Section>
         </>
