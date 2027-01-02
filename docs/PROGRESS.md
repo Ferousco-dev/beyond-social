@@ -7,6 +7,7 @@ Chat-first creation is retired; structured forms are the interface.
 
 ## Client's OVERALL list, started 1 Jan 2027 (live 1 Jan 2027)
 
+- Done, 2 Jan 2027: plans changed so each keeps him at least S$80: Starter S$135 for 2,000 credits, Creator S$205 for 4,700, Studio S$319 for 9,400 (`079_plans_keep_80.sql`, reasons in `client-comments-dec-2026/pricing-jan-2027.md`). Next: prices for the extra packs, which are now far dearer per credit than the plans.
 - Done: editor. Deleting, shortening or moving a scene closes the gap and takes its words along; scenes are reordered by dragging, lengthened, copied and cut by time. The chat can also reorder, cut out, copy, close gaps, add fades, captions and ready music (RULE UI-41, UI-42).
 - Done: editor review fixes. An edit could save a scene a hair before zero, which dropped it on reopening. The speed slider cut voices at every step. Captions now stay on their own voice.
 - Done: the reference video's camera. Each shot is now read as one plain order (distance, height, tilt, movement) and sent as the clip's camera. Before, our own "eye level, chest up" was sent beside it. The script page shows it, with "Like the video" to go back to it (RULE VIDEO-85).

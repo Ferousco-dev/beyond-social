@@ -76,7 +76,7 @@ func TestTheMigrationSeedsThePlansInSingaporeDollars(t *testing.T) {
 	if err != nil || len(plans) != 3 {
 		t.Fatalf("%+v %v", plans, err)
 	}
-	want := map[string][3]int{"starter": {600, 12900, 142800}, "creator": {1600, 24900, 262800}, "studio": {3500, 49900, 538800}}
+	want := map[string][3]int{"starter": {2000, 13500, 162000}, "creator": {4700, 20500, 246000}, "studio": {9400, 31900, 382800}}
 	for _, p := range plans {
 		if got := [3]int{p.CreditsPerMonth, p.MonthCents, p.YearCents}; got != want[p.ID] || p.Currency != "sgd" {
 			t.Errorf("%s = %+v", p.ID, p)
@@ -97,7 +97,7 @@ func TestManyCopiesOfOnePaidMessageAddCreditsAndTimeExactlyOnce(t *testing.T) {
 	w := newPlanWorld(t)
 	ctx := context.Background()
 	_, session := w.payNow(t, "starter", billing.IntervalMonth)
-	event := paidEvent(session, 12900, "sgd")
+	event := paidEvent(session, 13500, "sgd")
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 20)
@@ -115,8 +115,8 @@ func TestManyCopiesOfOnePaidMessageAddCreditsAndTimeExactlyOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := w.balance(t); got != 600 {
-		t.Fatalf("balance = %d, want 600", got)
+	if got := w.balance(t); got != 2000 {
+		t.Fatalf("balance = %d, want 2000", got)
 	}
 	var started, paid int
 	if err := w.pool.QueryRow(ctx, `select count(*) from public.subscription_events where user_id = $1 and event_type = 'started'`, w.user).Scan(&started); err != nil {
@@ -145,19 +145,19 @@ func TestPayingAgainEarlyAddsTheNewPeriodAfterTheCurrentOne(t *testing.T) {
 	w := newPlanWorld(t)
 	ctx := context.Background()
 	_, first := w.payNow(t, "starter", billing.IntervalMonth)
-	if err := w.svc.Handle(ctx, paidEvent(first, 12900, "sgd")); err != nil {
+	if err := w.svc.Handle(ctx, paidEvent(first, 13500, "sgd")); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := w.store.SubscriptionOf(ctx, w.user)
 	_, second := w.payNow(t, "starter", billing.IntervalYear)
-	if err := w.svc.Handle(ctx, paidEvent(second, 142800, "sgd")); err != nil {
+	if err := w.svc.Handle(ctx, paidEvent(second, 162000, "sgd")); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := w.store.SubscriptionOf(ctx, w.user)
 	if want := before.PeriodEnd.AddDate(1, 0, 0); !after.PeriodEnd.Equal(want) || after.Interval != billing.IntervalYear {
 		t.Fatalf("period ends %v, want %v", after.PeriodEnd, want)
 	}
-	if got := w.balance(t); got != 600+7200 {
+	if got := w.balance(t); got != 2000+24000 {
 		t.Fatalf("balance = %d", got)
 	}
 }
@@ -169,7 +169,7 @@ func TestAPaymentForTheWrongAmountChangesNothing(t *testing.T) {
 	if err := w.svc.Handle(ctx, paidEvent(session, 50, "sgd")); !errors.Is(err, billing.ErrMismatch) {
 		t.Fatalf("err = %v", err)
 	}
-	if err := w.svc.Handle(ctx, paidEvent(session, 24900, "usd")); !errors.Is(err, billing.ErrMismatch) {
+	if err := w.svc.Handle(ctx, paidEvent(session, 20500, "usd")); !errors.Is(err, billing.ErrMismatch) {
 		t.Fatalf("err = %v", err)
 	}
 	var status string
@@ -184,7 +184,7 @@ func TestAPayNowPlanEndsWhenItsPaidPeriodEnds(t *testing.T) {
 	w := newPlanWorld(t)
 	ctx := context.Background()
 	_, session := w.payNow(t, "studio", billing.IntervalMonth)
-	if err := w.svc.Handle(ctx, paidEvent(session, 49900, "sgd")); err != nil {
+	if err := w.svc.Handle(ctx, paidEvent(session, 31900, "sgd")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.pool.Exec(ctx, `update public.subscriptions set current_period_end = now() - interval '1 minute' where user_id = $1`, w.user); err != nil {
@@ -212,7 +212,7 @@ func TestAFullRefundOfThePayNowPaymentTakesBackItsCreditsAndItsTime(t *testing.T
 	w := newPlanWorld(t)
 	ctx := context.Background()
 	_, session := w.payNow(t, "starter", billing.IntervalMonth)
-	if err := w.svc.Handle(ctx, paidEvent(session, 12900, "sgd")); err != nil {
+	if err := w.svc.Handle(ctx, paidEvent(session, 13500, "sgd")); err != nil {
 		t.Fatal(err)
 	}
 	refund := []byte(`{"type":"charge.refunded","data":{"object":{"payment_intent":"pi_` + session + `","amount":12900,"amount_refunded":12900}}}`)
