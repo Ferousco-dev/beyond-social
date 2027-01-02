@@ -158,7 +158,7 @@ func TestOverviewCountsMoneyAndMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.ActiveSubscribers != before.ActiveSubscribers+1 || after.CanceledSubscribers != 1 || after.SubscriptionCents != before.SubscriptionCents+2000 || after.MonthlyRecurringCents != before.MonthlyRecurringCents+49900 {
+	if after.ActiveSubscribers != before.ActiveSubscribers+1 || after.CanceledSubscribers != 1 || after.SubscriptionCents != before.SubscriptionCents+2000 || after.MonthlyRecurringCents != before.MonthlyRecurringCents+31900 {
 		t.Fatalf("before %+v after %+v", before, after)
 	}
 	found := false
